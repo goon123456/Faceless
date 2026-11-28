@@ -56,6 +56,14 @@ public class DoppelgangerEntity extends PathfinderMob {
         setCustomNameVisible(true);
     }
 
+    private boolean demo;
+
+    /** For /faceless teardemo: just stands there, anywhere, until it's taken away. */
+    public void setDemo(boolean demo) {
+        this.demo = demo;
+        setNoAi(demo);
+    }
+
     @Nullable
     public UUID getImitated() {
         return entityData.get(IMITATED).orElse(null);
@@ -81,6 +89,10 @@ public class DoppelgangerEntity extends PathfinderMob {
         super.tick();
         if (level().isClientSide) return;
 
+        if (demo) {
+            if (++life > 600) discard();
+            return;
+        }
         ServerPlayer victim = victimId == null ? null
                 : ((ServerLevel) level()).getServer().getPlayerList().getPlayer(victimId);
         if (victim == null || victim.level() != level() || !DeadForest.isForest(level())) {

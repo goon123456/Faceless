@@ -210,6 +210,7 @@ public final class HauntManager {
                     return 0;
                 }))
                 .then(Commands.literal("tear").executes(ctx -> Butcher.tear(ctx.getSource().getPlayerOrException()) ? 1 : 0))
+                .then(Commands.literal("teardemo").executes(ctx -> Butcher.demo(ctx.getSource().getPlayerOrException()) ? 1 : 0))
                 .then(Commands.literal("nightmare").executes(ctx -> {
                     if (Nightmare.begin(ctx.getSource().getPlayerOrException())) return 1;
                     ctx.getSource().sendFailure(Component.literal("Nowhere for him to stand nearby."));

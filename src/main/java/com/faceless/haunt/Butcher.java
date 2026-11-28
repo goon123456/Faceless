@@ -111,9 +111,49 @@ public final class Butcher {
     private static void rip(ServerPlayer victim) {
         if (!victim.isAlive()) return;
         ServerLevel level = victim.serverLevel();
-        RandomSource r = victim.getRandom();
-        Vec3 at = victim.position();
-        Vec3 away = victim.getViewVector(1f).multiply(1, 0, 1).normalize();
+        gore(level, victim.position(), victim.getYRot(), victim.getUUID(), victim.getRandom());
+        victim.setInvisible(true); // no ordinary death: the halves are what's left
+        DamageSource torn = new DamageSource(level.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(TORN));
+        victim.hurt(torn, Float.MAX_VALUE);
+        if (victim.isAlive()) victim.setInvisible(false);
+    }
+
+    /**
+     * Op test: the whole thing, staged on a stand-in wearing your skin a few blocks in front of you,
+     * so you can watch it the way a friend would. Nobody dies.
+     */
+    public static boolean demo(ServerPlayer viewer) {
+        ServerLevel level = viewer.serverLevel();
+        Vec3 look = viewer.getViewVector(1f).multiply(1, 0, 1).normalize();
+        Vec3 at = viewer.position().add(look.scale(5));
+        var dummy = ModEntities.DOPPELGANGER.get().create(level);
+        if (dummy == null) return false;
+        float facing = viewer.getYRot() + 180f; // it faces you; he comes up behind it
+        dummy.moveTo(at.x, viewer.getY(), at.z, facing, 0f);
+        dummy.setYHeadRot(facing);
+        dummy.setYBodyRot(facing);
+        dummy.init(viewer, viewer);
+        dummy.setCustomName(null);
+        dummy.setDemo(true);
+        level.addFreshEntity(dummy);
+        Correspondence.later(viewer, 40, p -> {
+            FacelessEntity him = ModEntities.FACELESS.get().create(level);
+            if (him == null) return;
+            him.moveTo(at.x + look.x * 0.9, viewer.getY(), at.z + look.z * 0.9, facing, 0f);
+            him.init(p, 3);
+            him.setExecutioner(true);
+            level.addFreshEntity(him);
+        });
+        Correspondence.later(viewer, 52, p -> {
+            dummy.discard();
+            gore(level, new Vec3(at.x, viewer.getY(), at.z), facing, p.getUUID(), p.getRandom());
+        });
+        return true;
+    }
+
+    /** The sound, the blood and the two halves, at {@code at}, for someone facing {@code yaw}. */
+    private static void gore(ServerLevel level, Vec3 at, float yaw, java.util.UUID skin, RandomSource r) {
+        Vec3 away = Vec3.directionFromRotation(0f, yaw);
 
         level.playSound(null, at.x, at.y + 1, at.z, ModSounds.TEAR.get(), SoundSource.HOSTILE, 3.0f, 0.95f + r.nextFloat() * 0.1f);
         level.sendParticles(BLOOD, at.x, at.y + 1.0, at.z, 220, 0.45, 0.6, 0.45, 0.15);
@@ -160,7 +200,7 @@ public final class Butcher {
                 else if (in(soaked, dx - 1, dz + 1)) stain(level, bx + dx, at.y, bz + dz, r, blood, BloodBlock.CORNER, net.minecraft.core.Direction.WEST);
             }
         }
-        net.minecraft.core.Direction flight = net.minecraft.core.Direction.fromYRot(victim.getYRot());
+        net.minecraft.core.Direction flight = net.minecraft.core.Direction.fromYRot(yaw);
         for (int i = 0; i < 12; i++) {
             double d = size * 1.4 + 1.5 + r.nextDouble() * 3.0;
             double a = heading + r.nextGaussian() * 0.6;
@@ -172,16 +212,12 @@ public final class Butcher {
         for (boolean top : new boolean[] {true, false}) {
             RemainsEntity half = ModEntities.REMAINS.get().create(level);
             if (half == null) continue;
-            half.setup(victim.getUUID(), top);
+            half.setup(skin, top);
             // They land in the pool, a body-length apart, each twisted its own way.
-            half.moveTo(at.x, at.y + (top ? 0.9 : 0.1), at.z, victim.getYRot() + (float) r.nextGaussian() * 35f + (top ? 0 : 25), 0f);
+            half.moveTo(at.x, at.y + (top ? 0.9 : 0.1), at.z, yaw + (float) r.nextGaussian() * 35f + (top ? 0 : 25), 0f);
             half.setDeltaMovement(top ? away.scale(0.13).add(0, 0.22, 0) : away.scale(-0.05).add(0, 0.04, 0));
             level.addFreshEntity(half);
         }
 
-        victim.setInvisible(true); // no ordinary death: the halves are what's left
-        DamageSource torn = new DamageSource(level.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(TORN));
-        victim.hurt(torn, Float.MAX_VALUE);
-        if (victim.isAlive()) victim.setInvisible(false);
     }
 }
