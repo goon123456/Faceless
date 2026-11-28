@@ -42,15 +42,20 @@ public final class Butcher {
     private static final DustParticleOptions DARK_BLOOD = new DustParticleOptions(new Vector3f(0.28f, 0f, 0f), 1.6f);
 
     /** Blood on the ground at this column (only into air, on something solid). */
-    private static void stain(ServerLevel level, int x, double y, int z, RandomSource r, net.minecraft.world.level.block.state.BlockState blood, boolean pool) {
+    private static void stain(ServerLevel level, int x, double y, int z, RandomSource r, net.minecraft.world.level.block.state.BlockState blood, int kind,
+                              net.minecraft.core.Direction facing) {
         BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
         for (int dy = 2; dy >= -3; dy--) {
             p.set(x, (int) Math.floor(y) + dy, z);
             if (level.getBlockState(p).isAir() && !level.getBlockState(p.below()).isAir()) {
-                BloodBlock.splash(level, p.immutable(), r, blood, pool);
+                BloodBlock.splash(level, p.immutable(), r, blood, kind, facing);
                 return;
             }
         }
+    }
+
+    private static boolean in(boolean[][] grid, int dx, int dz) {
+        return dx >= -5 && dx <= 5 && dz >= -5 && dz <= 5 && grid[dx + 5][dz + 5];
     }
 
     /** Every second. */
@@ -118,19 +123,49 @@ public final class Butcher {
         level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.NETHER_WART_BLOCK.defaultBlockState()),
                 at.x, at.y + 0.9, at.z, 60, 0.3, 0.4, 0.3, 0.25);
 
-        // A pool where it happened, then a spray thrown forward.
+        // A big pool where it happened (soaked through in the middle, ragged at the edges), then spray thrown forward.
         var blood = ModBlocks.BLOOD.get().defaultBlockState();
+        double heading = Math.atan2(away.z, away.x);
         int bx = (int) Math.floor(at.x), bz = (int) Math.floor(at.z);
-        for (int dx = -1; dx <= 1; dx++) {
-            for (int dz = -1; dz <= 1; dz++) {
-                if (Math.abs(dx) + Math.abs(dz) < 2 || r.nextBoolean()) stain(level, bx + dx, at.y, bz + dz, r, blood, dx == 0 && dz == 0 || r.nextBoolean());
+        double size = 1.6 + r.nextDouble() * 0.7;
+        boolean[][] soaked = new boolean[11][11];
+        for (int dx = -5; dx <= 5; dx++) {
+            for (int dz = -5; dz <= 5; dz++) {
+                // stretched the way they were thrown, with a ragged outline
+                double along = dx * Math.cos(heading) + dz * Math.sin(heading);
+                double across = -dx * Math.sin(heading) + dz * Math.cos(heading);
+                double d = Math.sqrt(Math.pow((along - 0.4) / 1.4, 2) + across * across) + r.nextDouble() * 1.1 - 0.3;
+                soaked[dx + 5][dz + 5] = d < size;
             }
         }
-        double heading = Math.atan2(away.z, away.x);
-        for (int i = 0; i < 9; i++) {
-            double d = 1.5 + r.nextDouble() * 3.5;
-            double a = heading + r.nextGaussian() * 0.55;
-            stain(level, (int) Math.floor(at.x + Math.cos(a) * d), at.y, (int) Math.floor(at.z + Math.sin(a) * d), r, blood, false);
+        for (int dx = -5; dx <= 5; dx++) {
+            for (int dz = -5; dz <= 5; dz++) {
+                if (soaked[dx + 5][dz + 5]) {
+                    stain(level, bx + dx, at.y, bz + dz, r, blood, BloodBlock.SOAKED, net.minecraft.core.Direction.NORTH);
+                    continue;
+                }
+                // An edge faces the pool next to it; a corner faces the pool diagonal to it.
+                net.minecraft.core.Direction side = null;
+                for (net.minecraft.core.Direction dir : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+                    if (in(soaked, dx + dir.getStepX(), dz + dir.getStepZ())) side = dir;
+                }
+                if (side != null) {
+                    stain(level, bx + dx, at.y, bz + dz, r, blood, BloodBlock.EDGE, side);
+                    continue;
+                }
+                // corner pieces: the soaked tile is diagonal; facing names the corner (north = north-west, clockwise)
+                if (in(soaked, dx - 1, dz - 1)) stain(level, bx + dx, at.y, bz + dz, r, blood, BloodBlock.CORNER, net.minecraft.core.Direction.NORTH);
+                else if (in(soaked, dx + 1, dz - 1)) stain(level, bx + dx, at.y, bz + dz, r, blood, BloodBlock.CORNER, net.minecraft.core.Direction.EAST);
+                else if (in(soaked, dx + 1, dz + 1)) stain(level, bx + dx, at.y, bz + dz, r, blood, BloodBlock.CORNER, net.minecraft.core.Direction.SOUTH);
+                else if (in(soaked, dx - 1, dz + 1)) stain(level, bx + dx, at.y, bz + dz, r, blood, BloodBlock.CORNER, net.minecraft.core.Direction.WEST);
+            }
+        }
+        net.minecraft.core.Direction flight = net.minecraft.core.Direction.fromYRot(victim.getYRot());
+        for (int i = 0; i < 12; i++) {
+            double d = size * 1.4 + 1.5 + r.nextDouble() * 3.0;
+            double a = heading + r.nextGaussian() * 0.6;
+            stain(level, (int) Math.floor(at.x + Math.cos(a) * d), at.y, (int) Math.floor(at.z + Math.sin(a) * d), r, blood,
+                    BloodBlock.SPRAY, flight);
         }
 
         // The two halves of you.

@@ -18,10 +18,14 @@ STAGES = [
 ]
 
 
-def noise_field(r, size, scale):
-    """Smooth value noise in 0..1."""
+def noise_field(r, size, scale, wrap=False):
+    """Smooth value noise in 0..1 (tileable if {@code wrap})."""
     g = int(size / scale) + 3
     grid = [[r.random() for _ in range(g)] for _ in range(g)]
+    if wrap:
+        period = max(1, round(size / scale))
+        scale = size / period
+        grid = [[grid[y % period][x % period] for x in range(g)] for y in range(g)]
     out = [[0.0] * size for _ in range(size)]
     for y in range(size):
         for x in range(size):
@@ -56,12 +60,53 @@ def pool_mask(seed):
     return m
 
 
+SOAK = None
+
+
+def soak_noise():
+    global SOAK
+    if SOAK is None:
+        r = random.Random(4242)
+        SOAK = (noise_field(r, S, 16, True), noise_field(r, S, 8, True))
+    return SOAK
+
+
+def soaked_mask(seed):
+    """Ground soaked right through: covers the whole tile and tiles seamlessly with its neighbours."""
+    return [[1.0] * S for _ in range(S)]
+
+
+def edge_mask(seed, corner):
+    """The edge of a pool: solid toward the north (or the north-west corner), ragged and dripping away from it."""
+    r = random.Random(seed)
+    n, n2 = noise_field(r, S, 18), noise_field(r, S, 7)
+    m = [[0.0] * S for _ in range(S)]
+    for y in range(S):
+        for x in range(S):
+            if corner:
+                d = math.hypot(x, y) / S
+                v = 0.6 + (n[y][x] - 0.5) * 0.7 + (n2[y][x] - 0.5) * 0.25 - d
+            else:
+                v = 0.45 + (n[y][x] - 0.5) * 0.9 + (n2[y][x] - 0.5) * 0.3 - y / S
+            m[y][x] = 1.0 if v > 0 else 0.0
+    for _ in range(16):  # drips beyond the edge
+        x, y = r.uniform(4, S - 4), r.uniform(S * 0.55, S - 4)
+        if corner:
+            x, y = r.uniform(S * 0.35, S - 4), r.uniform(S * 0.35, S - 4)
+        rad = r.uniform(0.8, 2.4)
+        for yy in range(int(y - 3), int(y + 4)):
+            for xx in range(int(x - 3), int(x + 4)):
+                if 0 <= xx < S and 0 <= yy < S and math.hypot(xx - x, yy - y) <= rad:
+                    m[yy][xx] = 1.0
+    return m
+
+
 def spatter_mask(seed):
     """Droplets flung one way: elongated, bigger near the start, with a few long streaks."""
     r = random.Random(seed)
     m = [[0.0] * S for _ in range(S)]
-    ang = r.uniform(0, math.tau)
-    ox, oy = S / 2 - math.cos(ang) * S * 0.3, S / 2 - math.sin(ang) * S * 0.3
+    ang = -math.pi / 2 + r.uniform(-0.3, 0.3)  # flying north
+    ox, oy = S / 2 - math.cos(ang) * S * 0.45, S / 2 - math.sin(ang) * S * 0.45
     for i in range(70):
         t = r.random() ** 0.7
         a = ang + r.gauss(0, 0.45)
@@ -81,7 +126,7 @@ def spatter_mask(seed):
     return m
 
 
-def paint(mask, stage, seed):
+def paint(mask, stage, seed, seamless=False):
     deep, rim, shine, alpha, erode = STAGES[stage]
     r = random.Random(seed)
     crack = noise_field(r, S, 3)
@@ -94,7 +139,8 @@ def paint(mask, stage, seed):
                 continue
             e = 0
             for k in range(1, 5):
-                if all(0 <= x + dx < S and 0 <= y + dy < S and mask[y + dy][x + dx] >= 0.5
+                if all((seamless and not (0 <= x + dx < S and 0 <= y + dy < S))
+                       or (0 <= x + dx < S and 0 <= y + dy < S and mask[y + dy][x + dx] >= 0.5)
                        for dx, dy in ((k, 0), (-k, 0), (0, k), (0, -k))):
                     e = k
                 else:
@@ -104,13 +150,14 @@ def paint(mask, stage, seed):
         for x in range(S):
             if mask[y][x] < 0.5:
                 continue
-            if erode and crack[y][x] < erode * (1.1 - edge[y][x] * 0.12):
+            if erode and (soak_noise()[1][y][x] if seamless else crack[y][x]) < erode * (1.1 - edge[y][x] * 0.12):
                 continue  # dried away
             t = min(1.0, edge[y][x] / 4)
             c = [int(rim[i] + (deep[i] - rim[i]) * t) for i in range(3)]
-            v = r.uniform(-6, 6)
+            sa, sb = soak_noise()
+            v = (sa[y][x] - 0.5) * 22 + (sb[y][x] - 0.5) * 10 + r.uniform(-3, 3)
             c = [max(0, min(255, int(ch + v))) for ch in c]
-            if shine and edge[y][x] >= 3 and crack[y][x] > 0.83:
+            if shine and edge[y][x] >= 3 and sb[y][x] > 0.86 and sa[y][x] > 0.6 and r.random() < 0.6:
                 c = list(shine)  # wet shine
             img.putpixel((x, y), (*c, int(255 * alpha)))
     return img
@@ -166,11 +213,14 @@ def main():
     for f in os.listdir(f"{A}/textures/block/blood"):
         os.remove(f"{A}/textures/block/blood/{f}")
     variants = {}
-    for shape in range(4):
-        mask = pool_mask(50 + shape) if shape < 2 else spatter_mask(80 + shape)
+    facings = ["north", "east", "south", "west"]
+    for shape in range(6):
+        # 0: pool edge, 1: pool corner, 2-3: spray, 4-5: soaked ground (the middle of a big pool)
+        mask = (edge_mask(50, False) if shape == 0 else edge_mask(51, True) if shape == 1
+                else spatter_mask(80 + shape) if shape < 4 else soaked_mask(90 + shape))
         for stage in range(4):
             name = f"blood_{shape}_{stage}"
-            paint(mask, stage, shape * 7 + stage).save(f"{A}/textures/block/blood/{name}.png")
+            paint(mask, stage, shape * 7 + stage, seamless=shape >= 4).save(f"{A}/textures/block/blood/{name}.png")
             model = {
                 "ambientocclusion": False,
                 "render_type": "minecraft:cutout",
@@ -181,8 +231,10 @@ def main():
             }
             with open(f"{A}/models/block/blood/{name}.json", "w") as f:
                 json.dump(model, f, indent=2)
-            variants[f"age={stage},shape={shape}"] = [
-                {"model": f"faceless:block/blood/{name}", "y": rot} for rot in (0, 90, 180, 270)]
+            for k, facing in enumerate(facings):
+                # soaked tiles never rotate, so they join up seamlessly
+                variants[f"age={stage},facing={facing},shape={shape}"] = {
+                    "model": f"faceless:block/blood/{name}", "y": 0 if shape >= 4 else k * 90}
     with open(f"{A}/blockstates/blood.json", "w") as f:
         json.dump({"variants": variants}, f, indent=2)
     overlay().save(f"{A}/textures/entity/gore_overlay.png")

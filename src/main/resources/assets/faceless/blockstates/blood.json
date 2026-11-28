@@ -1,292 +1,388 @@
 {
   "variants": {
-    "age=0,shape=0": [
-      {
-        "model": "faceless:block/blood/blood_0_0",
-        "y": 0
-      },
-      {
-        "model": "faceless:block/blood/blood_0_0",
-        "y": 90
-      },
-      {
-        "model": "faceless:block/blood/blood_0_0",
-        "y": 180
-      },
-      {
-        "model": "faceless:block/blood/blood_0_0",
-        "y": 270
-      }
-    ],
-    "age=1,shape=0": [
-      {
-        "model": "faceless:block/blood/blood_0_1",
-        "y": 0
-      },
-      {
-        "model": "faceless:block/blood/blood_0_1",
-        "y": 90
-      },
-      {
-        "model": "faceless:block/blood/blood_0_1",
-        "y": 180
-      },
-      {
-        "model": "faceless:block/blood/blood_0_1",
-        "y": 270
-      }
-    ],
-    "age=2,shape=0": [
-      {
-        "model": "faceless:block/blood/blood_0_2",
-        "y": 0
-      },
-      {
-        "model": "faceless:block/blood/blood_0_2",
-        "y": 90
-      },
-      {
-        "model": "faceless:block/blood/blood_0_2",
-        "y": 180
-      },
-      {
-        "model": "faceless:block/blood/blood_0_2",
-        "y": 270
-      }
-    ],
-    "age=3,shape=0": [
-      {
-        "model": "faceless:block/blood/blood_0_3",
-        "y": 0
-      },
-      {
-        "model": "faceless:block/blood/blood_0_3",
-        "y": 90
-      },
-      {
-        "model": "faceless:block/blood/blood_0_3",
-        "y": 180
-      },
-      {
-        "model": "faceless:block/blood/blood_0_3",
-        "y": 270
-      }
-    ],
-    "age=0,shape=1": [
-      {
-        "model": "faceless:block/blood/blood_1_0",
-        "y": 0
-      },
-      {
-        "model": "faceless:block/blood/blood_1_0",
-        "y": 90
-      },
-      {
-        "model": "faceless:block/blood/blood_1_0",
-        "y": 180
-      },
-      {
-        "model": "faceless:block/blood/blood_1_0",
-        "y": 270
-      }
-    ],
-    "age=1,shape=1": [
-      {
-        "model": "faceless:block/blood/blood_1_1",
-        "y": 0
-      },
-      {
-        "model": "faceless:block/blood/blood_1_1",
-        "y": 90
-      },
-      {
-        "model": "faceless:block/blood/blood_1_1",
-        "y": 180
-      },
-      {
-        "model": "faceless:block/blood/blood_1_1",
-        "y": 270
-      }
-    ],
-    "age=2,shape=1": [
-      {
-        "model": "faceless:block/blood/blood_1_2",
-        "y": 0
-      },
-      {
-        "model": "faceless:block/blood/blood_1_2",
-        "y": 90
-      },
-      {
-        "model": "faceless:block/blood/blood_1_2",
-        "y": 180
-      },
-      {
-        "model": "faceless:block/blood/blood_1_2",
-        "y": 270
-      }
-    ],
-    "age=3,shape=1": [
-      {
-        "model": "faceless:block/blood/blood_1_3",
-        "y": 0
-      },
-      {
-        "model": "faceless:block/blood/blood_1_3",
-        "y": 90
-      },
-      {
-        "model": "faceless:block/blood/blood_1_3",
-        "y": 180
-      },
-      {
-        "model": "faceless:block/blood/blood_1_3",
-        "y": 270
-      }
-    ],
-    "age=0,shape=2": [
-      {
-        "model": "faceless:block/blood/blood_2_0",
-        "y": 0
-      },
-      {
-        "model": "faceless:block/blood/blood_2_0",
-        "y": 90
-      },
-      {
-        "model": "faceless:block/blood/blood_2_0",
-        "y": 180
-      },
-      {
-        "model": "faceless:block/blood/blood_2_0",
-        "y": 270
-      }
-    ],
-    "age=1,shape=2": [
-      {
-        "model": "faceless:block/blood/blood_2_1",
-        "y": 0
-      },
-      {
-        "model": "faceless:block/blood/blood_2_1",
-        "y": 90
-      },
-      {
-        "model": "faceless:block/blood/blood_2_1",
-        "y": 180
-      },
-      {
-        "model": "faceless:block/blood/blood_2_1",
-        "y": 270
-      }
-    ],
-    "age=2,shape=2": [
-      {
-        "model": "faceless:block/blood/blood_2_2",
-        "y": 0
-      },
-      {
-        "model": "faceless:block/blood/blood_2_2",
-        "y": 90
-      },
-      {
-        "model": "faceless:block/blood/blood_2_2",
-        "y": 180
-      },
-      {
-        "model": "faceless:block/blood/blood_2_2",
-        "y": 270
-      }
-    ],
-    "age=3,shape=2": [
-      {
-        "model": "faceless:block/blood/blood_2_3",
-        "y": 0
-      },
-      {
-        "model": "faceless:block/blood/blood_2_3",
-        "y": 90
-      },
-      {
-        "model": "faceless:block/blood/blood_2_3",
-        "y": 180
-      },
-      {
-        "model": "faceless:block/blood/blood_2_3",
-        "y": 270
-      }
-    ],
-    "age=0,shape=3": [
-      {
-        "model": "faceless:block/blood/blood_3_0",
-        "y": 0
-      },
-      {
-        "model": "faceless:block/blood/blood_3_0",
-        "y": 90
-      },
-      {
-        "model": "faceless:block/blood/blood_3_0",
-        "y": 180
-      },
-      {
-        "model": "faceless:block/blood/blood_3_0",
-        "y": 270
-      }
-    ],
-    "age=1,shape=3": [
-      {
-        "model": "faceless:block/blood/blood_3_1",
-        "y": 0
-      },
-      {
-        "model": "faceless:block/blood/blood_3_1",
-        "y": 90
-      },
-      {
-        "model": "faceless:block/blood/blood_3_1",
-        "y": 180
-      },
-      {
-        "model": "faceless:block/blood/blood_3_1",
-        "y": 270
-      }
-    ],
-    "age=2,shape=3": [
-      {
-        "model": "faceless:block/blood/blood_3_2",
-        "y": 0
-      },
-      {
-        "model": "faceless:block/blood/blood_3_2",
-        "y": 90
-      },
-      {
-        "model": "faceless:block/blood/blood_3_2",
-        "y": 180
-      },
-      {
-        "model": "faceless:block/blood/blood_3_2",
-        "y": 270
-      }
-    ],
-    "age=3,shape=3": [
-      {
-        "model": "faceless:block/blood/blood_3_3",
-        "y": 0
-      },
-      {
-        "model": "faceless:block/blood/blood_3_3",
-        "y": 90
-      },
-      {
-        "model": "faceless:block/blood/blood_3_3",
-        "y": 180
-      },
-      {
-        "model": "faceless:block/blood/blood_3_3",
-        "y": 270
-      }
-    ]
+    "age=0,facing=north,shape=0": {
+      "model": "faceless:block/blood/blood_0_0",
+      "y": 0
+    },
+    "age=0,facing=east,shape=0": {
+      "model": "faceless:block/blood/blood_0_0",
+      "y": 90
+    },
+    "age=0,facing=south,shape=0": {
+      "model": "faceless:block/blood/blood_0_0",
+      "y": 180
+    },
+    "age=0,facing=west,shape=0": {
+      "model": "faceless:block/blood/blood_0_0",
+      "y": 270
+    },
+    "age=1,facing=north,shape=0": {
+      "model": "faceless:block/blood/blood_0_1",
+      "y": 0
+    },
+    "age=1,facing=east,shape=0": {
+      "model": "faceless:block/blood/blood_0_1",
+      "y": 90
+    },
+    "age=1,facing=south,shape=0": {
+      "model": "faceless:block/blood/blood_0_1",
+      "y": 180
+    },
+    "age=1,facing=west,shape=0": {
+      "model": "faceless:block/blood/blood_0_1",
+      "y": 270
+    },
+    "age=2,facing=north,shape=0": {
+      "model": "faceless:block/blood/blood_0_2",
+      "y": 0
+    },
+    "age=2,facing=east,shape=0": {
+      "model": "faceless:block/blood/blood_0_2",
+      "y": 90
+    },
+    "age=2,facing=south,shape=0": {
+      "model": "faceless:block/blood/blood_0_2",
+      "y": 180
+    },
+    "age=2,facing=west,shape=0": {
+      "model": "faceless:block/blood/blood_0_2",
+      "y": 270
+    },
+    "age=3,facing=north,shape=0": {
+      "model": "faceless:block/blood/blood_0_3",
+      "y": 0
+    },
+    "age=3,facing=east,shape=0": {
+      "model": "faceless:block/blood/blood_0_3",
+      "y": 90
+    },
+    "age=3,facing=south,shape=0": {
+      "model": "faceless:block/blood/blood_0_3",
+      "y": 180
+    },
+    "age=3,facing=west,shape=0": {
+      "model": "faceless:block/blood/blood_0_3",
+      "y": 270
+    },
+    "age=0,facing=north,shape=1": {
+      "model": "faceless:block/blood/blood_1_0",
+      "y": 0
+    },
+    "age=0,facing=east,shape=1": {
+      "model": "faceless:block/blood/blood_1_0",
+      "y": 90
+    },
+    "age=0,facing=south,shape=1": {
+      "model": "faceless:block/blood/blood_1_0",
+      "y": 180
+    },
+    "age=0,facing=west,shape=1": {
+      "model": "faceless:block/blood/blood_1_0",
+      "y": 270
+    },
+    "age=1,facing=north,shape=1": {
+      "model": "faceless:block/blood/blood_1_1",
+      "y": 0
+    },
+    "age=1,facing=east,shape=1": {
+      "model": "faceless:block/blood/blood_1_1",
+      "y": 90
+    },
+    "age=1,facing=south,shape=1": {
+      "model": "faceless:block/blood/blood_1_1",
+      "y": 180
+    },
+    "age=1,facing=west,shape=1": {
+      "model": "faceless:block/blood/blood_1_1",
+      "y": 270
+    },
+    "age=2,facing=north,shape=1": {
+      "model": "faceless:block/blood/blood_1_2",
+      "y": 0
+    },
+    "age=2,facing=east,shape=1": {
+      "model": "faceless:block/blood/blood_1_2",
+      "y": 90
+    },
+    "age=2,facing=south,shape=1": {
+      "model": "faceless:block/blood/blood_1_2",
+      "y": 180
+    },
+    "age=2,facing=west,shape=1": {
+      "model": "faceless:block/blood/blood_1_2",
+      "y": 270
+    },
+    "age=3,facing=north,shape=1": {
+      "model": "faceless:block/blood/blood_1_3",
+      "y": 0
+    },
+    "age=3,facing=east,shape=1": {
+      "model": "faceless:block/blood/blood_1_3",
+      "y": 90
+    },
+    "age=3,facing=south,shape=1": {
+      "model": "faceless:block/blood/blood_1_3",
+      "y": 180
+    },
+    "age=3,facing=west,shape=1": {
+      "model": "faceless:block/blood/blood_1_3",
+      "y": 270
+    },
+    "age=0,facing=north,shape=2": {
+      "model": "faceless:block/blood/blood_2_0",
+      "y": 0
+    },
+    "age=0,facing=east,shape=2": {
+      "model": "faceless:block/blood/blood_2_0",
+      "y": 90
+    },
+    "age=0,facing=south,shape=2": {
+      "model": "faceless:block/blood/blood_2_0",
+      "y": 180
+    },
+    "age=0,facing=west,shape=2": {
+      "model": "faceless:block/blood/blood_2_0",
+      "y": 270
+    },
+    "age=1,facing=north,shape=2": {
+      "model": "faceless:block/blood/blood_2_1",
+      "y": 0
+    },
+    "age=1,facing=east,shape=2": {
+      "model": "faceless:block/blood/blood_2_1",
+      "y": 90
+    },
+    "age=1,facing=south,shape=2": {
+      "model": "faceless:block/blood/blood_2_1",
+      "y": 180
+    },
+    "age=1,facing=west,shape=2": {
+      "model": "faceless:block/blood/blood_2_1",
+      "y": 270
+    },
+    "age=2,facing=north,shape=2": {
+      "model": "faceless:block/blood/blood_2_2",
+      "y": 0
+    },
+    "age=2,facing=east,shape=2": {
+      "model": "faceless:block/blood/blood_2_2",
+      "y": 90
+    },
+    "age=2,facing=south,shape=2": {
+      "model": "faceless:block/blood/blood_2_2",
+      "y": 180
+    },
+    "age=2,facing=west,shape=2": {
+      "model": "faceless:block/blood/blood_2_2",
+      "y": 270
+    },
+    "age=3,facing=north,shape=2": {
+      "model": "faceless:block/blood/blood_2_3",
+      "y": 0
+    },
+    "age=3,facing=east,shape=2": {
+      "model": "faceless:block/blood/blood_2_3",
+      "y": 90
+    },
+    "age=3,facing=south,shape=2": {
+      "model": "faceless:block/blood/blood_2_3",
+      "y": 180
+    },
+    "age=3,facing=west,shape=2": {
+      "model": "faceless:block/blood/blood_2_3",
+      "y": 270
+    },
+    "age=0,facing=north,shape=3": {
+      "model": "faceless:block/blood/blood_3_0",
+      "y": 0
+    },
+    "age=0,facing=east,shape=3": {
+      "model": "faceless:block/blood/blood_3_0",
+      "y": 90
+    },
+    "age=0,facing=south,shape=3": {
+      "model": "faceless:block/blood/blood_3_0",
+      "y": 180
+    },
+    "age=0,facing=west,shape=3": {
+      "model": "faceless:block/blood/blood_3_0",
+      "y": 270
+    },
+    "age=1,facing=north,shape=3": {
+      "model": "faceless:block/blood/blood_3_1",
+      "y": 0
+    },
+    "age=1,facing=east,shape=3": {
+      "model": "faceless:block/blood/blood_3_1",
+      "y": 90
+    },
+    "age=1,facing=south,shape=3": {
+      "model": "faceless:block/blood/blood_3_1",
+      "y": 180
+    },
+    "age=1,facing=west,shape=3": {
+      "model": "faceless:block/blood/blood_3_1",
+      "y": 270
+    },
+    "age=2,facing=north,shape=3": {
+      "model": "faceless:block/blood/blood_3_2",
+      "y": 0
+    },
+    "age=2,facing=east,shape=3": {
+      "model": "faceless:block/blood/blood_3_2",
+      "y": 90
+    },
+    "age=2,facing=south,shape=3": {
+      "model": "faceless:block/blood/blood_3_2",
+      "y": 180
+    },
+    "age=2,facing=west,shape=3": {
+      "model": "faceless:block/blood/blood_3_2",
+      "y": 270
+    },
+    "age=3,facing=north,shape=3": {
+      "model": "faceless:block/blood/blood_3_3",
+      "y": 0
+    },
+    "age=3,facing=east,shape=3": {
+      "model": "faceless:block/blood/blood_3_3",
+      "y": 90
+    },
+    "age=3,facing=south,shape=3": {
+      "model": "faceless:block/blood/blood_3_3",
+      "y": 180
+    },
+    "age=3,facing=west,shape=3": {
+      "model": "faceless:block/blood/blood_3_3",
+      "y": 270
+    },
+    "age=0,facing=north,shape=4": {
+      "model": "faceless:block/blood/blood_4_0",
+      "y": 0
+    },
+    "age=0,facing=east,shape=4": {
+      "model": "faceless:block/blood/blood_4_0",
+      "y": 0
+    },
+    "age=0,facing=south,shape=4": {
+      "model": "faceless:block/blood/blood_4_0",
+      "y": 0
+    },
+    "age=0,facing=west,shape=4": {
+      "model": "faceless:block/blood/blood_4_0",
+      "y": 0
+    },
+    "age=1,facing=north,shape=4": {
+      "model": "faceless:block/blood/blood_4_1",
+      "y": 0
+    },
+    "age=1,facing=east,shape=4": {
+      "model": "faceless:block/blood/blood_4_1",
+      "y": 0
+    },
+    "age=1,facing=south,shape=4": {
+      "model": "faceless:block/blood/blood_4_1",
+      "y": 0
+    },
+    "age=1,facing=west,shape=4": {
+      "model": "faceless:block/blood/blood_4_1",
+      "y": 0
+    },
+    "age=2,facing=north,shape=4": {
+      "model": "faceless:block/blood/blood_4_2",
+      "y": 0
+    },
+    "age=2,facing=east,shape=4": {
+      "model": "faceless:block/blood/blood_4_2",
+      "y": 0
+    },
+    "age=2,facing=south,shape=4": {
+      "model": "faceless:block/blood/blood_4_2",
+      "y": 0
+    },
+    "age=2,facing=west,shape=4": {
+      "model": "faceless:block/blood/blood_4_2",
+      "y": 0
+    },
+    "age=3,facing=north,shape=4": {
+      "model": "faceless:block/blood/blood_4_3",
+      "y": 0
+    },
+    "age=3,facing=east,shape=4": {
+      "model": "faceless:block/blood/blood_4_3",
+      "y": 0
+    },
+    "age=3,facing=south,shape=4": {
+      "model": "faceless:block/blood/blood_4_3",
+      "y": 0
+    },
+    "age=3,facing=west,shape=4": {
+      "model": "faceless:block/blood/blood_4_3",
+      "y": 0
+    },
+    "age=0,facing=north,shape=5": {
+      "model": "faceless:block/blood/blood_5_0",
+      "y": 0
+    },
+    "age=0,facing=east,shape=5": {
+      "model": "faceless:block/blood/blood_5_0",
+      "y": 0
+    },
+    "age=0,facing=south,shape=5": {
+      "model": "faceless:block/blood/blood_5_0",
+      "y": 0
+    },
+    "age=0,facing=west,shape=5": {
+      "model": "faceless:block/blood/blood_5_0",
+      "y": 0
+    },
+    "age=1,facing=north,shape=5": {
+      "model": "faceless:block/blood/blood_5_1",
+      "y": 0
+    },
+    "age=1,facing=east,shape=5": {
+      "model": "faceless:block/blood/blood_5_1",
+      "y": 0
+    },
+    "age=1,facing=south,shape=5": {
+      "model": "faceless:block/blood/blood_5_1",
+      "y": 0
+    },
+    "age=1,facing=west,shape=5": {
+      "model": "faceless:block/blood/blood_5_1",
+      "y": 0
+    },
+    "age=2,facing=north,shape=5": {
+      "model": "faceless:block/blood/blood_5_2",
+      "y": 0
+    },
+    "age=2,facing=east,shape=5": {
+      "model": "faceless:block/blood/blood_5_2",
+      "y": 0
+    },
+    "age=2,facing=south,shape=5": {
+      "model": "faceless:block/blood/blood_5_2",
+      "y": 0
+    },
+    "age=2,facing=west,shape=5": {
+      "model": "faceless:block/blood/blood_5_2",
+      "y": 0
+    },
+    "age=3,facing=north,shape=5": {
+      "model": "faceless:block/blood/blood_5_3",
+      "y": 0
+    },
+    "age=3,facing=east,shape=5": {
+      "model": "faceless:block/blood/blood_5_3",
+      "y": 0
+    },
+    "age=3,facing=south,shape=5": {
+      "model": "faceless:block/blood/blood_5_3",
+      "y": 0
+    },
+    "age=3,facing=west,shape=5": {
+      "model": "faceless:block/blood/blood_5_3",
+      "y": 0
+    }
   }
 }
