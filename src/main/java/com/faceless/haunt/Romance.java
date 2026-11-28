@@ -1,0 +1,388 @@
+package com.faceless.haunt;
+
+import com.faceless.network.DialoguePayload;
+import com.faceless.network.ScarePayload;
+import com.faceless.registry.ModAttachments;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import javax.annotation.Nullable;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.Filterable;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.Container;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.WrittenBookContent;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CandleBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+/**
+ * He is a yandere. Sweet, possessive, and absolutely terrifying.
+ *
+ * Affection runs from -100 to 100 and is earned by how you treat him: holding his gaze, reading his
+ * pages, answering kindly, leaving him gifts. It is lost by running, hurting him, and cruelty.
+ */
+public final class Romance {
+    private Romance() {}
+
+    public enum Tier {
+        HOSTILE, WARY, CURIOUS, FOND, OBSESSED;
+
+        public static Tier of(int affection) {
+            if (affection < -40) return HOSTILE;
+            if (affection < 10) return WARY;
+            if (affection < 40) return CURIOUS;
+            if (affection < 70) return FOND;
+            return OBSESSED;
+        }
+    }
+
+    public static Tier tier(ServerPlayer player) {
+        return Tier.of(player.getData(ModAttachments.HAUNT).affection);
+    }
+
+    /** Change affection; {@code feedback} is shown faintly above the hotbar. */
+    public static void add(ServerPlayer player, int delta, @Nullable String feedback) {
+        if (delta == 0) return;
+        HauntData data = player.getData(ModAttachments.HAUNT);
+        Tier before = Tier.of(data.affection);
+        data.affection = Math.max(-100, Math.min(100, data.affection + delta));
+        Tier after = Tier.of(data.affection);
+        if (feedback != null) {
+            player.displayClientMessage(Component.literal(feedback)
+                    .withStyle(delta > 0 ? ChatFormatting.DARK_RED : ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC), true);
+        }
+        if (after.ordinal() > before.ordinal()) {
+            whisper(player, switch (after) {
+                case WARY -> "...";
+                case CURIOUS -> "you're different.";
+                case FOND -> "i think about you when you're not looking.";
+                case OBSESSED -> "mine.";
+                default -> "...";
+            });
+        }
+    }
+
+    /** A line from him in chat: grey, lowercase, from nowhere. */
+    public static void whisper(ServerPlayer player, String text) {
+        player.sendSystemMessage(Component.translatable("commands.message.display.incoming",
+                Component.literal(" "), Component.literal(text)).withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
+    }
+
+    // ================================================================ every second (overworld)
+
+    public static void tick(ServerPlayer player, HauntData data, long now) {
+        Tier tier = Tier.of(data.affection);
+        if (tier.ordinal() >= Tier.CURIOUS.ordinal() && !data.hasShrine && now >= data.nextShrineTry) {
+            data.nextShrineTry = now + 1200;
+            buildShrine(player, data);
+        }
+        if (data.hasShrine && now >= data.nextShrineVisit) visitShrine(player, data, now);
+        if (tier.ordinal() >= Tier.FOND.ordinal() && now >= data.nextProtect) protect(player, data, now);
+    }
+
+    // ================================================================ the shrine
+
+    public static boolean buildShrine(ServerPlayer player, HauntData data) {
+        ServerLevel level = player.serverLevel();
+        BlockPos home = PageManager.home(player);
+        RandomSource r = player.getRandom();
+        for (int attempt = 0; attempt < 40; attempt++) {
+            double angle = r.nextDouble() * Math.PI * 2, d = 5 + r.nextDouble() * 7;
+            int x = home.getX() + (int) Math.round(Math.cos(angle) * d);
+            int z = home.getZ() + (int) Math.round(Math.sin(angle) * d);
+            if (!level.isLoaded(new BlockPos(x, home.getY(), z))) continue;
+            BlockPos stump = new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
+            BlockPos barrel = stump.east();
+            if (Math.abs(stump.getY() - home.getY()) > 6) continue;
+            if (!level.getBlockState(stump.below()).isSolid() || !level.getBlockState(barrel.below()).isSolid()) continue;
+            // Only truly open ground: a 4x3x3 pocket of pure air (not even grass or flowers),
+            // so he never removes anything a player built or planted.
+            if (!isOpenAir(level, stump.offset(-1, 0, -1), stump.offset(2, 2, 1))) continue;
+            if (Torment.isInView(player, Vec3.atCenterOf(stump))) continue;
+
+            level.setBlock(stump, Blocks.STRIPPED_DARK_OAK_LOG.defaultBlockState(), Block.UPDATE_ALL);
+            level.setBlock(stump.above(), Blocks.BLACK_CANDLE.defaultBlockState()
+                    .setValue(CandleBlock.CANDLES, 3).setValue(CandleBlock.LIT, true), Block.UPDATE_ALL);
+            level.setBlock(barrel, Blocks.BARREL.defaultBlockState(), Block.UPDATE_ALL);
+            BlockPos rose = stump.west();
+            if (level.getBlockState(rose).isAir() && level.getBlockState(rose.below()).is(net.minecraft.tags.BlockTags.DIRT)) {
+                level.setBlock(rose, Blocks.WITHER_ROSE.defaultBlockState(), Block.UPDATE_ALL);
+            }
+            data.hasShrine = true;
+            data.shrineX = stump.getX();
+            data.shrineY = stump.getY();
+            data.shrineZ = stump.getZ();
+            data.nextShrineVisit = level.getGameTime() + 2400;
+            whisper(player, "i made you a place near your bed. leave me things.");
+            return true;
+        }
+        return false;
+    }
+
+    /** True if every block in the box is air: nothing there that anyone could miss. */
+    public static boolean isOpenAir(ServerLevel level, BlockPos from, BlockPos to) {
+        for (BlockPos p : BlockPos.betweenClosed(from, to)) {
+            if (!level.isLoaded(p) || !level.getBlockState(p).isAir()) return false;
+        }
+        return true;
+    }
+
+    @Nullable
+    public static Container shrineBarrel(ServerPlayer player, HauntData data) {
+        BlockPos barrel = new BlockPos(data.shrineX, data.shrineY, data.shrineZ).east();
+        if (!player.serverLevel().isLoaded(barrel)) return null;
+        BlockEntity be = player.serverLevel().getBlockEntity(barrel);
+        return be instanceof Container c ? c : null;
+    }
+
+    /** He visits when you're not watching: takes what he likes, throws back what he doesn't, leaves you something. */
+    private static void visitShrine(ServerPlayer player, HauntData data, long now) {
+        ServerLevel level = player.serverLevel();
+        BlockPos stump = new BlockPos(data.shrineX, data.shrineY, data.shrineZ);
+        if (!level.isLoaded(stump)) {
+            data.nextShrineVisit = now + 600;
+            return;
+        }
+        if (player.blockPosition().distSqr(stump) < 20 * 20 && Torment.isInView(player, Vec3.atCenterOf(stump))) {
+            data.nextShrineVisit = now + 200; // not while you're watching
+            return;
+        }
+        data.nextShrineVisit = now + 2400 + player.getRandom().nextInt(1200);
+        Container barrel = shrineBarrel(player, data);
+        if (barrel == null) {
+            data.hasShrine = false; // you destroyed it
+            add(player, -10, "he found what you did to his shrine.");
+            return;
+        }
+
+        int total = 0;
+        String best = null, worst = null;
+        int bestValue = 0, worstValue = 0;
+        for (int i = 0; i < barrel.getContainerSize(); i++) {
+            ItemStack stack = barrel.getItem(i);
+            if (stack.isEmpty() || stack.has(DataComponents.CUSTOM_NAME) && isHisGift(stack)) continue;
+            int value = giftValue(stack);
+            if (value == 0) continue; // he ignores it
+            if (value < 0) {
+                // Thrown back out at you.
+                ItemEntity thrown = new ItemEntity(level, stump.getX() + 0.5, stump.getY() + 1.2, stump.getZ() + 0.5, stack.copy());
+                thrown.setDeltaMovement((player.getRandom().nextDouble() - 0.5) * 0.6, 0.4, (player.getRandom().nextDouble() - 0.5) * 0.6);
+                level.addFreshEntity(thrown);
+            }
+            barrel.setItem(i, ItemStack.EMPTY);
+            total += value;
+            if (value > bestValue) { bestValue = value; best = stack.getHoverName().getString(); }
+            if (value < worstValue) { worstValue = value; worst = stack.getHoverName().getString(); }
+        }
+        total = Math.max(-15, Math.min(15, total));
+        if (total != 0) {
+            String feedback = total > 0
+                    ? "he took the " + best.toLowerCase() + ". he liked it."
+                    : "he threw the " + worst.toLowerCase() + " out of the barrel.";
+            add(player, total, feedback);
+        }
+
+        // He leaves something back.
+        Tier tier = Tier.of(player.getData(ModAttachments.HAUNT).affection);
+        if (tier.ordinal() >= Tier.CURIOUS.ordinal() && player.getRandom().nextFloat() < 0.3f + 0.15f * (tier.ordinal() - 2)) {
+            ItemStack gift = giftFor(player, tier);
+            for (int i = 0; i < barrel.getContainerSize(); i++) {
+                if (barrel.getItem(i).isEmpty()) {
+                    barrel.setItem(i, gift);
+                    break;
+                }
+            }
+        }
+        barrel.setChanged();
+        level.sendParticles(ParticleTypes.SMOKE, stump.getX() + 0.5, stump.getY() + 1.4, stump.getZ() + 0.5, 12, 0.3, 0.3, 0.3, 0.01);
+    }
+
+    /** How he feels about an offering. 0 = he ignores it and leaves it there. */
+    public static int giftValue(ItemStack stack) {
+        Item item = stack.getItem();
+        if (item == Items.WITHER_ROSE) return 8;
+        if (item == Items.SKELETON_SKULL || item == Items.WITHER_SKELETON_SKULL || item == Items.PLAYER_HEAD) return 6;
+        if (item == Items.CAKE) return 5;
+        if (item == Items.ENDER_PEARL || item == Items.ENDER_EYE) return 4;
+        if (stack.is(ItemTags.FLOWERS)) return 3;
+        if (stack.is(ItemTags.CANDLES)) return 3;
+        if (item == Items.BONE || item == Items.PAPER || item == Items.FEATHER) return 2;
+        if (item == Items.WRITABLE_BOOK || item == Items.WRITTEN_BOOK) return 2; // a letter for him
+        if (item == Items.DIAMOND || item == Items.EMERALD || item == Items.GOLD_INGOT || item == Items.AMETHYST_SHARD) return 1;
+        if (item == Items.ROTTEN_FLESH) return -1;
+        if (item == Items.TORCH || item == Items.SOUL_TORCH || item == Items.LANTERN || item == Items.SOUL_LANTERN
+                || item == Items.GLOWSTONE || item == Items.JACK_O_LANTERN) return -4;
+        if (stack.is(ItemTags.AXES)) return -3;
+        if (item == Items.BOW || item == Items.CROSSBOW) return -5;
+        if (stack.is(ItemTags.SWORDS)) return -6;
+        return 0;
+    }
+
+    private static boolean isHisGift(ItemStack stack) {
+        return stack.has(DataComponents.CUSTOM_NAME) && stack.getHoverName().getString().startsWith(" ");
+    }
+
+    /** Something from him. Names start with a no-break space so he never takes his own gifts back. */
+    public static ItemStack giftFor(ServerPlayer player, Tier tier) {
+        RandomSource r = player.getRandom();
+        String name = player.getGameProfile().getName();
+        ItemStack gift;
+        switch (tier) {
+            case CURIOUS -> {
+                Item[] pool = {Items.POPPY, Items.BONE, Items.FEATHER, Items.DEAD_BUSH};
+                gift = named(new ItemStack(pool[r.nextInt(pool.length)]), "i found this.");
+            }
+            case FOND -> {
+                int roll = r.nextInt(4);
+                gift = switch (roll) {
+                    case 0 -> named(new ItemStack(Items.WITHER_ROSE), "it doesn't die. like me.");
+                    case 1 -> named(new ItemStack(Items.RABBIT_FOOT), "for luck. you'll need it.");
+                    case 2 -> named(new ItemStack(Items.AMETHYST_SHARD), "shiny. like your eyes in the dark.");
+                    default -> loveLetter(name, "i watched you sleep. you were smiling. what were you dreaming about?\n\nwas it me?");
+                };
+            }
+            default -> {
+                int roll = r.nextInt(20);
+                gift = roll == 0 ? named(new ItemStack(Items.TOTEM_OF_UNDYING), "don't die. you're mine.")
+                        : roll < 7 ? named(new ItemStack(Items.SKELETON_SKULL), "he was looking at you.")
+                        : roll < 13 ? named(new ItemStack(Items.NAME_TAG), "yours")
+                        : loveLetter(name, "i counted your footsteps today. 4,112.\n\ni'll count them tomorrow too.\n\nand the day after.\n\nand the day after.");
+            }
+        }
+        return gift;
+    }
+
+    private static ItemStack named(ItemStack stack, String name) {
+        stack.set(DataComponents.CUSTOM_NAME, Component.literal(" " + name).withStyle(ChatFormatting.DARK_RED, ChatFormatting.ITALIC));
+        return stack;
+    }
+
+    public static ItemStack loveLetter(String playerName, String text) {
+        ItemStack book = new ItemStack(Items.WRITTEN_BOOK);
+        book.set(DataComponents.WRITTEN_BOOK_CONTENT, new WrittenBookContent(
+                Filterable.passThrough("for " + playerName), " ", 0,
+                List.of(Filterable.passThrough(Component.literal(text))), true));
+        return named(book, "for " + playerName.toLowerCase());
+    }
+
+    /** A gift left on the ground beside your bed while you weren't looking. */
+    public static boolean leaveGiftByBed(ServerPlayer player) {
+        Tier tier = tier(player);
+        if (tier.ordinal() < Tier.CURIOUS.ordinal()) return false;
+        BlockPos home = PageManager.home(player);
+        ServerLevel level = player.serverLevel();
+        if (!level.isLoaded(home) || Torment.isInView(player, Vec3.atCenterOf(home))) {
+            // You're watching your bed: it goes in his shrine instead, or just behind you.
+            HauntData data = player.getData(ModAttachments.HAUNT);
+            Container barrel = data.hasShrine ? shrineBarrel(player, data) : null;
+            ItemStack gift = giftFor(player, tier);
+            if (barrel != null) {
+                for (int i = 0; i < barrel.getContainerSize(); i++) {
+                    if (barrel.getItem(i).isEmpty()) {
+                        barrel.setItem(i, gift);
+                        barrel.setChanged();
+                        whisper(player, "i left something in your barrel.");
+                        return true;
+                    }
+                }
+            }
+            Vec3 behind = player.position().subtract(player.getViewVector(1f).multiply(1, 0, 1).normalize().scale(2));
+            ItemEntity item = new ItemEntity(level, behind.x, player.getY() + 0.2, behind.z, gift);
+            item.setDeltaMovement(Vec3.ZERO);
+            item.setUnlimitedLifetime();
+            level.addFreshEntity(item);
+            return true;
+        }
+        BlockPos spot = home.above();
+        for (Direction d : Direction.Plane.HORIZONTAL) {
+            BlockPos p = home.relative(d);
+            if (level.getBlockState(p).canBeReplaced() && level.getBlockState(p.below()).isSolid()) {
+                spot = p;
+                break;
+            }
+        }
+        ItemEntity item = new ItemEntity(level, spot.getX() + 0.5, spot.getY() + 0.1, spot.getZ() + 0.5, giftFor(player, tier));
+        item.setDeltaMovement(Vec3.ZERO);
+        item.setUnlimitedLifetime();
+        level.addFreshEntity(item);
+        return true;
+    }
+
+    // ================================================================ he protects you
+
+    /** Anything that hunts you while he's fond of you simply stops existing. */
+    private static void protect(ServerPlayer player, HauntData data, long now) {
+        ServerLevel level = player.serverLevel();
+        List<Monster> threats = level.getEntitiesOfClass(Monster.class, player.getBoundingBox().inflate(16),
+                m -> m.getTarget() == player && !Torment.isInView(player, m.position().add(0, 1, 0)));
+        if (threats.isEmpty()) return;
+        Monster m = threats.get(0);
+        level.sendParticles(ParticleTypes.LARGE_SMOKE, m.getX(), m.getY() + 1, m.getZ(), 20, 0.3, 0.6, 0.3, 0.01);
+        level.playSound(null, m.blockPosition(), SoundEvents.ENDERMAN_TELEPORT, SoundSource.HOSTILE, 0.6f, 0.4f);
+        m.discard();
+        data.nextProtect = now + 600;
+        if (player.getRandom().nextInt(3) == 0) whisper(player, "no one touches you.");
+    }
+
+    // ================================================================ talking
+
+    private record Pending(Dialogues.Node node) {}
+
+    private static final Map<UUID, Pending> PENDING = new HashMap<>();
+    private static final Map<UUID, String> LAST_NODE = new HashMap<>();
+
+    public static boolean canTalk(ServerPlayer player, long now) {
+        HauntData data = player.getData(ModAttachments.HAUNT);
+        return now >= data.nextDialogue && !PENDING.containsKey(player.getUUID());
+    }
+
+    public static void startDialogue(ServerPlayer player) {
+        HauntData data = player.getData(ModAttachments.HAUNT);
+        data.nextDialogue = player.getServer().overworld().getGameTime() + 20 * 60 * 4; // every few minutes at most
+        Dialogues.Node node = Dialogues.pick(Tier.of(data.affection), LAST_NODE.get(player.getUUID()), player.getRandom());
+        LAST_NODE.put(player.getUUID(), node.id());
+        PENDING.put(player.getUUID(), new Pending(node));
+        String name = player.getGameProfile().getName();
+        List<String> options = new ArrayList<>();
+        for (Dialogues.Option o : node.options()) options.add(o.text());
+        PacketDistributor.sendToPlayer(player, new DialoguePayload(node.line().replace("{name}", name), options));
+        PacketDistributor.sendToPlayer(player, new ScarePayload(ScareKind.DRONE.ordinal()));
+    }
+
+    public static void onChoice(ServerPlayer player, int choice) {
+        Pending pending = PENDING.remove(player.getUUID());
+        if (pending == null) return;
+        Dialogues.Option[] options = pending.node().options();
+        if (choice < 0 || choice >= options.length) {
+            add(player, -2, "you looked away from him.");
+            return;
+        }
+        Dialogues.Option option = options[choice];
+        add(player, option.delta(), option.delta() > 0 ? "he liked that." : option.delta() < 0 ? "he didn't like that." : null);
+        PacketDistributor.sendToPlayer(player, new DialoguePayload(
+                option.reply().replace("{name}", player.getGameProfile().getName()), List.of()));
+    }
+}

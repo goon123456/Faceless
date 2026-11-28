@@ -1,5 +1,6 @@
 package com.faceless.client;
 
+import java.util.List;
 import net.minecraft.client.Minecraft;
 
 /**
@@ -9,7 +10,11 @@ import net.minecraft.client.Minecraft;
 public final class ClientHooks {
     private ClientHooks() {}
 
-    public static void openPage(int index) {
-        Minecraft.getInstance().setScreen(new PageScreen(index));
+    public static void openPage(int index, boolean love) {
+        Minecraft.getInstance().setScreen(new PageScreen(index, love));
+    }
+
+    public static void openDialogue(String line, List<String> options) {
+        Minecraft.getInstance().setScreen(new DialogueScreen(line, options));
     }
 }

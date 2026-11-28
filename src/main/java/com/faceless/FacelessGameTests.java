@@ -1,6 +1,9 @@
 package com.faceless;
 
+import com.faceless.haunt.Romance;
 import com.google.gson.JsonElement;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.JsonOps;
@@ -45,6 +48,22 @@ public class FacelessGameTests {
         } catch (Exception e) {
             helper.fail("Could not read dimension file: " + e);
         }
+        helper.succeed();
+    }
+
+    /** Affection tiers and gift tastes behave as designed. */
+    @GameTest(template = "empty")
+    public static void romanceRules(GameTestHelper helper) {
+        helper.assertTrue(Romance.Tier.of(-100) == Romance.Tier.HOSTILE, "-100 should be hostile");
+        helper.assertTrue(Romance.Tier.of(0) == Romance.Tier.WARY, "0 should be wary");
+        helper.assertTrue(Romance.Tier.of(10) == Romance.Tier.CURIOUS, "10 should be curious");
+        helper.assertTrue(Romance.Tier.of(40) == Romance.Tier.FOND, "40 should be fond");
+        helper.assertTrue(Romance.Tier.of(70) == Romance.Tier.OBSESSED, "70 should be obsessed");
+        helper.assertTrue(Romance.giftValue(new ItemStack(Items.WITHER_ROSE)) > 0, "he should love wither roses");
+        helper.assertTrue(Romance.giftValue(new ItemStack(Items.POPPY)) > 0, "flowers should please him");
+        helper.assertTrue(Romance.giftValue(new ItemStack(Items.TORCH)) < 0, "he should hate torches");
+        helper.assertTrue(Romance.giftValue(new ItemStack(Items.IRON_SWORD)) < 0, "he should hate swords");
+        helper.assertTrue(Romance.giftValue(new ItemStack(Items.COBBLESTONE)) == 0, "he should ignore cobblestone");
         helper.succeed();
     }
 

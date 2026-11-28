@@ -3,6 +3,7 @@ package com.faceless.entity;
 import com.faceless.haunt.DeadForest;
 import com.faceless.haunt.ForestState;
 import com.faceless.haunt.HauntManager;
+import com.faceless.haunt.Romance;
 import com.faceless.registry.ModAttachments;
 import com.faceless.network.JumpscarePayload;
 import java.util.UUID;
@@ -41,6 +42,8 @@ public class FacelessEntity extends PathfinderMob {
     /** In the Dead Forest he does not leave. He hunts. */
     private boolean hunter;
     private int moveCooldown = 200;
+    private boolean calmCounted;
+    private boolean fledCounted;
 
     public FacelessEntity(EntityType<? extends FacelessEntity> type, Level level) {
         super(type, level);
@@ -113,10 +116,26 @@ public class FacelessEntity extends PathfinderMob {
         if (isLookedAtBy(victim, this)) {
             seen = true;
             unseenTicks = 0;
-            if (++stareTicks > stareLimit()) {
-                punishStare(victim);
+            if (++stareTicks == 40 && !calmCounted) {
+                calmCounted = true; // you didn't run. you looked back.
+                Romance.add(victim, 2, "you held his gaze.");
+            }
+            if (stareTicks > stareLimit()) {
+                long now = victim.getServer().overworld().getGameTime();
+                if (Romance.tier(victim).ordinal() >= Romance.Tier.CURIOUS.ordinal() && Romance.canTalk(victim, now)) {
+                    // He likes you enough to talk instead.
+                    Romance.startDialogue(victim);
+                    discard();
+                } else {
+                    punishStare(victim);
+                }
             }
         } else {
+            if (seen && !fledCounted && victim.isSprinting()
+                    && victim.getDeltaMovement().dot(victim.position().subtract(position())) > 0) {
+                fledCounted = true;
+                Romance.add(victim, -1, "he watched you run.");
+            }
             stareTicks = Math.max(0, stareTicks - 2);
             if (seen && ++unseenTicks > 8) {
                 // You looked away.
@@ -226,6 +245,7 @@ public class FacelessEntity extends PathfinderMob {
             return false;
         }
         if (!level().isClientSide && source.getEntity() instanceof ServerPlayer attacker && isVictim(attacker)) {
+            Romance.add(attacker, -15, "you hurt him.");
             // You should not have touched him.
             if (stage >= 2) PacketDistributor.sendToPlayer(attacker, new JumpscarePayload(stage + 1));
             attacker.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 200, 0, false, false));

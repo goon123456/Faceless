@@ -26,6 +26,8 @@ public class Faceless {
     public static final Logger LOGGER = LogUtils.getLogger();
 
     public Faceless(IEventBus modBus, ModContainer container) {
+        container.registerConfig(net.neoforged.fml.config.ModConfig.Type.COMMON,
+                com.faceless.config.FacelessConfig.SPEC, "faceless-common.toml");
         ModEntities.ENTITIES.register(modBus);
         ModAttachments.ATTACHMENTS.register(modBus);
         ModSounds.SOUNDS.register(modBus);
@@ -59,7 +61,17 @@ public class Faceless {
                 (payload, context) -> context.enqueueWork(
                         () -> com.faceless.client.ScareClient.play(payload.kind())));
         registrar.playToClient(OpenPagePayload.TYPE, OpenPagePayload.CODEC,
-                (payload, context) -> context.enqueueWork(() -> com.faceless.client.ClientHooks.openPage(payload.index())));
+                (payload, context) -> context.enqueueWork(
+                        () -> com.faceless.client.ClientHooks.openPage(payload.index(), payload.love())));
+        registrar.playToClient(com.faceless.network.DialoguePayload.TYPE, com.faceless.network.DialoguePayload.CODEC,
+                (payload, context) -> context.enqueueWork(
+                        () -> com.faceless.client.ClientHooks.openDialogue(payload.line(), payload.options())));
+        registrar.playToServer(com.faceless.network.DialogueChoicePayload.TYPE, com.faceless.network.DialogueChoicePayload.CODEC,
+                (payload, context) -> context.enqueueWork(() -> {
+                    if (context.player() instanceof net.minecraft.server.level.ServerPlayer sp) {
+                        com.faceless.haunt.Romance.onChoice(sp, payload.choice());
+                    }
+                }));
         registrar.playToClient(PageCountPayload.TYPE, PageCountPayload.CODEC,
                 (payload, context) -> context.enqueueWork(
                         () -> com.faceless.client.PageCounter.update(payload.count(), payload.started())));

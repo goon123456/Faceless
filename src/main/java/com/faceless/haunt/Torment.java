@@ -45,8 +45,9 @@ public final class Torment {
         data.nextScare = now + interval(stage, rand);
 
         // Try a few kinds; world tampering can fail if there is nothing nearby to tamper with.
+        Romance.Tier tier = Romance.tier(player);
         for (int attempt = 0; attempt < 4; attempt++) {
-            if (trigger(player, pick(stage, rand), stage)) return;
+            if (trigger(player, pick(stage, tier, rand), stage)) return;
         }
     }
 
@@ -59,9 +60,17 @@ public final class Torment {
         };
     }
 
-    private static ScareKind pick(int stage, RandomSource rand) {
+    /** What he does depends on how he feels about you: the fonder he is, the more gifts and sweet nothings. */
+    private static ScareKind pick(int stage, Romance.Tier tier, RandomSource rand) {
         List<ScareKind> options = new ArrayList<>();
+        boolean fond = tier.ordinal() >= Romance.Tier.FOND.ordinal();
+        boolean curious = tier.ordinal() >= Romance.Tier.CURIOUS.ordinal();
         for (ScareKind kind : ScareKind.values()) {
+            if (kind == ScareKind.GIFT || kind == ScareKind.SWEET) {
+                if (curious) for (int i = 0; i < tier.ordinal() - 1; i++) options.add(kind); // weight grows with affection
+                continue;
+            }
+            if (fond && kind == ScareKind.CHEST) continue; // he wouldn't mess with your things anymore
             if (kind.minStage <= stage) options.add(kind);
         }
         return options.get(rand.nextInt(options.size()));
@@ -78,8 +87,38 @@ public final class Torment {
             case STICKS -> buildEffigy(player);
             case TORCHES -> snuffTorches(player, stage);
             case CHEST -> shuffleChest(player);
+            case GIFT -> Romance.leaveGiftByBed(player);
+            case SWEET -> sweetNothing(player);
             default -> false;
         };
+    }
+
+    // ---------------------------------------------------------------- sweet nothings
+
+    private static final String[] CURIOUS_LINES = {
+            "you hum when you think no one is listening.", "i like your little house.", "you missed a spot. by the door.",
+            "you're very small from up here.", "goodnight."};
+    private static final String[] FOND_LINES = {
+            "you looked so tired today. sleep. i'll watch.", "i moved closer while you were mining. you didn't notice.",
+            "i keep all of your footprints.", "you're the only one who looks back.", "i like it when you say my name. say it more.",
+            "your torches are too bright. i can't see you properly."};
+    private static final String[] OBSESSED_LINES = {
+            "mine.", "i counted your heartbeats again.", "don't go too far. i don't like it when you go too far.",
+            "everyone else is so loud. you're quiet. you're perfect.", "i will always find you. always. always.",
+            "there's no one else. there was never anyone else."};
+
+    private static boolean sweetNothing(ServerPlayer player) {
+        RandomSource r = player.getRandom();
+        String[] pool = switch (Romance.tier(player)) {
+            case OBSESSED -> OBSESSED_LINES;
+            case FOND -> FOND_LINES;
+            case CURIOUS -> CURIOUS_LINES;
+            default -> null;
+        };
+        if (pool == null) return false;
+        Romance.whisper(player, pool[r.nextInt(pool.length)]);
+        PacketDistributor.sendToPlayer(player, new ScarePayload(ScareKind.WHISPER.ordinal()));
+        return true;
     }
 
     // ---------------------------------------------------------------- fake chat
@@ -193,7 +232,10 @@ public final class Torment {
             for (int y = 0; y < 3; y++) parts.add(base.above(y));
             BlockPos arms = base.above(1);
             for (Direction d : Direction.Plane.HORIZONTAL) parts.add(arms.relative(d));
-            boolean clear = parts.stream().allMatch(p -> level.getBlockState(p).canBeReplaced());
+            parts.add(base.above(3)); // the skull
+            // Pure air only: never replace anything a player placed or planted.
+            boolean clear = parts.stream().allMatch(p -> level.getBlockState(p).isAir());
+            parts.remove(parts.size() - 1);
             if (!clear) continue;
 
             BlockState fence = Blocks.DARK_OAK_FENCE.defaultBlockState();

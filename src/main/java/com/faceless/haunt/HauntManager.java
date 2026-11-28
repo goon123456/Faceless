@@ -43,6 +43,7 @@ public final class HauntManager {
         // Sounds, messages and tampering start on day one. He himself waits.
         Torment.tick(player, data, stage, now);
         PageManager.tick(player, data, now);
+        Romance.tick(player, data, now);
         if (stage <= 0) return;
 
         RandomSource rand = player.getRandom();
@@ -131,6 +132,15 @@ public final class HauntManager {
                         .executes(HauntManager::cmdForest)
                         .then(Commands.literal("leave").executes(HauntManager::cmdForestLeave))
                         .then(Commands.literal("exit").executes(HauntManager::cmdForestExit)))
+                .then(Commands.literal("affection")
+                        .executes(HauntManager::cmdAffection)
+                        .then(Commands.argument("value", IntegerArgumentType.integer(-100, 100))
+                                .executes(HauntManager::cmdSetAffection)))
+                .then(Commands.literal("talk").executes(ctx -> {
+                    Romance.startDialogue(ctx.getSource().getPlayerOrException());
+                    return 1;
+                }))
+                .then(Commands.literal("shrine").executes(HauntManager::cmdShrine))
                 .then(Commands.literal("page").executes(HauntManager::cmdPage))
                 .then(Commands.literal("pages")
                         .then(Commands.argument("count", IntegerArgumentType.integer(0, PageManager.TOTAL - 1))
@@ -159,6 +169,43 @@ public final class HauntManager {
         if (Torment.trigger(player, kind, stage)) return 1;
         ctx.getSource().sendFailure(Component.literal("Nothing nearby to use for '" + kind.name().toLowerCase()
                 + "' (needs doors / torches / chests out of view, or open ground)."));
+        return 0;
+    }
+
+    private static int cmdAffection(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        ServerPlayer player = ctx.getSource().getPlayerOrException();
+        HauntData data = player.getData(ModAttachments.HAUNT);
+        ctx.getSource().sendSuccess(() -> Component.literal("Affection: " + data.affection + " ("
+                + Romance.Tier.of(data.affection).name().toLowerCase() + ")"
+                + (data.hasShrine ? String.format(" | shrine at %d %d %d", data.shrineX, data.shrineY, data.shrineZ) : "")), false);
+        return 1;
+    }
+
+    private static int cmdSetAffection(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        ServerPlayer player = ctx.getSource().getPlayerOrException();
+        HauntData data = player.getData(ModAttachments.HAUNT);
+        int value = IntegerArgumentType.getInteger(ctx, "value");
+        Romance.add(player, value - data.affection, null);
+        data.nextDialogue = 0;
+        ctx.getSource().sendSuccess(() -> Component.literal("Affection set to " + data.affection + " ("
+                + Romance.Tier.of(data.affection).name().toLowerCase() + ")."), false);
+        return 1;
+    }
+
+    private static int cmdShrine(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        ServerPlayer player = ctx.getSource().getPlayerOrException();
+        HauntData data = player.getData(ModAttachments.HAUNT);
+        if (data.hasShrine && Romance.shrineBarrel(player, data) != null) {
+            ctx.getSource().sendSuccess(() -> Component.literal(String.format(
+                    "You already have a shrine at %d %d %d (barrel on its east side).", data.shrineX, data.shrineY, data.shrineZ)), false);
+            return 1;
+        }
+        if (Romance.buildShrine(player, data)) {
+            ctx.getSource().sendSuccess(() -> Component.literal(String.format(
+                    "Shrine built at %d %d %d (near your bed/spawn).", data.shrineX, data.shrineY, data.shrineZ)), false);
+            return 1;
+        }
+        ctx.getSource().sendFailure(Component.literal("Couldn't find a spot near your bed out of your view. Look away and try again."));
         return 0;
     }
 

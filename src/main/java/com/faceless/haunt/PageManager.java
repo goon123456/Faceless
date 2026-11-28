@@ -260,7 +260,9 @@ public final class PageManager {
         if (data.firstTick >= 0) data.firstTick -= DAY;
         data.nextPage = now + (long) (DAY * 0.85) + player.getRandom().nextInt((int) (DAY * 0.3));
 
-        PacketDistributor.sendToPlayer(player, new OpenPagePayload(index));
+        boolean love = Romance.tier(player).ordinal() >= Romance.Tier.FOND.ordinal();
+        PacketDistributor.sendToPlayer(player, new OpenPagePayload(index, love));
+        Romance.add(player, 3, love ? "he wrote that one just for you." : "he wanted you to read that.");
         syncCounter(player, data);
 
         if (data.pagesCollected >= TOTAL) {

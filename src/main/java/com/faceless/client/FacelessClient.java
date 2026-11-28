@@ -12,7 +12,10 @@ import net.neoforged.neoforge.common.NeoForge;
 /** Client-only setup. Never loaded on a dedicated server. */
 @Mod(value = Faceless.MODID, dist = Dist.CLIENT)
 public class FacelessClient {
-    public FacelessClient(IEventBus modBus) {
+    public FacelessClient(IEventBus modBus, net.neoforged.fml.ModContainer container) {
+        // Mods > Faceless > Config: paste API keys here.
+        container.registerExtensionPoint(net.neoforged.neoforge.client.gui.IConfigScreenFactory.class,
+                net.neoforged.neoforge.client.gui.ConfigurationScreen::new);
         modBus.addListener(FacelessClient::onRegisterRenderers);
         modBus.addListener(FacelessClient::onRegisterLayers);
         modBus.addListener(FacelessClient::onRegisterGuiLayers);

@@ -5,5 +5,18 @@
   "item.faceless.flashlight": "Flashlight",
   "subtitles.faceless.whisper": "Something whispers",
   "subtitles.faceless.breath": "Breathing",
-  "subtitles.faceless.knock": "Knocking"
+  "subtitles.faceless.knock": "Knocking",
+  "faceless.configuration.title": "Faceless",
+  "faceless.configuration.section.faceless.common.toml": "Faceless settings",
+  "faceless.configuration.section.faceless.common.toml.title": "Faceless settings",
+  "faceless.configuration.ai": "AI (optional)",
+  "faceless.configuration.ai.tooltip": "Leave the keys empty to use his built-in replies.",
+  "faceless.configuration.groqApiKey": "Groq API key",
+  "faceless.configuration.groqApiKey.tooltip": "Lets him write his own replies. Get one at console.groq.com/keys. What players write to him is sent to Groq.",
+  "faceless.configuration.groqModel": "Groq model",
+  "faceless.configuration.groqModel.tooltip": "If replies stop working, pick a current model from console.groq.com/docs/models.",
+  "faceless.configuration.assemblyAiApiKey": "AssemblyAI API key",
+  "faceless.configuration.assemblyAiApiKey.tooltip": "Lets him understand what you say over Simple Voice Chat. Audio is sent to AssemblyAI.",
+  "faceless.configuration.listenToChat": "Answer chat",
+  "faceless.configuration.listenToChat.tooltip": "Whether he answers chat messages that mention him, or when he's near."
 }

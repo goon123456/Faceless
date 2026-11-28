@@ -39,6 +39,18 @@ public class HauntData implements INBTSerializable<CompoundTag> {
     /** Times this player has escaped. Each escape makes the next haunting escalate faster. */
     public int escapes;
 
+    // ---- romance
+    /** -100 (he hates you) .. 100 (he will never let you go). */
+    public int affection;
+    /** The little shrine he builds you once he's curious: a stump, a candle, and a barrel for offerings. */
+    public boolean hasShrine;
+    public int shrineX, shrineY, shrineZ;
+    // Not saved: pacing.
+    public long nextShrineVisit;
+    public long nextDialogue;
+    public long nextProtect;
+    public long nextShrineTry;
+
     /**
      * 0: days 0-2, only signs.  1: days 3-4, distant treeline sightings.
      * 2: days 5-7, closer and more often.  3: day 8+, he punishes staring.
@@ -74,6 +86,9 @@ public class HauntData implements INBTSerializable<CompoundTag> {
         tag.putBoolean("pageWhispered", pageWhispered);
         tag.put("forest", forest.save());
         tag.putInt("escapes", escapes);
+        tag.putInt("affection", affection);
+        tag.putBoolean("hasShrine", hasShrine);
+        tag.putIntArray("shrine", new int[] {shrineX, shrineY, shrineZ});
         return tag;
     }
 
@@ -97,5 +112,13 @@ public class HauntData implements INBTSerializable<CompoundTag> {
         pageWhispered = tag.getBoolean("pageWhispered");
         forest.load(tag.getCompound("forest"));
         escapes = tag.getInt("escapes");
+        affection = tag.getInt("affection");
+        hasShrine = tag.getBoolean("hasShrine");
+        int[] shrine = tag.getIntArray("shrine");
+        if (shrine.length == 3) {
+            shrineX = shrine[0]; shrineY = shrine[1]; shrineZ = shrine[2];
+        } else {
+            hasShrine = false;
+        }
     }
 }
