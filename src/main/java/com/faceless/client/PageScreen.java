@@ -43,6 +43,8 @@ public class PageScreen extends Screen {
     private boolean opened;
 
     private final boolean love;
+    /** A reply note: his words, no drawing and no page number. */
+    private final boolean note;
 
     public PageScreen(int index) {
         this(index, false);
@@ -53,9 +55,19 @@ public class PageScreen extends Screen {
         super(Component.literal("Page"));
         this.index = index;
         this.love = love;
+        this.note = false;
         String name = Minecraft.getInstance().player != null
                 ? Minecraft.getInstance().player.getGameProfile().getName() : "you";
         this.text = love ? PageLore.loveText(index, name) : PageLore.text(index, name);
+    }
+
+    /** A note he wrote back to you: dark red ink on plain paper, no page number. */
+    public PageScreen(String noteText) {
+        super(Component.literal("Page"));
+        this.index = -1;
+        this.love = true;
+        this.note = true;
+        this.text = noteText;
     }
 
     /** Clears the custom art cache, e.g. after resource packs reload. */
@@ -169,6 +181,7 @@ public class PageScreen extends Screen {
         }
         g.pose().popPose();
 
+        if (note) return;
         String footer = "- " + (index + 1) + " / " + PageLore.count() + " -";
         g.drawString(font, footer, x + (pw - font.width(footer)) / 2, y + ph - (int) (16 * s), INK, false);
     }

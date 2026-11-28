@@ -2,6 +2,7 @@ package com.faceless.entity;
 
 import com.faceless.haunt.DeadForest;
 import com.faceless.haunt.PageManager;
+import com.faceless.network.NotePayload;
 import java.util.UUID;
 import javax.annotation.Nullable;
 import net.minecraft.core.Direction;
@@ -18,6 +19,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
  * A page pinned to a tree. Only the player it was left for can see or take it.
@@ -37,6 +39,18 @@ public class PageEntity extends Entity {
 
     public int getForestIndex() {
         return forestIndex;
+    }
+
+    /** A reply he wrote just for you, or null for a story page. Server side only. */
+    @Nullable private String note;
+
+    public void setNote(@Nullable String note) {
+        this.note = note;
+    }
+
+    @Nullable
+    public String getNote() {
+        return note;
     }
 
     public PageEntity(EntityType<? extends PageEntity> type, Level level) {
@@ -93,6 +107,11 @@ public class PageEntity extends Entity {
 
     private void take(ServerPlayer player) {
         if (isRemoved()) return;
+        if (note != null) {
+            discard();
+            PacketDistributor.sendToPlayer(player, new NotePayload(note));
+            return;
+        }
         if (forestIndex >= 0) DeadForest.collectPage(player, this);
         else PageManager.collect(player, this);
     }

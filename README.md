@@ -11,11 +11,18 @@ He has no face. He stands at the edge of the trees. Look too long and the static
 3. **The pages**: eight illustrated pages nailed to trees, one a day. Each one brings him closer. Ignore one and it follows you home.
 4. **The Dead Forest**: take all eight and he takes you. Find eight more by flashlight while he hunts you, then find the door.
 
+5. **He likes you**: treat him kindly and he softens, from hostile to obsessed. Once he's curious he builds you a little shrine near your bed with a barrel for gifts, leaves gifts back, and later protects you.
+6. **He writes back**: put a sign near his shrine and he answers on a waxed dark oak sign of his own. Leave a book and quill in the barrel and he takes it and writes a letter back. Once he's curious he also hears chat that mentions him (or when he's near, or right after he whispers), and sometimes nails his answer to a tree as a page. A friend writing at your shrine counts for you.
+
 Everything escalates over the in-game days. In multiplayer each player is haunted separately, and only the victim sees him.
 
 ## Playing
 
 Put `build/libs/faceless-1.0.0.jar` in the `mods` folder of a NeoForge 1.21.1 install.
+
+## Optional AI replies
+
+By default he answers with hand-written lines. To let him write his own, put a free Groq API key into the mod's config (Mods > Faceless > Config in game, or `config/faceless-common.toml`). Messages players write to him are then sent to Groq. If someone writes about real distress he always drops the act and gives a gentle, out-of-character reply. `listenToChat` turns chat replies off.
 
 ## Developing
 

@@ -87,6 +87,8 @@ public final class Romance {
 
     /** A line from him in chat: grey, lowercase, from nowhere. */
     public static void whisper(ServerPlayer player, String text) {
+        // For a minute after he speaks, he's listening for your answer in chat.
+        player.getData(ModAttachments.HAUNT).lastWhisper = player.getServer().overworld().getGameTime();
         player.sendSystemMessage(Component.translatable("commands.message.display.incoming",
                 Component.literal(" "), Component.literal(text)).withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
     }
@@ -100,6 +102,7 @@ public final class Romance {
             buildShrine(player, data);
         }
         if (data.hasShrine && now >= data.nextShrineVisit) visitShrine(player, data, now);
+        if (data.hasShrine) Correspondence.scanSigns(player, data, now);
         if (tier.ordinal() >= Tier.FOND.ordinal() && now >= data.nextProtect) protect(player, data, now);
     }
 
@@ -184,6 +187,14 @@ public final class Romance {
         for (int i = 0; i < barrel.getContainerSize(); i++) {
             ItemStack stack = barrel.getItem(i);
             if (stack.isEmpty() || stack.has(DataComponents.CUSTOM_NAME) && isHisGift(stack)) continue;
+            if (Correspondence.isLetter(stack)) {
+                // A letter for him: he takes it, reads it, and writes back. A blank book is left where it is.
+                String text = Correspondence.bookText(stack);
+                if (text.isEmpty()) continue;
+                barrel.setItem(i, ItemStack.EMPTY);
+                Correspondence.answerBook(player, stack, text);
+                continue;
+            }
             int value = giftValue(stack);
             if (value == 0) continue; // he ignores it
             if (value < 0) {
@@ -230,7 +241,6 @@ public final class Romance {
         if (stack.is(ItemTags.FLOWERS)) return 3;
         if (stack.is(ItemTags.CANDLES)) return 3;
         if (item == Items.BONE || item == Items.PAPER || item == Items.FEATHER) return 2;
-        if (item == Items.WRITABLE_BOOK || item == Items.WRITTEN_BOOK) return 2; // a letter for him
         if (item == Items.DIAMOND || item == Items.EMERALD || item == Items.GOLD_INGOT || item == Items.AMETHYST_SHARD) return 1;
         if (item == Items.ROTTEN_FLESH) return -1;
         if (item == Items.TORCH || item == Items.SOUL_TORCH || item == Items.LANTERN || item == Items.SOUL_LANTERN
@@ -282,10 +292,27 @@ public final class Romance {
 
     public static ItemStack loveLetter(String playerName, String text) {
         ItemStack book = new ItemStack(Items.WRITTEN_BOOK);
+        List<Filterable<Component>> pages = new ArrayList<>();
+        for (String page : splitPages(text, 220)) pages.add(Filterable.passThrough(Component.literal(page)));
         book.set(DataComponents.WRITTEN_BOOK_CONTENT, new WrittenBookContent(
                 Filterable.passThrough("for " + playerName), " ", 0,
-                List.of(Filterable.passThrough(Component.literal(text))), true));
+                pages, true));
         return named(book, "for " + playerName.toLowerCase());
+    }
+
+    /** Splits a letter into book pages of at most {@code max} characters, breaking between words. */
+    public static List<String> splitPages(String text, int max) {
+        List<String> pages = new ArrayList<>();
+        String rest = text.trim();
+        while (rest.length() > max) {
+            int cut = rest.lastIndexOf("\n\n", max);
+            if (cut < max / 2) cut = rest.lastIndexOf(' ', max);
+            if (cut <= 0) cut = max;
+            pages.add(rest.substring(0, cut).trim());
+            rest = rest.substring(cut).trim();
+        }
+        if (!rest.isEmpty() || pages.isEmpty()) pages.add(rest);
+        return pages;
     }
 
     /** A gift left on the ground beside your bed while you weren't looking. */

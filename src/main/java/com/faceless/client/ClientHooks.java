@@ -14,6 +14,11 @@ public final class ClientHooks {
         Minecraft.getInstance().setScreen(new PageScreen(index, love));
     }
 
+    /** A page with his own handwriting on it (a reply to something you wrote). */
+    public static void openNote(String text) {
+        Minecraft.getInstance().setScreen(new PageScreen(text));
+    }
+
     public static void openDialogue(String line, List<String> options) {
         Minecraft.getInstance().setScreen(new DialogueScreen(line, options));
     }

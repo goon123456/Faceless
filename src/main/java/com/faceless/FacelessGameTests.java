@@ -1,5 +1,7 @@
 package com.faceless;
 
+import com.faceless.ai.FallbackReplies;
+import com.faceless.haunt.Correspondence;
 import com.faceless.haunt.Romance;
 import com.google.gson.JsonElement;
 import net.minecraft.world.item.ItemStack;
@@ -64,6 +66,100 @@ public class FacelessGameTests {
         helper.assertTrue(Romance.giftValue(new ItemStack(Items.TORCH)) < 0, "he should hate torches");
         helper.assertTrue(Romance.giftValue(new ItemStack(Items.IRON_SWORD)) < 0, "he should hate swords");
         helper.assertTrue(Romance.giftValue(new ItemStack(Items.COBBLESTONE)) == 0, "he should ignore cobblestone");
+        helper.succeed();
+    }
+
+    /** His hand-written replies: right mood, right affection, and distress always gets the gentle answer. */
+    @GameTest(template = "empty")
+    public static void fallbackReplies(GameTestHelper helper) {
+        net.minecraft.util.RandomSource r = net.minecraft.util.RandomSource.create(42);
+        for (Romance.Tier tier : Romance.Tier.values()) {
+            for (String msg : new String[] {"i love you", "i hate you, go away", "are you there?", "hello"}) {
+                String reply = FallbackReplies.reply(msg, tier, "Alex", r);
+                helper.assertTrue(reply != null && !reply.isBlank(), "no reply to '" + msg + "' at " + tier);
+                helper.assertTrue(!reply.equals(FallbackReplies.GENTLE), "'" + msg + "' should not get the gentle reply");
+            }
+        }
+        helper.assertTrue(FallbackReplies.sentiment("i love you") > 0, "love should read as kind");
+        helper.assertTrue(FallbackReplies.sentiment("i hate you") < 0, "hate should read as cruel");
+        helper.assertTrue(FallbackReplies.sentiment("hello") == 0, "hello should read as neutral");
+        helper.assertTrue(FallbackReplies.affectionDelta("i love you") > 0, "kindness should raise affection");
+        helper.assertTrue(FallbackReplies.affectionDelta("i hate you") < 0, "cruelty should lower affection");
+
+        // Real distress: always the gentle, out-of-character reply, no affection change, at every tier.
+        for (String msg : new String[] {"i want to die", "I think I'm going to KILL MYSELF", "thinking about suicide",
+                "i want to hurt myself", "self-harm"}) {
+            helper.assertTrue(FallbackReplies.isDistress(msg), "'" + msg + "' should count as distress");
+            helper.assertTrue(FallbackReplies.affectionDelta(msg) == 0, "distress must not change affection");
+            for (Romance.Tier tier : Romance.Tier.values()) {
+                helper.assertTrue(FallbackReplies.reply(msg, tier, "Alex", r).equals(FallbackReplies.GENTLE),
+                        "'" + msg + "' at " + tier + " should get the gentle reply");
+            }
+        }
+        helper.assertTrue(!FallbackReplies.isDistress("the creeper wants to kill me"), "game talk is not distress");
+        helper.succeed();
+    }
+
+    /** Sign replies fit on a sign, letters split into pages, chat mentions are noticed, answered signs stick. */
+    @GameTest(template = "empty")
+    public static void correspondenceRules(GameTestHelper helper) {
+        var lines = Correspondence.wrap("i read your sign four hundred times and i will read it again tonight", 15, 4);
+        helper.assertTrue(lines.size() <= 4, "sign reply has too many lines: " + lines);
+        for (String line : lines) helper.assertTrue(line.length() <= 15, "sign line too long: '" + line + "'");
+        helper.assertTrue(Correspondence.wrap("supercalifragilisticexpialidocious", 15, 4).get(0).length() == 15,
+                "long words should be broken");
+
+        String letter = "i ".repeat(300).trim();
+        var pages = Romance.splitPages(letter, 220);
+        helper.assertTrue(pages.size() >= 3, "a long letter should take several pages");
+        for (String page : pages) helper.assertTrue(page.length() <= 220, "letter page too long");
+        helper.assertTrue(Romance.splitPages("short", 220).size() == 1, "short letter is one page");
+
+        helper.assertTrue(Correspondence.mentionsHim("hey Faceless are you out there"), "should notice his name");
+        helper.assertTrue(Correspondence.mentionsHim("is someone there?"), "should notice 'is someone there'");
+        helper.assertTrue(!Correspondence.mentionsHim("anyone have iron?"), "should ignore unrelated chat");
+
+        helper.assertTrue(!Correspondence.isLetter(new ItemStack(Items.BOOK)), "a plain book is not a letter");
+        helper.assertTrue(Correspondence.isLetter(new ItemStack(Items.WRITABLE_BOOK)), "book and quill is a letter");
+        helper.assertTrue(Correspondence.bookText(new ItemStack(Items.WRITABLE_BOOK)).isEmpty(), "blank book has no text");
+        helper.assertTrue(Romance.giftValue(new ItemStack(Items.WRITABLE_BOOK)) == 0, "books are letters, not gifts");
+
+        // Answered signs survive a save and load.
+        com.faceless.haunt.HauntData data = new com.faceless.haunt.HauntData();
+        String key = Correspondence.signKey(new BlockPos(1, 64, -3), "hello");
+        data.markSignAnswered(key);
+        com.faceless.haunt.HauntData loaded = new com.faceless.haunt.HauntData();
+        loaded.deserializeNBT(helper.getLevel().registryAccess(), data.serializeNBT(helper.getLevel().registryAccess()));
+        helper.assertTrue(loaded.answeredSigns.contains(key), "answered signs should be saved");
+        helper.assertTrue(!key.equals(Correspondence.signKey(new BlockPos(1, 64, -3), "hello?")),
+                "editing a sign should make it new again");
+        for (int i = 0; i < 300; i++) data.markSignAnswered("k" + i);
+        helper.assertTrue(data.answeredSigns.size() == 256, "answered signs should be capped");
+        helper.succeed();
+    }
+
+    /** A real sign near the shrine is found and read, front and back. */
+    @GameTest(template = "empty")
+    public static void signsAreRead(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos ground = helper.absolutePos(new BlockPos(1, 0, 1));
+        BlockPos signPos = ground.above();
+        level.setBlock(ground, Blocks.STONE.defaultBlockState(), 3);
+        level.setBlock(signPos, Blocks.OAK_SIGN.defaultBlockState(), 3);
+        var be = level.getBlockEntity(signPos);
+        helper.assertTrue(be instanceof net.minecraft.world.level.block.entity.SignBlockEntity, "no sign block entity");
+        var sign = (net.minecraft.world.level.block.entity.SignBlockEntity) be;
+        sign.setText(new net.minecraft.world.level.block.entity.SignText()
+                .setMessage(0, net.minecraft.network.chat.Component.literal("hello"))
+                .setMessage(1, net.minecraft.network.chat.Component.literal("are you there")), true);
+        sign.setText(new net.minecraft.world.level.block.entity.SignText()
+                .setMessage(0, net.minecraft.network.chat.Component.literal("?")), false);
+        var found = Correspondence.signsNear(level, signPos.offset(5, 0, 0), Correspondence.SIGN_RADIUS);
+        helper.assertTrue(found.contains(sign), "sign 5 blocks away should be found");
+        helper.assertTrue(Correspondence.signText(sign).equals("hello are you there ?"),
+                "sign read as '" + Correspondence.signText(sign) + "'");
+        helper.assertTrue(!Correspondence.signsNear(level, signPos.offset(9, 0, 0), Correspondence.SIGN_RADIUS).contains(sign),
+                "sign 9 blocks away is too far");
         helper.succeed();
     }
 

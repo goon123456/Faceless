@@ -238,7 +238,30 @@ public final class PageManager {
     }
 
     private static List<PageEntity> pagesFor(ServerPlayer player, AABB area) {
-        return player.serverLevel().getEntitiesOfClass(PageEntity.class, area, p -> p.isOwner(player));
+        // Notes he left you are not story pages: never moved or replaced by them.
+        return player.serverLevel().getEntitiesOfClass(PageEntity.class, area, p -> p.isOwner(player) && p.getNote() == null);
+    }
+
+    /**
+     * He answers on a page nailed to a tree (or a wall) near you, somewhere you aren't looking.
+     * Nothing is placed in the world: the page is an entity only you can see.
+     */
+    public static boolean leaveNote(ServerPlayer player, String text) {
+        ServerLevel level = player.serverLevel();
+        Spot spot = find(level, player.blockPosition(), 5, 18, true, player);
+        if (spot == null) spot = find(level, player.blockPosition(), 3, 10, false, player);
+        if (spot == null) return false;
+        PageEntity page = ModEntities.PAGE.get().create(level);
+        if (page == null) return false;
+        Vec3 c = Vec3.atCenterOf(spot.block()).add(spot.face().getStepX() * 0.53, -0.45, spot.face().getStepZ() * 0.53);
+        page.moveTo(c.x, c.y, c.z, 0f, 0f);
+        page.init(player, spot.face());
+        page.setNote(text.length() > 1000 ? text.substring(0, 1000) : text);
+        level.addFreshEntity(page);
+        level.sendParticles(player, ParticleTypes.WHITE_ASH, false, c.x, c.y, c.z, 10, 0.3, 0.5, 0.3, 0.01);
+        player.connection.send(new ClientboundSoundPacket(ModSounds.WHISPER, SoundSource.HOSTILE,
+                c.x, c.y, c.z, 1.5f, 1.0f, player.getRandom().nextLong()));
+        return true;
     }
 
     private static void removeEntity(ServerPlayer player) {

@@ -1,7 +1,13 @@
 package com.faceless.haunt;
 
+import java.util.Iterator;
+import java.util.LinkedHashSet;
+import java.util.Set;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
+import net.minecraft.nbt.Tag;
 import net.neoforged.neoforge.common.util.INBTSerializable;
 
 /** How far along a single player's haunting is. Stored on the player, kept through death. */
@@ -50,6 +56,25 @@ public class HauntData implements INBTSerializable<CompoundTag> {
     public long nextDialogue;
     public long nextProtect;
     public long nextShrineTry;
+    public long nextSignScan;
+    public long nextChatReply;
+    /** Game time of his last whisper in chat; he keeps listening for a minute after. */
+    public long lastWhisper = -100000;
+
+    /**
+     * Signs near the shrine that have already been answered (his own included), as "x,y,z#texthash".
+     * Saved, so old signs are never answered twice. Oldest are forgotten past 256.
+     */
+    public final Set<String> answeredSigns = new LinkedHashSet<>();
+
+    public void markSignAnswered(String key) {
+        answeredSigns.add(key);
+        Iterator<String> it = answeredSigns.iterator();
+        while (answeredSigns.size() > 256 && it.hasNext()) {
+            it.next();
+            it.remove();
+        }
+    }
 
     /**
      * 0: days 0-2, only signs.  1: days 3-4, distant treeline sightings.
@@ -89,6 +114,9 @@ public class HauntData implements INBTSerializable<CompoundTag> {
         tag.putInt("affection", affection);
         tag.putBoolean("hasShrine", hasShrine);
         tag.putIntArray("shrine", new int[] {shrineX, shrineY, shrineZ});
+        ListTag signs = new ListTag();
+        for (String key : answeredSigns) signs.add(StringTag.valueOf(key));
+        tag.put("answeredSigns", signs);
         return tag;
     }
 
@@ -120,5 +148,8 @@ public class HauntData implements INBTSerializable<CompoundTag> {
         } else {
             hasShrine = false;
         }
+        answeredSigns.clear();
+        ListTag signs = tag.getList("answeredSigns", Tag.TAG_STRING);
+        for (int i = 0; i < signs.size(); i++) answeredSigns.add(signs.getString(i));
     }
 }
