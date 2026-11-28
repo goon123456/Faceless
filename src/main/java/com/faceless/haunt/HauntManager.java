@@ -146,6 +146,29 @@ public final class HauntManager {
                         .then(Commands.argument("count", IntegerArgumentType.integer(0, PageManager.TOTAL - 1))
                                 .executes(HauntManager::cmdPages)))
                 .then(Commands.literal("info").executes(HauntManager::cmdInfo))
+                // Pretend you said something over voice chat (tests his voice replies without a microphone).
+                .then(Commands.literal("hear")
+                        .then(Commands.argument("words", com.mojang.brigadier.arguments.StringArgumentType.greedyString())
+                                .executes(ctx -> {
+                                    com.faceless.voice.VoiceHandler.hear(ctx.getSource().getPlayerOrException(),
+                                            com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "words"));
+                                    return 1;
+                                })))
+                // Pretend you made a noise this loud in the Dead Forest (-60 quiet .. 0 loudest).
+                .then(Commands.literal("noise")
+                        .then(Commands.argument("decibels", IntegerArgumentType.integer(-60, 0))
+                                .executes(ctx -> {
+                                    ServerPlayer p = ctx.getSource().getPlayerOrException();
+                                    HauntData d = p.getData(ModAttachments.HAUNT);
+                                    if (!d.forest.active) {
+                                        ctx.getSource().sendFailure(Component.literal("Only works in the Dead Forest."));
+                                        return 0;
+                                    }
+                                    com.faceless.voice.VoiceHandler.forestNoise(p, d.forest, new com.faceless.voice.VoiceListener.Loudness(
+                                            IntegerArgumentType.getInteger(ctx, "decibels"), false),
+                                            p.getServer().overworld().getGameTime());
+                                    return 1;
+                                })))
                 .then(Commands.literal("stage")
                         .then(Commands.argument("stage", IntegerArgumentType.integer(-1, 3))
                                 .executes(HauntManager::cmdStage))));

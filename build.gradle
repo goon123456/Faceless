@@ -27,7 +27,13 @@ sourceSets.main.resources {
 }
 
 repositories {
-    // Add here additional repositories if required by some of the dependencies below.
+    // Simple Voice Chat API (voice features are optional: everything works without the mod installed).
+    maven { url = 'https://maven.maxhenkel.de/repository/public' }
+    // Simple Voice Chat itself, for test runs only.
+    exclusiveContent {
+        forRepository { maven { url = 'https://api.modrinth.com/maven' } }
+        filter { includeGroup 'maven.modrinth' }
+    }
 }
 
 base {
@@ -116,6 +122,13 @@ configurations {
 }
 
 dependencies {
+    // Compiled against an older API so the voice plugin works with any recent Simple Voice Chat.
+    compileOnly "de.maxhenkel.voicechat:voicechat-api:${voicechat_api_version}"
+    // The real mod, only for gradlew runClient / runServer / runGameTestServer.
+    // Run with -PnoVoice to test without it (the mod must still work when it isn't installed).
+    if (!project.hasProperty('noVoice')) {
+        localRuntime "maven.modrinth:simple-voice-chat:${voicechat_mod_version}"
+    }
     // Example optional mod dependency with JEI
     // The JEI API is declared for compile time use, while the full JEI artifact is used at runtime
     // compileOnly "mezz.jei:jei-${mc_version}-common-api:${jei_version}"

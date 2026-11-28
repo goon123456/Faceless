@@ -44,6 +44,7 @@ public class Faceless {
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Correspondence::onChat);
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Correspondence::onServerTick);
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Correspondence::onServerStopped);
+        NeoForge.EVENT_BUS.addListener(com.faceless.voice.VoiceHandler::onServerTick);
     }
 
     public static ResourceLocation id(String path) {
@@ -69,6 +70,9 @@ public class Faceless {
         registrar.playToClient(com.faceless.network.NotePayload.TYPE, com.faceless.network.NotePayload.CODEC,
                 (payload, context) -> context.enqueueWork(
                         () -> com.faceless.client.ClientHooks.openNote(payload.text())));
+        registrar.playToClient(com.faceless.network.VoiceNoisePayload.TYPE, com.faceless.network.VoiceNoisePayload.CODEC,
+                (payload, context) -> context.enqueueWork(() -> com.faceless.client.ClientHooks.voiceNoise(
+                        payload.level(), payload.state(), payload.talkMark(), payload.shoutMark())));
         registrar.playToClient(com.faceless.network.DialoguePayload.TYPE, com.faceless.network.DialoguePayload.CODEC,
                 (payload, context) -> context.enqueueWork(
                         () -> com.faceless.client.ClientHooks.openDialogue(payload.line(), payload.options())));

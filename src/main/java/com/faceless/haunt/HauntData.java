@@ -58,6 +58,7 @@ public class HauntData implements INBTSerializable<CompoundTag> {
     public long nextShrineTry;
     public long nextSignScan;
     public long nextChatReply;
+    public long nextVoiceReply;
     /** Game time of his last whisper in chat; he keeps listening for a minute after. */
     public long lastWhisper = -100000;
 

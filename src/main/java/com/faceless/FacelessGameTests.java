@@ -3,6 +3,9 @@ package com.faceless;
 import com.faceless.ai.FallbackReplies;
 import com.faceless.haunt.Correspondence;
 import com.faceless.haunt.Romance;
+import com.faceless.voice.VoiceAudio;
+import com.faceless.voice.VoiceHandler;
+import com.faceless.voice.VoiceListener;
 import com.google.gson.JsonElement;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -161,6 +164,84 @@ public class FacelessGameTests {
         helper.assertTrue(!Correspondence.signsNear(level, signPos.offset(9, 0, 0), Correspondence.SIGN_RADIUS).contains(sign),
                 "sign 9 blocks away is too far");
         helper.succeed();
+    }
+
+    /** Voice audio: loudness, the .wav file sent for transcription, and cutting speech into sentences. */
+    @GameTest(template = "empty")
+    public static void voiceAudio(GameTestHelper helper) {
+        short[] silence = new short[960];
+        short[] quiet = tone(960, 300), loud = tone(960, 20000);
+        helper.assertTrue(VoiceAudio.decibels(silence) <= -80, "silence should be very quiet");
+        helper.assertTrue(VoiceAudio.decibels(quiet) < VoiceAudio.decibels(loud), "louder tone should measure louder");
+        helper.assertTrue(VoiceAudio.decibels(loud) > -10, "a loud tone should be loud (sine at 60% is about -7 dB), was " + VoiceAudio.decibels(loud));
+
+        short[] second = tone(48000, 8000);
+        short[] down = VoiceAudio.downsample3(second);
+        helper.assertTrue(down.length == 16000, "48k to 16k should keep one second");
+        byte[] wav = VoiceAudio.wav(down, 16000);
+        helper.assertTrue(wav.length == 44 + 32000, "wav size wrong: " + wav.length);
+        helper.assertTrue(new String(wav, 0, 4, java.nio.charset.StandardCharsets.US_ASCII).equals("RIFF")
+                && new String(wav, 8, 4, java.nio.charset.StandardCharsets.US_ASCII).equals("WAVE"), "not a wav header");
+        int rate = (wav[24] & 0xFF) | (wav[25] & 0xFF) << 8 | (wav[26] & 0xFF) << 16 | (wav[27] & 0xFF) << 24;
+        helper.assertTrue(rate == 16000, "wav sample rate should be 16000, was " + rate);
+
+        // One second of talking, a pause, then a sentence.
+        VoiceListener listener = new VoiceListener();
+        java.util.UUID id = java.util.UUID.randomUUID();
+        long t = 1000;
+        for (int i = 0; i < 50; i++, t += 20) listener.onAudio(id, tone(960, 8000), false, t);
+        helper.assertTrue(listener.poll(t).isEmpty(), "still talking: no sentence yet");
+        helper.assertTrue(listener.loudness(id, t).peakDb() > -20, "should be loud right now");
+        var done = listener.poll(t + VoiceListener.GAP_MS + 10);
+        helper.assertTrue(done.size() == 1, "a pause should end the sentence");
+        helper.assertTrue(done.get(0).pcm().length == 48000, "the sentence should hold one second of audio");
+        helper.assertTrue(!done.get(0).whispered(), "that was not a whisper");
+        helper.assertTrue(listener.poll(t + 5000).isEmpty(), "a sentence is only handed out once");
+        helper.assertTrue(listener.loudness(id, t + 5000).peakDb() <= -80, "silent after a few seconds");
+
+        // A click is ignored; whispering is remembered.
+        for (int i = 0; i < 5; i++, t += 20) listener.onAudio(id, tone(960, 8000), true, t);
+        helper.assertTrue(listener.poll(t + 2000).isEmpty(), "a short click is not a sentence");
+        t += 3000;
+        for (int i = 0; i < 50; i++, t += 20) listener.onAudio(id, tone(960, 2000), true, t);
+        helper.assertTrue(listener.loudness(id, t).whispering(), "whisper mode should be noticed");
+        helper.assertTrue(listener.poll(t + 1000).get(0).whispered(), "a whispered sentence");
+
+        // Twenty seconds without a pause is cut off.
+        t += 5000;
+        for (int i = 0; i < 1100; i++, t += 20) listener.onAudio(id, tone(960, 8000), false, t);
+        var cut = listener.poll(t);
+        helper.assertTrue(cut.size() == 1 && cut.get(0).pcm().length == VoiceListener.MAX_SAMPLES, "long speech should be cut at 20 s");
+        helper.succeed();
+    }
+
+    /** What he does with voice: when he speaks up, and how loud is too loud in the Dead Forest. */
+    @GameTest(template = "empty")
+    public static void voiceRules(GameTestHelper helper) {
+        helper.assertTrue(VoiceHandler.aboutHim("dude the slenderman is following me"), "slenderman is him");
+        helper.assertTrue(VoiceHandler.aboutHim("I think that thing is watching us"), "'that thing' is him");
+        helper.assertTrue(VoiceHandler.aboutHim("faceless is so ugly"), "his name is him");
+        helper.assertTrue(!VoiceHandler.aboutHim("pass me the iron pickaxe"), "normal talk is not about him");
+        helper.assertTrue(VoiceHandler.replyChance(true, -1, false) > VoiceHandler.replyChance(true, 0, false),
+                "insults should get an answer more often");
+        helper.assertTrue(VoiceHandler.replyChance(false, 0, false) == 0, "talk not about him gets no answer");
+        helper.assertTrue(VoiceHandler.replyChance(false, 0, true) > 0, "he may answer right after he whispered");
+
+        int talk = -38, shout = -18;
+        helper.assertTrue(VoiceHandler.noiseState(-50, false, talk, shout) == 0, "-50 dB is quiet");
+        helper.assertTrue(VoiceHandler.noiseState(-30, false, talk, shout) == 1, "-30 dB is talking");
+        helper.assertTrue(VoiceHandler.noiseState(-10, false, talk, shout) == 2, "-10 dB is shouting");
+        helper.assertTrue(VoiceHandler.noiseState(-10, true, talk, shout) == 0, "whisper mode is always safe");
+        helper.assertTrue(VoiceHandler.meter(-60) == 0 && VoiceHandler.meter(0) == 100 && VoiceHandler.meter(-90) == 0,
+                "meter should run 0 to 100");
+        helper.assertTrue(!com.faceless.ai.AssemblyAI.enabled(), "no AssemblyAI key in the test config");
+        helper.succeed();
+    }
+
+    private static short[] tone(int samples, int amplitude) {
+        short[] pcm = new short[samples];
+        for (int i = 0; i < samples; i++) pcm[i] = (short) (Math.sin(i * 2 * Math.PI * 220 / 48000.0) * amplitude);
+        return pcm;
     }
 
     /** Both dead tree features exist and actually grow a bare trunk on coarse dirt. */

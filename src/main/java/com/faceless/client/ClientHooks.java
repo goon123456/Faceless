@@ -19,6 +19,10 @@ public final class ClientHooks {
         Minecraft.getInstance().setScreen(new PageScreen(text));
     }
 
+    public static void voiceNoise(int level, int state, int talkMark, int shoutMark) {
+        NoiseMeter.update(level, state, talkMark, shoutMark);
+    }
+
     public static void openDialogue(String line, List<String> options) {
         Minecraft.getInstance().setScreen(new DialogueScreen(line, options));
     }

@@ -31,6 +31,10 @@ public class ForestState {
     public long nextDoppel;
     public long nextHum;
     public int syncedHud = -1;
+    /** Voice chat: when shouting can next make him lunge, seconds spent talking, last meter level sent. */
+    public long nextNoise;
+    public int talkTicks;
+    public int syncedNoise;
 
     public ForestState() {
         reset();

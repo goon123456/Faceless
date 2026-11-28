@@ -47,6 +47,7 @@ public class FacelessClient {
         // Beam darkness first, then the counter, then static and blackout on top of everything.
         event.registerAboveAll(Faceless.id("flashlight"), ForestClient::renderBeam);
         event.registerAboveAll(Faceless.id("page_counter"), PageCounter::render);
+        event.registerAboveAll(Faceless.id("noise_meter"), NoiseMeter::render);
         event.registerAboveAll(Faceless.id("static"), StaticEffect::render);
     }
 }

@@ -1,0 +1,225 @@
+package com.faceless.voice;
+
+import com.faceless.ai.AssemblyAI;
+import com.faceless.ai.FacelessAI;
+import com.faceless.ai.FallbackReplies;
+import com.faceless.config.FacelessConfig;
+import com.faceless.entity.FacelessEntity;
+import com.faceless.haunt.Correspondence;
+import com.faceless.haunt.DeadForest;
+import com.faceless.haunt.ForestState;
+import com.faceless.haunt.HauntData;
+import com.faceless.haunt.Romance;
+import com.faceless.network.VoiceNoisePayload;
+import com.faceless.registry.ModAttachments;
+import com.faceless.registry.ModSounds;
+import java.util.List;
+import java.util.Locale;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundSoundPacket;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+/**
+ * What he does with what he hears over Simple Voice Chat.
+ *
+ * In the normal world he listens all the time, but only speaks up when the talk is about him:
+ * saying his name, insulting him, or friends talking about him. In the Dead Forest he hears
+ * how loud you are: whispering is safe, talking draws him closer, shouting brings him straight to you.
+ *
+ * This class never touches Simple Voice Chat itself (see {@link FacelessVoicePlugin}), so it is
+ * safe to load when that mod isn't installed.
+ */
+public final class VoiceHandler {
+    private VoiceHandler() {}
+
+    public static final VoiceListener LISTENER = new VoiceListener();
+    /** Set by the plugin when Simple Voice Chat is installed and running. */
+    public static volatile boolean voiceChatPresent;
+
+    // ================================================================ every tick
+
+    public static void onServerTick(ServerTickEvent.Post event) {
+        if (!voiceChatPresent) return;
+        MinecraftServer server = event.getServer();
+        long ms = System.currentTimeMillis();
+        for (VoiceListener.Utterance u : LISTENER.poll(ms)) {
+            ServerPlayer player = server.getPlayerList().getPlayer(u.player());
+            if (player != null) heardSpeech(player, u);
+        }
+        if (server.getTickCount() % 4 != 0) return;
+        long now = server.overworld().getGameTime();
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            ForestState f = player.getData(ModAttachments.HAUNT).forest;
+            if (f.active) forestNoise(player, f, LISTENER.loudness(player.getUUID(), ms), now);
+        }
+    }
+
+    private static boolean listening() {
+        return FacelessConfig.SPEC.isLoaded() && FacelessConfig.LISTEN_TO_VOICE.get();
+    }
+
+    /** Someone finished saying something. With an AssemblyAI key, find out what. */
+    private static void heardSpeech(ServerPlayer player, VoiceListener.Utterance u) {
+        if (!listening() || !AssemblyAI.enabled()) return;
+        if (!u.whispered() && u.peakDb() < FacelessConfig.TALK_DB.get() - 10) return; // just background noise
+        AssemblyAI.transcribe(player.getServer(), player.getUUID(), u.pcm(), text -> {
+            ServerPlayer now = player.getServer().getPlayerList().getPlayer(u.player());
+            if (now != null) hear(now, text);
+        });
+    }
+
+    // ================================================================ words
+
+    private static final String[] ABOUT_HIM = {"slenderman", "tall guy", "that thing", "the stalker", "suit guy",
+            "creepy guy", "the thing in the woods", "he's watching", "hes watching", "he is watching"};
+
+    /** Is this about him? His name, or the names people give him when they're scared. */
+    public static boolean aboutHim(String text) {
+        if (Correspondence.mentionsHim(text)) return true;
+        String t = text.toLowerCase(Locale.ROOT);
+        for (String k : ABOUT_HIM) if (t.contains(k)) return true;
+        return false;
+    }
+
+    /** How likely he is to answer out loud. Insults almost always; being talked about, often. */
+    public static float replyChance(boolean about, int sentiment, boolean context) {
+        if (about && sentiment < 0) return 0.85f;
+        if (about) return 0.6f;
+        return context ? 0.45f : 0f;
+    }
+
+    /** {@code speaker} said {@code text} out loud (from a transcript, or /faceless hear). */
+    public static void hear(ServerPlayer speaker, String text) {
+        // Real distress always gets the gentle answer, wherever you are.
+        if (FallbackReplies.isDistress(text)) {
+            Correspondence.later(speaker, 40, Correspondence::sendGentle);
+            return;
+        }
+        HauntData data = speaker.getData(ModAttachments.HAUNT);
+        if (data.forest.active || data.firstTick < 0) return;
+        if (speaker.level().dimension() != Level.OVERWORLD) return;
+        long now = speaker.getServer().overworld().getGameTime();
+        boolean about = aboutHim(text);
+        int sentiment = FallbackReplies.sentiment(text);
+        String name = speaker.getGameProfile().getName();
+
+        // Friends nearby were talking about him too: their own Faceless noticed.
+        if (about) {
+            for (ServerPlayer friend : speaker.serverLevel().players()) {
+                if (friend != speaker && friend.distanceToSqr(speaker) < 48 * 48) friendHeard(friend, name, sentiment, now);
+            }
+        }
+
+        Romance.Tier tier = Romance.tier(speaker);
+        boolean context = tier.ordinal() >= Romance.Tier.CURIOUS.ordinal() && Correspondence.listening(speaker, data, text, now);
+        if (!about && !context) return;
+
+        RandomSource r = speaker.getRandom();
+        if (now < data.nextVoiceReply || r.nextFloat() >= replyChance(about, sentiment, context)) {
+            // He stays quiet, but he heard.
+            if (about && sentiment < 0) Romance.add(speaker, -3, "he heard what you said about him.");
+            else if (about && sentiment > 0) Romance.add(speaker, 1, "he heard that.");
+            return;
+        }
+        data.nextVoiceReply = now + 20 * 10;
+        FacelessAI.respond(speaker, name, FacelessAI.Channel.VOICE, text, Correspondence.forPlayer(speaker, (p, reply) -> {
+            if (reply.text().equals(FallbackReplies.GENTLE)) {
+                Correspondence.sendGentle(p);
+                return;
+            }
+            Correspondence.later(p, 40 + p.getRandom().nextInt(41), q -> {
+                Correspondence.applyAffection(q, name, reply.affectionDelta(), "said");
+                whisperFromHim(q, reply.text());
+            });
+        }));
+    }
+
+    /** A friend of {@code friend} talked about him within earshot. Sometimes he mentions it. */
+    private static void friendHeard(ServerPlayer friend, String speaker, int sentiment, long now) {
+        HauntData data = friend.getData(ModAttachments.HAUNT);
+        if (data.firstTick < 0 || data.forest.active || now < data.nextVoiceReply) return;
+        if (Romance.tier(friend).ordinal() < Romance.Tier.CURIOUS.ordinal() || friend.getRandom().nextFloat() > 0.35f) return;
+        data.nextVoiceReply = now + 20 * 10;
+        String line = sentiment < 0
+                ? (friend.getRandom().nextBoolean() ? speaker + " shouldn't talk about me like that."
+                        : "i heard what " + speaker + " said. do you agree with them?")
+                : sentiment > 0 ? speaker + " said something nice about me. you should keep them close."
+                : speaker + " is talking about me. tell them i'm listening.";
+        Correspondence.later(friend, 60 + friend.getRandom().nextInt(60), q -> whisperFromHim(q, line));
+    }
+
+    /** His whisper in chat, and a faint whisper sound from wherever he's standing (or from behind you). */
+    public static void whisperFromHim(ServerPlayer player, String text) {
+        Romance.whisper(player, text);
+        List<FacelessEntity> him = player.serverLevel().getEntitiesOfClass(FacelessEntity.class,
+                player.getBoundingBox().inflate(64), f -> f.isVictim(player));
+        Vec3 from;
+        if (!him.isEmpty()) {
+            from = him.get(0).position().add(0, 2.5, 0);
+        } else {
+            Vec3 back = player.getViewVector(1f).multiply(1, 0, 1).normalize().scale(-12);
+            from = player.position().add(back).add(0, 1.5, 0);
+        }
+        player.connection.send(new ClientboundSoundPacket(ModSounds.WHISPER, SoundSource.HOSTILE,
+                from.x, from.y, from.z, 1.4f, 0.9f + player.getRandom().nextFloat() * 0.15f, player.getRandom().nextLong()));
+    }
+
+    // ================================================================ the Dead Forest
+
+    /** 0 = quiet (or whispering), 1 = talking, 2 = shouting. */
+    public static int noiseState(float db, boolean whispering, int talkDb, int shoutDb) {
+        if (whispering || db < talkDb) return 0;
+        return db < shoutDb ? 1 : 2;
+    }
+
+    /** Decibels (-60..0) as 0..100 for the on-screen meter. */
+    public static int meter(float db) {
+        return Math.max(0, Math.min(100, Math.round((db + 60f) / 60f * 100f)));
+    }
+
+    /** Called 5 times a second for each player in the Dead Forest. */
+    public static void forestNoise(ServerPlayer player, ForestState f, VoiceListener.Loudness loud, long now) {
+        if (f.pendingExit != 0) return;
+        int talkDb = FacelessConfig.TALK_DB.get(), shoutDb = Math.max(talkDb + 1, FacelessConfig.SHOUT_DB.get());
+        int state = noiseState(loud.peakDb(), loud.whispering(), talkDb, shoutDb);
+        int level = loud.whispering() ? Math.min(meter(loud.peakDb()), meter(talkDb) - 1) : meter(loud.peakDb());
+        if (level > 0 || f.syncedNoise > 0) {
+            f.syncedNoise = level;
+            PacketDistributor.sendToPlayer(player, new VoiceNoisePayload(level, state, meter(talkDb), meter(shoutDb)));
+        }
+
+        FacelessEntity hunter = DeadForest.hunterFor(player);
+        if (state == 2) {
+            f.talkTicks = 0;
+            if (now < f.nextNoise) return;
+            f.nextNoise = now + 160;
+            if (hunter == null) {
+                f.hunterAt = Math.min(f.hunterAt, now); // you woke him
+            } else {
+                DeadForest.lunge(player);
+            }
+            player.displayClientMessage(Component.literal("he heard you.").withStyle(ChatFormatting.DARK_RED, ChatFormatting.ITALIC), true);
+        } else if (state == 1) {
+            f.talkTicks += 4;
+            if (f.talkTicks < 60) return; // three seconds of talking
+            f.talkTicks = 0;
+            if (hunter == null) {
+                f.hunterAt -= 100; // he's coming sooner
+            } else if (!FacelessEntity.isLookedAtBy(player, hunter)) {
+                DeadForest.hunterStep(hunter, player, f.pages, hunter.distanceTo(player));
+            }
+            player.displayClientMessage(Component.literal("something is moving toward your voice.")
+                    .withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC), true);
+        } else {
+            f.talkTicks = Math.max(0, f.talkTicks - 2);
+        }
+    }
+}

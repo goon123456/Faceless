@@ -16,6 +16,9 @@ public final class FacelessConfig {
     public static final ModConfigSpec.ConfigValue<String> GROQ_MODEL;
     public static final ModConfigSpec.ConfigValue<String> ASSEMBLYAI_API_KEY;
     public static final ModConfigSpec.BooleanValue LISTEN_TO_CHAT;
+    public static final ModConfigSpec.BooleanValue LISTEN_TO_VOICE;
+    public static final ModConfigSpec.IntValue TALK_DB;
+    public static final ModConfigSpec.IntValue SHOUT_DB;
 
     static {
         ModConfigSpec.Builder b = new ModConfigSpec.Builder();
@@ -31,6 +34,17 @@ public final class FacelessConfig {
                 .define("assemblyAiApiKey", "");
         LISTEN_TO_CHAT = b.comment("Whether he answers chat messages that mention him (or when he's near).")
                 .define("listenToChat", true);
+        b.pop();
+        b.comment("Simple Voice Chat (optional mod). Loudness works without any key;",
+                "understanding words needs the AssemblyAI key above.").push("voice");
+        LISTEN_TO_VOICE = b.comment("Whether he listens to voice chat. With an AssemblyAI key, what everyone says",
+                        "over voice chat is sent to AssemblyAI to be written down, and he answers when it's about him.")
+                .define("listenToVoice", true);
+        TALK_DB = b.comment("How loud (in decibels, -60 quiet to 0 loudest) counts as talking in the Dead Forest.",
+                        "Raise it if he hears you too easily, lower it if he never does.")
+                .defineInRange("talkDecibels", -38, -60, 0);
+        SHOUT_DB = b.comment("How loud counts as shouting in the Dead Forest: he comes straight for you.")
+                .defineInRange("shoutDecibels", -18, -60, 0);
         b.pop();
         SPEC = b.build();
     }

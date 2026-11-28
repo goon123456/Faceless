@@ -67,12 +67,12 @@ public final class Correspondence {
      * Run {@code action} on the server thread {@code ticks} from now, if the player is still online.
      * It gets the player as they are then (dying or relogging makes a new player object).
      */
-    static void later(ServerPlayer player, int ticks, Consumer<ServerPlayer> action) {
+    public static void later(ServerPlayer player, int ticks, Consumer<ServerPlayer> action) {
         DELAYED.add(new Delayed(player.getServer().getTickCount() + ticks, player.getUUID(), action));
     }
 
     /** Wraps a reply callback so it runs with the player as they are when the reply arrives. */
-    private static Consumer<FacelessAI.Reply> forPlayer(ServerPlayer player, BiConsumer<ServerPlayer, FacelessAI.Reply> then) {
+    public static Consumer<FacelessAI.Reply> forPlayer(ServerPlayer player, BiConsumer<ServerPlayer, FacelessAI.Reply> then) {
         MinecraftServer server = player.getServer();
         UUID id = player.getUUID();
         return reply -> {
@@ -101,17 +101,18 @@ public final class Correspondence {
     /** A closed world takes its unsent replies with it. */
     public static void onServerStopped(net.neoforged.neoforge.event.server.ServerStoppedEvent event) {
         DELAYED.clear();
+        com.faceless.voice.VoiceHandler.LISTENER.clear();
     }
 
     // ================================================================ shared
 
     /** The gentle out-of-character message: plain white text, clearly not him. */
-    static void sendGentle(ServerPlayer player) {
+    public static void sendGentle(ServerPlayer player) {
         player.sendSystemMessage(Component.literal(FallbackReplies.GENTLE).withStyle(ChatFormatting.WHITE));
     }
 
     /** Affection from what was written. A friend writing at your shrine counts for you (matchmaker). */
-    static void applyAffection(ServerPlayer owner, String author, int delta, String what) {
+    public static void applyAffection(ServerPlayer owner, String author, int delta, String what) {
         if (delta == 0) return;
         boolean friend = !author.equalsIgnoreCase(owner.getGameProfile().getName());
         String feedback;

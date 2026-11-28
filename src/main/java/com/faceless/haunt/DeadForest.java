@@ -379,7 +379,7 @@ public final class DeadForest {
     // ================================================================ the hunter
 
     @Nullable
-    private static FacelessEntity hunterFor(ServerPlayer player) {
+    public static FacelessEntity hunterFor(ServerPlayer player) {
         List<FacelessEntity> list = player.serverLevel().getEntitiesOfClass(FacelessEntity.class,
                 player.getBoundingBox().inflate(HALF * 2), e -> e.isVictim(player) && e.isHunter());
         return list.isEmpty() ? null : list.get(0);
