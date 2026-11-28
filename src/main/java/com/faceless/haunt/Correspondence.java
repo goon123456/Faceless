@@ -362,6 +362,8 @@ public final class Correspondence {
     private static final String[] MENTIONS = {"faceless", "slender", "tall man", "no face", "man in the woods",
             "are you there", "are you watching", "is someone there", "is anyone there", "stalker", "who's there", "whos there"};
 
+    private static final java.util.Map<java.util.UUID, Long> CUSS_COOLDOWN = new java.util.concurrent.ConcurrentHashMap<>();
+
     public static boolean mentionsHim(String message) {
         String m = message.toLowerCase(Locale.ROOT);
         for (String k : MENTIONS) if (m.contains(k)) return true;
@@ -447,6 +449,17 @@ public final class Correspondence {
         }
         // Talking about him in public chat tells everyone: he'd rather you kept him secret.
         if (mentionsHim(message)) Trust.told(player);
+        // Swearing at him in public chat: he hears it, whoever you are and however he feels about you.
+        boolean punished = false;
+        if (mentionsHim(message) && FallbackReplies.cusses(message) && player.level().dimension() == Level.OVERWORLD) {
+            Long until = CUSS_COOLDOWN.get(player.getUUID());
+            if (until == null || now >= until) {
+                CUSS_COOLDOWN.put(player.getUUID(), now + 20 * 30);
+                Romance.add(player, -4, "he heard you swear at him.");
+                punished = true;
+            }
+        }
+        final boolean alreadyPunished = punished;
         if (Romance.tier(player).ordinal() < Romance.Tier.CURIOUS.ordinal()) return;
         if (player.level().dimension() != Level.OVERWORLD) return;
         if (!listening(player, data, message, now)) return;
@@ -463,7 +476,7 @@ public final class Correspondence {
             }
             int delay = 40 + p.getRandom().nextInt(61); // 2-5 seconds: he's thinking
             later(p, delay, q -> {
-                applyAffection(q, name, reply.affectionDelta(), "said");
+                applyAffection(q, name, alreadyPunished ? Math.max(0, reply.affectionDelta()) : reply.affectionDelta(), "said");
                 if (page && PageManager.leaveNote(q, reply.text())) {
                     Romance.whisper(q, "i wrote you an answer. it's on a tree near you.");
                 } else {

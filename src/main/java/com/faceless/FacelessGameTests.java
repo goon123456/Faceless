@@ -89,12 +89,25 @@ public class FacelessGameTests {
         helper.assertTrue(!FallbackReplies.isFarewell("hello"), "hello is not goodbye");
         helper.assertTrue(FallbackReplies.isDistress("honestly kms") && !FallbackReplies.isDistress("10 kms away"), "distress words, whole words only");
 
+        // Swearing at him: he never likes it, however it's spelled.
+        for (String m : new String[] {"fuck you", "f*ck off", "fuuuck you", "stfu", "you're a piece of shit", "screw you slenderman", "go to hell"}) {
+            helper.assertTrue(FallbackReplies.cussesAtHim(m), "'" + m + "' swears at him");
+            helper.assertTrue(FallbackReplies.affectionDelta(m) <= -5, "'" + m + "' should hurt: " + FallbackReplies.affectionDelta(m));
+        }
+        for (String m : new String[] {"hello there", "i passed my exam", "the assassin class", "class is over", "my glass broke"}) {
+            helper.assertTrue(!FallbackReplies.cusses(m), "'" + m + "' is not swearing");
+        }
+        helper.assertTrue(FallbackReplies.affectionDelta("i fucking love you") <= 0, "love with swearing doesn't count as kind");
+        helper.assertTrue(FallbackReplies.affectionDelta("this fucking creeper blew up my house") == 0, "swearing about creepers isn't at him");
+
         java.util.UUID id = java.util.UUID.randomUUID();
         var ctx = new FallbackReplies.Context(id, "Alex", Romance.Tier.FOND, com.faceless.ai.FacelessAI.Channel.CHAT,
                 true, false, false, false, false, java.util.List.of("Steve"));
         // Saying the same thing twice: he notices, and it doesn't count twice.
         helper.assertTrue(FallbackReplies.respond("i love you", ctx, r).affectionDelta() > 0, "love counts once");
         helper.assertTrue(FallbackReplies.respond("i love you", ctx, r).affectionDelta() == 0, "repeating doesn't farm affection");
+        helper.assertTrue(FallbackReplies.respond("fuck you", ctx, r).affectionDelta() < 0
+                && FallbackReplies.respond("fuck you", ctx, r).affectionDelta() < 0, "swearing keeps counting when repeated");
         // Different neutral lines: four different answers.
         java.util.Set<String> answers = new java.util.HashSet<>();
         for (String m : new String[] {"the river is nice", "i built a wall", "it smells like pine", "the moon is out"}) {

@@ -131,12 +131,45 @@ public final class FallbackReplies {
             "working", "outside", "inside", "cozy", "warm", "hiding", "running", "exploring", "fishing", "farming", "late");
 
     enum Intent {
-        REPEAT, ANSWER, THREAT, REJECT, SOFTEN, APOLOGY, LOVE_ME, LOVE_YOU, INSULT, GO_AWAY, BYE, SADNESS, FEAR, SLEEP,
+        REPEAT, ANSWER, THREAT, CUSS_AT, SWEAR, REJECT, SOFTEN, APOLOGY, LOVE_ME, LOVE_YOU, INSULT, GO_AWAY, BYE, SADNESS, FEAR, SLEEP,
         META, SLENDER, NAME, FACE, HOW_ARE_YOU, WHERE, WHY, COME, GREET, THANKS, FRIEND, GIFT, PAGES, COMPLIMENT, LAUGH,
         GAME, REFLECT, SHORT, QUESTION, OTHER
     }
 
-    private record Reading(Intent intent, String feeling, String friend, int answer) {}
+    private record Reading(Intent intent, String feeling, String friend, int answer, boolean cussed) {}
+
+    // ================================================================ swearing
+
+    private static final Set<String> CUSS = Set.of("fuck", "fucking", "fucked", "fucker", "fuckin", "fucks", "fck", "fk", "fuk",
+            "fuking", "fking", "fkn", "motherfucker", "mf", "shit", "shitty", "bullshit", "shithead", "bitch", "bitches", "bitchy",
+            "bastard", "ass", "asshole", "arse", "arsehole", "dick", "dickhead", "damn", "dammit", "damnit", "goddamn", "goddammit",
+            "crap", "crappy", "piss", "pissed", "cunt", "wtf", "stfu", "gtfo", "prick", "twat", "wanker", "bollocks", "douche",
+            "douchebag", "jackass", "dumbass", "smartass", "bs", "fu", "screw");
+
+    /** Your words with censoring and stretched letters undone: "f*ck", "fuuuck" and "sh!t" all read as swearing. */
+    private static String uncensor(String message) {
+        String m = message.toLowerCase(Locale.ROOT)
+                .replaceAll("f[*#@$%!.]+c?k", "fuck").replaceAll("sh[*#@!1.]+t", "shit")
+                .replaceAll("b[*#@!1.]+tch", "bitch").replaceAll("a[*#@$]{2}", "ass").replaceAll("d[*#@!1.]+ck", "dick");
+        return norm(m).replaceAll("([a-z])\\1{2,}", "$1");
+    }
+
+    /** Swearing anywhere in the message. */
+    public static boolean cusses(String message) {
+        String t = uncensor(message);
+        for (String w : t.trim().split(" ")) {
+            if (CUSS.contains(w) || w.contains("fuck") || (w.startsWith("shit") && !w.startsWith("shitake"))) return true;
+        }
+        return has(t, "go to hell", "screw you", "piss off", "eat dirt");
+    }
+
+    /** Swearing aimed at him. */
+    public static boolean cussesAtHim(String message) {
+        if (!cusses(message)) return false;
+        String t = uncensor(message);
+        return aboutHim(t) || words(t) <= 3 || has(t, "off", "go to hell", "screw you", "faceless", "slender", "slenderman",
+                "him", "tall man", "no face", "stalker", "you're", "ur");
+    }
 
     private static String feelingOf(String t) {
         Matcher m = FEELING.matcher(t);
@@ -163,23 +196,27 @@ public final class FallbackReplies {
         boolean question = raw.contains("?") || has(" " + t.trim().split(" ")[0] + " ", "who", "what", "what's", "where", "when",
                 "why", "how", "how's", "do", "does", "are", "is", "can", "will", "would", "could", "did", "should", "who's", "where's");
         String feeling = feelingOf(t);
+        boolean cussed = cusses(message);
+        boolean kindWords = has(t, "i love you", "love you", "sorry", "i like you", "i miss you", "thank you", "thanks");
         String friend = null;
         for (String f : friends) {
             if (f.length() >= 3 && t.contains(" " + f.toLowerCase(Locale.ROOT) + " ")) friend = f;
         }
 
-        if (mem != null && !mem.lastMessage.isEmpty() && mem.lastMessage.equals(t) && words(t) > 0) {
-            return new Reading(Intent.REPEAT, feeling, friend, 0);
+        if (!cussed && mem != null && !mem.lastMessage.isEmpty() && mem.lastMessage.equals(t) && words(t) > 0) {
+            return new Reading(Intent.REPEAT, feeling, friend, 0, cussed);
         }
         if (mem != null && mem.pending != Ask.NONE) {
             int a = yesNo(t);
-            if (a != 0) return new Reading(Intent.ANSWER, feeling, friend, a);
+            if (a != 0 && !cussed) return new Reading(Intent.ANSWER, feeling, friend, a, false);
         }
         Intent i;
         Matcher neg = NEGATED.matcher(t);
         boolean negated = neg.find();
         if (has(t, "kill you", "hurt you", "burn you", "stab you", "fight you", "destroy you", "end you", "shoot you",
                 "find you and", "get rid of you", "kill him", "i'll kill", "i will kill", "murder you")) i = Intent.THREAT;
+        else if (cussed && !kindWords && cussesAtHim(message)) i = Intent.CUSS_AT; // swearing at him
+        else if (cussed && !kindWords) i = Intent.SWEAR; // swearing near him
         else if (negated && !neg.group(1).equals("hate")) i = Intent.REJECT;
         else if (negated) i = Intent.SOFTEN;
         else if (has(t, "sorry", "apologize", "apologise", "my bad", "forgive me", "i didn't mean", "i was wrong")) i = Intent.APOLOGY;
@@ -234,7 +271,7 @@ public final class FallbackReplies {
         else if (words(t) <= 2 && yesNo(t) != 0) i = Intent.SHORT;
         else if (question) i = Intent.QUESTION;
         else i = Intent.OTHER;
-        return new Reading(i, feeling, friend, 0);
+        return new Reading(i, feeling, friend, 0, cussed);
     }
 
     // ================================================================ feelings
@@ -251,7 +288,13 @@ public final class FallbackReplies {
     }
 
     private static int delta(Reading r, Ask asked) {
+        int d = baseDelta(r, asked);
+        return r.cussed() ? Math.min(d, 0) : d; // kind words with swearing in them don't count as kind
+    }
+
+    private static int baseDelta(Reading r, Ask asked) {
         return switch (r.intent()) {
+            case CUSS_AT -> -5;
             case LOVE_YOU -> 3;
             case APOLOGY, COMPLIMENT -> 2;
             case THANKS, SOFTEN -> 1;
@@ -556,6 +599,20 @@ public final class FallbackReplies {
                 l("you don't mean that.", "that hurt.", "i'll wait until you mean something else.", "why would you say that to me?"),
                 l("no. you don't get to say that to me.", "i'll forgive you. i'll always forgive you. you can't leave.",
                         "you're tired. you'll feel differently in the woods.", "say it again and i'll come closer."));
+        say(Intent.CUSS_AT,
+                l("say that again. closer.", "ugly words, from someone so small.", "i'll remember you said that.",
+                        "you'll regret talking to me like that.", "careful. the woods are listening."),
+                l("that was ugly.", "why would you talk to me like that?", "i don't like those words.", "...i was starting to like you."),
+                l("don't talk to me like that. please.", "that hurt. you know it did.", "i'm not going to say it back.",
+                        "you don't use words like that with me."),
+                l("never talk to me like that again.", "i'll forgive you. but i won't forget it.",
+                        "that mouth of yours. i'll wait until it's kind again.", "say it again and i'll come closer."));
+        say(Intent.SWEAR,
+                l("such ugly words.", "you're loud when you're angry.", "...", "the trees heard that."),
+                l("you say ugly words when you're upset.", "language.", "who made you angry?", "that word again. you use it a lot."),
+                l("language.", "something's wrong. who upset you?", "breathe. i'm here.", "you don't need words like that."),
+                l("who made you talk like that? tell me who.", "language, {name}.", "shh. i'll fix whatever made you angry.",
+                        "you're angry. i'll make it better."));
         say(Intent.THREAT,
                 l("try.", "you can't hurt the dark.", "plenty have tried.", "i'll be waiting."),
                 l("you wouldn't.", "you couldn't. but it hurts that you'd want to.", "...why?", "you sound afraid."),

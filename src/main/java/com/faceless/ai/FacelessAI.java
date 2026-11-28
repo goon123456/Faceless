@@ -105,6 +105,9 @@ public final class FacelessAI {
             final Reply result = reply;
             server.execute(() -> {
                 Reply r = result != null ? result : fallback(text, ctx, player);
+                // Whatever the AI thought of it, he never likes being sworn at.
+                if (FallbackReplies.cussesAtHim(text)) r = new Reply(r.text(), Math.min(r.affectionDelta(), -4));
+                else if (FallbackReplies.cusses(text)) r = new Reply(r.text(), Math.min(r.affectionDelta(), 0));
                 remember(player.getUUID(), text, r.text());
                 onReply.accept(r);
             });
