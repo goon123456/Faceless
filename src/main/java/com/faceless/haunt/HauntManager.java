@@ -185,8 +185,7 @@ public final class HauntManager {
     }
 
     private static int runTear(ServerPlayer player, boolean demo, Butcher.Kind kind) {
-        Butcher.forced = kind;
-        return (demo ? Butcher.demo(player) : Butcher.tear(player)) ? 1 : 0;
+        return (demo ? Butcher.demo(player, kind) : Butcher.tear(player, kind)) ? 1 : 0;
     }
 
     public static void onRegisterCommands(RegisterCommandsEvent event) {

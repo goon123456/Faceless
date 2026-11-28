@@ -134,10 +134,28 @@ public class RemainsEntity extends Entity {
     @Override
     public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
         super.onSyncedDataUpdated(key);
-        if (key == HELD && !isHeld() && level().isClientSide) {
+        if (key == HELD && !isHeld() && level().isClientSide && !firstTick) {
             releasedAt = tickCount;
             releasedTilt = getTilt();
         }
+    }
+
+    /** Client: the first data for a piece this player has only just started seeing. */
+    @Override
+    public void onSyncedDataUpdated(java.util.List<SynchedEntityData.DataValue<?>> values) {
+        super.onSyncedDataUpdated(values);
+        if (!level().isClientSide || !firstTick) return;
+        tiltO = tiltNow = getTilt(); // no easing in from upright
+        if (!isHeld() && releasedAt == -1) { // pieces are always held when made, so this one was dropped before we saw it
+            releasedAt = -100000;
+            releasedTilt = getTilt();
+        }
+    }
+
+    /** Client: ticks since it was let go (0 while held). */
+    public float sinceRelease(float partial) {
+        if (isHeld() || releasedAt == -1) return 0f;
+        return tickCount - releasedAt + partial;
     }
 
     @Override
@@ -154,22 +172,42 @@ public class RemainsEntity extends Entity {
     public void tick() {
         super.tick();
         if (level().isClientSide) {
+            // Position and bend follow the server at the same rate: a split half is placed by its feet
+            // so that, bent, the top of its head stays put; different lags would push the heads together.
+            float k = lerpSteps > 0 ? 1f / lerpSteps : 1f;
             if (lerpSteps > 0) {
-                setPos(getX() + (lerpX - getX()) / lerpSteps, getY() + (lerpY - getY()) / lerpSteps, getZ() + (lerpZ - getZ()) / lerpSteps);
+                setPos(getX() + (lerpX - getX()) * k, getY() + (lerpY - getY()) * k, getZ() + (lerpZ - getZ()) * k);
                 lerpSteps--;
             }
             tiltO = tiltNow;
-            tiltNow += (getTilt() - tiltNow) * 0.5f;
+            tiltNow += (getTilt() - tiltNow) * k;
         }
         if (isHeld()) {
             // Dripping from the cut, only once it's open, more as it widens.
             if (level().isClientSide && random.nextFloat() < blood() * 0.7f) {
-                double y = getY() + switch (part()) {
-                    case LEFT, RIGHT -> 0.8 + random.nextDouble() * 1.0; // somewhere along the split
-                    case BODY -> 1.45;                                  // the neck
-                    default -> 0.0;                                     // the waist, or under the head
-                };
-                level().addParticle(BLOOD, getX() + random.nextGaussian() * 0.1, y, getZ() + random.nextGaussian() * 0.1, 0, -0.05, 0);
+                double x = getX(), y = getY(), z = getZ();
+                double yaw = Math.toRadians(getYRot());
+                double lx = Math.cos(yaw), lz = Math.sin(yaw), fx = -Math.sin(yaw), fz = Math.cos(yaw); // their left, forward
+                switch (part()) {
+                    case LEFT, RIGHT -> {
+                        // somewhere along the split: up the cut from the crotch, leaning as the half leans (about its feet)
+                        double h = 0.75 + random.nextDouble() * 1.1, lean = Math.toRadians(tiltNow);
+                        double depth = random.nextGaussian() * 0.07;
+                        x += lx * h * Math.sin(lean) + fx * depth;
+                        y += h * Math.cos(lean);
+                        z += lz * h * Math.sin(lean) + fz * depth;
+                    }
+                    case BODY -> {
+                        y += 1.45; // the neck
+                        x += random.nextGaussian() * 0.08;
+                        z += random.nextGaussian() * 0.08;
+                    }
+                    default -> { // the waist, or under the head
+                        x += random.nextGaussian() * 0.1;
+                        z += random.nextGaussian() * 0.1;
+                    }
+                }
+                level().addParticle(BLOOD, x, y, z, 0, -0.05, 0);
             }
             if (!level().isClientSide && tickCount > 400) discard(); // never left hanging
             return;
@@ -182,7 +220,8 @@ public class RemainsEntity extends Entity {
         }
         if (level().isClientSide) {
             // Still bleeding, for a while.
-            if (tickCount < 300 && random.nextFloat() < (tickCount < 60 ? 0.9f : 0.25f)) {
+            float since = sinceRelease(0f);
+            if (since < 300 && random.nextFloat() < (since < 60 ? 0.9f : 0.25f)) {
                 level().addParticle(BLOOD, getX() + random.nextGaussian() * 0.25, getY() + 0.2, getZ() + random.nextGaussian() * 0.25, 0, 0, 0);
             }
         } else if (tickCount > LIFE) {

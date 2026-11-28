@@ -146,8 +146,14 @@ public final class Butcher {
 
     /** He comes up behind you, takes hold of you with his tendrils, and slowly tears you in half (also /faceless tear). */
     public static boolean tear(ServerPlayer victim) {
+        return tear(victim, null);
+    }
+
+    /** The same, a particular way (null: any). */
+    public static boolean tear(ServerPlayer victim, Kind kind) {
         for (Tear t : ACTIVE) if (victim.getUUID().equals(t.victim)) return false;
         Tear tear = new Tear(victim.serverLevel(), victim.getUUID(), victim.getUUID(), victim.position(), victim.getYRot(), null);
+        tear.kind = pick(tear.level, kind);
         if (!begin(tear, victim)) return false;
         Net.send(victim, new JumpscarePayload(5));
         // They see his face, then nothing. They hear the rest.
@@ -159,14 +165,15 @@ public final class Butcher {
      * Op test: the whole thing, staged on a stand-in wearing your skin a few blocks in front of you,
      * so you can watch it the way a friend would. Nobody dies.
      */
-    public static boolean demo(ServerPlayer viewer) {
+    public static boolean demo(ServerPlayer viewer, Kind kind) {
         ServerLevel level = viewer.serverLevel();
+        Kind k = pick(level, kind); // chosen now: the stand-in is turned to suit it
         Vec3 look = viewer.getViewVector(1f).multiply(1, 0, 1).normalize();
         Vec3 at = viewer.position().add(look.scale(5));
         var dummy = ModEntities.DOPPELGANGER.get().create(level);
         if (dummy == null) return false;
         // Side-on to you, so you see it all (facing you, for a split down the middle); he comes up behind it.
-        float facing = viewer.getYRot() + (forced == Kind.SPLIT ? 180f : 90f);
+        float facing = viewer.getYRot() + (k == Kind.SPLIT ? 180f : 90f);
         dummy.moveTo(at.x, viewer.getY(), at.z, facing, 0f);
         dummy.setYHeadRot(facing);
         dummy.setYBodyRot(facing);
@@ -174,16 +181,33 @@ public final class Butcher {
         dummy.setCustomName(null);
         dummy.setDemo(true);
         level.addFreshEntity(dummy);
-        Correspondence.later(viewer, 40, p -> begin(new Tear(level, null, p.getUUID(), new Vec3(at.x, p.getY(), at.z), facing, dummy), p));
+        Correspondence.later(viewer, 40, p -> {
+            Tear tear = new Tear(level, null, p.getUUID(), new Vec3(at.x, p.getY(), at.z), facing, dummy);
+            tear.kind = k;
+            if (!begin(tear, p)) dummy.discard();
+        });
         return true;
     }
 
-    /** Which way: chosen at random, unless a command asked for one. */
-    public static Kind forced;
+    /** Which way: the one asked for, or any. */
+    private static Kind pick(ServerLevel level, Kind kind) {
+        return kind != null ? kind : Kind.values()[level.random.nextInt(Kind.values().length)];
+    }
+
+    /** A closed world takes its tearings with it (the list outlives the server; the next world must not step a dead one). */
+    public static void onServerStopping(net.neoforged.neoforge.event.server.ServerStoppingEvent event) {
+        for (Tear tear : ACTIVE) {
+            if (tear.him != null) tear.him.discard();
+            if (tear.top != null) tear.top.discard();
+            if (tear.bottom != null) tear.bottom.discard();
+            if (tear.standIn != null) tear.standIn.discard();
+            ServerPlayer v = tear.victim == null ? null : event.getServer().getPlayerList().getPlayer(tear.victim);
+            if (v != null) v.setInvisible(false);
+        }
+        ACTIVE.clear();
+    }
 
     private static boolean begin(Tear tear, ServerPlayer anchor) {
-        tear.kind = forced != null ? forced : Kind.values()[tear.level.random.nextInt(Kind.values().length)];
-        forced = null; // only ever for that one
         FacelessEntity him = ModEntities.FACELESS.get().create(tear.level);
         if (him == null) return false;
         Vec3 forward = Vec3.directionFromRotation(0f, tear.yaw);
@@ -243,9 +267,14 @@ public final class Butcher {
                 }
             }
             if (tear.top != null && tear.bottom != null) {
+                // Held before they're added, so everyone sees them held from the first frame.
                 tear.top.hold(tear.bottom);
                 tear.bottom.hold(null);
+                level.addFreshEntity(tear.top);
+                level.addFreshEntity(tear.bottom);
                 if (tear.him != null) tear.him.grab(tear.top, tear.bottom);
+            } else {
+                tear.top = tear.bottom = null;
             }
             level.playSound(null, waist.x, waist.y, waist.z, ModSounds.TENDRIL_LASH.get(), SoundSource.HOSTILE, 2f, 0.6f);
         }
@@ -369,12 +398,12 @@ public final class Butcher {
         return false;
     }
 
+    /** One piece of them (not yet in the world). */
     private static RemainsEntity half(ServerLevel level, UUID skin, RemainsEntity.Part part, Vec3 at, float yaw) {
         RemainsEntity half = ModEntities.REMAINS.get().create(level);
         if (half == null) return null;
         half.setup(skin, part);
         half.moveTo(at.x, at.y, at.z, yaw, 0f);
-        level.addFreshEntity(half);
         return half;
     }
 

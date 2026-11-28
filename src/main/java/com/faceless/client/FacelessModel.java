@@ -52,6 +52,10 @@ public class FacelessModel extends HierarchicalModel<FacelessEntity> {
     private static final float UPPER_ARM = 15f, FOREARM_TO_GRIP = 19f;
     private static final float[] SHOULDER_X = {-4.5f, 4.5f};
     private static final float SHOULDER_Y = -23.5f;
+    /** Where his elbows go when he holds someone: well out to his sides, a little down (mirrored for his right arm). */
+    private static final float POLE_OUT = 1f, POLE_DOWN = 0.8f, POLE_BACK = -0.2f;
+    /** Which way each hand closes, in model space (+y is down): over their shoulders unless told otherwise. */
+    public final org.joml.Vector3f[] squeeze = {new org.joml.Vector3f(0f, 1f, 0f), new org.joml.Vector3f(0f, 1f, 0f)};
 
     /** Where tendril {@code i} grows from, in model pixels. */
     public static org.joml.Vector3f tendrilRoot(int i) {
@@ -164,46 +168,83 @@ public class FacelessModel extends HierarchicalModel<FacelessEntity> {
     }
 
     /**
-     * His hands on them: each arm bends at shoulder and elbow so the long fingers close on the point
-     * (two-bone reach, elbows down and a little out, the way you'd hold someone in front of you).
+     * His hands on them: each arm bends at shoulder and elbow so the long fingers land on the point
+     * (two-bone reach: the elbow swings out to his side and a little down, like something holding
+     * prey), the wrist turns so the fingers close the right way, and they dig in.
      * Blended in by {@link #grip}.
      */
     private void applyGrip(float age) {
         if (grip <= 0f) return;
         float g = grip;
         for (int s = 0; s < 2; s++) {
-            org.joml.Vector3f v = new org.joml.Vector3f(gripAt[s]).sub(SHOULDER_X[s], SHOULDER_Y, 0f);
-            float d = v.length();
+            float out = s == 0 ? -1f : 1f; // his right arm is at -x
+            org.joml.Vector3f dir = new org.joml.Vector3f(gripAt[s]).sub(SHOULDER_X[s], SHOULDER_Y, 0f);
+            float d = dir.length();
             if (d < 1e-3f) continue;
-            v.div(d);
-            // aim straight at it (the arm hangs along +y; it's turned about x, then z) ...
-            float z0 = (float) Math.atan2(-v.x, v.y);
-            float x0 = (float) Math.asin(Mth.clamp(v.z, -1f, 1f));
-            // ... then bend: the upper arm drops by alpha, the elbow folds forward again by (pi - gamma)
+            dir.div(d);
             float dc = Mth.clamp(d, Math.abs(UPPER_ARM - FOREARM_TO_GRIP) + 0.5f, UPPER_ARM + FOREARM_TO_GRIP - 0.2f);
             float alpha = (float) Math.acos(Mth.clamp((UPPER_ARM * UPPER_ARM + dc * dc - FOREARM_TO_GRIP * FOREARM_TO_GRIP)
                     / (2f * UPPER_ARM * dc), -1f, 1f));
-            float gamma = (float) Math.acos(Mth.clamp((UPPER_ARM * UPPER_ARM + FOREARM_TO_GRIP * FOREARM_TO_GRIP - dc * dc)
-                    / (2f * UPPER_ARM * FOREARM_TO_GRIP), -1f, 1f));
-            float splay = s == 0 ? 0.14f : -0.14f; // elbows out to the sides (his right arm is at -x)
-            upperArm[s].xRot = Mth.lerp(g, upperArm[s].xRot, x0 + alpha);
-            upperArm[s].yRot = Mth.lerp(g, upperArm[s].yRot, 0f);
-            upperArm[s].zRot = Mth.lerp(g, upperArm[s].zRot, z0 + splay);
-            forearm[s].xRot = Mth.lerp(g, forearm[s].xRot, -(Mth.PI - gamma));
+            // The elbow goes toward the pole, as far as it has to for the arm to fold onto the point.
+            org.joml.Vector3f perp = new org.joml.Vector3f(out * POLE_OUT, POLE_DOWN, POLE_BACK);
+            perp.fma(-perp.dot(dir), dir);
+            if (perp.lengthSquared() < 1e-6f) perp.set(0f, 0f, 1f).fma(-dir.z, dir);
+            perp.normalize();
+            org.joml.Vector3f ay = new org.joml.Vector3f(dir).mul(Mth.cos(alpha)).fma(Mth.sin(alpha), perp); // shoulder to elbow
+            org.joml.Vector3f ax = new org.joml.Vector3f(dir).cross(perp).normalize();                       // the elbow's hinge
+            org.joml.Vector3f az = new org.joml.Vector3f(ax).cross(ay);
+            // ModelPart turns a part by Rz * Ry * Rx; its columns are these three axes.
+            float ux = (float) Math.atan2(ay.z, az.z);
+            float uy = (float) Math.asin(Mth.clamp(-ax.z, -1f, 1f));
+            float uz = (float) Math.atan2(ax.y, ax.x);
+            // The forearm folds about the hinge, from the elbow to the point.
+            org.joml.Vector3f toGrip = new org.joml.Vector3f(dir).mul(dc).fma(-UPPER_ARM, ay);
+            float fore = (float) Math.atan2(toGrip.dot(az), toGrip.dot(ay));
+            // The wrist turns so the fingers close toward squeeze[s] (over the shoulder, or in on the head).
+            float cf = Mth.cos(fore), sf = Mth.sin(fore);
+            org.joml.Vector3f fy = new org.joml.Vector3f(ay).mul(cf).fma(sf, az);  // the forearm's own axes
+            org.joml.Vector3f fz = new org.joml.Vector3f(az).mul(cf).fma(-sf, ay);
+            org.joml.Vector3f w = squeeze[s];
+            float twist = (float) Math.atan2(w.dot(ax), w.dot(fz));
+            if (Math.abs(w.dot(fy)) > 0.999f) twist = 0f;
+
+            upperArm[s].xRot = Mth.lerp(g, upperArm[s].xRot, ux);
+            upperArm[s].yRot = Mth.lerp(g, upperArm[s].yRot, uy);
+            upperArm[s].zRot = Mth.lerp(g, upperArm[s].zRot, uz);
+            forearm[s].xRot = Mth.lerp(g, forearm[s].xRot, fore);
             forearm[s].yRot = Mth.lerp(g, forearm[s].yRot, 0f);
-            forearm[s].zRot = Mth.lerp(g, forearm[s].zRot, -splay);
-            hand[s].xRot = Mth.lerp(g, hand[s].xRot, 0.3f);
+            forearm[s].zRot = Mth.lerp(g, forearm[s].zRot, 0f);
+            hand[s].yRot = Mth.lerp(g, hand[s].yRot, twist);
+            hand[s].xRot = Mth.lerp(g, hand[s].xRot, -0.3f); // knuckles arched back
+            hand[s].zRot = Mth.lerp(g, hand[s].zRot, 0f);
             for (int f = 0; f < FINGERS; f++) {
                 // closed tight, the knuckles working
                 float knead = 0.08f * Mth.sin(age * 0.7f + f * 1.3f + s * 2f);
-                finger[s][f].xRot = Mth.lerp(g, finger[s][f].xRot, -1.05f - knead);
-                fingerTip[s][f].xRot = Mth.lerp(g, fingerTip[s][f].xRot, -1.3f - knead);
+                finger[s][f].xRot = Mth.lerp(g, finger[s][f].xRot, 1.05f + knead);
+                fingerTip[s][f].xRot = Mth.lerp(g, fingerTip[s][f].xRot, 1.3f + knead);
                 finger[s][f].zRot = Mth.lerp(g, finger[s][f].zRot, (f - 1.5f) * 0.12f);
             }
         }
         // He looks down at what he's holding.
         head.xRot = Mth.lerp(g, head.xRot, 0.65f);
         head.yRot = Mth.lerp(g, head.yRot, 0f);
+    }
+
+    /**
+     * Tendril {@code i} as it's posed this frame: its root and the end of each segment, in model
+     * pixels. Valid after {@link #setupAnim} (hidden or not), so the renderer can take it over seamlessly.
+     */
+    public java.util.List<org.joml.Vector3f> tendrilJoints(int i) {
+        com.mojang.blaze3d.vertex.PoseStack ps = new com.mojang.blaze3d.vertex.PoseStack();
+        root.translateAndRotate(ps);
+        torso.translateAndRotate(ps); // breathing and all
+        java.util.List<org.joml.Vector3f> out = new java.util.ArrayList<>(SEGMENTS + 1);
+        for (int j = 0; j < SEGMENTS; j++) {
+            tendrils[i][j].translateAndRotate(ps);
+            if (j == 0) out.add(ps.last().pose().transformPosition(new org.joml.Vector3f()).mul(16f));
+            out.add(ps.last().pose().transformPosition(new org.joml.Vector3f(0f, 0f, SEGMENT_LENGTH / 16f)).mul(16f));
+        }
+        return out;
     }
 
     /**

@@ -48,6 +48,7 @@ public class Faceless {
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Correspondence::onChat);
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Correspondence::onServerTick);
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Correspondence::onServerStopped);
+        NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Butcher::onServerStopping);
         NeoForge.EVENT_BUS.addListener(com.faceless.voice.VoiceHandler::onServerTick);
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Endings::onLogin);
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Proxy::onPlace);

@@ -23,8 +23,7 @@ final class RemainsPose {
 
     /** 0 while held, rising to 1 as a dropped piece falls flat. */
     static float fall(RemainsEntity e, float partial) {
-        if (e.isHeld()) return 0f;
-        return Mth.clamp((e.tickCount - Math.max(0, e.releasedAt) + partial) / 8f, 0f, 1f);
+        return Mth.clamp(e.sinceRelease(partial) / 8f, 0f, 1f);
     }
 
     /** The backward lean, in degrees. */
@@ -71,8 +70,8 @@ final class RemainsPose {
             }
             case LEFT, RIGHT -> {
                 pose.translate(0, 0.14 * fall, 0);
-                pose.mulPose(Axis.ZP.rotationDegrees(side(e, partial))); // the pivot is the feet
-                pose.mulPose(Axis.XP.rotationDegrees(back(e, partial)));
+                pose.mulPose(Axis.XP.rotationDegrees(back(e, partial))); // falls onto its back...
+                pose.mulPose(Axis.ZP.rotationDegrees(side(e, partial))); // ...keeping its lean (pivot: the feet), legs apart
             }
         }
         pose.scale(-1f, -1f, 1f);

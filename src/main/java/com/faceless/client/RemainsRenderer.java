@@ -109,7 +109,8 @@ public class RemainsRenderer extends EntityRenderer<RemainsEntity> {
                 int side = RemainsPose.splitSide(entity);
                 SkinBoxes.half(pose.last(), buffers.getBuffer(RenderType.entityTranslucent(skin.texture())), null, slimSkin, side, light, true);
                 if (blood != null) {
-                    SkinBoxes.half(pose.last(), buffers.getBuffer(RenderType.entityTranslucent(blood)), null, slimSkin, side, light, false);
+                    // on the outer layer too (hat, jacket, sleeves, trousers), or the skin's own outer layer hides it
+                    SkinBoxes.half(pose.last(), buffers.getBuffer(RenderType.entityTranslucent(blood)), null, slimSkin, side, light, true);
                 }
                 SkinBoxes.half(pose.last(), null, buffers.getBuffer(RenderType.entityCutoutNoCull(STUMP)), slimSkin, side, light, false);
             }
@@ -144,7 +145,7 @@ public class RemainsRenderer extends EntityRenderer<RemainsEntity> {
      */
     private static void animate(PlayerModel<LivingEntity> model, RemainsEntity e, float partial) {
         float t = e.tickCount + partial;
-        float dead = e.isHeld() ? 0f : Mth.clamp((t - Math.max(0, e.releasedAt)) / 10f, 0f, 1f);
+        float dead = Mth.clamp(e.sinceRelease(partial) / 10f, 0f, 1f);
         float fight = e.isHeld() ? Mth.clamp(1f - e.blood() * 2.4f, 0f, 1f) : 0f;
         float spasm = e.isHeld() ? (1f - fight) : 0f;
         float jerk = spasm * (float) Math.pow(Math.max(0f, Mth.sin(t * 0.9f)), 6); // a sudden twitch now and then
@@ -193,12 +194,14 @@ public class RemainsRenderer extends EntityRenderer<RemainsEntity> {
         Random r = new Random(e.getId() * 31L + 7);
         List<Vec3[]> strands = new ArrayList<>();
         List<Double> breaks = new ArrayList<>();
+        List<Float> widths = new ArrayList<>(); // drawn up front: the same strand keeps the same thickness whichever others have snapped
         switch (part) {
             case TOP -> { // across the waist
                 for (int k = 0; k < 11; k++) {
                     float px = (r.nextFloat() - 0.5f) * 7.6f, pz = (r.nextFloat() - 0.5f) * 3.6f;
                     strands.add(new Vec3[] {RemainsPose.point(e, partial, px, 12, pz), RemainsPose.point(other, partial, px, 12, pz)});
                     breaks.add(0.15 + r.nextDouble() * 0.85);
+                    widths.add(0.6f + r.nextFloat() * 0.8f);
                 }
             }
             case LEFT -> { // all along the split, from the crotch up; the gap opens from below, so they snap from below
@@ -207,6 +210,7 @@ public class RemainsRenderer extends EntityRenderer<RemainsEntity> {
                     float pz = (r.nextFloat() - 0.5f) * (py < 0 ? 7f : 3.6f);
                     strands.add(new Vec3[] {RemainsPose.point(e, partial, 0, py, pz), RemainsPose.point(other, partial, 0, py, pz)});
                     breaks.add(0.12 + r.nextDouble() * 0.4);
+                    widths.add(0.6f + r.nextFloat() * 0.8f);
                 }
             }
             case HEAD -> { // the neck, and the spine being pulled up out of the body
@@ -224,6 +228,7 @@ public class RemainsRenderer extends EntityRenderer<RemainsEntity> {
                     float px = (r.nextFloat() - 0.5f) * 7f, pz = (r.nextFloat() - 0.5f) * 3.6f;
                     strands.add(new Vec3[] {RemainsPose.point(e, partial, px, 0, pz), RemainsPose.point(other, partial, px, 0, pz)});
                     breaks.add(0.1 + r.nextDouble() * 0.6);
+                    widths.add(0.6f + r.nextFloat() * 0.8f);
                 }
             }
             default -> {
@@ -235,7 +240,7 @@ public class RemainsRenderer extends EntityRenderer<RemainsEntity> {
             Vec3 a = strands.get(k)[0].subtract(me), b = strands.get(k)[1].subtract(me);
             double gap = a.distanceTo(b), breaksAt = breaks.get(k);
             if (gap < 0.03 || gap > breaksAt) continue;
-            float width = (float) (0.055 * (1 - gap / breaksAt) + 0.012) * (0.6f + r.nextFloat() * 0.8f);
+            float width = (float) (0.055 * (1 - gap / breaksAt) + 0.012) * widths.get(k);
             Vec3 mid = a.add(b).scale(0.5).add(0, -0.03 - 0.08 * gap, 0); // sagging under their own weight
             Tubes.path(v, pose.last(), List.of(a, mid, b), width * 1.4f, width * 1.1f, light);
         }
