@@ -1,0 +1,12 @@
+{
+  "static_loop": { "sounds": [ "faceless:static_loop" ] },
+  "drone": { "sounds": [ { "name": "faceless:drone", "stream": true } ] },
+  "sighting_sting": { "sounds": [ "faceless:sighting_sting" ] },
+  "jumpscare": { "sounds": [ "faceless:jumpscare" ] },
+  "whisper": {
+    "subtitle": "subtitles.faceless.whisper",
+    "sounds": [ "faceless:whisper1", "faceless:whisper2", "faceless:whisper3" ]
+  },
+  "breath": { "subtitle": "subtitles.faceless.breath", "sounds": [ "faceless:breath" ] },
+  "knock": { "subtitle": "subtitles.faceless.knock", "sounds": [ "faceless:knock" ] }
+}

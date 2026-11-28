@@ -1,0 +1,233 @@
+package com.faceless.haunt;
+
+import com.faceless.Faceless;
+import com.faceless.network.ScarePayload;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Random;
+import java.util.function.Predicate;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.Container;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+/**
+ * The small things between sightings: sounds that aren't there, messages nobody sent,
+ * and a world that is not quite how you left it. Nothing ever happens where you are looking.
+ */
+public final class Torment {
+    private Torment() {}
+
+    public static void tick(ServerPlayer player, HauntData data, int stage, long now) {
+        RandomSource rand = player.getRandom();
+        if (data.nextScare < 0) {
+            data.nextScare = now + interval(stage, rand);
+            return;
+        }
+        if (now < data.nextScare) return;
+        data.nextScare = now + interval(stage, rand);
+
+        // Try a few kinds; world tampering can fail if there is nothing nearby to tamper with.
+        for (int attempt = 0; attempt < 4; attempt++) {
+            if (trigger(player, pick(stage, rand), stage)) return;
+        }
+    }
+
+    private static long interval(int stage, RandomSource rand) {
+        return switch (stage) {
+            case 0 -> 4800 + rand.nextInt(4800); // 4-8 min
+            case 1 -> 3600 + rand.nextInt(3600); // 3-6 min
+            case 2 -> 2400 + rand.nextInt(2400); // 2-4 min
+            default -> 1200 + rand.nextInt(1800); // 1-2.5 min
+        };
+    }
+
+    private static ScareKind pick(int stage, RandomSource rand) {
+        List<ScareKind> options = new ArrayList<>();
+        for (ScareKind kind : ScareKind.values()) {
+            if (kind.minStage <= stage) options.add(kind);
+        }
+        return options.get(rand.nextInt(options.size()));
+    }
+
+    public static boolean trigger(ServerPlayer player, ScareKind kind, int stage) {
+        if (kind.clientSide) {
+            PacketDistributor.sendToPlayer(player, new ScarePayload(kind.ordinal()));
+            return true;
+        }
+        return switch (kind) {
+            case FAKE_CHAT -> fakeChat(player, stage);
+            case DOOR -> openDoor(player);
+            case STICKS -> buildEffigy(player);
+            case TORCHES -> snuffTorches(player, stage);
+            case CHEST -> shuffleChest(player);
+            default -> false;
+        };
+    }
+
+    // ---------------------------------------------------------------- fake chat
+
+    private static final String[] WHISPERS = {
+            "behind you", "i see you", "don't turn around", "you can't leave", "it's dark out here",
+            "why did you look", "closer", "he's in the trees", "you left the door open"};
+    private static final String[] OWN_WORDS = {"help", "he's here", "i can't see his face", "don't look at it", "..."};
+
+    private static boolean fakeChat(ServerPlayer player, int stage) {
+        RandomSource r = player.getRandom();
+        String name = player.getGameProfile().getName();
+        List<ServerPlayer> others = new ArrayList<>(player.getServer().getPlayerList().getPlayers());
+        others.remove(player);
+        String someone = others.isEmpty() ? name : others.get(r.nextInt(others.size())).getGameProfile().getName();
+
+        int roll = r.nextInt(stage >= 3 ? 5 : stage >= 2 ? 4 : 2);
+        Component message = switch (roll) {
+            case 0 -> Component.translatable("multiplayer.player.left", Component.literal(someone))
+                    .withStyle(ChatFormatting.YELLOW);
+            case 1 -> Component.translatable("commands.message.display.incoming",
+                            Component.literal(" "), Component.literal(WHISPERS[r.nextInt(WHISPERS.length)]))
+                    .withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC);
+            case 2 -> Component.literal("<" + name + "> " + OWN_WORDS[r.nextInt(OWN_WORDS.length)]);
+            case 3 -> Component.translatable("multiplayer.player.joined", glitchName(r))
+                    .withStyle(ChatFormatting.YELLOW);
+            default -> Component.literal("<" + someone + "> " + "he has no face");
+        };
+        player.sendSystemMessage(message);
+        return true;
+    }
+
+    /**
+     * A constantly scrambling name. Vanilla scrambled text swaps in random characters from the
+     * whole font (~50,000 glyphs) and has to draw and upload each new one, which lags hard.
+     * Using our own font (assets/faceless/font/glitch.json) that holds only the ASCII sheet
+     * keeps the pool to a few hundred glyphs that are cached almost immediately.
+     */
+    private static Component glitchName(RandomSource r) {
+        return Component.literal("X".repeat(7 + r.nextInt(4)))
+                .withStyle(style -> style.withObfuscated(true).withFont(Faceless.id("glitch")));
+    }
+
+    // ---------------------------------------------------------------- world tampering
+
+    private static boolean openDoor(ServerPlayer player) {
+        ServerLevel level = player.serverLevel();
+        List<BlockPos> doors = scan(player, 14, 4, state -> state.getBlock() instanceof DoorBlock door
+                && door.type().canOpenByHand()
+                && state.getValue(DoorBlock.HALF) == DoubleBlockHalf.LOWER
+                && !state.getValue(DoorBlock.OPEN));
+        if (doors.isEmpty()) return false;
+        BlockPos pos = doors.get(player.getRandom().nextInt(doors.size()));
+        BlockState state = level.getBlockState(pos);
+        ((DoorBlock) state.getBlock()).setOpen(null, level, state, pos, true);
+        return true;
+    }
+
+    private static boolean snuffTorches(ServerPlayer player, int stage) {
+        ServerLevel level = player.serverLevel();
+        List<BlockPos> torches = scan(player, 16, 6, state -> state.is(Blocks.TORCH) || state.is(Blocks.WALL_TORCH)
+                || state.is(Blocks.SOUL_TORCH) || state.is(Blocks.SOUL_WALL_TORCH));
+        if (torches.isEmpty()) return false;
+        Collections.shuffle(torches, new Random(player.getRandom().nextLong()));
+        int count = stage >= 3 ? 3 + player.getRandom().nextInt(4) : 1 + player.getRandom().nextInt(2);
+        for (int i = 0; i < Math.min(count, torches.size()); i++) {
+            level.removeBlock(torches.get(i), false); // no drop: it just went out
+        }
+        return true;
+    }
+
+    private static boolean shuffleChest(ServerPlayer player) {
+        ServerLevel level = player.serverLevel();
+        List<BlockPos> chests = scan(player, 16, 6, state -> state.is(Blocks.CHEST) || state.is(Blocks.BARREL)
+                || state.is(Blocks.TRAPPED_CHEST));
+        Collections.shuffle(chests, new Random(player.getRandom().nextLong()));
+        for (BlockPos pos : chests) {
+            BlockEntity be = level.getBlockEntity(pos);
+            if (!(be instanceof Container container)) continue;
+            List<ItemStack> items = new ArrayList<>();
+            int filled = 0;
+            for (int i = 0; i < container.getContainerSize(); i++) {
+                ItemStack stack = container.getItem(i);
+                if (!stack.isEmpty()) filled++;
+                items.add(stack.copy());
+            }
+            if (filled < 2) continue;
+            Collections.shuffle(items, new Random(player.getRandom().nextLong()));
+            for (int i = 0; i < items.size(); i++) container.setItem(i, items.get(i));
+            container.setChanged();
+            return true;
+        }
+        return false;
+    }
+
+    /** A crude stick-figure totem of dark oak fences, left somewhere you will find it. */
+    private static boolean buildEffigy(ServerPlayer player) {
+        ServerLevel level = player.serverLevel();
+        RandomSource r = player.getRandom();
+        for (int attempt = 0; attempt < 30; attempt++) {
+            double angle = r.nextDouble() * Math.PI * 2;
+            double dist = 9 + r.nextDouble() * 9;
+            int x = (int) Math.floor(player.getX() + Math.cos(angle) * dist);
+            int z = (int) Math.floor(player.getZ() + Math.sin(angle) * dist);
+            BlockPos base = new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z), z);
+            if (Math.abs(base.getY() - player.getBlockY()) > 6) continue;
+            if (!level.getBlockState(base.below()).isFaceSturdy(level, base.below(), Direction.UP)) continue;
+            if (isInView(player, Vec3.atCenterOf(base.above()))) continue;
+
+            List<BlockPos> parts = new ArrayList<>();
+            for (int y = 0; y < 3; y++) parts.add(base.above(y));
+            BlockPos arms = base.above(1);
+            for (Direction d : Direction.Plane.HORIZONTAL) parts.add(arms.relative(d));
+            boolean clear = parts.stream().allMatch(p -> level.getBlockState(p).canBeReplaced());
+            if (!clear) continue;
+
+            BlockState fence = Blocks.DARK_OAK_FENCE.defaultBlockState();
+            for (BlockPos p : parts) level.setBlock(p, fence, Block.UPDATE_ALL);
+            for (BlockPos p : parts) {
+                level.setBlock(p, Block.updateFromNeighbourShapes(level.getBlockState(p), level, p), Block.UPDATE_ALL);
+            }
+            level.setBlock(base.above(3), Blocks.SKELETON_SKULL.defaultBlockState(), Block.UPDATE_ALL);
+            return true;
+        }
+        return false;
+    }
+
+    // ---------------------------------------------------------------- helpers
+
+    /** Blocks near the player that match, are a few blocks away, and are not currently being looked at. */
+    private static List<BlockPos> scan(ServerPlayer player, int radius, int height, Predicate<BlockState> match) {
+        ServerLevel level = player.serverLevel();
+        BlockPos center = player.blockPosition();
+        List<BlockPos> found = new ArrayList<>();
+        for (BlockPos p : BlockPos.betweenClosed(center.offset(-radius, -height, -radius), center.offset(radius, height, radius))) {
+            if (!match.test(level.getBlockState(p))) continue;
+            if (p.distSqr(center) < 9) continue;
+            if (isInView(player, Vec3.atCenterOf(p))) continue;
+            found.add(p.immutable());
+        }
+        return found;
+    }
+
+    static boolean isInView(ServerPlayer player, Vec3 point) {
+        Vec3 eye = player.getEyePosition();
+        Vec3 to = point.subtract(eye);
+        if (to.normalize().dot(player.getViewVector(1f).normalize()) < 0.45) return false;
+        HitResult hit = player.level().clip(new ClipContext(eye, point, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
+        return hit.getType() == HitResult.Type.MISS || hit.getLocation().distanceToSqr(point) < 1.0;
+    }
+}

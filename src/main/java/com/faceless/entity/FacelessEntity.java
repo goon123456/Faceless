@@ -1,0 +1,245 @@
+package com.faceless.entity;
+
+import com.faceless.haunt.DeadForest;
+import com.faceless.haunt.ForestState;
+import com.faceless.haunt.HauntManager;
+import com.faceless.registry.ModAttachments;
+import com.faceless.network.JumpscarePayload;
+import java.util.UUID;
+import javax.annotation.Nullable;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.util.Mth;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+/**
+ * He never walks. He is simply somewhere else each time you look.
+ * Each instance belongs to one victim and is only ever sent to that player's client,
+ * so in multiplayer nobody else can see him.
+ */
+public class FacelessEntity extends PathfinderMob {
+    @Nullable private UUID victimId;
+    private int stage = 1;
+    private int life;
+    private int maxLife = 800;
+    private int stareTicks;
+    private int unseenTicks;
+    private boolean seen;
+    private int repositions;
+    /** In the Dead Forest he does not leave. He hunts. */
+    private boolean hunter;
+    private int moveCooldown = 200;
+
+    public FacelessEntity(EntityType<? extends FacelessEntity> type, Level level) {
+        super(type, level);
+        setNoAi(true);
+        setPersistenceRequired();
+    }
+
+    public static AttributeSupplier.Builder createAttributes() {
+        return Mob.createMobAttributes()
+                .add(Attributes.MAX_HEALTH, 666.0)
+                .add(Attributes.MOVEMENT_SPEED, 0.0)
+                .add(Attributes.KNOCKBACK_RESISTANCE, 1.0);
+    }
+
+    public void init(ServerPlayer victim, int stage) {
+        this.victimId = victim.getUUID();
+        this.stage = stage;
+        this.maxLife = 600 + random.nextInt(400);
+    }
+
+    public void setHunter(boolean hunter) {
+        this.hunter = hunter;
+        if (hunter) this.maxLife = Integer.MAX_VALUE;
+    }
+
+    public boolean isHunter() {
+        return hunter;
+    }
+
+    public boolean isVictim(ServerPlayer player) {
+        return victimId != null && victimId.equals(player.getUUID());
+    }
+
+    /** Only the victim's client ever learns he exists. */
+    @Override
+    public boolean broadcastToPlayer(ServerPlayer player) {
+        return isVictim(player);
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (level().isClientSide) return;
+
+        ServerPlayer victim = victimId == null ? null
+                : ((ServerLevel) level()).getServer().getPlayerList().getPlayer(victimId);
+        if (victim == null || victim.level() != level() || victim.isSpectator() || !victim.isAlive()) {
+            discard();
+            return;
+        }
+
+        faceTowards(victim);
+
+        if (hunter) {
+            hunterTick(victim);
+            return;
+        }
+
+        if (++life > maxLife) {
+            discard();
+            return;
+        }
+
+        if (distanceTo(victim) < vanishDistance()) {
+            // You got too close. He was never there.
+            discard();
+            return;
+        }
+
+        if (isLookedAtBy(victim, this)) {
+            seen = true;
+            unseenTicks = 0;
+            if (++stareTicks > stareLimit()) {
+                punishStare(victim);
+            }
+        } else {
+            stareTicks = Math.max(0, stareTicks - 2);
+            if (seen && ++unseenTicks > 8) {
+                // You looked away.
+                if (stage >= 3 && repositions < 2 && random.nextFloat() < 0.6f) {
+                    repositions++;
+                    seen = false;
+                    unseenTicks = 0;
+                    if (!HauntManager.relocateCloser(this, victim, stage)) discard();
+                } else {
+                    discard();
+                }
+            }
+        }
+    }
+
+    /**
+     * Classic rules. Too close, or stared at too long, and you are caught.
+     * Every so often, if you are not looking, he steps closer. More pages make him faster and bolder.
+     */
+    private void hunterTick(ServerPlayer victim) {
+        if (!DeadForest.isForest(victim.level())) {
+            discard();
+            return;
+        }
+        ForestState f = victim.getData(ModAttachments.HAUNT).forest;
+        if (!f.active || f.pendingExit != 0) {
+            discard();
+            return;
+        }
+        int pages = f.pages;
+        double dist = distanceTo(victim);
+        if (dist < 2.0 || (dist < 3.5 && pages >= 6)) {
+            DeadForest.caught(victim);
+            discard();
+            return;
+        }
+        boolean looked = isLookedAtBy(victim, this);
+        if (looked) {
+            if (++stareTicks > 100 - pages * 7) {
+                DeadForest.caught(victim);
+                discard();
+                return;
+            }
+        } else {
+            stareTicks = Math.max(0, stareTicks - 1);
+        }
+        if (--moveCooldown <= 0) {
+            moveCooldown = Math.max(35, 150 - pages * 14) + random.nextInt(40);
+            if (!looked || dist > 40) DeadForest.hunterStep(this, victim, pages, dist);
+        }
+    }
+
+    private double vanishDistance() {
+        return switch (stage) {
+            case 1 -> 16.0;
+            case 2 -> 12.0;
+            default -> 9.0;
+        };
+    }
+
+    /** Ticks of direct staring before something happens. */
+    private int stareLimit() {
+        return switch (stage) {
+            case 1 -> 220;
+            case 2 -> 160;
+            default -> 100;
+        };
+    }
+
+    private void punishStare(ServerPlayer victim) {
+        if (stage >= 2) {
+            PacketDistributor.sendToPlayer(victim, new JumpscarePayload(stage));
+            victim.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 140, 0, false, false));
+            if (stage >= 3) {
+                victim.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 100, 2, false, false));
+                victim.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 160, 0, false, false));
+            }
+        }
+        discard();
+    }
+
+    private void faceTowards(Entity target) {
+        double dx = target.getX() - getX();
+        double dz = target.getZ() - getZ();
+        double dy = target.getEyeY() - getEyeY();
+        float yaw = (float) (Mth.atan2(dz, dx) * (180.0 / Math.PI)) - 90.0f;
+        float pitch = (float) -(Mth.atan2(dy, Math.sqrt(dx * dx + dz * dz)) * (180.0 / Math.PI));
+        setYRot(yaw);
+        setYHeadRot(yaw);
+        setYBodyRot(yaw);
+        setXRot(Mth.clamp(pitch, -40f, 40f));
+    }
+
+    public static boolean isLookedAtBy(ServerPlayer player, Entity target) {
+        Vec3 eye = player.getEyePosition();
+        Vec3 to = new Vec3(target.getX(), target.getY() + 2.2, target.getZ()).subtract(eye);
+        double dot = to.normalize().dot(player.getViewVector(1.0f).normalize());
+        return dot > 0.965 && player.hasLineOfSight(target);
+    }
+
+    @Override
+    public boolean hurt(DamageSource source, float amount) {
+        if (source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) return super.hurt(source, amount);
+        if (!level().isClientSide && hunter && source.getEntity() instanceof ServerPlayer attacker && isVictim(attacker)) {
+            DeadForest.caught(attacker);
+            discard();
+            return false;
+        }
+        if (!level().isClientSide && source.getEntity() instanceof ServerPlayer attacker && isVictim(attacker)) {
+            // You should not have touched him.
+            if (stage >= 2) PacketDistributor.sendToPlayer(attacker, new JumpscarePayload(stage + 1));
+            attacker.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 200, 0, false, false));
+            discard();
+        }
+        return false;
+    }
+
+    @Override public boolean isPushable() { return false; }
+    @Override protected void doPush(Entity entity) {}
+    @Override public void push(double x, double y, double z) {}
+    @Override public boolean removeWhenFarAway(double distance) { return false; }
+    @Override public void checkDespawn() {}
+    /** He is never saved to disk; every sighting is fresh. */
+    @Override public boolean shouldBeSaved() { return false; }
+    @Override public boolean isAffectedByPotions() { return false; }
+}

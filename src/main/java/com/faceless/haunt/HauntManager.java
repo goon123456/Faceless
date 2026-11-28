@@ -1,0 +1,270 @@
+package com.faceless.haunt;
+
+import com.faceless.entity.FacelessEntity;
+import com.faceless.registry.ModAttachments;
+import com.faceless.registry.ModEntities;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.level.BlockEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+
+/** Decides, per player, when and where he shows up. */
+public final class HauntManager {
+    private HauntManager() {}
+
+    public static void onPlayerTick(PlayerTickEvent.Post event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)) return;
+        HauntData data = player.getData(ModAttachments.HAUNT);
+        long now = player.getServer().overworld().getGameTime();
+
+        // The Dead Forest runs every tick (flashlight, hunter, the door).
+        if (data.forest.active || data.forest.pendingExit != 0) {
+            DeadForest.tick(player, data, now);
+            if (data.forest.active) return;
+        }
+
+        if (player.tickCount % 20 != 0 || player.isSpectator()) return;
+        if (data.firstTick < 0) data.firstTick = now;
+
+        int stage = data.stage(now);
+        if (player.level().dimension() != Level.OVERWORLD) return;
+
+        // Sounds, messages and tampering start on day one. He himself waits.
+        Torment.tick(player, data, stage, now);
+        PageManager.tick(player, data, now);
+        if (stage <= 0) return;
+
+        RandomSource rand = player.getRandom();
+        if (data.nextSighting < 0) {
+            // He has only just noticed you. Give it a minute or four.
+            data.nextSighting = now + 1200 + rand.nextInt(3600);
+            return;
+        }
+        if (now < data.nextSighting || hasActiveSighting(player)) return;
+
+        // Early on he only appears in the woods, and never deep in a cave.
+        boolean underground = !player.serverLevel().canSeeSky(player.blockPosition().above());
+        if (underground && stage < 2) {
+            data.nextSighting = now + 600;
+            return;
+        }
+
+        if (spawnSighting(player, stage, false)) {
+            data.sightings++;
+            data.nextSighting = now + cooldown(stage, rand);
+        } else {
+            data.nextSighting = now + 200; // nowhere good to stand; try again soon
+        }
+    }
+
+    private static long cooldown(int stage, RandomSource rand) {
+        return switch (stage) {
+            case 1 -> 6000 + rand.nextInt(6000);  // 5-10 min
+            case 2 -> 3600 + rand.nextInt(3600);  // 3-6 min
+            default -> 1800 + rand.nextInt(1800); // 1.5-3 min
+        };
+    }
+
+    private static double[] distanceRange(int stage) {
+        return switch (stage) {
+            case 1 -> new double[] {40, 60};
+            case 2 -> new double[] {28, 48};
+            default -> new double[] {20, 38};
+        };
+    }
+
+    public static boolean hasActiveSighting(ServerPlayer player) {
+        return !player.serverLevel().getEntitiesOfClass(FacelessEntity.class,
+                player.getBoundingBox().inflate(160), f -> f.isVictim(player)).isEmpty();
+    }
+
+    public static boolean spawnSighting(ServerPlayer player, int stage, boolean forced) {
+        double[] range = distanceRange(stage);
+        boolean isDay = player.serverLevel().isDay();
+        boolean needTrees = !forced && (stage == 1 || (stage == 2 && isDay));
+
+        Vec3 pos = SightingFinder.find(player, range[0], range[1], needTrees, false);
+        if (pos == null && forced) pos = SightingFinder.find(player, 12, 40, false, true);
+        if (pos == null) return false;
+
+        ServerLevel level = player.serverLevel();
+        FacelessEntity faceless = ModEntities.FACELESS.get().create(level);
+        if (faceless == null) return false;
+        faceless.moveTo(pos.x, pos.y, pos.z, 0f, 0f);
+        faceless.init(player, stage);
+        return level.addFreshEntity(faceless);
+    }
+
+    /** You looked away; when you look back, he is nearer. */
+    public static boolean relocateCloser(FacelessEntity faceless, ServerPlayer player, int stage) {
+        double current = faceless.distanceTo(player);
+        double max = Math.max(12, current - 6);
+        Vec3 pos = SightingFinder.find(player, Math.max(10, max - 10), max, false, false);
+        if (pos == null) return false;
+        faceless.teleportTo(pos.x, pos.y, pos.z);
+        return true;
+    }
+
+    // ---------------------------------------------------------------- commands (ops only, for testing)
+
+    public static void onRegisterCommands(RegisterCommandsEvent event) {
+        var scare = Commands.literal("scare");
+        for (ScareKind kind : ScareKind.values()) {
+            scare.then(Commands.literal(kind.name().toLowerCase()).executes(ctx -> cmdScare(ctx, kind)));
+        }
+        event.getDispatcher().register(Commands.literal("faceless")
+                .requires(src -> src.hasPermission(2))
+                .then(Commands.literal("summon").executes(HauntManager::cmdSummon))
+                .then(scare)
+                .then(Commands.literal("forest")
+                        .executes(HauntManager::cmdForest)
+                        .then(Commands.literal("leave").executes(HauntManager::cmdForestLeave))
+                        .then(Commands.literal("exit").executes(HauntManager::cmdForestExit)))
+                .then(Commands.literal("page").executes(HauntManager::cmdPage))
+                .then(Commands.literal("pages")
+                        .then(Commands.argument("count", IntegerArgumentType.integer(0, PageManager.TOTAL - 1))
+                                .executes(HauntManager::cmdPages)))
+                .then(Commands.literal("info").executes(HauntManager::cmdInfo))
+                .then(Commands.literal("stage")
+                        .then(Commands.argument("stage", IntegerArgumentType.integer(-1, 3))
+                                .executes(HauntManager::cmdStage))));
+    }
+
+    private static int cmdSummon(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        ServerPlayer player = ctx.getSource().getPlayerOrException();
+        HauntData data = player.getData(ModAttachments.HAUNT);
+        int stage = Math.max(1, data.stage(player.getServer().overworld().getGameTime()));
+        if (spawnSighting(player, stage, true)) {
+            ctx.getSource().sendSuccess(() -> Component.literal("He is here. Turn around."), false);
+            return 1;
+        }
+        ctx.getSource().sendFailure(Component.literal("He couldn't find anywhere to stand. Try somewhere more open."));
+        return 0;
+    }
+
+    private static int cmdScare(CommandContext<CommandSourceStack> ctx, ScareKind kind) throws CommandSyntaxException {
+        ServerPlayer player = ctx.getSource().getPlayerOrException();
+        int stage = Math.max(2, player.getData(ModAttachments.HAUNT).stage(player.getServer().overworld().getGameTime()));
+        if (Torment.trigger(player, kind, stage)) return 1;
+        ctx.getSource().sendFailure(Component.literal("Nothing nearby to use for '" + kind.name().toLowerCase()
+                + "' (needs doors / torches / chests out of view, or open ground)."));
+        return 0;
+    }
+
+    private static int cmdForest(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        ServerPlayer player = ctx.getSource().getPlayerOrException();
+        HauntData data = player.getData(ModAttachments.HAUNT);
+        if (data.forest.active) {
+            ctx.getSource().sendFailure(Component.literal("You're already in the Dead Forest. Use /faceless forest leave."));
+            return 0;
+        }
+        if (!DeadForest.enter(player, data)) {
+            ctx.getSource().sendFailure(Component.literal("The Dead Forest dimension didn't load. Check the game log."));
+            return 0;
+        }
+        return 1;
+    }
+
+    private static int cmdForestLeave(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        ServerPlayer player = ctx.getSource().getPlayerOrException();
+        HauntData data = player.getData(ModAttachments.HAUNT);
+        if (!data.forest.active) {
+            ctx.getSource().sendFailure(Component.literal("You're not in the Dead Forest."));
+            return 0;
+        }
+        DeadForest.finish(player, data, true); // counts as an escape: items come back
+        return 1;
+    }
+
+    private static int cmdForestExit(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        ServerPlayer player = ctx.getSource().getPlayerOrException();
+        ForestState f = player.getData(ModAttachments.HAUNT).forest;
+        if (!f.active) {
+            ctx.getSource().sendFailure(Component.literal("You're not in the Dead Forest."));
+            return 0;
+        }
+        DeadForest.forceExit(player, f);
+        return 1;
+    }
+
+    // ---------------------------------------------------------------- forest rules
+
+    /** In the Dead Forest you can't break or build your way out. */
+    public static void onBreak(BlockEvent.BreakEvent event) {
+        if (event.getLevel() instanceof Level level && DeadForest.isForest(level) && !event.getPlayer().isCreative()) {
+            event.setCanceled(true);
+        }
+    }
+
+    public static void onPlace(BlockEvent.EntityPlaceEvent event) {
+        if (event.getLevel() instanceof Level level && DeadForest.isForest(level)
+                && !(event.getEntity() instanceof net.minecraft.world.entity.player.Player p && p.isCreative())) {
+            event.setCanceled(true);
+        }
+    }
+
+    public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) DeadForest.clearLight(player);
+    }
+
+    private static int cmdPage(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        ServerPlayer player = ctx.getSource().getPlayerOrException();
+        HauntData data = player.getData(ModAttachments.HAUNT);
+        if (data.pagesCollected >= PageManager.TOTAL) {
+            ctx.getSource().sendFailure(Component.literal("All pages already taken."));
+            return 0;
+        }
+        if (PageManager.placeNear(player, data, player.getServer().overworld().getGameTime())) {
+            ctx.getSource().sendSuccess(() -> Component.literal(
+                    "Page " + (data.pagesCollected + 1) + " is on a tree 16-40 blocks away. Listen for the whisper."), false);
+            return 1;
+        }
+        ctx.getSource().sendFailure(Component.literal("No tree trunks nearby. Try a forest."));
+        return 0;
+    }
+
+    private static int cmdPages(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        ServerPlayer player = ctx.getSource().getPlayerOrException();
+        HauntData data = player.getData(ModAttachments.HAUNT);
+        data.pagesCollected = IntegerArgumentType.getInteger(ctx, "count");
+        ctx.getSource().sendSuccess(() -> Component.literal("Pages collected set to " + data.pagesCollected + "."), false);
+        return 1;
+    }
+
+    private static int cmdStage(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        ServerPlayer player = ctx.getSource().getPlayerOrException();
+        HauntData data = player.getData(ModAttachments.HAUNT);
+        int stage = IntegerArgumentType.getInteger(ctx, "stage");
+        data.stageOverride = stage;
+        data.nextSighting = player.getServer().overworld().getGameTime() + 100;
+        data.nextScare = player.getServer().overworld().getGameTime() + 600;
+        ctx.getSource().sendSuccess(() -> Component.literal(stage < 0
+                ? "Faceless stage now follows days survived."
+                : "Faceless stage forced to " + stage + ". First sighting in ~5 seconds."), false);
+        return 1;
+    }
+
+    private static int cmdInfo(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        ServerPlayer player = ctx.getSource().getPlayerOrException();
+        HauntData data = player.getData(ModAttachments.HAUNT);
+        long now = player.getServer().overworld().getGameTime();
+        long next = data.nextSighting < 0 ? -1 : Math.max(0, (data.nextSighting - now) / 20);
+        ctx.getSource().sendSuccess(() -> Component.literal(String.format(
+                "Days haunted: %d | Stage: %d%s | Sightings: %d | Next attempt in: %ss | Pages: %d/8%s",
+                data.daysHaunted(now), data.stage(now), data.stageOverride >= 0 ? " (forced)" : "",
+                data.sightings, next < 0 ? "-" : String.valueOf(next), data.pagesCollected,
+                data.hasPage ? String.format(" (waiting at %d %d %d)", data.pageX, data.pageY, data.pageZ) : "")), false);
+        return 1;
+    }
+}

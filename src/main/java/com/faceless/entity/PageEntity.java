@@ -1,0 +1,105 @@
+package com.faceless.entity;
+
+import com.faceless.haunt.DeadForest;
+import com.faceless.haunt.PageManager;
+import java.util.UUID;
+import javax.annotation.Nullable;
+import net.minecraft.core.Direction;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+
+/**
+ * A page pinned to a tree. Only the player it was left for can see or take it.
+ * Never saved to disk: the page's real location lives in that player's HauntData,
+ * and the entity is recreated whenever they come near.
+ */
+public class PageEntity extends Entity {
+    private static final EntityDataAccessor<Integer> FACE = SynchedEntityData.defineId(PageEntity.class, EntityDataSerializers.INT);
+
+    @Nullable private UUID ownerId;
+    /** Which Dead Forest page this is (0-7), or -1 for an overworld page. Server side only. */
+    private int forestIndex = -1;
+
+    public void setForestIndex(int index) {
+        this.forestIndex = index;
+    }
+
+    public int getForestIndex() {
+        return forestIndex;
+    }
+
+    public PageEntity(EntityType<? extends PageEntity> type, Level level) {
+        super(type, level);
+        noPhysics = true;
+        setNoGravity(true);
+    }
+
+    public void init(ServerPlayer owner, Direction face) {
+        this.ownerId = owner.getUUID();
+        this.entityData.set(FACE, face.get3DDataValue());
+    }
+
+    public Direction getFace() {
+        return Direction.from3DDataValue(entityData.get(FACE));
+    }
+
+    public boolean isOwner(Player player) {
+        return ownerId != null && ownerId.equals(player.getUUID());
+    }
+
+    @Override
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        builder.define(FACE, Direction.SOUTH.get3DDataValue());
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (level().isClientSide || ownerId == null) return;
+        ServerPlayer owner = ((ServerLevel) level()).getServer().getPlayerList().getPlayer(ownerId);
+        if (owner == null || owner.level() != level() || owner.distanceToSqr(this) > 128 * 128) discard();
+    }
+
+    @Override
+    public boolean broadcastToPlayer(ServerPlayer player) {
+        return isOwner(player);
+    }
+
+    @Override
+    public InteractionResult interact(Player player, InteractionHand hand) {
+        if (level().isClientSide) return InteractionResult.SUCCESS;
+        if (player instanceof ServerPlayer sp && isOwner(sp)) take(sp);
+        return InteractionResult.CONSUME;
+    }
+
+    @Override
+    public boolean hurt(DamageSource source, float amount) {
+        if (!level().isClientSide && source.getEntity() instanceof ServerPlayer sp && isOwner(sp)) {
+            take(sp);
+        }
+        return false;
+    }
+
+    private void take(ServerPlayer player) {
+        if (isRemoved()) return;
+        if (forestIndex >= 0) DeadForest.collectPage(player, this);
+        else PageManager.collect(player, this);
+    }
+
+    @Override public boolean isPickable() { return true; }
+    @Override public boolean isPushable() { return false; }
+    @Override public boolean shouldBeSaved() { return false; }
+    @Override protected void readAdditionalSaveData(CompoundTag tag) {}
+    @Override protected void addAdditionalSaveData(CompoundTag tag) {}
+}

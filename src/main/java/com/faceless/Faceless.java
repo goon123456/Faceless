@@ -1,0 +1,72 @@
+package com.faceless;
+
+import com.faceless.entity.FacelessEntity;
+import com.faceless.haunt.HauntManager;
+import com.faceless.network.BlackoutPayload;
+import com.faceless.network.JumpscarePayload;
+import com.faceless.network.OpenPagePayload;
+import com.faceless.network.PageCountPayload;
+import com.faceless.network.ScarePayload;
+import com.faceless.registry.ModAttachments;
+import com.faceless.registry.ModEntities;
+import com.faceless.registry.ModSounds;
+import com.mojang.logging.LogUtils;
+import net.minecraft.resources.ResourceLocation;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import org.slf4j.Logger;
+
+@Mod(Faceless.MODID)
+public class Faceless {
+    public static final String MODID = "faceless";
+    public static final Logger LOGGER = LogUtils.getLogger();
+
+    public Faceless(IEventBus modBus, ModContainer container) {
+        ModEntities.ENTITIES.register(modBus);
+        ModAttachments.ATTACHMENTS.register(modBus);
+        ModSounds.SOUNDS.register(modBus);
+        com.faceless.registry.ModItems.ITEMS.register(modBus);
+
+        modBus.addListener(Faceless::onAttributes);
+        modBus.addListener(Faceless::onRegisterPayloads);
+
+        NeoForge.EVENT_BUS.addListener(HauntManager::onPlayerTick);
+        NeoForge.EVENT_BUS.addListener(HauntManager::onRegisterCommands);
+        NeoForge.EVENT_BUS.addListener(HauntManager::onBreak);
+        NeoForge.EVENT_BUS.addListener(HauntManager::onPlace);
+        NeoForge.EVENT_BUS.addListener(HauntManager::onLogout);
+    }
+
+    public static ResourceLocation id(String path) {
+        return ResourceLocation.fromNamespaceAndPath(MODID, path);
+    }
+
+    private static void onAttributes(EntityAttributeCreationEvent event) {
+        event.put(ModEntities.FACELESS.get(), FacelessEntity.createAttributes().build());
+        event.put(ModEntities.DOPPELGANGER.get(), com.faceless.entity.DoppelgangerEntity.createAttributes().build());
+    }
+
+    private static void onRegisterPayloads(RegisterPayloadHandlersEvent event) {
+        var registrar = event.registrar("1");
+        registrar.playToClient(JumpscarePayload.TYPE, JumpscarePayload.CODEC,
+                (payload, context) -> context.enqueueWork(
+                        () -> com.faceless.client.StaticEffect.jumpscare(payload.strength())));
+        registrar.playToClient(ScarePayload.TYPE, ScarePayload.CODEC,
+                (payload, context) -> context.enqueueWork(
+                        () -> com.faceless.client.ScareClient.play(payload.kind())));
+        registrar.playToClient(OpenPagePayload.TYPE, OpenPagePayload.CODEC,
+                (payload, context) -> context.enqueueWork(() -> com.faceless.client.ClientHooks.openPage(payload.index())));
+        registrar.playToClient(PageCountPayload.TYPE, PageCountPayload.CODEC,
+                (payload, context) -> context.enqueueWork(
+                        () -> com.faceless.client.PageCounter.update(payload.count(), payload.started())));
+        registrar.playToClient(com.faceless.network.ForestHudPayload.TYPE, com.faceless.network.ForestHudPayload.CODEC,
+                (payload, context) -> context.enqueueWork(() -> com.faceless.client.ForestClient.update(payload)));
+        registrar.playToClient(BlackoutPayload.TYPE, BlackoutPayload.CODEC,
+                (payload, context) -> context.enqueueWork(
+                        () -> com.faceless.client.StaticEffect.blackout(payload.ticks())));
+    }
+}
