@@ -336,6 +336,8 @@ public class FacelessGameTests {
         sounds.put("hum", com.faceless.registry.ModSounds.HUM);
         sounds.put("tendrils", com.faceless.registry.ModSounds.TENDRILS);
         sounds.put("tendril_lash", com.faceless.registry.ModSounds.TENDRIL_LASH);
+        sounds.put("footstep", com.faceless.registry.ModSounds.FOOTSTEP);
+        sounds.put("twig", com.faceless.registry.ModSounds.TWIG);
         String json;
         try (var in = Faceless.class.getResourceAsStream("/assets/faceless/sounds.json")) {
             helper.assertTrue(in != null, "sounds.json missing");
@@ -353,11 +355,211 @@ public class FacelessGameTests {
                 helper.assertTrue(Faceless.class.getResource(path) != null, "missing sound file " + path);
             }
         }
+        // His footsteps: more often the closer he is.
+        int far = com.faceless.haunt.DeadForest.walkInterval(40), near = com.faceless.haunt.DeadForest.walkInterval(8);
+        helper.assertTrue(near < far, "he should walk more often when close (" + near + " vs " + far + ")");
+        helper.assertTrue(near >= 60 && far <= 220, "walk timing out of range: " + near + " / " + far);
         // Sending the teleport sound to a player works (it plays wherever he moved to).
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         com.faceless.haunt.HauntManager.teleportSound(player, player.position().add(20, 0, 0));
         com.faceless.haunt.Romance.musicBox(player, player.position().add(30, 0, 0));
         com.faceless.haunt.Romance.whisper(player, "test");
+        helper.succeed();
+    }
+
+    /** Romance is hard: a third for kindness (fractions carried over), double for cruelty, one gift of a kind a day. */
+    @GameTest(template = "empty")
+    public static void romanceIsHard(GameTestHelper helper) {
+        float carry = 0f;
+        int total = 0;
+        for (int i = 0; i < 3; i++) {
+            float[] r = Romance.scaled(1, carry);
+            total += (int) r[0];
+            carry = r[1];
+        }
+        helper.assertTrue(total == 1, "three small kindnesses should add up to 1, got " + total);
+        helper.assertTrue(Romance.scaled(3, 0f)[0] == 1f, "+3 should become +1");
+        helper.assertTrue(Romance.scaled(-4, 0f)[0] == -8f, "-4 should become -8");
+
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        com.faceless.haunt.HauntData data = player.getData(com.faceless.registry.ModAttachments.HAUNT);
+        Romance.set(player, 50);
+        helper.assertTrue(data.affection == 50, "set should be exact");
+        Romance.add(player, 9, null);
+        helper.assertTrue(data.affection == 53, "+9 should only give +3, got " + data.affection);
+        Romance.add(player, -5, null);
+        helper.assertTrue(data.affection == 43, "-5 should cost 10, got " + data.affection);
+        helper.succeed();
+    }
+
+    /** Becoming a proxy, getting and finishing a mission, the reward, and the journal. */
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void proxyPath(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        var data = player.getData(com.faceless.registry.ModAttachments.HAUNT);
+        long now = 11 * com.faceless.haunt.HauntData.DAY + 100; // pretend it's day eleven (story days run 5x slower)
+        data.affection = 0;
+        data.pagesCollected = 3;
+        data.firstTick = 50;
+        helper.assertTrue(com.faceless.haunt.Proxy.eligible(data, now), "a wary player with pages should be eligible");
+        data.affection = 60;
+        helper.assertTrue(!com.faceless.haunt.Proxy.eligible(data, now), "someone he loves is not a proxy");
+        data.affection = 0;
+
+        // Wearing a mask he didn't offer does nothing.
+        player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(com.faceless.registry.ModItems.MASK.get()));
+        com.faceless.haunt.Proxy.tick(player, data, now);
+        helper.assertTrue(!data.proxy, "a random mask shouldn't make you his");
+        data.maskOffered = true;
+        com.faceless.haunt.Proxy.tick(player, data, now);
+        helper.assertTrue(data.proxy, "his mask, worn, makes you his proxy");
+        helper.assertTrue(player.getInventory().countItem(com.faceless.registry.ModItems.JOURNAL.get()) == 1, "you get his journal");
+
+        helper.assertTrue(!com.faceless.haunt.Proxy.available(false).contains(com.faceless.haunt.Proxy.Mission.KILL_PLAYER),
+                "alone, he never asks you to kill a player");
+        helper.assertTrue(com.faceless.haunt.Proxy.available(true).contains(com.faceless.haunt.Proxy.Mission.LURE), "with others, he might");
+
+        com.faceless.haunt.Proxy.assign(player, data, now, com.faceless.haunt.Proxy.Mission.KILL_VILLAGERS);
+        helper.assertTrue(data.missionGoal >= 2, "a kill mission needs a few");
+        String journal = com.faceless.haunt.Proxy.journalText(data, now);
+        helper.assertTrue(journal.contains("0 / " + data.missionGoal), "journal should show progress: " + journal);
+        com.faceless.haunt.Proxy.progress(player, data, com.faceless.haunt.Proxy.Mission.MARK_TREES, 5);
+        helper.assertTrue(data.missionProgress == 0, "the wrong kind of work doesn't count");
+        com.faceless.haunt.Proxy.progress(player, data, com.faceless.haunt.Proxy.Mission.KILL_VILLAGERS, data.missionGoal);
+        helper.assertTrue(data.missionsDone == 1 && data.missionType.isEmpty(), "mission should be complete");
+        helper.assertTrue(player.getInventory().countItem(com.faceless.registry.ModItems.KNIFE.get()) == 1, "first reward is the knife");
+
+        // A mission that runs out of time makes you sick.
+        com.faceless.haunt.Proxy.assign(player, data, now, com.faceless.haunt.Proxy.Mission.MARK_TREES);
+        data.missionDeadline = now - 1;
+        com.faceless.haunt.Proxy.tick(player, data, now);
+        helper.assertTrue(data.sickUntil > now && data.missionType.isEmpty(), "failing should make you sick");
+
+        var reg = helper.getLevel().registryAccess();
+        var loaded = new com.faceless.haunt.HauntData();
+        loaded.deserializeNBT(reg, data.serializeNBT(reg));
+        helper.assertTrue(loaded.proxy && loaded.missionsDone == 1 && loaded.sickUntil == data.sickUntil, "proxy state should be saved");
+        helper.succeed();
+    }
+
+    /** The altar he asks for is recognized only when it's really built. */
+    @GameTest(template = "empty")
+    public static void altarIsRecognized(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos base = helper.absolutePos(new BlockPos(2, 1, 2));
+        var reg = com.faceless.registry.ModBlocks.class;
+        for (int y = 0; y < 3; y++) level.setBlock(base.above(y), com.faceless.registry.ModBlocks.DEAD_LOG.get().defaultBlockState(), 3);
+        level.setBlock(base.below(), Blocks.STONE.defaultBlockState(), 3);
+        for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+            level.setBlock(base.relative(d).below(), com.faceless.registry.ModBlocks.DARK_STONE_BRICKS.get().defaultBlockState(), 3);
+        }
+        helper.assertTrue(com.faceless.haunt.Proxy.findAltar(level, base, 4) == null, "no mark yet: not an altar");
+        BlockPos top = base.above(2);
+        level.setBlock(top.north(), com.faceless.registry.ModBlocks.HIS_MARK.get().defaultBlockState()
+                .setValue(com.faceless.block.WallDecalBlock.FACING, net.minecraft.core.Direction.NORTH), 3);
+        helper.assertTrue(base.equals(com.faceless.haunt.Proxy.findAltar(level, base, 4)), "with the mark it's an altar");
+        helper.succeed();
+    }
+
+    /** Every new block has its blockstate, its loot, and an item; the knife hits harder from behind. */
+    @GameTest(template = "empty")
+    public static void blocksAndKnife(GameTestHelper helper) {
+        for (var block : com.faceless.registry.ModBlocks.WITH_ITEMS) {
+            String name = block.getId().getPath();
+            helper.assertTrue(Faceless.class.getResource("/assets/faceless/blockstates/" + name + ".json") != null, "no blockstate for " + name);
+            helper.assertTrue(Faceless.class.getResource("/data/faceless/loot_table/blocks/" + name + ".json") != null, "no loot table for " + name);
+            helper.assertTrue(Faceless.class.getResource("/assets/faceless/models/item/" + name + ".json") != null, "no item model for " + name);
+            helper.assertTrue(block.get().asItem() != Items.AIR, "no item for " + name);
+        }
+        for (String item : new String[] {"knife", "mask", "hood", "marking_charcoal", "journal", "flashlight", "flashlight_on"}) {
+            helper.assertTrue(Faceless.class.getResource("/assets/faceless/models/item/" + item + ".json") != null, "no model for " + item);
+        }
+        var level = helper.getLevel();
+        var target = net.minecraft.world.entity.EntityType.ZOMBIE.create(level);
+        var attacker = net.minecraft.world.entity.EntityType.ZOMBIE.create(level);
+        target.moveTo(0, 0, 0, 0f, 0f); // facing south (+z)
+        target.setYHeadRot(0f);
+        attacker.moveTo(0, 0, -2, 0f, 0f); // standing north of it: behind
+        helper.assertTrue(com.faceless.haunt.Proxy.fromBehind(target, attacker), "north of a south-facing target is behind it");
+        attacker.moveTo(0, 0, 2, 180f, 0f);
+        helper.assertTrue(!com.faceless.haunt.Proxy.fromBehind(target, attacker), "in front is not behind");
+        helper.succeed();
+    }
+
+    /** Rarity: the story runs 5x slower by default, and newcomers get quiet days. */
+    @GameTest(template = "empty")
+    public static void rarityAndQuiet(GameTestHelper helper) {
+        helper.assertTrue(com.faceless.config.FacelessConfig.rarity() == 5, "default rarity should be 5");
+        helper.assertTrue(com.faceless.config.FacelessConfig.quietDays() == 3, "default quiet days should be 3");
+        helper.assertTrue(com.faceless.config.FacelessConfig.subtle(), "subtle should be on by default");
+        var data = new com.faceless.haunt.HauntData();
+        long day = com.faceless.haunt.HauntData.DAY;
+        data.firstTick = 0;
+        helper.assertTrue(data.stage(3 * day) == 0, "three real days used to mean stage 1; now it's still stage 0");
+        helper.assertTrue(data.stage(15 * day) == 1, "fifteen real days (about 5 hours) for the first treeline sightings");
+        helper.assertTrue(data.stage(40 * day) == 3, "forty real days for the worst");
+        helper.succeed();
+    }
+
+    /** The mask goes on after holding it up, comes off into your empty hand; camera-only sightings; lost time marks a tree. */
+    @GameTest(template = "empty")
+    public static void maskCameraLostTime(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ItemStack mask = new ItemStack(com.faceless.registry.ModItems.MASK.get());
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, mask);
+        ItemStack left = mask.getItem().finishUsingItem(mask, helper.getLevel(), player);
+        helper.assertTrue(com.faceless.item.MaskItem.wearing(player), "holding it up to your face puts it on");
+        helper.assertTrue(left.isEmpty(), "the mask left your hand");
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, left);
+        com.faceless.item.MaskItem.takeOff(player);
+        helper.assertTrue(!com.faceless.item.MaskItem.wearing(player), "taken off");
+        helper.assertTrue(player.getMainHandItem().is(com.faceless.registry.ModItems.MASK.get()), "it ends up in your empty hand");
+
+        var f = com.faceless.registry.ModEntities.FACELESS.get().create(helper.getLevel());
+        helper.assertTrue(!f.isCameraOnly(), "normally he can be seen");
+        f.setCameraOnly(true);
+        helper.assertTrue(f.isCameraOnly(), "camera-only sightings are flagged");
+
+        ServerLevel level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(3, 1, 3));
+        level.setBlock(at.below(), Blocks.STONE.defaultBlockState(), 3);
+        level.setBlock(at, com.faceless.registry.ModBlocks.DEAD_LOG.get().defaultBlockState(), 3);
+        player.moveTo(at.getX() + 2.5, at.getY(), at.getZ() + 0.5);
+        helper.assertTrue(com.faceless.haunt.Proxy.markNearbyTree(player), "lost time leaves his mark on a nearby tree");
+        int marks = 0;
+        for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+            if (level.getBlockState(at.relative(d)).is(com.faceless.registry.ModBlocks.HIS_MARK.get())) marks++;
+        }
+        helper.assertTrue(marks == 1, "exactly one mark, on the trunk");
+        helper.succeed();
+    }
+
+    /** Charcoal switches between mark designs, and the mark it draws is the chosen one. */
+    @GameTest(template = "empty")
+    public static void markDesigns(GameTestHelper helper) {
+        ItemStack charcoal = new ItemStack(com.faceless.registry.ModItems.CHARCOAL.get());
+        helper.assertTrue(com.faceless.item.CharcoalItem.design(charcoal) == com.faceless.block.MarkDesign.CIRCLE, "starts with the crossed circle");
+        com.faceless.item.CharcoalItem.setDesign(charcoal, com.faceless.block.MarkDesign.FIGURE);
+        helper.assertTrue(com.faceless.item.CharcoalItem.design(charcoal) == com.faceless.block.MarkDesign.FIGURE, "remembers the chosen design");
+        var d = com.faceless.block.MarkDesign.CIRCLE;
+        for (int i = 0; i < com.faceless.block.MarkDesign.values().length; i++) d = d.next();
+        helper.assertTrue(d == com.faceless.block.MarkDesign.CIRCLE, "switching goes all the way round");
+        for (var design : com.faceless.block.MarkDesign.values()) {
+            String tex = "/assets/faceless/textures/block/mark/" + design.getSerializedName() + ".png";
+            helper.assertTrue(Faceless.class.getResource(tex) != null, "missing texture for " + design);
+        }
+
+        ServerLevel level = helper.getLevel();
+        BlockPos wall = helper.absolutePos(new BlockPos(2, 1, 2));
+        level.setBlock(wall, com.faceless.registry.ModBlocks.DEAD_LOG.get().defaultBlockState(), 3);
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, charcoal);
+        var hit = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(wall),
+                net.minecraft.core.Direction.EAST, wall, false);
+        charcoal.useOn(new net.minecraft.world.item.context.UseOnContext(player, net.minecraft.world.InteractionHand.MAIN_HAND, hit));
+        var placed = level.getBlockState(wall.east());
+        helper.assertTrue(placed.is(com.faceless.registry.ModBlocks.HIS_MARK.get()), "the mark should be drawn into the air beside the log");
+        helper.assertTrue(placed.getValue(com.faceless.block.MarkBlock.DESIGN) == com.faceless.block.MarkDesign.FIGURE, "in the chosen design");
         helper.succeed();
     }
 

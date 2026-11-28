@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/slab",
+  "textures": {
+    "bottom": "faceless:block/rotten_planks",
+    "top": "faceless:block/rotten_planks",
+    "side": "faceless:block/rotten_planks"
+  }
+}

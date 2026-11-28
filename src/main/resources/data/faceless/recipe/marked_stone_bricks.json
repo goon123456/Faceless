@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    {
+      "item": "faceless:dark_stone_bricks"
+    },
+    {
+      "item": "faceless:marking_charcoal"
+    }
+  ],
+  "result": {
+    "id": "faceless:marked_stone_bricks",
+    "count": 1
+  }
+}

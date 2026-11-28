@@ -93,7 +93,7 @@ public final class StaticEffect {
 
         // Him, and anyone who has become him.
         java.util.List<net.minecraft.world.entity.Entity> sources = new java.util.ArrayList<>(
-                mc.level.getEntitiesOfClass(FacelessEntity.class, player.getBoundingBox().inflate(96)));
+                mc.level.getEntitiesOfClass(FacelessEntity.class, player.getBoundingBox().inflate(96), CamcorderView::canSee));
         for (net.minecraft.world.entity.player.Player other : mc.level.players()) {
             if (other != player && !other.isSpectator() && FacelessPlayers.contains(other.getUUID())
                     && other.distanceToSqr(player) < 96 * 96) {

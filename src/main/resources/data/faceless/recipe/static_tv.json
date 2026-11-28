@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "###",
+    "#g#",
+    "#r#"
+  ],
+  "key": {
+    "#": {
+      "item": "faceless:dead_planks"
+    },
+    "g": {
+      "item": "minecraft:glass_pane"
+    },
+    "r": {
+      "item": "minecraft:redstone"
+    }
+  },
+  "result": {
+    "id": "faceless:static_tv",
+    "count": 1
+  }
+}

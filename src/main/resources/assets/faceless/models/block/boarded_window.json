@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "faceless:block/boarded_window"
+  },
+  "render_type": "minecraft:cutout"
+}

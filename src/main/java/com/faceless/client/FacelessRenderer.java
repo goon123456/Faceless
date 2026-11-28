@@ -18,6 +18,12 @@ public class FacelessRenderer extends MobRenderer<FacelessEntity, FacelessModel>
         return TEXTURE;
     }
 
+    /** Some of him only show up on camera. */
+    @Override
+    public boolean shouldRender(FacelessEntity entity, net.minecraft.client.renderer.culling.Frustum frustum, double x, double y, double z) {
+        return CamcorderView.canSee(entity) && super.shouldRender(entity, frustum, x, y, z);
+    }
+
     @Override
     protected boolean shouldShowName(FacelessEntity entity) {
         return false;

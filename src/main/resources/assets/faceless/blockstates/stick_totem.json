@@ -1,0 +1,11 @@
+{
+  "variants": {
+    "hanging=false": {
+      "model": "faceless:block/stick_totem"
+    },
+    "hanging=true": {
+      "model": "faceless:block/stick_totem",
+      "x": 180
+    }
+  }
+}

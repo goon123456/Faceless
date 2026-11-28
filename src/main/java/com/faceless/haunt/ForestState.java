@@ -37,6 +37,10 @@ public class ForestState {
     public int syncedNoise;
     /** He's at the door asking you to stay: the hunt is paused. */
     public boolean confessing;
+    /** His footsteps: when the next walk may start, steps left in this one, and where the next lands. */
+    public long nextWalk, nextStepAt;
+    public int stepsLeft;
+    public double stepX, stepY, stepZ;
 
     public ForestState() {
         reset();
@@ -56,6 +60,8 @@ public class ForestState {
         pendingExit = 0;
         syncedHud = -1;
         confessing = false;
+        stepsLeft = 0;
+        nextWalk = 0;
         nextNoise = 0;
         talkTicks = 0;
         for (int i = 0; i < PAGES; i++) resY[i] = -1;

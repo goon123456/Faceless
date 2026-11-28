@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "axis=y": {
+      "model": "faceless:block/dead_log"
+    },
+    "axis=z": {
+      "model": "faceless:block/dead_log_horizontal",
+      "x": 90
+    },
+    "axis=x": {
+      "model": "faceless:block/dead_log_horizontal",
+      "x": 90,
+      "y": 90
+    }
+  }
+}

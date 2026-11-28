@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "###",
+    "#f#",
+    "###"
+  ],
+  "key": {
+    "#": {
+      "tag": "minecraft:planks"
+    },
+    "f": {
+      "item": "minecraft:rotten_flesh"
+    }
+  },
+  "result": {
+    "id": "faceless:rotten_planks",
+    "count": 8
+  }
+}

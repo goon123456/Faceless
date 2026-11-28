@@ -63,16 +63,50 @@ public final class Romance {
         return Tier.of(player.getData(ModAttachments.HAUNT).affection);
     }
 
-    /** Change affection; {@code feedback} is shown faintly above the hotbar. */
+    /** He is very hard to win: kindness counts for a third, cruelty for double. */
+    public static final float GAIN_SCALE = 1f / 3f, LOSS_SCALE = 2f;
+
+    /**
+     * How a raw change becomes a real one. Fractions are carried over in {@code carry}, so small
+     * kindnesses still add up, slowly. Returns {whole change, new carry}.
+     */
+    public static float[] scaled(int delta, float carry) {
+        float exact = delta > 0 ? delta * GAIN_SCALE + carry : delta * LOSS_SCALE + carry;
+        int whole = (int) exact; // toward zero
+        return new float[] {whole, exact - whole};
+    }
+
+    /** Change affection; {@code feedback} is shown faintly above the hotbar. Gains are cut hard, losses doubled. */
     public static void add(ServerPlayer player, int delta, @Nullable String feedback) {
         if (delta == 0) return;
         HauntData data = player.getData(ModAttachments.HAUNT);
+        if (delta > 0) data.lastKindness = player.getServer().overworld().getGameTime();
+        float[] r = scaled(delta, delta > 0 == data.affectionCarry >= 0 ? data.affectionCarry : 0f);
+        data.affectionCarry = r[1];
+        change(player, data, (int) r[0], feedback, delta);
+    }
+
+    /** Set affection exactly (endings, commands): no scaling. */
+    public static void set(ServerPlayer player, int value) {
+        HauntData data = player.getData(ModAttachments.HAUNT);
+        data.affectionCarry = 0f;
+        change(player, data, Math.max(-100, Math.min(100, value)) - data.affection, null, value - data.affection);
+    }
+
+    private static void change(ServerPlayer player, HauntData data, int delta, @Nullable String feedback, int feelingSign) {
         Tier before = Tier.of(data.affection);
         data.affection = Math.max(-100, Math.min(100, data.affection + delta));
         Tier after = Tier.of(data.affection);
+        if (delta == 0 && feedback != null) {
+            // Too small to change anything yet; he noticed, though.
+            com.faceless.config.FacelessConfig.hint(player, Component.literal(feedback)
+                    .withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC));
+            return;
+        }
+        if (delta == 0) return;
         if (feedback != null) {
-            player.displayClientMessage(Component.literal(feedback)
-                    .withStyle(delta > 0 ? ChatFormatting.DARK_RED : ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC), true);
+            com.faceless.config.FacelessConfig.hint(player, Component.literal(feedback)
+                    .withStyle(delta > 0 ? ChatFormatting.DARK_RED : ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC));
         }
         if (after.ordinal() > before.ordinal()) {
             whisper(player, switch (after) {
@@ -119,6 +153,7 @@ public final class Romance {
     // ================================================================ every second (overworld)
 
     public static void tick(ServerPlayer player, HauntData data, long now) {
+        neglect(player, data, now);
         Tier tier = Tier.of(data.affection);
         if (tier.ordinal() >= Tier.CURIOUS.ordinal() && !data.hasShrine && now >= data.nextShrineTry) {
             data.nextShrineTry = now + 1200;
@@ -127,6 +162,16 @@ public final class Romance {
         if (data.hasShrine && now >= data.nextShrineVisit) visitShrine(player, data, now);
         if (data.hasShrine) Correspondence.scanSigns(player, data, now);
         if (tier.ordinal() >= Tier.FOND.ordinal() && now >= data.nextProtect) protect(player, data, now);
+    }
+
+    /** A day without a single kindness, and his feelings fade a little (never below zero this way). */
+    static void neglect(ServerPlayer player, HauntData data, long now) {
+        if (data.lastKindness <= 0) data.lastKindness = now;
+        if (data.affection <= 0 || now - data.lastKindness < HauntData.DAY) return;
+        data.lastKindness = now; // next fade in another day
+        data.affection = Math.max(0, data.affection - 3);
+        com.faceless.config.FacelessConfig.hint(player, Component.literal("he thinks you've forgotten him.")
+                .withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC));
     }
 
     // ================================================================ the shrine
@@ -196,7 +241,7 @@ public final class Romance {
             data.nextShrineVisit = now + 200; // not while you're watching
             return;
         }
-        data.nextShrineVisit = now + 2400 + player.getRandom().nextInt(1200);
+        data.nextShrineVisit = now + (2400 + player.getRandom().nextInt(1200)) * (long) com.faceless.config.FacelessConfig.rarity();
         Container barrel = shrineBarrel(player, data);
         if (barrel == null) {
             data.hasShrine = false; // you destroyed it
@@ -220,6 +265,10 @@ public final class Romance {
             }
             int value = giftValue(stack);
             if (value == 0) continue; // he ignores it
+            // Each kind of gift only means something once a day; the same thing again, he leaves.
+            String kind = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+            if (value > 0 && now - data.giftDay.getOrDefault(kind, -HauntData.DAY) < HauntData.DAY) continue;
+            if (value > 0) data.giftDay.put(kind, now);
             if (value < 0) {
                 // Thrown back out at you.
                 ItemEntity thrown = new ItemEntity(level, stump.getX() + 0.5, stump.getY() + 1.2, stump.getZ() + 0.5, stack.copy());

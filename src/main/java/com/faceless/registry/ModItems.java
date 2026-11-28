@@ -1,17 +1,66 @@
 package com.faceless.registry;
 
 import com.faceless.Faceless;
+import com.faceless.item.CharcoalItem;
 import com.faceless.item.FlashlightItem;
+import com.faceless.item.JournalItem;
+import com.faceless.item.MaskItem;
+import java.util.EnumMap;
+import java.util.List;
+import net.minecraft.Util;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.item.ArmorItem;
+import net.minecraft.world.item.ArmorMaterial;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.SwordItem;
+import net.minecraft.world.item.Tiers;
+import net.minecraft.world.item.crafting.Ingredient;
+import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
 public final class ModItems {
     public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(Faceless.MODID);
+    public static final DeferredRegister<ArmorMaterial> ARMOR_MATERIALS = DeferredRegister.create(Registries.ARMOR_MATERIAL, Faceless.MODID);
 
     /** Durability (240) doubles as the battery bar: one point per second of light. */
     public static final DeferredItem<FlashlightItem> FLASHLIGHT = ITEMS.register("flashlight",
             () -> new FlashlightItem(new Item.Properties().stacksTo(1).durability(240)));
+
+    // ---------------------------------------------------------------- a proxy's things
+
+    /** Fast and quiet. Stabs from behind do double damage (see Proxy). */
+    public static final DeferredItem<SwordItem> KNIFE = ITEMS.register("knife", () -> new SwordItem(Tiers.IRON,
+            new Item.Properties().attributes(SwordItem.createAttributes(Tiers.IRON, 1, -1.6f))));
+
+    public static final DeferredItem<MaskItem> MASK = ITEMS.register("mask", () -> new MaskItem(new Item.Properties().stacksTo(1)));
+
+    /** Cloth: as protective as leather, worn on the chest. With the mask, it hides your name. */
+    public static final DeferredHolder<ArmorMaterial, ArmorMaterial> HOOD_MATERIAL = ARMOR_MATERIALS.register("hood",
+            () -> new ArmorMaterial(Util.make(new EnumMap<>(ArmorItem.Type.class), m -> {
+                m.put(ArmorItem.Type.HELMET, 1);
+                m.put(ArmorItem.Type.CHESTPLATE, 3);
+                m.put(ArmorItem.Type.LEGGINGS, 2);
+                m.put(ArmorItem.Type.BOOTS, 1);
+                m.put(ArmorItem.Type.BODY, 3);
+            }), 10, SoundEvents.ARMOR_EQUIP_LEATHER, () -> Ingredient.of(Items.BLACK_WOOL),
+                    List.of(new ArmorMaterial.Layer(Faceless.id("hood"))), 0f, 0f));
+    public static final DeferredItem<ArmorItem> HOOD = ITEMS.register("hood", () -> new ArmorItem(HOOD_MATERIAL,
+            ArmorItem.Type.CHESTPLATE, new Item.Properties().durability(ArmorItem.Type.CHESTPLATE.getDurability(6))));
+
+    public static final DeferredItem<CharcoalItem> CHARCOAL = ITEMS.register("marking_charcoal",
+            () -> new CharcoalItem(new Item.Properties().durability(48)));
+    public static final DeferredItem<JournalItem> JOURNAL = ITEMS.register("journal",
+            () -> new JournalItem(new Item.Properties().stacksTo(1)));
+    public static final DeferredItem<com.faceless.item.CamcorderItem> CAMCORDER = ITEMS.register("camcorder",
+            () -> new com.faceless.item.CamcorderItem(new Item.Properties().stacksTo(1)));
+
+    public static Holder<ArmorMaterial> hoodMaterial() {
+        return HOOD_MATERIAL;
+    }
 
     private ModItems() {}
 }

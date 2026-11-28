@@ -21,9 +21,16 @@ public class FacelessClient {
         modBus.addListener(FacelessClient::onRegisterGuiLayers);
         modBus.addListener(FacelessClient::onRegisterDimensionEffects);
         modBus.addListener(FacelessPlayers::onRegisterKeys);
+        modBus.addListener((net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent e) ->
+                e.registerItem(MaskView.HAND, com.faceless.registry.ModItems.MASK.get()));
+        NeoForge.EVENT_BUS.addListener(MaskView::onClientTick);
+        NeoForge.EVENT_BUS.addListener(MaskView::onRightClickEmpty);
+        NeoForge.EVENT_BUS.addListener(CamcorderView::onComputeFov);
+        NeoForge.EVENT_BUS.addListener(CamcorderView::onRenderHand);
         NeoForge.EVENT_BUS.addListener(FacelessPlayers::onClientTick);
         NeoForge.EVENT_BUS.addListener(Heartbeat::onClientTick);
         NeoForge.EVENT_BUS.addListener(TendrilSounds::onClientTick);
+        NeoForge.EVENT_BUS.addListener(FacelessClient::onNameTag);
         NeoForge.EVENT_BUS.addListener(FacelessPlayers::onRenderPlayer);
         NeoForge.EVENT_BUS.addListener(ForestClient::onRenderFog);
         NeoForge.EVENT_BUS.addListener(ForestClient::onFogColor);
@@ -53,6 +60,17 @@ public class FacelessClient {
         event.registerAboveAll(Faceless.id("flashlight"), ForestClient::renderBeam);
         event.registerAboveAll(Faceless.id("page_counter"), PageCounter::render);
         event.registerAboveAll(Faceless.id("noise_meter"), NoiseMeter::render);
+        event.registerBelowAll(Faceless.id("mask_view"), MaskView::render);
+        event.registerBelowAll(Faceless.id("camcorder"), CamcorderView::render);
         event.registerAboveAll(Faceless.id("static"), StaticEffect::render);
+    }
+
+    /** Mask and hood together: nobody can see your name. */
+    private static void onNameTag(net.neoforged.neoforge.client.event.RenderNameTagEvent event) {
+        if (event.getEntity() instanceof net.minecraft.world.entity.player.Player p
+                && p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD).is(com.faceless.registry.ModItems.MASK.get())
+                && p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).is(com.faceless.registry.ModItems.HOOD.get())) {
+            event.setCanRender(net.neoforged.neoforge.common.util.TriState.FALSE);
+        }
     }
 }

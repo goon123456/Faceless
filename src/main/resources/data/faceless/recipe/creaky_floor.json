@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "##",
+    "##"
+  ],
+  "key": {
+    "#": {
+      "item": "faceless:rotten_planks"
+    }
+  },
+  "result": {
+    "id": "faceless:creaky_floor",
+    "count": 4
+  }
+}

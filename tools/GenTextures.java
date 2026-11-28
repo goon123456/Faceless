@@ -28,8 +28,7 @@ public class GenTextures {
         paper("gui/page_scribble.png", true); // fallback last page if pages/page_8.png is missing
         agedPaper();
         flashlight();
-        flashlightItem(false);
-        flashlightItem(true);
+        // The flashlight item is a 3D model now; its textures come from tools/gen_assets.py.
         System.out.println("Textures written.");
     }
 

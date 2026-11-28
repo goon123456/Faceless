@@ -206,7 +206,7 @@ public final class VoiceHandler {
             } else {
                 DeadForest.lunge(player);
             }
-            player.displayClientMessage(Component.literal("he heard you.").withStyle(ChatFormatting.DARK_RED, ChatFormatting.ITALIC), true);
+            FacelessConfig.hint(player, Component.literal("he heard you.").withStyle(ChatFormatting.DARK_RED, ChatFormatting.ITALIC));
         } else if (state == 1) {
             f.talkTicks += 4;
             if (f.talkTicks < 60) return; // three seconds of talking
@@ -216,8 +216,8 @@ public final class VoiceHandler {
             } else if (!FacelessEntity.isLookedAtBy(player, hunter)) {
                 DeadForest.hunterStep(hunter, player, f.pages, hunter.distanceTo(player));
             }
-            player.displayClientMessage(Component.literal("something is moving toward your voice.")
-                    .withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC), true);
+            FacelessConfig.hint(player, Component.literal("something is moving toward your voice.")
+                    .withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
         } else {
             f.talkTicks = Math.max(0, f.talkTicks - 2);
         }

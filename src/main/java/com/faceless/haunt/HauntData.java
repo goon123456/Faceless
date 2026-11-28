@@ -71,6 +71,21 @@ public class HauntData implements INBTSerializable<CompoundTag> {
      */
     public final Set<String> answeredSigns = new LinkedHashSet<>();
 
+    /** Romance is hard: leftover fractions of affection, the last kind thing you did, and when each kind of gift last counted. */
+    public float affectionCarry;
+    public long lastKindness;
+    public final Map<String, Long> giftDay = new HashMap<>();
+
+    // ---- proxy (see Proxy)
+    public boolean proxy, maskOffered;
+    public long nextMaskOffer;
+    /** The current mission (a Proxy.Mission name, or empty), who or what it's about, and how far along it is. */
+    public String missionType = "", missionTarget = "";
+    public int missionGoal, missionProgress, missionsDone;
+    public long missionDeadline, nextMission, sickUntil, huntedUntil, nextLostTime;
+    /** Seconds the lure target has stood in the right place (not saved). */
+    public int lureSeconds;
+
     // ---- endings
     /** Which ending this player got (see {@link Ending}); NONE while the story is still going. */
     public Ending ending = Ending.NONE;
@@ -107,12 +122,20 @@ public class HauntData implements INBTSerializable<CompoundTag> {
     public int stage(long now) {
         if (stageOverride >= 0) return stageOverride;
         if (firstTick < 0) return 0;
-        // He remembers: after each escape, the days count for more.
-        long days = (long) ((now - firstTick) / (double) DAY * (1.0 + escapes * 0.6));
+        long days = (long) storyDays(now);
         if (days < 3) return 0;
         if (days < 5) return 1;
         if (days < 8) return 2;
         return 3;
+    }
+
+    /**
+     * How far the story has gone, in "story days": real days, slowed by the rarity setting.
+     * He remembers: after each escape, the days count for more.
+     */
+    public double storyDays(long now) {
+        if (firstTick < 0) return 0;
+        return (now - firstTick) / (double) DAY * (1.0 + escapes * 0.6) / com.faceless.config.FacelessConfig.rarity();
     }
 
     public long daysHaunted(long now) {
@@ -151,6 +174,26 @@ public class HauntData implements INBTSerializable<CompoundTag> {
         tag.put("closeness", saveMap(closeness));
         tag.putInt("jealousy", jealousy);
         tag.putInt("jealousyStage", jealousyStage);
+        tag.putFloat("affectionCarry", affectionCarry);
+        CompoundTag px = new CompoundTag();
+        px.putBoolean("proxy", proxy);
+        px.putBoolean("maskOffered", maskOffered);
+        px.putLong("nextMaskOffer", nextMaskOffer);
+        px.putString("mission", missionType);
+        px.putString("target", missionTarget);
+        px.putInt("goal", missionGoal);
+        px.putInt("progress", missionProgress);
+        px.putInt("done", missionsDone);
+        px.putLong("deadline", missionDeadline);
+        px.putLong("nextMission", nextMission);
+        px.putLong("sickUntil", sickUntil);
+        px.putLong("huntedUntil", huntedUntil);
+        px.putLong("nextLostTime", nextLostTime);
+        tag.put("proxy", px);
+        tag.putLong("lastKindness", lastKindness);
+        CompoundTag gifts = new CompoundTag();
+        giftDay.forEach(gifts::putLong);
+        tag.put("giftDay", gifts);
         return tag;
     }
 
@@ -198,6 +241,25 @@ public class HauntData implements INBTSerializable<CompoundTag> {
         loadMap(tag.getCompound("closeness"), closeness);
         jealousy = tag.getInt("jealousy");
         jealousyStage = tag.getInt("jealousyStage");
+        affectionCarry = tag.getFloat("affectionCarry");
+        CompoundTag px = tag.getCompound("proxy");
+        proxy = px.getBoolean("proxy");
+        maskOffered = px.getBoolean("maskOffered");
+        nextMaskOffer = px.getLong("nextMaskOffer");
+        missionType = px.getString("mission");
+        missionTarget = px.getString("target");
+        missionGoal = px.getInt("goal");
+        missionProgress = px.getInt("progress");
+        missionsDone = px.getInt("done");
+        missionDeadline = px.getLong("deadline");
+        nextMission = px.getLong("nextMission");
+        sickUntil = px.getLong("sickUntil");
+        huntedUntil = px.getLong("huntedUntil");
+        nextLostTime = px.getLong("nextLostTime");
+        lastKindness = tag.getLong("lastKindness");
+        giftDay.clear();
+        CompoundTag gifts = tag.getCompound("giftDay");
+        for (String k : gifts.getAllKeys()) giftDay.put(k, gifts.getLong(k));
     }
 
     private static CompoundTag saveMap(Map<UUID, Integer> map) {

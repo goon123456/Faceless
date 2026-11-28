@@ -27,11 +27,14 @@ public class Faceless {
 
     public Faceless(IEventBus modBus, ModContainer container) {
         container.registerConfig(net.neoforged.fml.config.ModConfig.Type.COMMON,
-                com.faceless.config.FacelessConfig.SPEC, "faceless-common.toml");
+                com.faceless.config.FacelessConfig.SPEC, "ambientwoods-common.toml");
         ModEntities.ENTITIES.register(modBus);
         ModAttachments.ATTACHMENTS.register(modBus);
         ModSounds.SOUNDS.register(modBus);
+        com.faceless.registry.ModBlocks.BLOCKS.register(modBus);
         com.faceless.registry.ModItems.ITEMS.register(modBus);
+        com.faceless.registry.ModItems.ARMOR_MATERIALS.register(modBus);
+        com.faceless.registry.ModTabs.TABS.register(modBus);
 
         modBus.addListener(Faceless::onAttributes);
         modBus.addListener(Faceless::onRegisterPayloads);
@@ -46,6 +49,12 @@ public class Faceless {
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Correspondence::onServerStopped);
         NeoForge.EVENT_BUS.addListener(com.faceless.voice.VoiceHandler::onServerTick);
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Endings::onLogin);
+        NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Proxy::onPlace);
+        NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Proxy::onDeath);
+        NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Proxy::onDamage);
+        NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Proxy::onTarget);
+        NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Proxy::onOpen);
+        NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Proxy::onClose);
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Endings::onLogout);
     }
 
@@ -81,6 +90,10 @@ public class Faceless {
         registrar.playToClient(com.faceless.network.FacelessPlayersPayload.TYPE, com.faceless.network.FacelessPlayersPayload.CODEC,
                 (payload, context) -> context.enqueueWork(
                         () -> com.faceless.client.ClientHooks.setFacelessPlayers(payload.players())));
+        registrar.playToServer(com.faceless.network.MaskOffPayload.TYPE, com.faceless.network.MaskOffPayload.CODEC,
+                (payload, context) -> context.enqueueWork(() -> {
+                    if (context.player() instanceof net.minecraft.server.level.ServerPlayer sp) com.faceless.item.MaskItem.takeOff(sp);
+                }));
         registrar.playToServer(com.faceless.network.StepPayload.TYPE, com.faceless.network.StepPayload.CODEC,
                 (payload, context) -> context.enqueueWork(() -> {
                     if (context.player() instanceof net.minecraft.server.level.ServerPlayer sp) {

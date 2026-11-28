@@ -18,6 +18,9 @@ public final class FacelessConfig {
     public static final ModConfigSpec.BooleanValue LISTEN_TO_CHAT;
     public static final ModConfigSpec.BooleanValue LISTEN_TO_VOICE;
     public static final ModConfigSpec.BooleanValue ENDINGS;
+    public static final ModConfigSpec.IntValue RARITY;
+    public static final ModConfigSpec.IntValue QUIET_DAYS;
+    public static final ModConfigSpec.BooleanValue SUBTLE;
     public static final ModConfigSpec.IntValue TALK_DB;
     public static final ModConfigSpec.IntValue SHOUT_DB;
 
@@ -52,6 +55,14 @@ public final class FacelessConfig {
                         "Some endings are real (killed, erased, taken, heartbroken); an op can undo them with",
                         "/faceless undoending, or anyone can by leaving a Totem of Undying in that player's shrine barrel.")
                 .define("endings", true);
+        RARITY = b.comment("How rare everything is. 1 = the original pace; 5 = five times rarer and slower (a first",
+                        "faint sighting after several hours of play); higher = rarer still.")
+                .defineInRange("rarity", 5, 1, 20);
+        QUIET_DAYS = b.comment("In-game days of complete quiet for each player when they first join (20 minutes each).")
+                .defineInRange("quietDays", 3, 0, 30);
+        SUBTLE = b.comment("Hide game-like hints (affection messages, page counters, mission counters, banners),",
+                        "so nobody can easily tell what's going on.")
+                .define("subtle", true);
         b.pop();
         SPEC = b.build();
     }
@@ -60,6 +71,23 @@ public final class FacelessConfig {
 
     public static String groqKey() {
         return SPEC.isLoaded() ? GROQ_API_KEY.get().trim() : "";
+    }
+
+    public static int rarity() {
+        return SPEC.isLoaded() ? RARITY.get() : 5;
+    }
+
+    public static int quietDays() {
+        return SPEC.isLoaded() ? QUIET_DAYS.get() : 3;
+    }
+
+    public static boolean subtle() {
+        return !SPEC.isLoaded() || SUBTLE.get();
+    }
+
+    /** A hint above the hotbar, unless the server keeps things subtle. */
+    public static void hint(net.minecraft.server.level.ServerPlayer player, net.minecraft.network.chat.Component text) {
+        if (!subtle()) player.displayClientMessage(text, true);
     }
 
     public static String assemblyKey() {

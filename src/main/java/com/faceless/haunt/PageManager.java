@@ -56,8 +56,8 @@ public final class PageManager {
         RandomSource rand = player.getRandom();
         if (!data.hasPage) {
             // New pages only start turning up from day 2 (or a forced stage).
-            if (data.daysHaunted(now) < 2 && data.stageOverride < 1) return;
-            if (data.nextPage < 0) data.nextPage = now + 600 + rand.nextInt(1800);
+            if (data.storyDays(now) < 2 && data.stageOverride < 1) return;
+            if (data.nextPage < 0) data.nextPage = now + (600 + rand.nextInt(1800)) * (long) com.faceless.config.FacelessConfig.rarity();
             if (now >= data.nextPage && !placeNear(player, data, now)) data.nextPage = now + 600;
             return;
         }
@@ -93,7 +93,8 @@ public final class PageManager {
 
     /** Keeps the corner page counter up to date. Shows once the first page has appeared. */
     public static void syncCounter(ServerPlayer player, HauntData data) {
-        boolean started = data.pagesCollected > 0 || data.hasPage;
+        // Subtle: no page counter in the corner (the Dead Forest has its own).
+        boolean started = (data.pagesCollected > 0 || data.hasPage) && !com.faceless.config.FacelessConfig.subtle();
         int state = data.pagesCollected * 2 + (started ? 1 : 0);
         if (state == data.syncedPageState) return;
         data.syncedPageState = state;
@@ -290,7 +291,7 @@ public final class PageManager {
         data.hasPage = false;
         // Every page you take brings him a day closer.
         if (data.firstTick >= 0) data.firstTick -= DAY;
-        data.nextPage = now + (long) (DAY * 0.85) + player.getRandom().nextInt((int) (DAY * 0.3));
+        data.nextPage = now + ((long) (DAY * 0.85) + player.getRandom().nextInt((int) (DAY * 0.3))) * com.faceless.config.FacelessConfig.rarity();
 
         boolean love = Romance.tier(player).ordinal() >= Romance.Tier.FOND.ordinal();
         com.faceless.network.Net.send(player, new OpenPagePayload(index, love));

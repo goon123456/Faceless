@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "ppp",
+    "p#p",
+    "ppp"
+  ],
+  "key": {
+    "p": {
+      "item": "minecraft:paper"
+    },
+    "#": {
+      "item": "faceless:rotten_planks"
+    }
+  },
+  "result": {
+    "id": "faceless:peeling_wallpaper",
+    "count": 4
+  }
+}

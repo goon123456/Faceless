@@ -25,16 +25,33 @@ He has no face. He stands at the edge of the trees. Look too long and the static
    | Hostile | **Killed**: you become a spectator | (same) |
 
    Taken, heartbroken, erased and killed are real, but can be undone by an op or by anyone leaving a **Totem of Undying** in that player's shrine barrel. In multiplayer: two players he's obsessed with make a **love triangle**; two fond players who've spent 20 minutes together can share a **family** ending; the friend who did most to make him love you gets the **matchmaker** ending; and if he's obsessed with you, he gets **jealous** of whoever you spend too much time near. A player who became Faceless is drawn as him, gives others the static, and can step forward a short way (V key) when nobody is watching.
+9. **His proxies**: if he barely knows you (wary or curious) and you've taken his pages, one day he leaves a blank white mask behind you. Put it on and you're his proxy: he stops haunting you and gives you missions through a journal: kill villagers (or, in multiplayer, a named player), mark trees with his sign, post signs or nail pages near where people live, build him an altar or a circle of totems, lure a player into the woods at night, or steal from someone's chest. Succeed and he rewards you (the knife, the hood, useful things), you see in the dark while masked, and monsters leave you alone. Take longer than two days and you get sick (coughing, nosebleeds, dizziness) and for a night he hunts you.
+
+Romancing him is meant to be **very hard**: kindness counts for a third, cruelty for double, each kind of gift only counts once a day, and a day without any kindness makes his feelings fade.
+
+Proxies also **lose time**: now and then they black out and wake up somewhere else, with his mark on a nearby tree and their things moved around (and, if they're alone in the world, an hour or two gone).
+
+**The mask**: hold right-click to raise it to your face and put it on; in first person you then look out through its eye holes. Sneak and right-click with an empty hand to take it off.
+
+**The old camcorder**: hold right-click to film through its grainy green viewfinder. Now and then he's standing in the picture where your eyes see nothing, and the picture tears when he's close.
+
+**Items and blocks** (all in the mod's own creative tab, and craftable): flashlight, knife (double damage from behind), old camcorder, blank mask and dark hood (wear both to hide your name), marking charcoal (draws marks on trees and walls: the crossed circle, tally marks, a faceless figure, written warnings, a crossed-out eye, a spiral or a scrawl; sneak + right-click to switch), and now and then a mark appears on a tree near a haunted player's home by itself,, mission journal; dead wood (log, planks, stairs, slab, fence, gate, door), an abandoned-house set (rotten planks, stairs, slab, creaky floorboards, peeling wallpaper, boarded-up windows), dark stone bricks (plain, cracked, marked with his sign, stairs, slab), and decorations (a static TV, a hanging mask, nailed pages, stick totems).
 
 Everything escalates over the in-game days. In multiplayer each player is haunted separately, and only the victim sees him.
 
 ## Playing
 
-Put `build/libs/faceless-1.0.0.jar` in the `mods` folder of a NeoForge 1.21.1 install.
+Put `build/libs/ambientwoods-1.0.0.jar` in the `mods` folder of a NeoForge 1.21.1 install.
+
+### Running it on a server without people knowing
+
+The mod is disguised: in the mods list it's called **Ambient Woods** ("Quiet woodland ambience and a few rustic building blocks"), its file is `ambientwoods-1.0.0.jar`, its creative tab is "Rustic Woods" and its settings file is `config/ambientwoods-common.toml`. With **subtle** on (the default) there are no counters, banners or affection messages, just things that happen. Everything is **5x rarer** than the original pace (setting `rarity`): a first faint sighting after several hours of play. Every player also gets **3 quiet days** (about an hour) after they first join (setting `quietDays`).
+
+Things that can still give it away to someone who goes looking: the F3 debug screen and advanced tooltips (F3+H) show ids starting with `faceless:`, and the settings file's comments describe what each option does. Players on a modded server always have to install the mod's file to join.
 
 ## Optional AI replies
 
-By default he answers with hand-written lines. To let him write his own, put a free Groq API key into the mod's config (Mods > Faceless > Config in game, or `config/faceless-common.toml`). Messages players write to him are then sent to Groq. If someone writes about real distress he always drops the act and gives a gentle, out-of-character reply. `listenToChat` turns chat replies off.
+By default he answers with hand-written lines. To let him write his own, put a free Groq API key into the mod's config (Mods > Ambient Woods > Config in game, or `config/ambientwoods-common.toml`). Messages players write to him are then sent to Groq. If someone writes about real distress he always drops the act and gives a gentle, out-of-character reply. `listenToChat` turns chat replies off.
 
 For voice, also add an AssemblyAI key, which turns speech into words. With it, what everyone says over voice chat is sent to AssemblyAI. Without it, he can't understand words, but Dead Forest loudness still works. `listenToVoice` turns voice off; `talkDecibels` and `shoutDecibels` tune how loud counts as talking and shouting.
 
@@ -46,6 +63,8 @@ These sounds are public domain (CC0) recordings from [OpenGameArt](https://openg
 - Teleport: "Frequency Static Sound Effects" by bretbernhoft, and "Muffled Distant Explosion" by NenadSimic
 - Music box: "4 Music Box Tracks" (spooky waltz) by Aureolus_Omicron, slowed and detuned
 - Hum: "Ghostly Humming" by Nocturnal_Vanguard
+- Footsteps: "Different steps on wood, stone, leaves, gravel and mud" by TinyWorlds; twigs: "35 wooden cracks/hits/destructions" by Independent.nu
+- Cough: "Old Man Cough" by AntumDeluge; creaky floor: "Tree Creaking" by AntumDeluge; TV static: "Frequency Static Sound Effects" by bretbernhoft
 - Tendrils: "Tree Creaking" by AntumDeluge (from Department64), "40 CC0 water / splash / slime SFX" by rubberduck, and "Squish Sounds Effects" by EZduzziteh
 
 All other sounds are synthesized by `tools/GenSounds.java`.
@@ -55,12 +74,13 @@ All other sounds are synthesized by `tools/GenSounds.java`.
 | Command | What it does |
 |---|---|
 | `gradlew runClient` | Launch a test Minecraft with the mod |
-| `gradlew build` | Build the jar into `build/libs/` |
+| `gradlew build` | Build the jar into `build/libs/` (`ambientwoods-1.0.0.jar`) |
 | `gradlew runGameTestServer` | Headless automated checks (also catches dedicated-server crashes) |
 | `gradlew runGameTestServer -PnoVoice` | The same checks without Simple Voice Chat installed |
-| `java tools/GenTextures.java` | Regenerate textures |
+| `java tools/GenTextures.java` | Regenerate his textures, pages and effects |
+| `python3 tools/gen_assets.py` | Regenerate block and proxy item textures, models, loot, tags and recipes (needs Pillow) |
 | `powershell -File tools/convert-sounds.ps1` | Re-synthesize all sounds (needs FFmpeg) |
 | `java tools/ImportPage.java <image> <1-8>` | Import a page illustration |
 
-Testing commands (cheats on): `/faceless confess` (he asks his question now), `/faceless ending <name>` (play an ending), `/faceless undoending [players]`, `/faceless hear <words>` (pretend you said it over voice chat), `/faceless noise <-60..0>` (pretend you made that much noise in the Dead Forest), `/faceless stage <0-3>`, `/faceless summon`, `/faceless scare <kind>`, `/faceless page`, `/faceless pages <n>`, `/faceless forest [leave|exit]`, `/faceless info`.
+Testing commands (cheats on): `/faceless proxy on|off|offer|done|losttime`, `/faceless proxy mission <type>`, `/faceless confess` (he asks his question now), `/faceless ending <name>` (play an ending), `/faceless undoending [players]`, `/faceless hear <words>` (pretend you said it over voice chat), `/faceless noise <-60..0>` (pretend you made that much noise in the Dead Forest), `/faceless stage <0-3>`, `/faceless summon`, `/faceless scare <kind>`, `/faceless page`, `/faceless pages <n>`, `/faceless forest [leave|exit]`, `/faceless info`.
 Creative mode shows a red guide line to the current page or door.

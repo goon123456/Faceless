@@ -1,0 +1,632 @@
+package com.faceless.haunt;
+
+import com.faceless.block.WallDecalBlock;
+import com.faceless.entity.FacelessEntity;
+import com.faceless.item.MaskItem;
+import com.faceless.network.JumpscarePayload;
+import com.faceless.network.Net;
+import com.faceless.network.NotePayload;
+import com.faceless.registry.ModAttachments;
+import com.faceless.registry.ModBlocks;
+import com.faceless.registry.ModItems;
+import com.faceless.registry.ModSounds;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+import javax.annotation.Nullable;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.particles.DustParticleOptions;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.entity.npc.AbstractVillager;
+import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.SignBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerContainerEvent;
+import net.neoforged.neoforge.event.level.BlockEvent;
+import org.joml.Vector3f;
+
+/**
+ * His proxies: people he has chosen to act for him in the world.
+ *
+ * If he barely knows you (wary or curious) and you've taken his pages, one day he leaves a blank
+ * white mask where you'll find it. Put it on and you're his. He stops haunting you and starts
+ * giving you work: killing, marking the world with his sign, building for him, luring people into
+ * the woods, stealing. Do it and you're rewarded: the dark doesn't hide anything from you, monsters
+ * leave you alone while you're masked. Fail, and you get sick, and for a night he hunts you.
+ */
+public final class Proxy {
+    private Proxy() {}
+
+    public enum Mission {
+        KILL_VILLAGERS(false), KILL_PLAYER(true), MARK_TREES(false), POST_SIGNS(false), NAIL_PAGES(false),
+        BUILD_ALTAR(false), BUILD_TOTEMS(false), LURE(true), STEAL(false);
+
+        /** Needs another player on the server. */
+        public final boolean multiplayer;
+
+        Mission(boolean multiplayer) {
+            this.multiplayer = multiplayer;
+        }
+
+        @Nullable
+        public static Mission byName(String name) {
+            try {
+                return name == null || name.isEmpty() ? null : valueOf(name.toUpperCase(Locale.ROOT));
+            } catch (IllegalArgumentException e) {
+                return null;
+            }
+        }
+    }
+
+    /** How long each mission may take: two in-game days. */
+    public static final long DEADLINE = HauntData.DAY * 2;
+    /** Things worth stealing that turn up in village chests. */
+    private static final Item[] STEALABLE = {Items.BREAD, Items.EMERALD, Items.IRON_INGOT, Items.WHEAT, Items.APPLE};
+
+    // ================================================================ becoming one
+
+    /** Called every second for every player in the overworld. True = this player is his proxy (skip the haunting). */
+    public static boolean tick(ServerPlayer player, HauntData data, long now) {
+        if (!data.proxy) {
+            maybeOfferMask(player, data, now);
+            if (data.maskOffered && MaskItem.wearing(player)) become(player, data, now);
+            return data.proxy;
+        }
+        if (MaskItem.wearing(player)) {
+            // The dark hides nothing from a masked proxy.
+            player.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 20 * 15, 0, true, false));
+        }
+        sickness(player, data, now);
+        hunted(player, data, now);
+        missionTick(player, data, now);
+        maybeLoseTime(player, data, now);
+        return true;
+    }
+
+    /** Wary or curious, a few pages taken, no ending: he might choose you. */
+    public static boolean eligible(HauntData data, long now) {
+        Romance.Tier tier = Romance.Tier.of(data.affection);
+        return data.ending == Ending.NONE && !data.forest.active
+                && (tier == Romance.Tier.WARY || tier == Romance.Tier.CURIOUS)
+                && (data.pagesCollected >= 2 || data.escapes > 0) && data.storyDays(now) >= 2;
+    }
+
+    private static void maybeOfferMask(ServerPlayer player, HauntData data, long now) {
+        if (data.maskOffered || !eligible(data, now)) return;
+        RandomSource r = player.getRandom();
+        if (data.nextMaskOffer == 0) {
+            data.nextMaskOffer = now + (HauntData.DAY / 2 + r.nextInt((int) HauntData.DAY)) * com.faceless.config.FacelessConfig.rarity();
+            return;
+        }
+        if (now < data.nextMaskOffer) return;
+        offerMask(player, data);
+    }
+
+    /** He leaves a blank mask just behind you. */
+    public static void offerMask(ServerPlayer player, HauntData data) {
+        ItemStack mask = new ItemStack(ModItems.MASK.get());
+        mask.set(DataComponents.CUSTOM_NAME, Component.literal(" wear it.").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
+        Vec3 behind = player.position().subtract(player.getViewVector(1f).multiply(1, 0, 1).normalize().scale(2.5));
+        ItemEntity item = new ItemEntity(player.serverLevel(), behind.x, player.getY() + 0.3, behind.z, mask);
+        item.setDeltaMovement(Vec3.ZERO);
+        item.setUnlimitedLifetime();
+        player.serverLevel().addFreshEntity(item);
+        data.maskOffered = true;
+        Romance.whisper(player, "i left you a face. turn around. put it on.");
+    }
+
+    public static void become(ServerPlayer player, HauntData data, long now) {
+        data.proxy = true;
+        data.hasPage = false;
+        PageManager.forget(player, data);
+        Romance.whisper(player, "good. you belong to me now. not like that. you work for me.");
+        player.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 160, 0, false, false));
+        Net.send(player, new JumpscarePayload(1));
+        give(player, new ItemStack(ModItems.JOURNAL.get()));
+        give(player, new ItemStack(ModItems.CHARCOAL.get()));
+        data.nextMission = now + 200;
+    }
+
+    /** No longer his (an op can do this). */
+    public static void release(ServerPlayer player, HauntData data, long now) {
+        data.proxy = false;
+        data.maskOffered = false;
+        data.nextMaskOffer = 0;
+        data.missionType = "";
+        data.sickUntil = 0;
+        data.huntedUntil = 0;
+        if (data.nextPage == Long.MAX_VALUE) data.nextPage = -1;
+        data.firstTick = now;
+    }
+
+    // ================================================================ missions
+
+    /** Which missions he can give right now. Some need another player online. */
+    public static List<Mission> available(boolean othersOnline) {
+        List<Mission> list = new ArrayList<>();
+        for (Mission m : Mission.values()) if (!m.multiplayer || othersOnline) list.add(m);
+        return list;
+    }
+
+    @Nullable
+    private static ServerPlayer randomOther(ServerPlayer player) {
+        List<ServerPlayer> others = new ArrayList<>();
+        for (ServerPlayer p : player.getServer().getPlayerList().getPlayers()) {
+            if (p != player && !p.isSpectator() && !p.getData(ModAttachments.HAUNT).proxy) others.add(p);
+        }
+        return others.isEmpty() ? null : others.get(player.getRandom().nextInt(others.size()));
+    }
+
+    /** Gives a new mission (a random one, or {@code forced}). */
+    public static void assign(ServerPlayer player, HauntData data, long now, @Nullable Mission forced) {
+        RandomSource r = player.getRandom();
+        ServerPlayer other = randomOther(player);
+        Mission m = forced;
+        if (m == null || (m.multiplayer && other == null)) {
+            List<Mission> options = available(other != null);
+            m = options.get(r.nextInt(options.size()));
+        }
+        data.missionType = m.name();
+        data.missionProgress = 0;
+        data.missionTarget = "";
+        data.missionDeadline = now + DEADLINE;
+        data.lureSeconds = 0;
+        switch (m) {
+            case KILL_VILLAGERS -> data.missionGoal = 2 + r.nextInt(3);
+            case MARK_TREES -> data.missionGoal = 5 + r.nextInt(4);
+            case POST_SIGNS, NAIL_PAGES -> data.missionGoal = 3;
+            case BUILD_TOTEMS -> data.missionGoal = 4;
+            case KILL_PLAYER, LURE -> {
+                data.missionGoal = 1;
+                data.missionTarget = other.getGameProfile().getName();
+            }
+            case STEAL -> {
+                data.missionGoal = 1;
+                data.missionTarget = BuiltInRegistries.ITEM.getKey(STEALABLE[r.nextInt(STEALABLE.length)]).toString();
+            }
+            default -> data.missionGoal = 1;
+        }
+        Romance.whisper(player, shortOrder(data));
+        com.faceless.config.FacelessConfig.hint(player, Component.literal("(your journal has the details)").withStyle(ChatFormatting.DARK_GRAY));
+    }
+
+    /** What he whispers when he gives the order. */
+    static String shortOrder(HauntData data) {
+        Mission m = Mission.byName(data.missionType);
+        if (m == null) return "...";
+        return switch (m) {
+            case KILL_VILLAGERS -> "the villagers talk about the woods. silence " + data.missionGoal + " of them.";
+            case KILL_PLAYER -> "find " + data.missionTarget + ". make them stop.";
+            case MARK_TREES -> "mark " + data.missionGoal + " trees with my sign.";
+            case POST_SIGNS -> "post " + data.missionGoal + " warnings where people live.";
+            case NAIL_PAGES -> "nail " + data.missionGoal + " of my pages up where people live.";
+            case BUILD_ALTAR -> "build me an altar. i drew it for you.";
+            case BUILD_TOTEMS -> "make a circle of " + data.missionGoal + " totems.";
+            case LURE -> "bring " + data.missionTarget + " to the trees at night. i'll do the rest.";
+            case STEAL -> "take " + itemName(data.missionTarget) + " from someone else's chest.";
+        };
+    }
+
+    /** The journal page: the order, a sketch if it's something to build, and how it's going. */
+    public static String journalText(HauntData data, long now) {
+        Mission m = Mission.byName(data.missionType);
+        StringBuilder sb = new StringBuilder();
+        if (!data.proxy) return "The pages are blank.\n\nThey're waiting for someone.";
+        if (m == null) {
+            sb.append("Nothing yet.\n\nWait. He'll tell you.");
+        } else {
+            sb.append(shortOrder(data)).append("\n\n");
+            switch (m) {
+                case KILL_VILLAGERS -> sb.append("Villagers silenced: ");
+                case KILL_PLAYER -> sb.append("Done: ");
+                case MARK_TREES -> sb.append("Use the charcoal on tree trunks. Marked: ");
+                case POST_SIGNS -> sb.append("Place signs within 40 blocks of villagers or someone's bed. Posted: ");
+                case NAIL_PAGES -> sb.append("Place nailed pages within 40 blocks of villagers or someone's bed. Nailed: ");
+                case BUILD_ALTAR -> sb.append("""
+                        Three dead logs stacked up.
+                        His mark or a mask on the top one.
+                        Four dark stone bricks around the foot.
+
+                             [mask]
+                             [log]
+                             [log]
+                        [st] [log] [st]
+
+                        Stand next to it when it's done. Built: """);
+                case BUILD_TOTEMS -> sb.append("Place stick totems close together (within 7 blocks of you), then stand among them. Totems: ");
+                case LURE -> sb.append("Stay within 6 blocks of them, outside, near trees, at night, for 10 seconds. Done: ");
+                case STEAL -> sb.append("Open a chest near villagers or near someone else's bed and take it. Taken: ");
+            }
+            sb.append(data.missionProgress).append(" / ").append(data.missionGoal);
+            long left = Math.max(0, data.missionDeadline - now);
+            sb.append("\n\nTime left: about ").append(String.format(Locale.ROOT, "%.1f", left / (double) HauntData.DAY)).append(" days.");
+        }
+        sb.append("\n\nDone for him so far: ").append(data.missionsDone);
+        if (now < data.sickUntil) sb.append("\n\nYou are sick. You failed him.");
+        return sb.toString();
+    }
+
+    public static void openJournal(ServerPlayer player) {
+        HauntData data = player.getData(ModAttachments.HAUNT);
+        Net.send(player, new NotePayload(journalText(data, player.getServer().overworld().getGameTime())));
+    }
+
+    private static void missionTick(ServerPlayer player, HauntData data, long now) {
+        Mission m = Mission.byName(data.missionType);
+        if (m == null) {
+            if (now >= data.nextMission && now >= data.sickUntil) assign(player, data, now, null);
+            return;
+        }
+        if (now > data.missionDeadline) {
+            fail(player, data, now);
+            return;
+        }
+        if (player.tickCount % 100 == 0) {
+            if (m == Mission.BUILD_ALTAR && findAltar(player.serverLevel(), player.blockPosition(), 6) != null) progress(player, data, m, 1);
+            if (m == Mission.BUILD_TOTEMS) {
+                int totems = countTotems(player.serverLevel(), player.blockPosition(), 7);
+                if (totems > data.missionProgress) {
+                    data.missionProgress = Math.min(totems, data.missionGoal);
+                    if (totems >= data.missionGoal) complete(player, data, now);
+                }
+            }
+        }
+        if (m == Mission.LURE) lure(player, data, now);
+    }
+
+    /** Some of the mission got done. */
+    public static void progress(ServerPlayer player, HauntData data, Mission m, int amount) {
+        if (!data.proxy || Mission.byName(data.missionType) != m) return;
+        data.missionProgress = Math.min(data.missionGoal, data.missionProgress + amount);
+        long now = player.getServer().overworld().getGameTime();
+        if (data.missionProgress >= data.missionGoal) {
+            complete(player, data, now);
+        } else {
+            com.faceless.config.FacelessConfig.hint(player, Component.literal(data.missionProgress + " / " + data.missionGoal)
+                    .withStyle(ChatFormatting.DARK_RED, ChatFormatting.ITALIC));
+        }
+    }
+
+    private static void complete(ServerPlayer player, HauntData data, long now) {
+        data.missionType = "";
+        data.missionsDone++;
+        data.nextMission = now + 6000 + player.getRandom().nextInt(6000);
+        String[] praise = {"good.", "you did well. i was watching.", "yes. like that.", "you're learning."};
+        Romance.whisper(player, praise[player.getRandom().nextInt(praise.length)]);
+        player.level().playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.8f, 0.5f);
+        give(player, reward(player, data));
+    }
+
+    /** What he gives for a job done. The knife first; after that, useful things for the work. */
+    static ItemStack reward(ServerPlayer player, HauntData data) {
+        if (data.missionsDone == 1 || !player.getInventory().hasAnyMatching(s -> s.is(ModItems.KNIFE.get()))) {
+            return named(new ItemStack(ModItems.KNIFE.get()), "for the work");
+        }
+        if (data.missionsDone == 2) return new ItemStack(ModItems.HOOD.get());
+        return switch (player.getRandom().nextInt(6)) {
+            case 0 -> new ItemStack(Items.ENDER_PEARL, 4);
+            case 1 -> new ItemStack(ModItems.CHARCOAL.get());
+            case 2 -> new ItemStack(ModBlocks.DARK_STONE_BRICKS.get(), 32);
+            case 3 -> new ItemStack(ModBlocks.STICK_TOTEM.get(), 4);
+            case 4 -> new ItemStack(Items.DIAMOND, 2);
+            default -> new ItemStack(Items.GOLDEN_APPLE);
+        };
+    }
+
+    /** Too slow. He's disappointed, and that makes you ill; and for a night, he hunts you. */
+    private static void fail(ServerPlayer player, HauntData data, long now) {
+        data.missionType = "";
+        data.sickUntil = now + HauntData.DAY;
+        data.huntedUntil = now + HauntData.DAY / 2;
+        data.nextMission = now + HauntData.DAY;
+        Romance.whisper(player, "you were too slow. i'm disappointed. you'll feel it.");
+        Net.send(player, new JumpscarePayload(3));
+        player.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 200, 0, false, false));
+    }
+
+    // ================================================================ sickness and the hunt
+
+    private static final DustParticleOptions BLOOD = new DustParticleOptions(new Vector3f(0.55f, 0.02f, 0.02f), 0.8f);
+
+    private static void sickness(ServerPlayer player, HauntData data, long now) {
+        if (now >= data.sickUntil) return;
+        RandomSource r = player.getRandom();
+        player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 40, 0, true, false));
+        if (r.nextInt(15) == 0) {
+            player.level().playSound(null, player.blockPosition(), ModSounds.COUGH.get(), SoundSource.PLAYERS, 0.9f,
+                    0.95f + r.nextFloat() * 0.1f);
+        }
+        if (r.nextInt(25) == 0) player.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 100, 0, true, false));
+        if (r.nextInt(8) == 0) {
+            // A nosebleed: drops of red from under the face.
+            Vec3 face = player.getEyePosition().add(player.getViewVector(1f).scale(0.3)).add(0, -0.25, 0);
+            player.serverLevel().sendParticles(BLOOD, face.x, face.y, face.z, 3, 0.03, 0.05, 0.03, 0);
+        }
+    }
+
+    private static void hunted(ServerPlayer player, HauntData data, long now) {
+        if (now >= data.huntedUntil || player.serverLevel().isDay() || player.getRandom().nextInt(45) != 0) return;
+        if (!HauntManager.hasActiveSighting(player)) HauntManager.spawnSighting(player, 3, true);
+    }
+
+    // ================================================================ lost time
+
+    /** Roughly once every couple of hours of play (at the default rarity), if it's safe to. */
+    private static void maybeLoseTime(ServerPlayer player, HauntData data, long now) {
+        if (now < data.nextLostTime) return;
+        if (data.nextLostTime == 0) {
+            data.nextLostTime = now + (HauntData.DAY * 2 + player.getRandom().nextInt((int) HauntData.DAY * 2)) * com.faceless.config.FacelessConfig.rarity() / 2;
+            return;
+        }
+        if (!player.onGround() || player.isPassenger() || player.isSleeping() || player.hurtTime > 0
+                || player.getHealth() < player.getMaxHealth() * 0.5f || player.isCreative()) return;
+        data.nextLostTime = now + (HauntData.DAY * 2 + player.getRandom().nextInt((int) HauntData.DAY * 2)) * com.faceless.config.FacelessConfig.rarity() / 2;
+        loseTime(player, data);
+    }
+
+    /**
+     * You black out. When you come to, you're somewhere else, his mark is drawn on a tree beside you,
+     * your things have been moved around, and (if you're alone in the world) time has passed.
+     */
+    public static void loseTime(ServerPlayer player, HauntData data) {
+        Net.send(player, new com.faceless.network.BlackoutPayload(120));
+        player.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 80, 0, false, false));
+        Correspondence.later(player, 50, p -> {
+            ServerLevel level = p.serverLevel();
+            RandomSource r = p.getRandom();
+            BlockPos to = null;
+            for (int attempt = 0; attempt < 16 && to == null; attempt++) {
+                double angle = r.nextDouble() * Math.PI * 2, d = 50 + r.nextDouble() * 110;
+                int x = (int) (p.getX() + Math.cos(angle) * d), z = (int) (p.getZ() + Math.sin(angle) * d);
+                level.getChunk(x >> 4, z >> 4);
+                int y = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+                BlockPos ground = new BlockPos(x, y - 1, z);
+                if (level.getFluidState(ground).isEmpty() && level.getBlockState(ground).isSolid()) to = new BlockPos(x, y, z);
+            }
+            if (to != null) p.teleportTo(level, to.getX() + 0.5, to.getY(), to.getZ() + 0.5, r.nextFloat() * 360f, 0f);
+            markNearbyTree(p);
+            shuffleInventory(p);
+            // Alone in the world, an hour or two really has gone by.
+            if (p.getServer().getPlayerList().getPlayerCount() == 1) {
+                ServerLevel overworld = p.getServer().overworld();
+                overworld.setDayTime(overworld.getDayTime() + 1000 + r.nextInt(1500));
+            }
+            p.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 160, 0, false, false));
+            p.sendSystemMessage(Component.literal("You don't remember walking here.").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
+        });
+    }
+
+    /** His mark, fresh, on a tree trunk next to where you woke up (only ever drawn into air). */
+    public static boolean markNearbyTree(ServerPlayer player) {
+        ServerLevel level = player.serverLevel();
+        BlockPos center = player.blockPosition();
+        for (BlockPos p : BlockPos.betweenClosed(center.offset(-6, -2, -6), center.offset(6, 4, 6))) {
+            if (!level.getBlockState(p).is(BlockTags.LOGS)) continue;
+            for (var face : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+                BlockPos at = p.relative(face);
+                if (level.getBlockState(at).isAir() && WallDecalBlock.canHang(level, at, face)) {
+                    level.setBlock(at, com.faceless.block.MarkBlock.of(ModBlocks.HIS_MARK.get(), face,
+                            com.faceless.block.MarkDesign.random(player.getRandom())), 3);
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** A few of your things aren't where you left them. */
+    static void shuffleInventory(ServerPlayer player) {
+        var inv = player.getInventory();
+        RandomSource r = player.getRandom();
+        for (int i = 0; i < 4; i++) {
+            int a = r.nextInt(36), b = r.nextInt(36);
+            ItemStack sa = inv.getItem(a);
+            inv.setItem(a, inv.getItem(b));
+            inv.setItem(b, sa);
+        }
+    }
+
+    // ================================================================ the world: what counts
+
+    /** Close to where people live: a villager, or someone else's bed. */
+    public static boolean nearPeople(ServerPlayer proxy, BlockPos pos) {
+        ServerLevel level = proxy.serverLevel();
+        if (!level.getEntitiesOfClass(AbstractVillager.class, new net.minecraft.world.phys.AABB(pos).inflate(40)).isEmpty()) return true;
+        for (ServerPlayer other : proxy.getServer().getPlayerList().getPlayers()) {
+            if (other == proxy) continue;
+            BlockPos bed = other.getRespawnPosition();
+            if (bed != null && other.getRespawnDimension() == level.dimension() && bed.distSqr(pos) < 40 * 40) return true;
+        }
+        return false;
+    }
+
+    /** Charcoal drew his mark somewhere. */
+    public static void onMark(ServerPlayer player, BlockPos at, boolean onTree) {
+        if (onTree) progress(player, player.getData(ModAttachments.HAUNT), Mission.MARK_TREES, 1);
+    }
+
+    public static void onPlace(BlockEvent.EntityPlaceEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)) return;
+        HauntData data = player.getData(ModAttachments.HAUNT);
+        if (!data.proxy) return;
+        BlockState placed = event.getPlacedBlock();
+        if (placed.getBlock() instanceof SignBlock && nearPeople(player, event.getPos())) {
+            progress(player, data, Mission.POST_SIGNS, 1);
+        } else if (placed.is(ModBlocks.NAILED_PAGES.get()) && nearPeople(player, event.getPos())) {
+            progress(player, data, Mission.NAIL_PAGES, 1);
+        }
+    }
+
+    public static void onDeath(LivingDeathEvent event) {
+        if (!(event.getSource().getEntity() instanceof ServerPlayer killer)) return;
+        HauntData data = killer.getData(ModAttachments.HAUNT);
+        if (!data.proxy) return;
+        if (event.getEntity() instanceof AbstractVillager) progress(killer, data, Mission.KILL_VILLAGERS, 1);
+        if (event.getEntity() instanceof ServerPlayer victim && victim.getGameProfile().getName().equals(data.missionTarget)) {
+            progress(killer, data, Mission.KILL_PLAYER, 1);
+        }
+    }
+
+    /** A knife in the back does double damage. */
+    public static void onDamage(LivingIncomingDamageEvent event) {
+        if (!(event.getSource().getEntity() instanceof LivingEntity attacker) || event.getSource().getDirectEntity() != attacker) return;
+        if (!attacker.getMainHandItem().is(ModItems.KNIFE.get())) return;
+        LivingEntity target = event.getEntity();
+        if (fromBehind(target, attacker)) {
+            event.setAmount(event.getAmount() * 2f);
+            target.level().playSound(null, target.blockPosition(), SoundEvents.PLAYER_ATTACK_CRIT, SoundSource.PLAYERS, 0.8f, 0.7f);
+        }
+    }
+
+    /** True if {@code attacker} is behind {@code target} (the target is facing away). */
+    public static boolean fromBehind(LivingEntity target, LivingEntity attacker) {
+        Vec3 facing = Vec3.directionFromRotation(0, target.getYHeadRot());
+        Vec3 toAttacker = attacker.position().subtract(target.position()).multiply(1, 0, 1).normalize();
+        return facing.dot(toAttacker) < -0.3;
+    }
+
+    /** Monsters leave a masked proxy alone. */
+    public static void onTarget(LivingChangeTargetEvent event) {
+        if (event.getEntity() instanceof Mob && event.getEntity() instanceof Enemy
+                && event.getNewAboutToBeSetTarget() instanceof ServerPlayer p
+                && p.getData(ModAttachments.HAUNT).proxy && MaskItem.wearing(p)
+                && !(event.getEntity() instanceof FacelessEntity)) {
+            event.setCanceled(true);
+        }
+    }
+
+    // ---- stealing
+
+    private record Opened(int count, boolean someoneElses) {}
+
+    private static final Map<UUID, Opened> OPENED = new HashMap<>();
+
+    public static void onOpen(PlayerContainerEvent.Open event) {
+        if (!(event.getEntity() instanceof ServerPlayer p) || !(event.getContainer() instanceof ChestMenu)) return;
+        HauntData data = p.getData(ModAttachments.HAUNT);
+        if (!data.proxy || Mission.byName(data.missionType) != Mission.STEAL) return;
+        OPENED.put(p.getUUID(), new Opened(count(p, data.missionTarget), nearPeople(p, p.blockPosition())));
+    }
+
+    public static void onClose(PlayerContainerEvent.Close event) {
+        if (!(event.getEntity() instanceof ServerPlayer p)) return;
+        Opened opened = OPENED.remove(p.getUUID());
+        HauntData data = p.getData(ModAttachments.HAUNT);
+        if (opened != null && opened.someoneElses() && count(p, data.missionTarget) > opened.count()) {
+            progress(p, data, Mission.STEAL, 1);
+        }
+    }
+
+    private static int count(ServerPlayer p, String itemId) {
+        ResourceLocation id = ResourceLocation.tryParse(itemId);
+        Item item = id == null ? Items.AIR : BuiltInRegistries.ITEM.get(id);
+        return p.getInventory().countItem(item);
+    }
+
+    // ---- luring
+
+    private static void lure(ServerPlayer player, HauntData data, long now) {
+        ServerPlayer target = player.getServer().getPlayerList().getPlayerByName(data.missionTarget);
+        ServerLevel level = player.serverLevel();
+        boolean ok = target != null && target.level() == level && !level.isDay() && target.distanceToSqr(player) < 36
+                && level.canSeeSky(target.blockPosition().above()) && nearTrees(level, target.blockPosition());
+        data.lureSeconds = ok ? data.lureSeconds + 1 : 0;
+        if (ok && data.lureSeconds == 5) Romance.whisper(player, "keep them there.");
+        if (data.lureSeconds < 10) return;
+        HauntData td = target.getData(ModAttachments.HAUNT);
+        if (td.forest.active || td.ending != Ending.NONE) {
+            data.lureSeconds = 0;
+            return;
+        }
+        target.sendSystemMessage(Component.literal("Something tall was standing behind you.").withStyle(ChatFormatting.DARK_RED, ChatFormatting.ITALIC));
+        DeadForest.enter(target, td);
+        progress(player, data, Mission.LURE, 1);
+    }
+
+    private static boolean nearTrees(ServerLevel level, BlockPos pos) {
+        for (BlockPos p : BlockPos.betweenClosed(pos.offset(-6, -1, -6), pos.offset(6, 6, 6))) {
+            if (level.getBlockState(p).is(BlockTags.LOGS)) return true;
+        }
+        return false;
+    }
+
+    // ---- building
+
+    /**
+     * An altar: three dead logs stacked, his mark or a mask hung on the top one, and at least four
+     * dark stone bricks around its foot. Returns the bottom log, or null.
+     */
+    @Nullable
+    public static BlockPos findAltar(Level level, BlockPos near, int radius) {
+        for (BlockPos p : BlockPos.betweenClosed(near.offset(-radius, -2, -radius), near.offset(radius, 2, radius))) {
+            if (!level.getBlockState(p).is(ModBlocks.DEAD_LOG.get())) continue;
+            if (level.getBlockState(p.below()).is(ModBlocks.DEAD_LOG.get())) continue; // start from the bottom
+            if (!level.getBlockState(p.above()).is(ModBlocks.DEAD_LOG.get()) || !level.getBlockState(p.above(2)).is(ModBlocks.DEAD_LOG.get())) continue;
+            BlockPos top = p.above(2);
+            boolean hung = false;
+            for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+                BlockState s = level.getBlockState(top.relative(d));
+                if ((s.is(ModBlocks.HIS_MARK.get()) || s.is(ModBlocks.MASK_HANGING.get())) && s.getValue(WallDecalBlock.FACING) == d) hung = true;
+            }
+            if (!hung) continue;
+            int stones = 0;
+            for (BlockPos q : BlockPos.betweenClosed(p.offset(-2, -1, -2), p.offset(2, 0, 2))) {
+                BlockState s = level.getBlockState(q);
+                if (s.is(ModBlocks.DARK_STONE_BRICKS.get()) || s.is(ModBlocks.CRACKED_DARK_STONE_BRICKS.get()) || s.is(ModBlocks.MARKED_STONE_BRICKS.get())) stones++;
+            }
+            if (stones >= 4) return p.immutable();
+        }
+        return null;
+    }
+
+    public static int countTotems(Level level, BlockPos near, int radius) {
+        int n = 0;
+        for (BlockPos p : BlockPos.betweenClosed(near.offset(-radius, -3, -radius), near.offset(radius, 4, radius))) {
+            if (level.getBlockState(p).is(ModBlocks.STICK_TOTEM.get())) n++;
+        }
+        return n;
+    }
+
+    // ================================================================ helpers
+
+    private static String itemName(String id) {
+        ResourceLocation rl = ResourceLocation.tryParse(id);
+        return rl == null ? "something" : new ItemStack(BuiltInRegistries.ITEM.get(rl)).getHoverName().getString().toLowerCase(Locale.ROOT);
+    }
+
+    private static ItemStack named(ItemStack stack, String name) {
+        stack.set(DataComponents.CUSTOM_NAME, Component.literal(" " + name).withStyle(ChatFormatting.DARK_RED, ChatFormatting.ITALIC));
+        return stack;
+    }
+
+    private static void give(ServerPlayer player, ItemStack stack) {
+        if (!player.getInventory().add(stack)) player.drop(stack, false);
+    }
+}

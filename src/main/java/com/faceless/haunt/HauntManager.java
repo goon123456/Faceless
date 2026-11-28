@@ -6,6 +6,7 @@ import com.faceless.registry.ModEntities;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.faceless.config.FacelessConfig;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
@@ -42,6 +43,10 @@ public final class HauntManager {
         if (player.isSpectator() || data.forest.active) return;
         if (data.firstTick < 0) data.firstTick = now;
         if (data.ending.stopsHaunting()) return;
+        // Newcomers get a few days of complete quiet.
+        if (data.stageOverride < 0 && !data.proxy && now - data.firstTick < FacelessConfig.quietDays() * HauntData.DAY) return;
+        // His proxies aren't haunted: they work for him.
+        if (player.level().dimension() == Level.OVERWORLD && Proxy.tick(player, data, now)) return;
 
         int stage = data.stage(now);
         if (player.level().dimension() != Level.OVERWORLD) return;
@@ -61,7 +66,7 @@ public final class HauntManager {
         RandomSource rand = player.getRandom();
         if (data.nextSighting < 0) {
             // He has only just noticed you. Give it a minute or four.
-            data.nextSighting = now + 1200 + rand.nextInt(3600);
+            data.nextSighting = now + (1200 + rand.nextInt(3600)) * (long) FacelessConfig.rarity();
             return;
         }
         if (now < data.nextSighting || hasActiveSighting(player)) return;
@@ -69,7 +74,7 @@ public final class HauntManager {
         // Early on he only appears in the woods, and never deep in a cave.
         boolean underground = !player.serverLevel().canSeeSky(player.blockPosition().above());
         if (underground && stage < 2) {
-            data.nextSighting = now + 600;
+            data.nextSighting = now + 600L * FacelessConfig.rarity();
             return;
         }
 
@@ -81,7 +86,12 @@ public final class HauntManager {
         }
     }
 
+    /** Time until he tries again: stretched by the rarity setting, and early on, twice more. */
     private static long cooldown(int stage, RandomSource rand) {
+        return baseCooldown(stage, rand) * FacelessConfig.rarity() * (stage <= 1 ? 2 : 1);
+    }
+
+    private static long baseCooldown(int stage, RandomSource rand) {
         return switch (stage) {
             case 1 -> 6000 + rand.nextInt(6000);  // 5-10 min
             case 2 -> 3600 + rand.nextInt(3600);  // 3-6 min
@@ -177,6 +187,7 @@ public final class HauntManager {
                     return 1;
                 }))
                 .then(endingArgs())
+                .then(proxyArgs())
                 .then(Commands.literal("undoending")
                         .executes(ctx -> undoEnding(ctx, java.util.List.of(ctx.getSource().getPlayerOrException())))
                         .then(Commands.argument("targets", net.minecraft.commands.arguments.EntityArgument.players())
@@ -222,6 +233,58 @@ public final class HauntManager {
         return root;
     }
 
+    /** /faceless proxy on|off|offer|done|mission <type>: testing the proxy path. */
+    private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> proxyArgs() {
+        var mission = Commands.literal("mission");
+        for (Proxy.Mission m : Proxy.Mission.values()) {
+            mission.then(Commands.literal(m.name().toLowerCase()).executes(ctx -> {
+                ServerPlayer p = ctx.getSource().getPlayerOrException();
+                HauntData d = p.getData(ModAttachments.HAUNT);
+                if (!d.proxy) Proxy.become(p, d, now(p));
+                Proxy.assign(p, d, now(p), m);
+                return 1;
+            }));
+        }
+        return Commands.literal("proxy")
+                .then(Commands.literal("on").executes(ctx -> {
+                    ServerPlayer p = ctx.getSource().getPlayerOrException();
+                    Proxy.become(p, p.getData(ModAttachments.HAUNT), now(p));
+                    return 1;
+                }))
+                .then(Commands.literal("off").executes(ctx -> {
+                    ServerPlayer p = ctx.getSource().getPlayerOrException();
+                    Proxy.release(p, p.getData(ModAttachments.HAUNT), now(p));
+                    ctx.getSource().sendSuccess(() -> Component.literal("You're no longer his proxy."), false);
+                    return 1;
+                }))
+                .then(Commands.literal("losttime").executes(ctx -> {
+                    ServerPlayer p = ctx.getSource().getPlayerOrException();
+                    Proxy.loseTime(p, p.getData(ModAttachments.HAUNT));
+                    return 1;
+                }))
+                .then(Commands.literal("offer").executes(ctx -> {
+                    ServerPlayer p = ctx.getSource().getPlayerOrException();
+                    Proxy.offerMask(p, p.getData(ModAttachments.HAUNT));
+                    return 1;
+                }))
+                .then(Commands.literal("done").executes(ctx -> {
+                    ServerPlayer p = ctx.getSource().getPlayerOrException();
+                    HauntData d = p.getData(ModAttachments.HAUNT);
+                    Proxy.Mission m = Proxy.Mission.byName(d.missionType);
+                    if (m == null) {
+                        ctx.getSource().sendFailure(Component.literal("No mission right now."));
+                        return 0;
+                    }
+                    Proxy.progress(p, d, m, d.missionGoal);
+                    return 1;
+                }))
+                .then(mission);
+    }
+
+    private static long now(ServerPlayer p) {
+        return p.getServer().overworld().getGameTime();
+    }
+
     private static int undoEnding(CommandContext<CommandSourceStack> ctx, java.util.Collection<ServerPlayer> players) {
         int n = 0;
         for (ServerPlayer p : players) if (Endings.undo(p)) n++;
@@ -265,7 +328,7 @@ public final class HauntManager {
         ServerPlayer player = ctx.getSource().getPlayerOrException();
         HauntData data = player.getData(ModAttachments.HAUNT);
         int value = IntegerArgumentType.getInteger(ctx, "value");
-        Romance.add(player, value - data.affection, null);
+        Romance.set(player, value);
         data.nextDialogue = 0;
         ctx.getSource().sendSuccess(() -> Component.literal("Affection set to " + data.affection + " ("
                 + Romance.Tier.of(data.affection).name().toLowerCase() + ")."), false);

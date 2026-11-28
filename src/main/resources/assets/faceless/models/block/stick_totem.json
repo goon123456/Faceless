@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cross",
+  "textures": {
+    "cross": "faceless:block/stick_totem"
+  },
+  "render_type": "minecraft:cutout"
+}

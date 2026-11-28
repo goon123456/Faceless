@@ -1,0 +1,18 @@
+{
+  "replace": false,
+  "values": [
+    "faceless:dead_log",
+    "faceless:dead_planks",
+    "faceless:dead_stairs",
+    "faceless:dead_slab",
+    "faceless:dead_fence",
+    "faceless:dead_fence_gate",
+    "faceless:dead_door",
+    "faceless:rotten_planks",
+    "faceless:rotten_stairs",
+    "faceless:rotten_slab",
+    "faceless:creaky_floor",
+    "faceless:peeling_wallpaper",
+    "faceless:boarded_window"
+  ]
+}

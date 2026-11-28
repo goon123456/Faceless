@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "faceless:block/marked_stone_bricks"
+  }
+}

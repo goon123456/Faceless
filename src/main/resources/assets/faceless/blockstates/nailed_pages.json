@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "faceless:block/nailed_pages"
+    },
+    "facing=east": {
+      "model": "faceless:block/nailed_pages",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "faceless:block/nailed_pages",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "faceless:block/nailed_pages",
+      "y": 270
+    }
+  }
+}

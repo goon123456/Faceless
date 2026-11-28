@@ -51,7 +51,12 @@ public final class Torment {
         }
     }
 
+    /** Time until the next small torment: stretched by the rarity setting. */
     private static long interval(int stage, RandomSource rand) {
+        return baseInterval(stage, rand) * com.faceless.config.FacelessConfig.rarity();
+    }
+
+    private static long baseInterval(int stage, RandomSource rand) {
         return switch (stage) {
             case 0 -> 4800 + rand.nextInt(4800); // 4-8 min
             case 1 -> 3600 + rand.nextInt(3600); // 3-6 min
@@ -89,8 +94,31 @@ public final class Torment {
             case CHEST -> shuffleChest(player);
             case GIFT -> Romance.leaveGiftByBed(player);
             case SWEET -> sweetNothing(player);
+            case MARK -> leaveMark(player);
             default -> false;
         };
+    }
+
+    // ---------------------------------------------------------------- marks
+
+    /** His mark on a tree near your home (or near you, if home is far): only into empty air, never where you're looking. */
+    static boolean leaveMark(ServerPlayer player) {
+        ServerLevel level = player.serverLevel();
+        BlockPos home = PageManager.home(player);
+        BlockPos center = home.distSqr(player.blockPosition()) < 64 * 64 && level.isLoaded(home) ? home : player.blockPosition();
+        RandomSource r = player.getRandom();
+        for (int attempt = 0; attempt < 60; attempt++) {
+            BlockPos p = center.offset(r.nextInt(41) - 20, r.nextInt(9) - 3, r.nextInt(41) - 20);
+            if (!level.isLoaded(p) || !level.getBlockState(p).is(net.minecraft.tags.BlockTags.LOGS)) continue;
+            Direction face = Direction.Plane.HORIZONTAL.getRandomDirection(r);
+            BlockPos at = p.relative(face);
+            if (!level.getBlockState(at).isAir() || !com.faceless.block.WallDecalBlock.canHang(level, at, face)) continue;
+            if (isInView(player, Vec3.atCenterOf(at)) || at.distSqr(player.blockPosition()) < 6 * 6) continue;
+            level.setBlock(at, com.faceless.block.MarkBlock.of(com.faceless.registry.ModBlocks.HIS_MARK.get(), face,
+                    com.faceless.block.MarkDesign.random(r)), 3);
+            return true;
+        }
+        return false;
     }
 
     // ---------------------------------------------------------------- sweet nothings

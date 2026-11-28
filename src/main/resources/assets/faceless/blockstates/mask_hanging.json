@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "faceless:block/mask_hanging"
+    },
+    "facing=east": {
+      "model": "faceless:block/mask_hanging",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "faceless:block/mask_hanging",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "faceless:block/mask_hanging",
+      "y": 270
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "faceless:block/static_tv"
+    },
+    "facing=east": {
+      "model": "faceless:block/static_tv",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "faceless:block/static_tv",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "faceless:block/static_tv",
+      "y": 270
+    }
+  }
+}

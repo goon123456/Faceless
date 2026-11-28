@@ -1,0 +1,11 @@
+{
+  "replace": false,
+  "values": [
+    "faceless:dark_stone_bricks",
+    "faceless:cracked_dark_stone_bricks",
+    "faceless:marked_stone_bricks",
+    "faceless:dark_stone_brick_stairs",
+    "faceless:dark_stone_brick_slab",
+    "faceless:static_tv"
+  ]
+}

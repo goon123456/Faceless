@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": {
+    "end": "faceless:block/dead_log_top",
+    "side": "faceless:block/dead_log"
+  }
+}

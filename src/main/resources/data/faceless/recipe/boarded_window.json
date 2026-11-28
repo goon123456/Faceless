@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "s#s",
+    "s s",
+    "s#s"
+  ],
+  "key": {
+    "s": {
+      "item": "minecraft:stick"
+    },
+    "#": {
+      "item": "faceless:rotten_planks"
+    }
+  },
+  "result": {
+    "id": "faceless:boarded_window",
+    "count": 2
+  }
+}

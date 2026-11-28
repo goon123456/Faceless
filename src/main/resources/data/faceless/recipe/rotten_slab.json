@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "###"
+  ],
+  "key": {
+    "#": {
+      "item": "faceless:rotten_planks"
+    }
+  },
+  "result": {
+    "id": "faceless:rotten_slab",
+    "count": 6
+  }
+}

@@ -30,7 +30,7 @@ public class FacelessVoicePlugin implements VoicechatPlugin {
     @Override
     public void initialize(VoicechatApi api) {
         VoiceHandler.voiceChatPresent = true;
-        Faceless.LOGGER.info("Faceless: Simple Voice Chat found. He can hear you now.");
+        Faceless.LOGGER.debug("Voice chat plugin ready.");
     }
 
     @Override

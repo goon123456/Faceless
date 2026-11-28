@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    {
+      "item": "minecraft:book"
+    },
+    {
+      "item": "faceless:marking_charcoal"
+    }
+  ],
+  "result": {
+    "id": "faceless:journal",
+    "count": 1
+  }
+}

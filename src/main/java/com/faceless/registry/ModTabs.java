@@ -1,0 +1,32 @@
+package com.faceless.registry;
+
+import com.faceless.Faceless;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.registries.DeferredHolder;
+import net.neoforged.neoforge.registries.DeferredRegister;
+
+/** The mod's own tab in the creative inventory: every item and block, in one place. */
+public final class ModTabs {
+    public static final DeferredRegister<CreativeModeTab> TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, Faceless.MODID);
+
+    public static final DeferredHolder<CreativeModeTab, CreativeModeTab> FACELESS = TABS.register("faceless",
+            () -> CreativeModeTab.builder()
+                    .title(Component.translatable("itemGroup.faceless"))
+                    .icon(() -> new ItemStack(ModBlocks.DEAD_LOG.get()))
+                    .displayItems((params, out) -> {
+                        out.accept(ModItems.FLASHLIGHT.get());
+                        out.accept(ModItems.KNIFE.get());
+                        out.accept(ModItems.MASK.get());
+                        out.accept(ModItems.HOOD.get());
+                        out.accept(ModItems.CHARCOAL.get());
+                        out.accept(ModItems.JOURNAL.get());
+                        out.accept(ModItems.CAMCORDER.get());
+                        for (var block : ModBlocks.WITH_ITEMS) out.accept(block.get());
+                    })
+                    .build());
+
+    private ModTabs() {}
+}

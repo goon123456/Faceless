@@ -18,7 +18,9 @@ public enum ScareKind {
     CHEST(false, 2),
     // Romance: only once he's curious about you (affection decides, not the stage).
     GIFT(false, 0),
-    SWEET(false, 0);
+    SWEET(false, 0),
+    // A mark drawn on a tree near your home while you weren't looking.
+    MARK(false, 1);
 
     /** True if the client performs it; false if the server does. */
     public final boolean clientSide;

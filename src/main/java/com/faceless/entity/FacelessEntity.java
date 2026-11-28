@@ -31,6 +31,11 @@ import net.neoforged.neoforge.network.PacketDistributor;
  * so in multiplayer nobody else can see him.
  */
 public class FacelessEntity extends PathfinderMob {
+    /** Only a camcorder can see this one. */
+    private static final net.minecraft.network.syncher.EntityDataAccessor<Boolean> CAMERA_ONLY =
+            net.minecraft.network.syncher.SynchedEntityData.defineId(FacelessEntity.class, net.minecraft.network.syncher.EntityDataSerializers.BOOLEAN);
+    private int unrecordedTicks;
+
     @Nullable private UUID victimId;
     private int stage = 1;
     private int life;
@@ -73,6 +78,21 @@ public class FacelessEntity extends PathfinderMob {
         return hunter;
     }
 
+    @Override
+    protected void defineSynchedData(net.minecraft.network.syncher.SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(CAMERA_ONLY, false);
+    }
+
+    public void setCameraOnly(boolean cameraOnly) {
+        entityData.set(CAMERA_ONLY, cameraOnly);
+    }
+
+    /** True if only a camcorder can see him (the naked eye sees nothing there). */
+    public boolean isCameraOnly() {
+        return entityData.get(CAMERA_ONLY);
+    }
+
     public boolean isVictim(ServerPlayer player) {
         return victimId != null && victimId.equals(player.getUUID());
     }
@@ -96,6 +116,18 @@ public class FacelessEntity extends PathfinderMob {
         }
 
         faceTowards(victim);
+
+        // Seen only on tape: lower the camera for a moment and he's gone.
+        if (isCameraOnly()) {
+            if (!com.faceless.item.CamcorderItem.recording(victim)) {
+                if (++unrecordedTicks > 30) {
+                    discard();
+                    return;
+                }
+            } else {
+                unrecordedTicks = 0;
+            }
+        }
 
         if (hunter) {
             hunterTick(victim);

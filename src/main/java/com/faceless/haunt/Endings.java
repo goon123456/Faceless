@@ -157,13 +157,13 @@ public final class Endings {
                 if (first) {
                     play(player, Ending.FACELESS, "");
                     if (rival != null) {
-                        Romance.add(rival, 20 - rival.getData(ModAttachments.HAUNT).affection, null);
+                        Romance.set(rival, 20);
                         Correspondence.later(rival, 100, r -> Romance.whisper(r, "he chose " + name + ". not you. never you."));
                     }
                 } else {
                     play(player, Ending.HEARTBROKEN, "");
                     if (rival != null) {
-                        Romance.add(rival, 100 - rival.getData(ModAttachments.HAUNT).affection, null);
+                        Romance.set(rival, 100);
                         Correspondence.later(rival, 100, r -> Romance.whisper(r, name + " gave you to me. find the door."));
                     }
                 }
@@ -303,7 +303,7 @@ public final class Endings {
                 Correspondence.later(player, 200, p -> Romance.whisper(p, "now no one can take you from me. press your step key when no one is looking."));
             }
             case HOME, FAMILY -> {
-                Romance.add(player, 100 - data.affection, null);
+                Romance.set(player, 100);
                 give(player, named(new ItemStack(Items.TRIPWIRE_HOOK), "the key to our house"));
             }
             case MATCHMAKER -> give(player, named(new ItemStack(Items.WITHER_ROSE), "thank you"));

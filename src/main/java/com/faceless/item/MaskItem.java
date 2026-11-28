@@ -1,0 +1,85 @@
+package com.faceless.item;
+
+import net.minecraft.core.Holder;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Equipable;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.UseAnim;
+import net.minecraft.world.level.Level;
+
+/**
+ * A blank white mask that covers the whole face. Hold right-click to slowly raise it to your face and
+ * put it on (about a second). Sneak and right-click with an empty hand to take it off.
+ */
+public class MaskItem extends Item implements Equipable {
+    /** Ticks it takes to put on. */
+    public static final int PUT_ON_TICKS = 24;
+
+    public MaskItem(Properties properties) {
+        super(properties);
+    }
+
+    @Override
+    public EquipmentSlot getEquipmentSlot() {
+        return EquipmentSlot.HEAD;
+    }
+
+    @Override
+    public Holder<SoundEvent> getEquipSound() {
+        return SoundEvents.ARMOR_EQUIP_LEATHER;
+    }
+
+    @Override
+    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+        ItemStack stack = player.getItemInHand(hand);
+        if (wearing(player)) return InteractionResultHolder.fail(stack);
+        player.startUsingItem(hand); // raise it slowly; see finishUsingItem
+        return InteractionResultHolder.consume(stack);
+    }
+
+    @Override
+    public int getUseDuration(ItemStack stack, LivingEntity entity) {
+        return PUT_ON_TICKS;
+    }
+
+    /** Held up to the face, like looking through a spyglass. */
+    @Override
+    public UseAnim getUseAnimation(ItemStack stack) {
+        return UseAnim.SPYGLASS;
+    }
+
+    @Override
+    public ItemStack finishUsingItem(ItemStack stack, Level level, LivingEntity entity) {
+        if (!(entity instanceof Player player) || wearing(player)) return stack;
+        ItemStack old = player.getItemBySlot(EquipmentSlot.HEAD).copy();
+        player.setItemSlot(EquipmentSlot.HEAD, stack.copyWithCount(1));
+        level.playSound(null, player.blockPosition(), SoundEvents.ARMOR_EQUIP_LEATHER.value(), SoundSource.PLAYERS, 0.8f, 0.7f);
+        stack.shrink(1);
+        if (stack.isEmpty()) return old;
+        if (!old.isEmpty() && !player.getInventory().add(old)) player.drop(old, false);
+        return stack;
+    }
+
+    public static boolean wearing(Player player) {
+        return player.getItemBySlot(EquipmentSlot.HEAD).getItem() instanceof MaskItem;
+    }
+
+    /** Take the mask off (server side): back into your inventory, or onto the ground if it's full. */
+    public static void takeOff(ServerPlayer player) {
+        if (!wearing(player)) return;
+        ItemStack mask = player.getItemBySlot(EquipmentSlot.HEAD).copy();
+        player.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
+        if (player.getMainHandItem().isEmpty()) player.setItemInHand(InteractionHand.MAIN_HAND, mask);
+        else if (!player.getInventory().add(mask)) player.drop(mask, false);
+        player.level().playSound(null, player.blockPosition(), SoundEvents.ARMOR_EQUIP_LEATHER.value(), SoundSource.PLAYERS, 0.8f, 1.1f);
+    }
+}

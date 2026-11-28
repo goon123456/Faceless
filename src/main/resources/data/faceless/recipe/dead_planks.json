@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    {
+      "item": "faceless:dead_log"
+    }
+  ],
+  "result": {
+    "id": "faceless:dead_planks",
+    "count": 4
+  }
+}

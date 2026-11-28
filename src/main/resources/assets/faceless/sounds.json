@@ -83,5 +83,42 @@
       "faceless:tendril_lash2",
       "faceless:tendril_lash3"
     ]
+  },
+  "footstep": {
+    "subtitle": "subtitles.faceless.footstep",
+    "sounds": [
+      "faceless:footstep1",
+      "faceless:footstep2",
+      "faceless:footstep3"
+    ]
+  },
+  "twig": {
+    "subtitle": "subtitles.faceless.twig",
+    "sounds": [
+      "faceless:twig1",
+      "faceless:twig2",
+      "faceless:twig3"
+    ]
+  },
+  "floor_creak": {
+    "subtitle": "subtitles.faceless.floor_creak",
+    "sounds": [
+      "faceless:floor_creak1",
+      "faceless:floor_creak2"
+    ]
+  },
+  "tv_static": {
+    "subtitle": "subtitles.faceless.tv_static",
+    "sounds": [
+      "faceless:tv_static"
+    ]
+  },
+  "cough": {
+    "subtitle": "subtitles.faceless.cough",
+    "sounds": [
+      "faceless:cough1",
+      "faceless:cough2",
+      "faceless:cough3"
+    ]
   }
 }

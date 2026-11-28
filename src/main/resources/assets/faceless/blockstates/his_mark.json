@@ -1,0 +1,169 @@
+{
+  "variants": {
+    "design=circle,facing=north": {
+      "model": "faceless:block/his_mark_circle"
+    },
+    "design=circle,facing=east": {
+      "model": "faceless:block/his_mark_circle",
+      "y": 90
+    },
+    "design=circle,facing=south": {
+      "model": "faceless:block/his_mark_circle",
+      "y": 180
+    },
+    "design=circle,facing=west": {
+      "model": "faceless:block/his_mark_circle",
+      "y": 270
+    },
+    "design=tally,facing=north": {
+      "model": "faceless:block/his_mark_tally"
+    },
+    "design=tally,facing=east": {
+      "model": "faceless:block/his_mark_tally",
+      "y": 90
+    },
+    "design=tally,facing=south": {
+      "model": "faceless:block/his_mark_tally",
+      "y": 180
+    },
+    "design=tally,facing=west": {
+      "model": "faceless:block/his_mark_tally",
+      "y": 270
+    },
+    "design=figure,facing=north": {
+      "model": "faceless:block/his_mark_figure"
+    },
+    "design=figure,facing=east": {
+      "model": "faceless:block/his_mark_figure",
+      "y": 90
+    },
+    "design=figure,facing=south": {
+      "model": "faceless:block/his_mark_figure",
+      "y": 180
+    },
+    "design=figure,facing=west": {
+      "model": "faceless:block/his_mark_figure",
+      "y": 270
+    },
+    "design=no_eyes,facing=north": {
+      "model": "faceless:block/his_mark_no_eyes"
+    },
+    "design=no_eyes,facing=east": {
+      "model": "faceless:block/his_mark_no_eyes",
+      "y": 90
+    },
+    "design=no_eyes,facing=south": {
+      "model": "faceless:block/his_mark_no_eyes",
+      "y": 180
+    },
+    "design=no_eyes,facing=west": {
+      "model": "faceless:block/his_mark_no_eyes",
+      "y": 270
+    },
+    "design=he_sees,facing=north": {
+      "model": "faceless:block/his_mark_he_sees"
+    },
+    "design=he_sees,facing=east": {
+      "model": "faceless:block/his_mark_he_sees",
+      "y": 90
+    },
+    "design=he_sees,facing=south": {
+      "model": "faceless:block/his_mark_he_sees",
+      "y": 180
+    },
+    "design=he_sees,facing=west": {
+      "model": "faceless:block/his_mark_he_sees",
+      "y": 270
+    },
+    "design=dont_look,facing=north": {
+      "model": "faceless:block/his_mark_dont_look"
+    },
+    "design=dont_look,facing=east": {
+      "model": "faceless:block/his_mark_dont_look",
+      "y": 90
+    },
+    "design=dont_look,facing=south": {
+      "model": "faceless:block/his_mark_dont_look",
+      "y": 180
+    },
+    "design=dont_look,facing=west": {
+      "model": "faceless:block/his_mark_dont_look",
+      "y": 270
+    },
+    "design=follows,facing=north": {
+      "model": "faceless:block/his_mark_follows"
+    },
+    "design=follows,facing=east": {
+      "model": "faceless:block/his_mark_follows",
+      "y": 90
+    },
+    "design=follows,facing=south": {
+      "model": "faceless:block/his_mark_follows",
+      "y": 180
+    },
+    "design=follows,facing=west": {
+      "model": "faceless:block/his_mark_follows",
+      "y": 270
+    },
+    "design=leave,facing=north": {
+      "model": "faceless:block/his_mark_leave"
+    },
+    "design=leave,facing=east": {
+      "model": "faceless:block/his_mark_leave",
+      "y": 90
+    },
+    "design=leave,facing=south": {
+      "model": "faceless:block/his_mark_leave",
+      "y": 180
+    },
+    "design=leave,facing=west": {
+      "model": "faceless:block/his_mark_leave",
+      "y": 270
+    },
+    "design=eye,facing=north": {
+      "model": "faceless:block/his_mark_eye"
+    },
+    "design=eye,facing=east": {
+      "model": "faceless:block/his_mark_eye",
+      "y": 90
+    },
+    "design=eye,facing=south": {
+      "model": "faceless:block/his_mark_eye",
+      "y": 180
+    },
+    "design=eye,facing=west": {
+      "model": "faceless:block/his_mark_eye",
+      "y": 270
+    },
+    "design=spiral,facing=north": {
+      "model": "faceless:block/his_mark_spiral"
+    },
+    "design=spiral,facing=east": {
+      "model": "faceless:block/his_mark_spiral",
+      "y": 90
+    },
+    "design=spiral,facing=south": {
+      "model": "faceless:block/his_mark_spiral",
+      "y": 180
+    },
+    "design=spiral,facing=west": {
+      "model": "faceless:block/his_mark_spiral",
+      "y": 270
+    },
+    "design=scrawl,facing=north": {
+      "model": "faceless:block/his_mark_scrawl"
+    },
+    "design=scrawl,facing=east": {
+      "model": "faceless:block/his_mark_scrawl",
+      "y": 90
+    },
+    "design=scrawl,facing=south": {
+      "model": "faceless:block/his_mark_scrawl",
+      "y": 180
+    },
+    "design=scrawl,facing=west": {
+      "model": "faceless:block/his_mark_scrawl",
+      "y": 270
+    }
+  }
+}

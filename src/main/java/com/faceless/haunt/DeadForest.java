@@ -33,7 +33,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
+import com.faceless.registry.ModSounds;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.level.ClipContext;
@@ -110,7 +112,7 @@ public final class DeadForest {
 
         BlockPos start = randomStandingSpot(forest, rand);
         player.teleportTo(forest, start.getX() + 0.5, start.getY(), start.getZ() + 0.5, rand.nextFloat() * 360f, 0f);
-        player.displayClientMessage(Component.literal("Find the pages.").withStyle(ChatFormatting.GRAY), true);
+        com.faceless.config.FacelessConfig.hint(player, Component.literal("Find the pages.").withStyle(ChatFormatting.GRAY));
         return true;
     }
 
@@ -173,6 +175,7 @@ public final class DeadForest {
         if (f.battery > 0 && !player.isCreative() && f.pendingExit == 0 && holdingLitFlashlight(player)) f.battery--;
         if (player.tickCount % 2 == 0) updateFlashlight(player, f);
         if (f.exitOpen && f.pendingExit == 0) checkExit(player, f, now);
+        footsteps(player, f, now);
 
         if (player.tickCount % 20 != 0) return;
         ServerLevel level = player.serverLevel();
@@ -250,8 +253,8 @@ public final class DeadForest {
         f.pages++;
         f.battery = Math.min(MAX_BATTERY, f.battery + BATTERY_PER_PAGE);
         player.level().playSound(null, player.blockPosition(), SoundEvents.BOOK_PAGE_TURN, SoundSource.PLAYERS, 1f, 0.8f);
-        player.displayClientMessage(Component.literal("Pages " + f.pages + "/" + ForestState.PAGES)
-                .withStyle(ChatFormatting.GRAY), true);
+        com.faceless.config.FacelessConfig.hint(player, Component.literal("Pages " + f.pages + "/" + ForestState.PAGES)
+                .withStyle(ChatFormatting.GRAY));
 
         long now = player.getServer().overworld().getGameTime();
         FacelessEntity hunter = hunterFor(player);
@@ -298,8 +301,8 @@ public final class DeadForest {
         f.exitY = door.getY();
         f.exitZ = door.getZ();
         f.nextHum = 0;
-        player.displayClientMessage(Component.literal("Somewhere, a door has opened.")
-                .withStyle(ChatFormatting.WHITE), true);
+        com.faceless.config.FacelessConfig.hint(player, Component.literal("Somewhere, a door has opened.")
+                .withStyle(ChatFormatting.WHITE));
     }
 
     /** Testing: open the door now, as if all eight pages were found. */
@@ -463,6 +466,65 @@ public final class DeadForest {
             hunter.teleportTo(pos.x, pos.y, pos.z);
             HauntManager.teleportSound(victim, pos);
         }
+    }
+
+    // ================================================================ his footsteps
+
+    /** Seconds-ish between his walks: every 10 s when he's far, every 4 s when he's near. */
+    public static int walkInterval(double dist) {
+        return (int) Math.round(Mth.clampedLerp(80, 200, (dist - 8) / 32.0));
+    }
+
+    /**
+     * While you aren't looking at him, he walks: a few slow, heavy steps on dead leaves from where he
+     * stands toward you, now and then a twig snapping. Look at him and the steps stop.
+     */
+    private static void footsteps(ServerPlayer player, ForestState f, long now) {
+        if (f.pendingExit != 0 || f.confessing) {
+            f.stepsLeft = 0;
+            return;
+        }
+        FacelessEntity hunter = player.tickCount % 5 == 0 || f.stepsLeft > 0 ? hunterFor(player) : null;
+        if (hunter == null) {
+            f.stepsLeft = 0;
+            return;
+        }
+        RandomSource r = player.getRandom();
+        if (f.stepsLeft <= 0) {
+            if (now < f.nextWalk) return;
+            double dist = hunter.distanceTo(player);
+            if (dist > 48 || FacelessEntity.isLookedAtBy(player, hunter)) return;
+            f.stepsLeft = 3 + r.nextInt(3);
+            f.stepX = hunter.getX();
+            f.stepY = hunter.getY();
+            f.stepZ = hunter.getZ();
+            f.nextStepAt = now;
+            f.nextWalk = now + walkInterval(dist) + r.nextInt(40);
+        }
+        if (now < f.nextStepAt) return;
+        if (FacelessEntity.isLookedAtBy(player, hunter)) {
+            f.stepsLeft = 0; // you turned around. silence.
+            return;
+        }
+        // One step: a little closer to you, a little to one side, slow and heavy.
+        Vec3 toward = player.position().subtract(f.stepX, f.stepY, f.stepZ).multiply(1, 0, 1);
+        double len = toward.length();
+        if (len > 1.5) {
+            Vec3 dir = toward.scale(1 / len);
+            double sideways = (f.stepsLeft % 2 == 0 ? 0.35 : -0.35);
+            f.stepX += dir.x * 0.9 - dir.z * sideways * 0.2;
+            f.stepZ += dir.z * 0.9 + dir.x * sideways * 0.2;
+        }
+        double dist = player.position().distanceTo(new Vec3(f.stepX, f.stepY, f.stepZ));
+        float volume = (float) Math.max(0.8, Math.min(3.0, dist / 14.0));
+        player.connection.send(new ClientboundSoundPacket(ModSounds.FOOTSTEP, SoundSource.HOSTILE,
+                f.stepX, f.stepY + 0.1, f.stepZ, volume, 0.85f + r.nextFloat() * 0.15f, r.nextLong()));
+        if (r.nextInt(4) == 0) {
+            player.connection.send(new ClientboundSoundPacket(ModSounds.TWIG, SoundSource.HOSTILE,
+                    f.stepX, f.stepY + 0.1, f.stepZ, volume * 1.1f, 0.9f + r.nextFloat() * 0.25f, r.nextLong()));
+        }
+        f.stepsLeft--;
+        f.nextStepAt = now + 13 + r.nextInt(4); // a slow stride
     }
 
     /** Something made him lunge: he is suddenly right behind you. */
