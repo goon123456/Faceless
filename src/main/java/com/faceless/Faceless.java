@@ -32,6 +32,7 @@ public class Faceless {
         ModAttachments.ATTACHMENTS.register(modBus);
         ModSounds.SOUNDS.register(modBus);
         com.faceless.registry.ModBlocks.BLOCKS.register(modBus);
+        com.faceless.registry.ModBlocks.BLOCK_ENTITIES.register(modBus);
         com.faceless.registry.ModItems.ITEMS.register(modBus);
         com.faceless.registry.ModItems.ARMOR_MATERIALS.register(modBus);
         com.faceless.registry.ModTabs.TABS.register(modBus);

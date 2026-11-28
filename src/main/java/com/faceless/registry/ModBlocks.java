@@ -94,6 +94,19 @@ public final class ModBlocks {
             BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_BLACK).noCollission().instabreak().sound(SoundType.GRAVEL)
                     .pushReaction(PushReaction.DESTROY)));
 
+    /** A missing person's poster. No item: they only appear when someone goes missing. */
+    public static final DeferredBlock<com.faceless.block.MissingPosterBlock> MISSING_POSTER = BLOCKS.register("missing_poster",
+            () -> new com.faceless.block.MissingPosterBlock(BlockBehaviour.Properties.of().mapColor(MapColor.SNOW)
+                    .noCollission().instabreak().sound(SoundType.GRASS).pushReaction(PushReaction.DESTROY)));
+
+    public static final DeferredRegister<net.minecraft.world.level.block.entity.BlockEntityType<?>> BLOCK_ENTITIES =
+            DeferredRegister.create(net.minecraft.core.registries.Registries.BLOCK_ENTITY_TYPE, Faceless.MODID);
+    @SuppressWarnings("DataFlowIssue")
+    public static final net.neoforged.neoforge.registries.DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>,
+            net.minecraft.world.level.block.entity.BlockEntityType<com.faceless.block.MissingPosterBlockEntity>> MISSING_POSTER_ENTITY =
+            BLOCK_ENTITIES.register("missing_poster", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
+                    .of(com.faceless.block.MissingPosterBlockEntity::new, MISSING_POSTER.get()).build(null));
+
     private static <B extends Block> DeferredBlock<B> block(String name, Supplier<B> factory) {
         DeferredBlock<B> block = BLOCKS.register(name, factory);
         WITH_ITEMS.add(block);

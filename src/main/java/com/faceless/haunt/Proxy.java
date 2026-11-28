@@ -322,6 +322,28 @@ public final class Proxy {
         Romance.whisper(player, praise[player.getRandom().nextInt(praise.length)]);
         player.level().playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.8f, 0.5f);
         give(player, reward(player, data));
+        ageGear(player, data);
+    }
+
+    /** How worn his proxy's mask and hood look: new, then worn after 3 jobs, then marked after 7. */
+    public static int gearWear(int missionsDone) {
+        return missionsDone >= 7 ? 2 : missionsDone >= 3 ? 1 : 0;
+    }
+
+    /** The mask and hood you carry (or wear) age with the work you do for him. */
+    public static void ageGear(ServerPlayer player, HauntData data) {
+        int wear = gearWear(data.missionsDone);
+        boolean changed = false;
+        var inv = player.getInventory();
+        for (int i = 0; i < inv.getContainerSize(); i++) {
+            ItemStack s = inv.getItem(i);
+            if ((s.is(ModItems.MASK.get()) || s.is(ModItems.HOOD.get())) && com.faceless.item.HoodItem.wear(s) < wear) {
+                com.faceless.item.HoodItem.setWear(s, wear);
+                changed = true;
+            }
+        }
+        if (changed && wear == 1) Romance.whisper(player, "your mask is cracking. it suits you.");
+        if (changed && wear == 2) Romance.whisper(player, "i put my mark on your things. so everyone knows whose you are.");
     }
 
     /** What he gives for a job done. The knife first; after that, useful things for the work. */
@@ -567,6 +589,7 @@ public final class Proxy {
         }
         target.sendSystemMessage(Component.literal("Something tall was standing behind you.").withStyle(ChatFormatting.DARK_RED, ChatFormatting.ITALIC));
         DeadForest.enter(target, td);
+        Posters.postMissing(target);
         progress(player, data, Mission.LURE, 1);
     }
 

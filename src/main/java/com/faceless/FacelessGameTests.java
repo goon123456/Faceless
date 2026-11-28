@@ -563,6 +563,56 @@ public class FacelessGameTests {
         helper.succeed();
     }
 
+    /** Missing posters go up with the right name; proxy gear wears with the work; settings use neutral names. */
+    @GameTest(template = "empty")
+    public static void postersGearSettings(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos center = helper.absolutePos(new BlockPos(2, 1, 2));
+        for (int i = 0; i < 6; i++) {
+            BlockPos p = center.offset(4 + i, 0, 3);
+            level.setBlock(p.below(), Blocks.STONE.defaultBlockState(), 3);
+            level.setBlock(p, com.faceless.registry.ModBlocks.DEAD_LOG.get().defaultBlockState(), 3);
+        }
+        int placed = com.faceless.haunt.Posters.postAround(level, center, "Alex", 2);
+        helper.assertTrue(placed >= 1, "at least one poster should go up near the trees");
+        int found = 0;
+        for (BlockPos p : BlockPos.betweenClosed(center.offset(-15, -3, -15), center.offset(15, 5, 15))) {
+            if (level.getBlockEntity(p) instanceof com.faceless.block.MissingPosterBlockEntity poster) {
+                helper.assertTrue(poster.getName().equals("Alex"), "the poster should carry the missing player's name");
+                found++;
+            }
+        }
+        helper.assertTrue(found == placed, "every poster placed should be there, found " + found + " of " + placed);
+        // The photo: the missing player's own profile (and so their face) is kept with the poster.
+        var poster = new com.faceless.block.MissingPosterBlockEntity(center,
+                com.faceless.registry.ModBlocks.MISSING_POSTER.get().defaultBlockState());
+        java.util.UUID bobId = java.util.UUID.randomUUID();
+        poster.setMissing(new com.mojang.authlib.GameProfile(bobId, "Bob"));
+        var tag = poster.saveWithoutMetadata(level.registryAccess());
+        var copy = new com.faceless.block.MissingPosterBlockEntity(center,
+                com.faceless.registry.ModBlocks.MISSING_POSTER.get().defaultBlockState());
+        copy.loadWithComponents(tag, level.registryAccess());
+        helper.assertTrue(copy.getName().equals("Bob"), "the name should be saved");
+        helper.assertTrue(copy.getProfile() != null && bobId.equals(copy.getProfile().gameProfile().getId()),
+                "whose face it is should be saved");
+
+        helper.assertTrue(com.faceless.haunt.Proxy.gearWear(0) == 0 && com.faceless.haunt.Proxy.gearWear(3) == 1
+                && com.faceless.haunt.Proxy.gearWear(7) == 2, "gear wears at 3 and 7 jobs");
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.getInventory().add(new ItemStack(com.faceless.registry.ModItems.MASK.get()));
+        var data = player.getData(com.faceless.registry.ModAttachments.HAUNT);
+        data.missionsDone = 7;
+        com.faceless.haunt.Proxy.ageGear(player, data);
+        int slot = player.getInventory().findSlotMatchingItem(new ItemStack(com.faceless.registry.ModItems.MASK.get()));
+        ItemStack mask = slot >= 0 ? player.getInventory().getItem(slot) : player.getInventory().items.stream()
+                .filter(st -> st.is(com.faceless.registry.ModItems.MASK.get())).findFirst().orElse(ItemStack.EMPTY);
+        helper.assertTrue(com.faceless.item.HoodItem.wear(mask) == 2, "after 7 jobs the mask is marked");
+
+        helper.assertTrue(com.faceless.config.FacelessConfig.RARITY.getPath().contains("eventSpacing"), "setting names are neutral");
+        helper.assertTrue(com.faceless.config.FacelessConfig.ENDINGS.getPath().contains("finale"), "setting names are neutral");
+        helper.succeed();
+    }
+
     private static short[] tone(int samples, int amplitude) {
         short[] pcm = new short[samples];
         for (int i = 0; i < samples; i++) pcm[i] = (short) (Math.sin(i * 2 * Math.PI * 220 / 48000.0) * amplitude);

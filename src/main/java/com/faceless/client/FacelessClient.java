@@ -13,9 +13,9 @@ import net.neoforged.neoforge.common.NeoForge;
 @Mod(value = Faceless.MODID, dist = Dist.CLIENT)
 public class FacelessClient {
     public FacelessClient(IEventBus modBus, net.neoforged.fml.ModContainer container) {
-        // Mods > Faceless > Config: paste API keys here.
+        // Mods > Ambient Woods > Config: only opens for real inside your own singleplayer world.
         container.registerExtensionPoint(net.neoforged.neoforge.client.gui.IConfigScreenFactory.class,
-                net.neoforged.neoforge.client.gui.ConfigurationScreen::new);
+                (mod, parent) -> SettingsGate.open(container, parent));
         modBus.addListener(FacelessClient::onRegisterRenderers);
         modBus.addListener(FacelessClient::onRegisterLayers);
         modBus.addListener(FacelessClient::onRegisterGuiLayers);
@@ -43,6 +43,7 @@ public class FacelessClient {
 
     private static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(ModEntities.FACELESS.get(), FacelessRenderer::new);
+        event.registerBlockEntityRenderer(com.faceless.registry.ModBlocks.MISSING_POSTER_ENTITY.get(), MissingPosterRenderer::new);
         event.registerEntityRenderer(ModEntities.PAGE.get(), PageRenderer::new);
         event.registerEntityRenderer(ModEntities.DOPPELGANGER.get(), DoppelgangerRenderer::new);
     }

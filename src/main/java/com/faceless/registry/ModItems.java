@@ -48,7 +48,7 @@ public final class ModItems {
                 m.put(ArmorItem.Type.BODY, 3);
             }), 10, SoundEvents.ARMOR_EQUIP_LEATHER, () -> Ingredient.of(Items.BLACK_WOOL),
                     List.of(new ArmorMaterial.Layer(Faceless.id("hood"))), 0f, 0f));
-    public static final DeferredItem<ArmorItem> HOOD = ITEMS.register("hood", () -> new ArmorItem(HOOD_MATERIAL,
+    public static final DeferredItem<com.faceless.item.HoodItem> HOOD = ITEMS.register("hood", () -> new com.faceless.item.HoodItem(HOOD_MATERIAL,
             ArmorItem.Type.CHESTPLATE, new Item.Properties().durability(ArmorItem.Type.CHESTPLATE.getDurability(6))));
 
     public static final DeferredItem<CharcoalItem> CHARCOAL = ITEMS.register("marking_charcoal",

@@ -340,6 +340,52 @@ def mask_tex(size=S):
     return img
 
 
+def mask_worn(img, wear):
+    """Age a mask: 1 = cracked and chipped, 2 = also grimy, streaked under the eyes, his mark on the forehead."""
+    img = img.copy()
+    size = img.width
+    solid = lambda x, y: 0 <= x < size and 0 <= y < size and img.getpixel((x, y))[3] > 0
+    for start in ((int(size * 0.22), int(size * 0.12)), (int(size * 0.78), int(size * 0.7)), (int(size * 0.6), int(size * 0.9))):
+        x, y = start
+        for _ in range(int(size * 0.35)):  # cracks running in from the edge
+            if solid(x, y):
+                img.putpixel((x, y), (70, 66, 62, 255))
+            x += R.choice((-1, 0, 1))
+            y += R.choice((-1, 1, 1)) if start[1] < size / 2 else R.choice((-1, -1, 1))
+    for _ in range(int(size * 0.4)):  # chips
+        x, y = R.randrange(size), R.randrange(size)
+        if solid(x, y):
+            img.putpixel((x, y), shade(img.getpixel((x, y)), -40))
+    if wear >= 2:
+        for y in range(size):  # grime, heavier toward the bottom
+            for x in range(size):
+                if solid(x, y) and img.getpixel((x, y))[0] > 40:
+                    img.putpixel((x, y), shade(img.getpixel((x, y)), -int(30 + 40 * y / size + R.randint(0, 12))))
+        for side in (-1, 1):  # dark streaks running down from the eye holes
+            ex = int(size / 2 + side * size * 0.17)
+            for y in range(int(size * 0.44), int(size * 0.8)):
+                if solid(ex, y) and R.random() < 0.85:
+                    img.putpixel((ex, y), (62, 24, 20, 255))
+        draw_mark(img, (40, 34, 32, 255), size / 2 - 0.5, size * 0.2, size * 0.08, width=1)  # his mark on the forehead
+    return img
+
+
+def hood_layer_worn(img, wear):
+    img = img.copy()
+    w, h = img.size
+    for _ in range(26):  # tears and frayed holes
+        x, y = R.randrange(w), R.randrange(32, h)
+        if img.getpixel((x, y))[3] == 0:
+            continue
+        for dx in range(-1, 2):
+            for dy in range(-2, 3):
+                if R.random() < 0.55 and 0 <= x + dx < w and 0 <= y + dy < h and img.getpixel((x + dx, y + dy))[3] > 0:
+                    img.putpixel((x + dx, y + dy), (0, 0, 0, 0) if R.random() < 0.5 else (14, 14, 16, 255))
+    if wear >= 2:
+        draw_mark(img, (206, 200, 188, 255), 64 + 7.5, 40 + 9, 5.5, width=1)  # his mark, painted on the back
+    return img
+
+
 def mask_hanging_tex():
     img = mask_tex()
     img.putpixel((S // 2, 0), (70, 70, 74, 255))  # the nail it hangs from
@@ -380,6 +426,8 @@ GLYPHS = {
     "T": ["111", "010", "010", "010", "010"], "V": ["101", "101", "101", "101", "010"],
     "W": ["101", "101", "111", "111", "101"], "Y": ["101", "101", "010", "010", "010"],
     "'": ["010", "010", "000", "000", "000"], " ": ["000", "000", "000", "000", "000"],
+    "M": ["101", "111", "111", "101", "101"], "I": ["111", "010", "010", "010", "111"],
+    "G": ["111", "100", "101", "101", "111"],
 }
 
 
@@ -471,7 +519,9 @@ def mark_design(design):
         scrawl_text(img, words, scale=2)
     for _ in range(8):  # charcoal dust
         img.putpixel((R.randrange(S), R.randrange(S)), (30, 28, 28, 150))
-    # A faint pale scrape around every stroke, so the marks still read on dark bark and stone.
+    if design in ("no_eyes", "he_sees", "dont_look", "follows", "leave"):
+        return img  # written words stay plain black charcoal
+    # A faint pale scrape around every stroke, so the drawn marks still read on dark bark and stone.
     src = img.copy()
     for y in range(S):
         for x in range(S):
@@ -480,6 +530,56 @@ def mark_design(design):
                            for dx in (-1, 0, 1) for dy in (-1, 0, 1))
                 if near:
                     img.putpixel((x, y), (168, 160, 148, 120))
+    return img
+
+
+def missing_poster():
+    """A MISSING poster: aged paper, a printed heading, a faded photo of someone with no face, space for a name."""
+    img = new(S, S)
+    for y in range(1, S - 1):
+        for x in range(1, S - 1):
+            torn = (y in (1, S - 2) or x in (1, S - 2)) and R.random() < 0.3
+            if not torn:
+                img.putpixel((x, y), shade((224, 218, 200), R.randint(-6, 6) - (10 if R.random() < 0.03 else 0)))
+    for y in range(S - 7, S - 1):  # water damage at the bottom
+        for x in range(1, S - 1):
+            if img.getpixel((x, y))[3] and R.random() < (y - (S - 8)) / 9:
+                img.putpixel((x, y), shade(img.getpixel((x, y)), -26))
+    # MISSING, printed (so not crooked), with a proper wide M and slim I's so it reads clearly.
+    printed = dict(GLYPHS)
+    printed["M"] = ["10001", "11011", "10101", "10001", "10001"]
+    printed["I"] = ["1", "1", "1", "1", "1"]
+    word = "MISSING"
+    width = sum(len(printed[ch][0]) for ch in word) + len(word) - 1
+    x = (S - width) // 2
+    for ch in word:
+        for gy, row in enumerate(printed[ch]):
+            for gx, bit in enumerate(row):
+                if bit == "1":
+                    img.putpixel((x + gx, 3 + gy), (24, 20, 18, 255))
+        x += len(printed[ch][0]) + 1
+    x0, y0, x1, y1 = k(4.5), k(5.5), k(11.5), k(11.5)  # the photo
+    for y in range(y0, y1):
+        for x in range(x0, x1):
+            img.putpixel((x, y), shade((150, 146, 138), R.randint(-8, 8)))
+    cx = (x0 + x1) / 2
+    for y in range(y0, y1):
+        for x in range(x0, x1):
+            head = ((x - cx) / 3.2) ** 2 + ((y - (y0 + 4.5)) / 3.8) ** 2 <= 1
+            shoulders = y > y0 + 8 and abs(x - cx) < 2 + (y - y0 - 8) * 1.3
+            if head or shoulders:
+                img.putpixel((x, y), shade((70, 66, 62), R.randint(-4, 4)))
+    for y in range(y0 + 2, y0 + 7):  # the face is just pale and blank
+        for x in range(int(cx) - 1, int(cx) + 2):
+            img.putpixel((x, y), shade((196, 192, 186), R.randint(-6, 6)))
+    for x in range(x0, x1):  # photo border
+        img.putpixel((x, y0), (60, 56, 52, 255))
+        img.putpixel((x, y1 - 1), (60, 56, 52, 255))
+    for y in range(y0, y1):
+        img.putpixel((x0, y), (60, 56, 52, 255))
+        img.putpixel((x1 - 1, y), (60, 56, 52, 255))
+    for nx in (k(2), S - k(2) - 1):  # nails
+        img.putpixel((nx, 2), (64, 64, 70, 255))
     return img
 
 
@@ -941,7 +1041,18 @@ def main():
     save_png(metal, "item/flashlight_metal")
     save_png(lens, "item/flashlight_lens")
     save_png(lens_on, "item/flashlight_lens_on")
-    save_png(hood_armor_layer(), "models/armor/hood_layer_1")
+    hood_layer = hood_armor_layer()
+    save_png(hood_layer, "models/armor/hood_layer_1")
+    save_png(hood_layer_worn(hood_layer, 1), "models/armor/hood_worn_layer_1")
+    save_png(hood_layer_worn(hood_layer, 2), "models/armor/hood_marked_layer_1")
+    mask_img = mask_tex()
+    save_png(mask_worn(mask_img, 1), "item/mask_worn")
+    save_png(mask_worn(mask_img, 2), "item/mask_marked")
+    hood_icon = hood_item_tex()
+    save_png(mask_worn(hood_icon, 1), "item/hood_worn")
+    marked_icon = mask_worn(hood_icon, 1)
+    draw_mark(marked_icon, (206, 200, 188, 255), S / 2 - 0.5, S * 0.75, S * 0.12, width=1)
+    save_png(marked_icon, "item/hood_marked")
 
     # ---- dead wood
     model("dead_log", {"parent": "minecraft:block/cube_column",
@@ -1007,6 +1118,11 @@ def main():
     loot_self("static_tv")
     decal("mask_hanging", "faceless:block/mask_hanging")
     decal("nailed_pages", "faceless:block/nailed_pages")
+    save_png(missing_poster(), "block/missing_poster")
+    decal("missing_poster", "faceless:block/missing_poster", has_item=False)
+    save_json(f"{D}/loot_table/blocks/missing_poster.json", {"type": "minecraft:block", "pools": [{
+        "rolls": 1, "bonus_rolls": 0, "entries": [{"type": "minecraft:item", "name": "minecraft:paper"}]}]})
+
     # His mark: one model per design, on any of four walls.
     for old in ("his_mark",):
         for f in (f"{A}/textures/block/{old}.png", f"{BM}/{old}.json"):
@@ -1056,9 +1172,22 @@ def main():
             "firstperson_righthand": {"rotation": [0, 160, 0], "translation": [1, 3, 1], "scale": [0.7, 0.7, 0.7]},
             "firstperson_lefthand": {"rotation": [0, 200, 0], "translation": [1, 3, 1], "scale": [0.7, 0.7, 0.7]},
         }})
+    base_mask = json.load(open(f"{IM}/mask.json"))
+    for look, tex in (("mask_worn", "faceless:item/mask_worn"), ("mask_marked", "faceless:item/mask_marked")):
+        variant = json.loads(json.dumps(base_mask))
+        variant["textures"]["mask"] = tex
+        variant["textures"]["particle"] = tex
+        item_model(look, variant)
+    base_mask["overrides"] = [{"predicate": {"custom_model_data": 1}, "model": "faceless:item/mask_worn"},
+                              {"predicate": {"custom_model_data": 2}, "model": "faceless:item/mask_marked"}]
+    item_model("mask", base_mask)
     back = new(S, S, (200, 196, 188), 6)
     save_png(back, "item/mask_back")
-    flat_item("hood")
+    flat_item("hood_worn")
+    flat_item("hood_marked")
+    item_model("hood", {"parent": "minecraft:item/generated", "textures": {"layer0": "faceless:item/hood"},
+                        "overrides": [{"predicate": {"custom_model_data": 1}, "model": "faceless:item/hood_worn"},
+                                      {"predicate": {"custom_model_data": 2}, "model": "faceless:item/hood_marked"}]})
     flat_item("marking_charcoal", handheld=True)
     flat_item("journal")
     flat_item("camcorder")

@@ -262,6 +262,11 @@ public final class HauntManager {
                     Proxy.loseTime(p, p.getData(ModAttachments.HAUNT));
                     return 1;
                 }))
+                .then(Commands.literal("missing").executes(ctx -> {
+                    int n = Posters.postMissing(ctx.getSource().getPlayerOrException());
+                    ctx.getSource().sendSuccess(() -> Component.literal("Put up " + n + " missing posters."), false);
+                    return n;
+                }))
                 .then(Commands.literal("offer").executes(ctx -> {
                     ServerPlayer p = ctx.getSource().getPlayerOrException();
                     Proxy.offerMask(p, p.getData(ModAttachments.HAUNT));

@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "faceless:block/missing_poster"
+    },
+    "facing=east": {
+      "model": "faceless:block/missing_poster",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "faceless:block/missing_poster",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "faceless:block/missing_poster",
+      "y": 270
+    }
+  }
+}

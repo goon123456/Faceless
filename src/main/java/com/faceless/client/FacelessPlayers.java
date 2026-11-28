@@ -30,7 +30,7 @@ public final class FacelessPlayers {
     private static final ResourceLocation TEXTURE = Faceless.id("textures/entity/faceless.png");
     private static final Set<UUID> PLAYERS = ConcurrentHashMap.newKeySet();
     public static final KeyMapping STEP = new KeyMapping("key.faceless.step", InputConstants.Type.KEYSYM,
-            GLFW.GLFW_KEY_V, "key.categories.faceless");
+            GLFW.GLFW_KEY_V, "key.categories.misc");
     private static FacelessModel model;
 
     public static void set(Collection<UUID> players) {

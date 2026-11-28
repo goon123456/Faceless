@@ -116,6 +116,7 @@ public class FacelessEntity extends PathfinderMob {
         }
 
         faceTowards(victim);
+        if (tickCount % 4 == 0) animalsSense();
 
         // Seen only on tape: lower the camera for a moment and he's gone.
         if (isCameraOnly()) {
@@ -227,6 +228,29 @@ public class FacelessEntity extends PathfinderMob {
         if (--moveCooldown <= 0) {
             moveCooldown = Math.max(35, 150 - pages * 14) + random.nextInt(40);
             if (!looked || dist > 40) DeadForest.hunterStep(this, victim, pages, dist);
+        }
+    }
+
+    /**
+     * Animals always know he's there, even when no person can see him: they turn and stare at him,
+     * dogs whine, cats hiss, horses snort, and anything too close shies away.
+     */
+    private void animalsSense() {
+        var animals = level().getEntitiesOfClass(net.minecraft.world.entity.animal.Animal.class, getBoundingBox().inflate(24));
+        for (var animal : animals) {
+            animal.getLookControl().setLookAt(getX(), getEyeY() + 0.5, getZ(), 30f, 30f);
+            double d = animal.distanceTo(this);
+            if (d < 7 && animal.getNavigation().isDone()) {
+                net.minecraft.world.phys.Vec3 away = animal.position().subtract(position()).multiply(1, 0, 1).normalize().scale(8);
+                animal.getNavigation().moveTo(animal.getX() + away.x, animal.getY(), animal.getZ() + away.z, 1.3);
+            }
+            if (random.nextInt(160) == 0) {
+                net.minecraft.sounds.SoundEvent sound = animal instanceof net.minecraft.world.entity.animal.Wolf ? net.minecraft.sounds.SoundEvents.WOLF_WHINE
+                        : animal instanceof net.minecraft.world.entity.animal.Cat ? net.minecraft.sounds.SoundEvents.CAT_HISS
+                        : animal instanceof net.minecraft.world.entity.animal.horse.AbstractHorse ? net.minecraft.sounds.SoundEvents.HORSE_BREATHE
+                        : null;
+                if (sound != null) level().playSound(null, animal.blockPosition(), sound, animal.getSoundSource(), 0.8f, 0.8f);
+            }
         }
     }
 

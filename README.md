@@ -29,6 +29,12 @@ He has no face. He stands at the edge of the trees. Look too long and the static
 
 Romancing him is meant to be **very hard**: kindness counts for a third, cruelty for double, each kind of gift only counts once a day, and a day without any kindness makes his feelings fade.
 
+A proxy's mask and hood **age with the work**: cracked and torn after 3 missions, grimy and painted with his mark after 7.
+
+**Missing posters**: when someone is killed, erased or taken by him, or dragged into the Dead Forest, "MISSING" posters with their face (from their own skin) and name appear on trees and walls around their home, around every other online player's home, and around the world spawn.
+
+**Animals sense him**: wherever he stands, even where only one player (or only a camcorder) can see him, nearby animals turn to stare at him, dogs whine, cats hiss, horses snort, and anything too close backs away. Everyone else just sees animals staring at nothing.
+
 Proxies also **lose time**: now and then they black out and wake up somewhere else, with his mark on a nearby tree and their things moved around (and, if they're alone in the world, an hour or two gone).
 
 **The mask**: hold right-click to raise it to your face and put it on; in first person you then look out through its eye holes. Sneak and right-click with an empty hand to take it off.
@@ -47,7 +53,21 @@ Put `build/libs/ambientwoods-1.0.0.jar` in the `mods` folder of a NeoForge 1.21.
 
 The mod is disguised: in the mods list it's called **Ambient Woods** ("Quiet woodland ambience and a few rustic building blocks"), its file is `ambientwoods-1.0.0.jar`, its creative tab is "Rustic Woods" and its settings file is `config/ambientwoods-common.toml`. With **subtle** on (the default) there are no counters, banners or affection messages, just things that happen. Everything is **5x rarer** than the original pace (setting `rarity`): a first faint sighting after several hours of play. Every player also gets **3 quiet days** (about an hour) after they first join (setting `quietDays`).
 
-Things that can still give it away to someone who goes looking: the F3 debug screen and advanced tooltips (F3+H) show ids starting with `faceless:`, and the settings file's comments describe what each option does. Players on a modded server always have to install the mod's file to join.
+The in-game settings screen only opens inside your own singleplayer world; anywhere else it says "This mod has no settings." The settings file uses plain, neutral wording (players can read it too), so here is what each option really does:
+
+| Setting | What it really does |
+|---|---|
+| `services.groqApiKey` / `groqModel` | His own AI-written replies (optional) |
+| `services.assemblyAiApiKey` | Understanding what people say over voice chat (optional) |
+| `services.chatReplies` | Whether he answers chat |
+| `voice.voiceInput` | Whether he listens to voice chat |
+| `voice.talkDecibels` / `shoutDecibels` | How loud counts as talking / shouting in the Dead Forest |
+| `events.finale` | Whether he asks his question at the Dead Forest door, and the endings happen |
+| `events.eventSpacing` | Rarity: 1 = original pace, 5 = default, 20 = very rare |
+| `events.newPlayerGraceDays` | Quiet days for each new player |
+| `events.minimalHints` | Subtle mode: no counters, banners or affection messages |
+
+Things that can still give it away to someone who goes looking: the F3 debug screen, advanced tooltips (F3+H) and the mod's details in the mods list show the id `faceless`. Players on a modded server always have to install the mod's file to join.
 
 ## Optional AI replies
 
@@ -82,5 +102,5 @@ All other sounds are synthesized by `tools/GenSounds.java`.
 | `powershell -File tools/convert-sounds.ps1` | Re-synthesize all sounds (needs FFmpeg) |
 | `java tools/ImportPage.java <image> <1-8>` | Import a page illustration |
 
-Testing commands (cheats on): `/faceless proxy on|off|offer|done|losttime`, `/faceless proxy mission <type>`, `/faceless confess` (he asks his question now), `/faceless ending <name>` (play an ending), `/faceless undoending [players]`, `/faceless hear <words>` (pretend you said it over voice chat), `/faceless noise <-60..0>` (pretend you made that much noise in the Dead Forest), `/faceless stage <0-3>`, `/faceless summon`, `/faceless scare <kind>`, `/faceless page`, `/faceless pages <n>`, `/faceless forest [leave|exit]`, `/faceless info`.
+Testing commands (cheats on): `/faceless proxy on|off|offer|done|losttime|missing`, `/faceless proxy mission <type>`, `/faceless confess` (he asks his question now), `/faceless ending <name>` (play an ending), `/faceless undoending [players]`, `/faceless hear <words>` (pretend you said it over voice chat), `/faceless noise <-60..0>` (pretend you made that much noise in the Dead Forest), `/faceless stage <0-3>`, `/faceless summon`, `/faceless scare <kind>`, `/faceless page`, `/faceless pages <n>`, `/faceless forest [leave|exit]`, `/faceless info`.
 Creative mode shows a red guide line to the current page or door.

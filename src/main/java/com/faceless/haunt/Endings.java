@@ -290,6 +290,8 @@ public final class Endings {
 
     private static void apply(ServerPlayer player, HauntData data, Ending ending, String partner) {
         boolean inForest = data.forest.active;
+        // Gone for good (for now): the world starts looking for them.
+        if (ending == Ending.KILLED || ending == Ending.ERASED || ending == Ending.TAKEN) Posters.postMissing(player);
         if (ending != Ending.TAKEN && inForest) DeadForest.finish(player, data, true, true);
         data.forest.confessing = false;
         com.faceless.network.Net.send(player, new BlackoutPayload(100));
@@ -558,6 +560,7 @@ public final class Endings {
                         .withStyle(ChatFormatting.DARK_RED, ChatFormatting.ITALIC));
                 com.faceless.network.Net.send(rival, new BlackoutPayload(80));
                 DeadForest.enter(rival, rd);
+                Posters.postMissing(rival);
                 data.jealousy = 0;
                 data.jealousyStage = 0;
             }

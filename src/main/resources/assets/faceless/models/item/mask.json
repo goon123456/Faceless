@@ -358,5 +358,19 @@
         0.7
       ]
     }
-  }
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "custom_model_data": 1
+      },
+      "model": "faceless:item/mask_worn"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 2
+      },
+      "model": "faceless:item/mask_marked"
+    }
+  ]
 }

@@ -2,5 +2,19 @@
   "parent": "minecraft:item/generated",
   "textures": {
     "layer0": "faceless:item/hood"
-  }
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "custom_model_data": 1
+      },
+      "model": "faceless:item/hood_worn"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 2
+      },
+      "model": "faceless:item/hood_marked"
+    }
+  ]
 }
