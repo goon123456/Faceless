@@ -32,6 +32,9 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> FLOOR_CREAK = register("floor_creak");
     public static final DeferredHolder<SoundEvent, SoundEvent> TV_STATIC = register("tv_static");
     public static final DeferredHolder<SoundEvent, SoundEvent> COUGH = register("cough");
+    /** Odd ambient music for night and the woods, and the Dead Forest's own track (CC0, OpenGameArt). */
+    public static final DeferredHolder<SoundEvent, SoundEvent> AMBIENT_MUSIC = register("music.ambient");
+    public static final DeferredHolder<SoundEvent, SoundEvent> FOREST_MUSIC = register("music.dead_forest");
 
     private static DeferredHolder<SoundEvent, SoundEvent> register(String name) {
         return SOUNDS.register(name, () -> SoundEvent.createVariableRangeEvent(Faceless.id(name)));

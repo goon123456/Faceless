@@ -338,6 +338,8 @@ public class FacelessGameTests {
         sounds.put("tendril_lash", com.faceless.registry.ModSounds.TENDRIL_LASH);
         sounds.put("footstep", com.faceless.registry.ModSounds.FOOTSTEP);
         sounds.put("twig", com.faceless.registry.ModSounds.TWIG);
+        sounds.put("music.ambient", com.faceless.registry.ModSounds.AMBIENT_MUSIC);
+        sounds.put("music.dead_forest", com.faceless.registry.ModSounds.FOREST_MUSIC);
         String json;
         try (var in = Faceless.class.getResourceAsStream("/assets/faceless/sounds.json")) {
             helper.assertTrue(in != null, "sounds.json missing");

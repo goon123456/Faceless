@@ -27,6 +27,7 @@ public class FacelessClient {
         NeoForge.EVENT_BUS.addListener(MaskView::onRightClickEmpty);
         NeoForge.EVENT_BUS.addListener(CamcorderView::onComputeFov);
         NeoForge.EVENT_BUS.addListener(CamcorderView::onRenderHand);
+        NeoForge.EVENT_BUS.addListener(AmbientMusic::onSelectMusic);
         NeoForge.EVENT_BUS.addListener(FacelessPlayers::onClientTick);
         NeoForge.EVENT_BUS.addListener(Heartbeat::onClientTick);
         NeoForge.EVENT_BUS.addListener(TendrilSounds::onClientTick);

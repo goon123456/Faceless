@@ -120,5 +120,37 @@
       "faceless:cough2",
       "faceless:cough3"
     ]
+  },
+  "music.ambient": {
+    "sounds": [
+      {
+        "name": "faceless:music/sunken_caverns",
+        "stream": true
+      },
+      {
+        "name": "faceless:music/drone",
+        "stream": true
+      },
+      {
+        "name": "faceless:music/cold_silence",
+        "stream": true
+      },
+      {
+        "name": "faceless:music/warped_piano",
+        "stream": true
+      },
+      {
+        "name": "faceless:music/sunken_cathedral",
+        "stream": true
+      }
+    ]
+  },
+  "music.dead_forest": {
+    "sounds": [
+      {
+        "name": "faceless:music/dead_forest",
+        "stream": true
+      }
+    ]
   }
 }

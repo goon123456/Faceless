@@ -13,10 +13,24 @@
       "offset": 2.0,
       "sound": "minecraft:ambient.cave",
       "tick_delay": 3000
+    },
+    "music": {
+      "sound": "faceless:music.dead_forest",
+      "min_delay": 200,
+      "max_delay": 1200,
+      "replace_current_music": true
     }
   },
   "features": [
-    [], [], [], [], [], [], [], [], [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
     [
       "faceless:dead_trees",
       "faceless:dead_poles",

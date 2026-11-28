@@ -87,7 +87,13 @@ These sounds are public domain (CC0) recordings from [OpenGameArt](https://openg
 - Cough: "Old Man Cough" by AntumDeluge; creaky floor: "Tree Creaking" by AntumDeluge; TV static: "Frequency Static Sound Effects" by bretbernhoft
 - Tendrils: "Tree Creaking" by AntumDeluge (from Department64), "40 CC0 water / splash / slime SFX" by rubberduck, and "Squish Sounds Effects" by EZduzziteh
 
+- Music: "Ancient Caverns" by congusbongus (pitched down), "Dark Ambient Drone" by Tsorthan Grove (slowed), "Cold Silence" by Eponasoft, "Haunting Piano" by Emma_MA (slowed and warped), "Cathedral in the Forest" by congusbongus (pitched down), and in the Dead Forest "Horror Atmosphere" by SubspaceAudio. At night, and in forests, these replace the game's own music.
+
 All other sounds are synthesized by `tools/GenSounds.java`.
+
+## Art
+
+`docs/ART_BRIEF.md` lists every texture, model and sound: what it's for, how it looks now, how it's generated, the layouts that must not change, and what to improve. Give it to an artist (or another AI) to polish the art.
 
 ## Developing
 
