@@ -67,6 +67,7 @@ public class Faceless {
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Watchers::onServerTick);
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Watchers::onJoin);
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Nightmare::onWake);
+        NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Butcher::onServerTick);
     }
 
     public static ResourceLocation id(String path) {

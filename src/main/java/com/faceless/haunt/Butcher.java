@@ -28,6 +28,12 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
+import java.util.UUID;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
 
 /**
  * What he does to the people he hates. Rarely, at night, if he hates you, he comes up behind you and
@@ -39,6 +45,7 @@ public final class Butcher {
 
     public static final ResourceKey<DamageType> TORN = ResourceKey.create(Registries.DAMAGE_TYPE, Faceless.id("torn"));
     private static final DustParticleOptions BLOOD = new DustParticleOptions(new Vector3f(0.5f, 0f, 0.02f), 2.2f);
+    private static final DustParticleOptions DRIP = new DustParticleOptions(new Vector3f(0.42f, 0f, 0.02f), 0.9f);
     private static final DustParticleOptions DARK_BLOOD = new DustParticleOptions(new Vector3f(0.28f, 0f, 0f), 1.6f);
 
     /** Blood on the ground at this column (only into air, on something solid). */
@@ -47,7 +54,12 @@ public final class Butcher {
         BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
         for (int dy = 2; dy >= -3; dy--) {
             p.set(x, (int) Math.floor(y) + dy, z);
-            if (level.getBlockState(p).isAir() && !level.getBlockState(p.below()).isAir()) {
+            // the big pool covers the drips that fell before it
+            if (kind != BloodBlock.SPRAY && level.getBlockState(p).is(ModBlocks.BLOOD.get())) {
+                level.removeBlock(p, false);
+            }
+            if (level.getBlockState(p).isAir() && !level.getBlockState(p.below()).isAir()
+                    && !level.getBlockState(p.below()).is(ModBlocks.BLOOD.get())) {
                 BloodBlock.splash(level, p.immutable(), r, blood, kind, facing);
                 return;
             }
@@ -92,30 +104,48 @@ public final class Butcher {
         return null;
     }
 
-    /** He appears behind you, and a moment later you're torn in half (also /faceless tear). */
-    public static boolean tear(ServerPlayer victim) {
-        ServerLevel level = victim.serverLevel();
-        Vec3 back = victim.getViewVector(1f).multiply(1, 0, 1).normalize().scale(-0.9);
-        FacelessEntity him = ModEntities.FACELESS.get().create(level);
-        if (him == null) return false;
-        him.moveTo(victim.getX() + back.x, victim.getY(), victim.getZ() + back.z, victim.getYRot(), 0f);
-        him.init(victim, 3);
-        him.setExecutioner(true); // everyone sees this one
-        level.addFreshEntity(him);
-        victim.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 30, 10, false, false, false));
-        Net.send(victim, new JumpscarePayload(5));
-        Correspondence.later(victim, 12, Butcher::rip);
-        return true;
+    // ================================================================ the tearing, step by step
+
+    /** One tearing in progress. */
+    private static final class Tear {
+        final ServerLevel level;
+        final UUID victim;   // null for the demo
+        final UUID skin;
+        final Vec3 origin;   // their feet
+        final float yaw;     // the way they were facing
+        final Entity standIn; // the demo dummy, if any
+        FacelessEntity him;
+        RemainsEntity top, bottom;
+        int t;
+
+        Tear(ServerLevel level, UUID victim, UUID skin, Vec3 origin, float yaw, Entity standIn) {
+            this.level = level;
+            this.victim = victim;
+            this.skin = skin;
+            this.origin = origin;
+            this.yaw = yaw;
+            this.standIn = standIn;
+        }
     }
 
-    private static void rip(ServerPlayer victim) {
-        if (!victim.isAlive()) return;
-        ServerLevel level = victim.serverLevel();
-        gore(level, victim.position(), victim.getYRot(), victim.getUUID(), victim.getRandom());
-        victim.setInvisible(true); // no ordinary death: the halves are what's left
-        DamageSource torn = new DamageSource(level.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(TORN));
-        victim.hurt(torn, Float.MAX_VALUE);
-        if (victim.isAlive()) victim.setInvisible(false);
+    private static final List<Tear> ACTIVE = new ArrayList<>();
+
+    // Timeline, in ticks.
+    private static final int GRAB = 4;    // the halves take the victim's place, held by his tendrils
+    private static final int LIFT = 16;   // he lifts them off the ground
+    private static final int PULL = 30;   // he starts to pull
+    private static final int SNAP = 92;   // they come apart
+    private static final int GONE = 125;  // and he's gone
+
+    /** He comes up behind you, takes hold of you with his tendrils, and slowly tears you in half (also /faceless tear). */
+    public static boolean tear(ServerPlayer victim) {
+        for (Tear t : ACTIVE) if (victim.getUUID().equals(t.victim)) return false;
+        Tear tear = new Tear(victim.serverLevel(), victim.getUUID(), victim.getUUID(), victim.position(), victim.getYRot(), null);
+        if (!begin(tear, victim)) return false;
+        Net.send(victim, new JumpscarePayload(5));
+        // They see his face, then nothing. They hear the rest.
+        victim.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, SNAP + 20, 0, false, false, false));
+        return true;
     }
 
     /**
@@ -128,7 +158,7 @@ public final class Butcher {
         Vec3 at = viewer.position().add(look.scale(5));
         var dummy = ModEntities.DOPPELGANGER.get().create(level);
         if (dummy == null) return false;
-        float facing = viewer.getYRot() + 180f; // it faces you; he comes up behind it
+        float facing = viewer.getYRot() + 90f; // side-on to you, so you see it all; he comes up behind it
         dummy.moveTo(at.x, viewer.getY(), at.z, facing, 0f);
         dummy.setYHeadRot(facing);
         dummy.setYBodyRot(facing);
@@ -136,32 +166,143 @@ public final class Butcher {
         dummy.setCustomName(null);
         dummy.setDemo(true);
         level.addFreshEntity(dummy);
-        Correspondence.later(viewer, 40, p -> {
-            FacelessEntity him = ModEntities.FACELESS.get().create(level);
-            if (him == null) return;
-            him.moveTo(at.x + look.x * 0.9, viewer.getY(), at.z + look.z * 0.9, facing, 0f);
-            him.init(p, 3);
-            him.setExecutioner(true);
-            level.addFreshEntity(him);
-        });
-        Correspondence.later(viewer, 52, p -> {
-            dummy.discard();
-            gore(level, new Vec3(at.x, viewer.getY(), at.z), facing, p.getUUID(), p.getRandom());
-        });
+        Correspondence.later(viewer, 40, p -> begin(new Tear(level, null, p.getUUID(), new Vec3(at.x, p.getY(), at.z), facing, dummy), p));
         return true;
     }
 
-    /** The sound, the blood and the two halves, at {@code at}, for someone facing {@code yaw}. */
-    private static void gore(ServerLevel level, Vec3 at, float yaw, java.util.UUID skin, RandomSource r) {
-        Vec3 away = Vec3.directionFromRotation(0f, yaw);
+    private static boolean begin(Tear tear, ServerPlayer anchor) {
+        FacelessEntity him = ModEntities.FACELESS.get().create(tear.level);
+        if (him == null) return false;
+        Vec3 forward = Vec3.directionFromRotation(0f, tear.yaw);
+        him.moveTo(tear.origin.x - forward.x * 1.1, tear.origin.y, tear.origin.z - forward.z * 1.1, tear.yaw, 0f);
+        him.setYHeadRot(tear.yaw);
+        him.setYBodyRot(tear.yaw);
+        him.init(anchor, 3);
+        him.setExecutioner(true); // everyone sees this one
+        tear.level.addFreshEntity(him);
+        tear.him = him;
+        tear.level.playSound(null, him.getX(), him.getY() + 2, him.getZ(), ModSounds.TENDRIL_LASH.get(), SoundSource.HOSTILE, 2f, 0.7f);
+        ACTIVE.add(tear);
+        return true;
+    }
 
-        level.playSound(null, at.x, at.y + 1, at.z, ModSounds.TEAR.get(), SoundSource.HOSTILE, 3.0f, 0.95f + r.nextFloat() * 0.1f);
-        level.sendParticles(BLOOD, at.x, at.y + 1.0, at.z, 220, 0.45, 0.6, 0.45, 0.15);
-        level.sendParticles(DARK_BLOOD, at.x + away.x * 1.5, at.y + 0.6, at.z + away.z * 1.5, 120, 1.0, 0.4, 1.0, 0.1);
+    public static void onServerTick(net.neoforged.neoforge.event.tick.ServerTickEvent.Post event) {
+        if (ACTIVE.isEmpty()) return;
+        for (Iterator<Tear> it = ACTIVE.iterator(); it.hasNext(); ) {
+            Tear tear = it.next();
+            if (step(tear)) it.remove();
+        }
+    }
+
+    /** One tick of a tearing. True when it's over. */
+    private static boolean step(Tear tear) {
+        int t = tear.t++;
+        ServerLevel level = tear.level;
+        RandomSource r = level.random;
+        ServerPlayer victim = tear.victim == null ? null : level.getServer().getPlayerList().getPlayer(tear.victim);
+        boolean gone = tear.victim != null && (victim == null || !victim.isAlive() || victim.level() != level);
+        if (gone && t < SNAP) t = tear.t = SNAP; // they got away somehow (left the game): finish it anyway
+
+        // Held fast: no moving, no turning away.
+        if (victim != null && t < SNAP) {
+            victim.teleportTo(tear.origin.x, tear.origin.y, tear.origin.z);
+            victim.setDeltaMovement(Vec3.ZERO);
+        }
+
+        Vec3 waist = tear.origin.add(0, 0.75, 0);
+        if (t == GRAB) {
+            if (victim != null) victim.setInvisible(true);
+            if (tear.standIn != null) tear.standIn.discard();
+            tear.top = half(level, tear.skin, true, waist, tear.yaw);
+            tear.bottom = half(level, tear.skin, false, waist, tear.yaw);
+            if (tear.top != null && tear.bottom != null) {
+                tear.top.hold(tear.bottom);
+                tear.bottom.hold(null);
+                if (tear.him != null) tear.him.grab(tear.top, tear.bottom);
+            }
+            level.playSound(null, waist.x, waist.y, waist.z, ModSounds.TENDRIL_LASH.get(), SoundSource.HOSTILE, 2f, 0.6f);
+        }
+        if (t >= GRAB && t < SNAP && tear.top != null && tear.bottom != null) {
+            double lift = Mth.clamp((t - LIFT) / 14.0, 0, 1) * 0.9;
+            double p = Mth.clamp((t - PULL) / (double) (SNAP - PULL), 0, 1);
+            double ease = p * p * (3 - 2 * p);
+            double shake = (t > LIFT ? 0.025 + 0.05 * p : 0.0);
+            Vec3 jitter = new Vec3(r.nextGaussian() * shake, r.nextGaussian() * shake, r.nextGaussian() * shake);
+            Vec3 back = Vec3.directionFromRotation(0f, tear.yaw).scale(-1);
+            // The top half up and bent back toward him; the legs down and away.
+            tear.top.moveTo(waist.x + back.x * 0.15 * ease + jitter.x, waist.y + lift + 0.95 * ease + jitter.y,
+                    waist.z + back.z * 0.15 * ease + jitter.z, tear.yaw, 0f);
+            tear.top.setTilt((float) (38 * ease + r.nextGaussian() * 2.5 * p));
+            tear.bottom.moveTo(waist.x - back.x * 0.1 * ease - jitter.x, waist.y + lift - 0.5 * ease - jitter.y,
+                    waist.z - back.z * 0.1 * ease - jitter.z, tear.yaw, 0f);
+            tear.bottom.setTilt((float) (-18 * ease));
+            if (t == PULL) {
+                level.playSound(null, waist.x, waist.y + 0.5, waist.z, ModSounds.TEAR.get(), SoundSource.HOSTILE, 3f, 0.8f);
+            }
+            if (t > PULL) {
+                // Bleeding from the widening gap, more and more.
+                Vec3 gap = tear.top.position().add(tear.bottom.position()).scale(0.5);
+                level.sendParticles(DRIP, gap.x, gap.y, gap.z, 1 + (int) (3 * p), 0.15, 0.05, 0.15, 0.0);
+                if (p > 0.6 && r.nextInt(3) == 0) {
+                    level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.REDSTONE_BLOCK.defaultBlockState()),
+                            gap.x, gap.y, gap.z, 2, 0.08, 0.05, 0.08, 0.02);
+                }
+                // and it pours onto the ground beneath them
+                if (t % 12 == 0) {
+                    var blood = ModBlocks.BLOOD.get().defaultBlockState();
+                    stain(level, (int) Math.floor(tear.origin.x + r.nextGaussian() * 0.6), tear.origin.y,
+                            (int) Math.floor(tear.origin.z + r.nextGaussian() * 0.6), r, blood, BloodBlock.SPRAY,
+                            net.minecraft.core.Direction.from2DDataValue(r.nextInt(4)));
+                }
+            }
+        }
+        if (t == SNAP) {
+            Vec3 at = tear.top != null ? tear.top.position().add(tear.bottom.position()).scale(0.5) : waist;
+            gore(level, new Vec3(tear.origin.x, tear.origin.y, tear.origin.z), at, tear.yaw, r);
+            Vec3 away = Vec3.directionFromRotation(0f, tear.yaw);
+            if (tear.top != null) {
+                tear.top.release();
+                tear.top.setDeltaMovement(away.scale(0.12).add(0, 0.12, 0));
+            }
+            if (tear.bottom != null) {
+                tear.bottom.release();
+                tear.bottom.setDeltaMovement(away.scale(-0.04));
+            }
+            if (tear.him != null) tear.him.grab(null, null);
+            if (victim != null && victim.isAlive()) {
+                victim.setInvisible(true); // no ordinary death: the halves are what's left
+                DamageSource torn = new DamageSource(level.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(TORN));
+                victim.hurt(torn, Float.MAX_VALUE);
+                if (victim.isAlive()) victim.setInvisible(false);
+            }
+        }
+        if (t >= GONE) {
+            if (tear.him != null) tear.him.discard();
+            if (victim != null && victim.isAlive()) victim.setInvisible(false);
+            return true;
+        }
+        return false;
+    }
+
+    private static RemainsEntity half(ServerLevel level, UUID skin, boolean top, Vec3 at, float yaw) {
+        RemainsEntity half = ModEntities.REMAINS.get().create(level);
+        if (half == null) return null;
+        half.setup(skin, top);
+        half.moveTo(at.x, at.y, at.z, yaw, 0f);
+        level.addFreshEntity(half);
+        return half;
+    }
+
+    /** The moment they come apart: a burst of blood, a pool beneath, and spray thrown forward. */
+    private static void gore(ServerLevel level, Vec3 feet, Vec3 tearPoint, float yaw, RandomSource r) {
+        Vec3 away = Vec3.directionFromRotation(0f, yaw);
+        Vec3 at = feet;
+        level.sendParticles(BLOOD, tearPoint.x, tearPoint.y, tearPoint.z, 80, 0.25, 0.3, 0.25, 0.12);
+        level.sendParticles(DARK_BLOOD, at.x + away.x * 1.2, at.y + 0.4, at.z + away.z * 1.2, 40, 0.8, 0.3, 0.8, 0.08);
         level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.REDSTONE_BLOCK.defaultBlockState()),
-                at.x, at.y + 1.0, at.z, 90, 0.4, 0.5, 0.4, 0.3);
+                tearPoint.x, tearPoint.y, tearPoint.z, 35, 0.2, 0.2, 0.2, 0.25);
         level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.NETHER_WART_BLOCK.defaultBlockState()),
-                at.x, at.y + 0.9, at.z, 60, 0.3, 0.4, 0.3, 0.25);
+                tearPoint.x, tearPoint.y, tearPoint.z, 25, 0.2, 0.2, 0.2, 0.2);
 
         // A big pool where it happened (soaked through in the middle, ragged at the edges), then spray thrown forward.
         var blood = ModBlocks.BLOOD.get().defaultBlockState();
@@ -176,6 +317,18 @@ public final class Butcher {
                 double across = -dx * Math.sin(heading) + dz * Math.cos(heading);
                 double d = Math.sqrt(Math.pow((along - 0.4) / 1.4, 2) + across * across) + r.nextDouble() * 1.1 - 0.3;
                 soaked[dx + 5][dz + 5] = d < size;
+            }
+        }
+        // No dry holes inside the pool: fill any spot that's mostly surrounded by it.
+        for (int pass = 0; pass < 2; pass++) {
+            for (int dx = -4; dx <= 4; dx++) {
+                for (int dz = -4; dz <= 4; dz++) {
+                    int n = 0;
+                    for (net.minecraft.core.Direction dir : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+                        if (in(soaked, dx + dir.getStepX(), dz + dir.getStepZ())) n++;
+                    }
+                    if (n >= 3) soaked[dx + 5][dz + 5] = true;
+                }
             }
         }
         for (int dx = -5; dx <= 5; dx++) {
@@ -206,17 +359,6 @@ public final class Butcher {
             double a = heading + r.nextGaussian() * 0.6;
             stain(level, (int) Math.floor(at.x + Math.cos(a) * d), at.y, (int) Math.floor(at.z + Math.sin(a) * d), r, blood,
                     BloodBlock.SPRAY, flight);
-        }
-
-        // The two halves of you.
-        for (boolean top : new boolean[] {true, false}) {
-            RemainsEntity half = ModEntities.REMAINS.get().create(level);
-            if (half == null) continue;
-            half.setup(skin, top);
-            // They land in the pool, a body-length apart, each twisted its own way.
-            half.moveTo(at.x, at.y + (top ? 0.9 : 0.1), at.z, yaw + (float) r.nextGaussian() * 35f + (top ? 0 : 25), 0f);
-            half.setDeltaMovement(top ? away.scale(0.13).add(0, 0.22, 0) : away.scale(-0.05).add(0, 0.04, 0));
-            level.addFreshEntity(half);
         }
 
     }

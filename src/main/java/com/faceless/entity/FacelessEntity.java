@@ -32,6 +32,12 @@ import net.neoforged.neoforge.network.PacketDistributor;
  */
 public class FacelessEntity extends PathfinderMob {
     /** Only a camcorder can see this one. */
+    private static final net.minecraft.network.syncher.EntityDataAccessor<Integer> GRAB_TOP =
+            net.minecraft.network.syncher.SynchedEntityData.defineId(FacelessEntity.class, net.minecraft.network.syncher.EntityDataSerializers.INT);
+    private static final net.minecraft.network.syncher.EntityDataAccessor<Integer> GRAB_BOTTOM =
+            net.minecraft.network.syncher.SynchedEntityData.defineId(FacelessEntity.class, net.minecraft.network.syncher.EntityDataSerializers.INT);
+    /** Client: the tick his tendrils lashed out. */
+    public int grabbedAt = -1;
     private static final net.minecraft.network.syncher.EntityDataAccessor<Boolean> CAMERA_ONLY =
             net.minecraft.network.syncher.SynchedEntityData.defineId(FacelessEntity.class, net.minecraft.network.syncher.EntityDataSerializers.BOOLEAN);
     private int unrecordedTicks;
@@ -49,7 +55,7 @@ public class FacelessEntity extends PathfinderMob {
     /** Tearing someone apart: for once, everyone nearby can see him. He stays a moment, then he's gone. */
     public void setExecutioner(boolean executioner) {
         this.executioner = executioner;
-        if (executioner) this.maxLife = 45;
+        if (executioner) this.maxLife = 200;
     }
 
     /** Inside a nightmare: he comes closer whenever you look away. */
@@ -118,6 +124,32 @@ public class FacelessEntity extends PathfinderMob {
     protected void defineSynchedData(net.minecraft.network.syncher.SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
         builder.define(CAMERA_ONLY, false);
+        builder.define(GRAB_TOP, -1);
+        builder.define(GRAB_BOTTOM, -1);
+    }
+
+    /** His tendrils around both halves of someone (or let go, with nulls). */
+    public void grab(@javax.annotation.Nullable Entity top, @javax.annotation.Nullable Entity bottom) {
+        entityData.set(GRAB_TOP, top == null ? -1 : top.getId());
+        entityData.set(GRAB_BOTTOM, bottom == null ? -1 : bottom.getId());
+    }
+
+    @javax.annotation.Nullable
+    public Entity grabbedTop() {
+        int id = entityData.get(GRAB_TOP);
+        return id < 0 ? null : level().getEntity(id);
+    }
+
+    @javax.annotation.Nullable
+    public Entity grabbedBottom() {
+        int id = entityData.get(GRAB_BOTTOM);
+        return id < 0 ? null : level().getEntity(id);
+    }
+
+    @Override
+    public void onSyncedDataUpdated(net.minecraft.network.syncher.EntityDataAccessor<?> key) {
+        super.onSyncedDataUpdated(key);
+        if (key == GRAB_TOP && level().isClientSide) grabbedAt = entityData.get(GRAB_TOP) >= 0 ? tickCount : -1;
     }
 
     public void setCameraOnly(boolean cameraOnly) {

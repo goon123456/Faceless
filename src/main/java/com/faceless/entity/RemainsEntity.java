@@ -18,6 +18,12 @@ import org.joml.Vector3f;
 public class RemainsEntity extends Entity {
     private static final EntityDataAccessor<Optional<UUID>> OWNER = SynchedEntityData.defineId(RemainsEntity.class, EntityDataSerializers.OPTIONAL_UUID);
     private static final EntityDataAccessor<Boolean> TOP = SynchedEntityData.defineId(RemainsEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> HELD = SynchedEntityData.defineId(RemainsEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Float> TILT = SynchedEntityData.defineId(RemainsEntity.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Integer> PARTNER = SynchedEntityData.defineId(RemainsEntity.class, EntityDataSerializers.INT);
+    /** Client: when it was let go, and how it was bent at the time (to fall from there). */
+    public int releasedAt = -1;
+    public float releasedTilt;
     public static final int LIFE = 20 * 60;
     private static final DustParticleOptions BLOOD = new DustParticleOptions(new Vector3f(0.45f, 0f, 0.01f), 1.1f);
 
@@ -38,15 +44,66 @@ public class RemainsEntity extends Entity {
         return entityData.get(TOP);
     }
 
+    /** Held up in his tendrils (no falling), linked to the other half while they're still joined. */
+    public void hold(RemainsEntity partner) {
+        entityData.set(HELD, true);
+        entityData.set(PARTNER, partner == null ? -1 : partner.getId());
+        noPhysics = true;
+    }
+
+    public void release() {
+        entityData.set(HELD, false);
+        entityData.set(PARTNER, -1);
+        noPhysics = false;
+    }
+
+    public boolean isHeld() {
+        return entityData.get(HELD);
+    }
+
+    /** How far it's bent, in degrees (the top half bends back as he pulls). */
+    public void setTilt(float tilt) {
+        entityData.set(TILT, tilt);
+    }
+
+    public float getTilt() {
+        return entityData.get(TILT);
+    }
+
+    /** The other half, while they're still held together. */
+    public RemainsEntity partner() {
+        int id = entityData.get(PARTNER);
+        return id >= 0 && level().getEntity(id) instanceof RemainsEntity r ? r : null;
+    }
+
+    @Override
+    public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
+        super.onSyncedDataUpdated(key);
+        if (key == HELD && !isHeld() && level().isClientSide) {
+            releasedAt = tickCount;
+            releasedTilt = getTilt();
+        }
+    }
+
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         builder.define(OWNER, Optional.empty());
         builder.define(TOP, true);
+        builder.define(HELD, false);
+        builder.define(TILT, 0f);
+        builder.define(PARTNER, -1);
     }
 
     @Override
     public void tick() {
         super.tick();
+        if (isHeld()) {
+            if (level().isClientSide && random.nextFloat() < 0.5f) {
+                level().addParticle(BLOOD, getX() + random.nextGaussian() * 0.1, getY(), getZ() + random.nextGaussian() * 0.1, 0, -0.05, 0);
+            }
+            if (!level().isClientSide && tickCount > 400) discard(); // never left hanging
+            return;
+        }
         setDeltaMovement(getDeltaMovement().add(0, -0.04, 0));
         move(MoverType.SELF, getDeltaMovement());
         Vec3 v = getDeltaMovement();

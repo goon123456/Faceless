@@ -48,7 +48,7 @@ public final class ModEntities {
                     .sized(0.8f, 0.4f)
                     .noSummon()
                     .clientTrackingRange(8)
-                    .updateInterval(2)
+                    .updateInterval(1)
                     .build("remains"));
 
     private ModEntities() {}

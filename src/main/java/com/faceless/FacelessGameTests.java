@@ -862,7 +862,7 @@ public class FacelessGameTests {
     }
 
     /** He tears someone in half: they die, two halves are left, and blood stains the ground, then dries. */
-    @GameTest(template = "empty", timeoutTicks = 100)
+    @GameTest(template = "empty", timeoutTicks = 200)
     public static void tornInHalf(GameTestHelper helper) {
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
@@ -872,7 +872,8 @@ public class FacelessGameTests {
             if (helper.getLevel().getBlockState(f).isAir()) helper.getLevel().setBlockAndUpdate(f, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
         }
         helper.assertTrue(com.faceless.haunt.Butcher.tear(player), "he should appear behind them");
-        helper.runAfterDelay(20, () -> {
+        helper.runAfterDelay(40, () -> helper.assertTrue(player.isAlive(), "he takes his time"));
+        helper.runAfterDelay(110, () -> {
             helper.assertTrue(player.isDeadOrDying(), "torn in half is fatal");
             var area = player.getBoundingBox().inflate(8);
             int halves = helper.getLevel().getEntitiesOfClass(com.faceless.entity.RemainsEntity.class, area).size();
