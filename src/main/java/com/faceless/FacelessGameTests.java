@@ -262,6 +262,11 @@ public class FacelessGameTests {
         helper.assertTrue(Ending.HEARTBROKEN.stopsHaunting() && Ending.KILLED.stopsHaunting() && Ending.FACELESS.stopsHaunting(),
                 "these endings stop the haunting");
         helper.assertTrue(!Ending.ERASED.stopsHaunting(), "erased starts over instead");
+        // Wary players: a coin flip between erased and let go. Both must actually happen.
+        net.minecraft.util.RandomSource coin = net.minecraft.util.RandomSource.create(7);
+        int letGo = 0;
+        for (int i = 0; i < 200; i++) if (com.faceless.haunt.Endings.waryLetsGo(coin)) letGo++;
+        helper.assertTrue(letGo > 60 && letGo < 140, "wary should be about half let go, half erased (got " + letGo + "/200)");
         helper.assertTrue(Ending.byName("taken") == Ending.TAKEN && Ending.byName("???") == Ending.NONE, "names should load safely");
 
         // Everything about an ending survives a save and load.

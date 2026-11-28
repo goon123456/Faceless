@@ -187,8 +187,17 @@ public final class Endings {
         return true;
     }
 
+    /** Wary players (who barely knew him) are a coin flip: erased, or simply let go. */
+    public static boolean waryLetsGo(RandomSource random) {
+        return random.nextBoolean();
+    }
+
     private static void answeredDoor(ServerPlayer player, boolean yes) {
         Romance.Tier tier = Romance.tier(player);
+        if (tier == Romance.Tier.WARY && waryLetsGo(player.getRandom())) {
+            letGo(player);
+            return;
+        }
         Ending ending = Ending.choose(tier, yes);
         if (ending == Ending.FACELESS || ending == Ending.HOME) {
             @Nullable ServerPlayer partner = familyPartner(player);
@@ -202,6 +211,19 @@ public final class Endings {
             }
         }
         play(player, ending, "");
+    }
+
+    /** He steps aside, and you leave through the door like any other escape. No ending; he'll ask again next time. */
+    private static void letGo(ServerPlayer player) {
+        HauntData data = player.getData(ModAttachments.HAUNT);
+        ForestState f = data.forest;
+        player.removeEffect(MobEffects.MOVEMENT_SLOWDOWN);
+        f.confessing = false;
+        if (!f.active) return;
+        Romance.whisper(player, "...go, then. i'll remember you.");
+        f.pendingExit = 2;
+        f.pendingAt = player.getServer().overworld().getGameTime() + 30;
+        com.faceless.network.Net.send(player, new BlackoutPayload(110));
     }
 
     /** Another online player he's just as obsessed with, still waiting for their own ending. */

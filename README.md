@@ -20,7 +20,8 @@ He has no face. He stands at the edge of the trees. Look too long and the static
    |---|---|---|
    | Obsessed | **Faceless**: you become him | **Taken**: you live in the Dead Forest now |
    | Fond | **A home in the forest**: he turns gentle | **Heartbroken**: he leaves forever |
-   | Curious / wary | **Erased**: everything you had is gone, you wake somewhere strange | (same) |
+   | Curious | **Erased**: everything you had is gone, you wake somewhere strange | (same) |
+   | Wary | A coin flip: **erased**, or he simply lets you go (and asks again next time) | (same) |
    | Hostile | **Killed**: you become a spectator | (same) |
 
    Taken, heartbroken, erased and killed are real, but can be undone by an op or by anyone leaving a **Totem of Undying** in that player's shrine barrel. In multiplayer: two players he's obsessed with make a **love triangle**; two fond players who've spent 20 minutes together can share a **family** ending; the friend who did most to make him love you gets the **matchmaker** ending; and if he's obsessed with you, he gets **jealous** of whoever you spend too much time near. A player who became Faceless is drawn as him, gives others the static, and can step forward a short way (V key) when nobody is watching.
