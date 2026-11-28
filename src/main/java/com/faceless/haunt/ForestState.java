@@ -40,6 +40,8 @@ public class ForestState {
     /** His footsteps: when the next walk may start, steps left in this one, and where the next lands. */
     public long nextWalk, nextStepAt;
     public int stepsLeft;
+    /** Seconds spent sprinting lately (running is loud). */
+    public int sprintSeconds;
     public double stepX, stepY, stepZ;
 
     public ForestState() {

@@ -35,6 +35,9 @@ public class FacelessEntity extends PathfinderMob {
     private static final net.minecraft.network.syncher.EntityDataAccessor<Boolean> CAMERA_ONLY =
             net.minecraft.network.syncher.SynchedEntityData.defineId(FacelessEntity.class, net.minecraft.network.syncher.EntityDataSerializers.BOOLEAN);
     private int unrecordedTicks;
+    /** The longest you held his gaze this time (for noticing players who always look away at once). */
+    private int peakStare;
+    private boolean counted;
 
     @Nullable private UUID victimId;
     private int stage = 1;
@@ -149,6 +152,11 @@ public class FacelessEntity extends PathfinderMob {
         if (isLookedAtBy(victim, this)) {
             seen = true;
             unseenTicks = 0;
+            peakStare = Math.max(peakStare, stareTicks + 1);
+            if (stareTicks + 1 == 40 && !counted) {
+                counted = true;
+                victim.getData(ModAttachments.HAUNT).stares++;
+            }
             if (++stareTicks == 40 && !calmCounted) {
                 calmCounted = true; // you didn't run. you looked back.
                 Romance.add(victim, 2, "you held his gaze.");
@@ -172,11 +180,29 @@ public class FacelessEntity extends PathfinderMob {
             stareTicks = Math.max(0, stareTicks - 2);
             if (seen && ++unseenTicks > 8) {
                 // You looked away.
-                if (stage >= 3 && repositions < 2 && random.nextFloat() < 0.6f) {
+                com.faceless.haunt.HauntData vd = victim.getData(ModAttachments.HAUNT);
+                if (peakStare < 30 && !counted) {
+                    counted = true;
+                    vd.lookAways++; // looked away almost at once
+                }
+                // Always looking away the moment you see him? Then he stops leaving, and comes closer.
+                boolean answer = com.faceless.haunt.Adapt.countering(victim, vd, com.faceless.haunt.Adapt.Strategy.LOOKER_AWAY, stage);
+                int maxMoves = answer ? 3 : 2;
+                float chance = answer ? 0.85f : 0.6f;
+                if ((stage >= 3 || answer) && repositions < maxMoves && random.nextFloat() < chance) {
                     repositions++;
                     seen = false;
                     unseenTicks = 0;
+                    peakStare = 0;
                     if (!HauntManager.relocateCloser(this, victim, stage)) discard();
+                    else if (answer) {
+                        // ...and you hear him, behind you.
+                        net.minecraft.world.phys.Vec3 back = victim.position()
+                                .subtract(victim.getViewVector(1f).multiply(1, 0, 1).normalize().scale(4));
+                        victim.connection.send(new net.minecraft.network.protocol.game.ClientboundSoundPacket(
+                                com.faceless.registry.ModSounds.FOOTSTEP, net.minecraft.sounds.SoundSource.HOSTILE,
+                                back.x, back.y, back.z, 0.9f, 0.85f, random.nextLong()));
+                    }
                 } else {
                     discard();
                 }

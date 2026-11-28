@@ -653,6 +653,65 @@ public class FacelessGameTests {
         helper.succeed();
     }
 
+    /** The dread director, his counters to your safe habits, and noise. */
+    @GameTest(template = "empty")
+    public static void dreadAdaptNoise(GameTestHelper helper) {
+        // Tension decides how bold a scare may be.
+        helper.assertTrue(com.faceless.haunt.Dread.allowed(com.faceless.haunt.ScareKind.FOOTSTEPS, 0f), "calm: sounds are fine");
+        helper.assertTrue(!com.faceless.haunt.Dread.allowed(com.faceless.haunt.ScareKind.TORCHES, 10f), "calm: no snuffed torches yet");
+        helper.assertTrue(com.faceless.haunt.Dread.allowed(com.faceless.haunt.ScareKind.TORCHES, 90f), "high tension: anything");
+        helper.assertTrue(com.faceless.haunt.Dread.sightingFactor(new com.faceless.haunt.HauntData()) > 1.0, "calm: he takes his time");
+
+        // Never the same scare twice in a row.
+        var data = new com.faceless.haunt.HauntData();
+        data.tension = 0f;
+        var rand = net.minecraft.util.RandomSource.create(5);
+        var last = com.faceless.haunt.ScareKind.FOOTSTEPS;
+        for (int i = 0; i < 40; i++) {
+            var kind = com.faceless.haunt.Torment.pickForTest(data, 3, Romance.Tier.WARY, false, rand);
+            helper.assertTrue(kind != last, "the same scare came twice in a row: " + kind);
+            helper.assertTrue(kind.clientSide, "while calm, only sounds: " + kind);
+            com.faceless.haunt.Dread.remember(data, kind);
+            last = kind;
+        }
+
+        // A real encounter releases the tension and starts a breather.
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        var pd = player.getData(com.faceless.registry.ModAttachments.HAUNT);
+        pd.tension = 80f;
+        com.faceless.haunt.Dread.peak(player, pd, 1000);
+        helper.assertTrue(pd.tension == 0f && com.faceless.haunt.Dread.resting(pd, 1001), "after he's seen: quiet for a while");
+
+        // He spots your safe habit.
+        var h = new com.faceless.haunt.HauntData();
+        helper.assertTrue(com.faceless.haunt.Adapt.strategy(h) == com.faceless.haunt.Adapt.Strategy.NONE, "no habit yet");
+        h.nightInside = 2000; h.nightOutside = 100;
+        helper.assertTrue(com.faceless.haunt.Adapt.strategy(h) == com.faceless.haunt.Adapt.Strategy.HIDER, "always indoors at night");
+        h = new com.faceless.haunt.HauntData();
+        h.litSeconds = 1800; h.darkSeconds = 100;
+        helper.assertTrue(com.faceless.haunt.Adapt.strategy(h) == com.faceless.haunt.Adapt.Strategy.LIGHTER, "always in the light");
+        h = new com.faceless.haunt.HauntData();
+        h.woodsSeconds = 20; h.openSeconds = 2000;
+        helper.assertTrue(com.faceless.haunt.Adapt.strategy(h) == com.faceless.haunt.Adapt.Strategy.AVOIDER, "never near trees");
+        h = new com.faceless.haunt.HauntData();
+        h.lookAways = 6; h.stares = 1;
+        helper.assertTrue(com.faceless.haunt.Adapt.strategy(h) == com.faceless.haunt.Adapt.Strategy.LOOKER_AWAY, "always looks away");
+
+        // Noise: enough of it and he comes to look, sooner than planned, then not again for a long while.
+        pd.nextSighting = 1_000_000;
+        pd.breatherUntil = 0;
+        com.faceless.haunt.Noise.alert(player, pd, 5000);
+        helper.assertTrue(pd.nextSighting < 6000 && pd.nextAlert > 5000 + com.faceless.haunt.HauntData.DAY, "he heard you: he's coming soon");
+
+        var reg = helper.getLevel().registryAccess();
+        h.tension = 42f;
+        h.recentScares = "KNOCK,DOOR";
+        var loaded = new com.faceless.haunt.HauntData();
+        loaded.deserializeNBT(reg, h.serializeNBT(reg));
+        helper.assertTrue(loaded.tension == 42f && loaded.lookAways == 6 && loaded.recentScares.equals("KNOCK,DOOR"), "all of it is saved");
+        helper.succeed();
+    }
+
     private static short[] tone(int samples, int amplitude) {
         short[] pcm = new short[samples];
         for (int i = 0; i < samples; i++) pcm[i] = (short) (Math.sin(i * 2 * Math.PI * 220 / 48000.0) * amplitude);

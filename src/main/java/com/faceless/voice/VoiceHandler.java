@@ -63,8 +63,15 @@ public final class VoiceHandler {
         if (server.getTickCount() % 4 != 0) return;
         long now = server.overworld().getGameTime();
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-            ForestState f = player.getData(ModAttachments.HAUNT).forest;
-            if (f.active) forestNoise(player, f, LISTENER.loudness(player.getUUID(), ms), now);
+            HauntData pd = player.getData(ModAttachments.HAUNT);
+            ForestState f = pd.forest;
+            VoiceListener.Loudness loud = LISTENER.loudness(player.getUUID(), ms);
+            if (f.active) {
+                forestNoise(player, f, loud, now);
+            } else if (pd.stage(now) >= 3 && noiseState(loud.peakDb(), loud.whispering(), FacelessConfig.TALK_DB.get(),
+                    FacelessConfig.SHOUT_DB.get()) == 2) {
+                com.faceless.haunt.Noise.make(player, 3f); // late at night, shouting carries
+            }
         }
     }
 

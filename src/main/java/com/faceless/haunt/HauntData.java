@@ -83,6 +83,15 @@ public class HauntData implements INBTSerializable<CompoundTag> {
     public String missionType = "", missionTarget = "";
     public int missionGoal, missionProgress, missionsDone;
     public long missionDeadline, nextMission, sickUntil, huntedUntil, nextLostTime;
+    // ---- the dread director, his counters, and noise (see Dread, Adapt, Noise)
+    public float tension;
+    public long breatherUntil, nextAlert, nextAdaptFade;
+    public String recentScares = "";
+    public int nightInside, nightOutside, litSeconds, darkSeconds, woodsSeconds, openSeconds, lookAways, stares;
+    public int countersAnnounced;
+    /** Not saved: noise fades within seconds anyway. */
+    public float noise;
+
     /** Habits: seconds spent in each 8x8x8 cell (see Habits). */
     public final Map<Long, Integer> habits = new HashMap<>();
     public long nextHabitFade, nextHabitWhisper;
@@ -207,6 +216,15 @@ public class HauntData implements INBTSerializable<CompoundTag> {
         tag.putIntArray("habitTimes", hv);
         tag.putLong("nextHabitFade", nextHabitFade);
         tag.putLong("nextHabitWhisper", nextHabitWhisper);
+        CompoundTag dr = new CompoundTag();
+        dr.putFloat("tension", tension);
+        dr.putLong("breatherUntil", breatherUntil);
+        dr.putLong("nextAlert", nextAlert);
+        dr.putLong("nextAdaptFade", nextAdaptFade);
+        dr.putString("recent", recentScares);
+        dr.putIntArray("seconds", new int[] {nightInside, nightOutside, litSeconds, darkSeconds, woodsSeconds, openSeconds, lookAways, stares});
+        dr.putInt("announced", countersAnnounced);
+        tag.put("dread", dr);
         tag.putLong("lastKindness", lastKindness);
         CompoundTag gifts = new CompoundTag();
         giftDay.forEach(gifts::putLong);
@@ -279,6 +297,18 @@ public class HauntData implements INBTSerializable<CompoundTag> {
         for (int i = 0; i < Math.min(hk.length, hv.length); i++) habits.put(hk[i], hv[i]);
         nextHabitFade = tag.getLong("nextHabitFade");
         nextHabitWhisper = tag.getLong("nextHabitWhisper");
+        CompoundTag dr = tag.getCompound("dread");
+        tension = dr.getFloat("tension");
+        breatherUntil = dr.getLong("breatherUntil");
+        nextAlert = dr.getLong("nextAlert");
+        nextAdaptFade = dr.getLong("nextAdaptFade");
+        recentScares = dr.getString("recent");
+        int[] sec = dr.getIntArray("seconds");
+        if (sec.length == 8) {
+            nightInside = sec[0]; nightOutside = sec[1]; litSeconds = sec[2]; darkSeconds = sec[3];
+            woodsSeconds = sec[4]; openSeconds = sec[5]; lookAways = sec[6]; stares = sec[7];
+        }
+        countersAnnounced = dr.getInt("announced");
         lastKindness = tag.getLong("lastKindness");
         giftDay.clear();
         CompoundTag gifts = tag.getCompound("giftDay");

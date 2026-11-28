@@ -51,6 +51,9 @@ public class Faceless {
         NeoForge.EVENT_BUS.addListener(com.faceless.voice.VoiceHandler::onServerTick);
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Endings::onLogin);
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Proxy::onPlace);
+        NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Noise::onBreak);
+        NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Noise::onUse);
+        NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Noise::onFight);
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Proxy::onDeath);
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Proxy::onDamage);
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Proxy::onTarget);

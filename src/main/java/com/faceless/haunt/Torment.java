@@ -42,12 +42,22 @@ public final class Torment {
             return;
         }
         if (now < data.nextScare) return;
+        if (Dread.resting(data, now)) {
+            data.nextScare = now + 600; // a breather: nothing at all
+            return;
+        }
         data.nextScare = now + interval(stage, rand);
 
         // Try a few kinds; world tampering can fail if there is nothing nearby to tamper with.
         Romance.Tier tier = Romance.tier(player);
+        boolean lighter = Adapt.countering(player, data, Adapt.Strategy.LIGHTER, stage);
         for (int attempt = 0; attempt < 4; attempt++) {
-            if (trigger(player, pick(stage, tier, rand), stage)) return;
+            ScareKind kind = pick(data, stage, tier, lighter, rand);
+            if (trigger(player, kind, stage)) {
+                Dread.remember(data, kind);
+                Dread.cue(data, kind.clientSide ? 3f : 6f);
+                return;
+            }
         }
     }
 
@@ -66,7 +76,17 @@ public final class Torment {
     }
 
     /** What he does depends on how he feels about you: the fonder he is, the more gifts and sweet nothings. */
-    private static ScareKind pick(int stage, Romance.Tier tier, RandomSource rand) {
+    /**
+     * What he does depends on how he feels about you (the fonder, the more gifts and sweet nothings),
+     * on the tension (faint sounds when calm, bolder things when it's high), and never the same thing
+     * twice in a row. If you light everything up, your lights go out more often.
+     */
+    /** For the automated tests. */
+    public static ScareKind pickForTest(HauntData data, int stage, Romance.Tier tier, boolean lighter, RandomSource rand) {
+        return pick(data, stage, tier, lighter, rand);
+    }
+
+    static ScareKind pick(HauntData data, int stage, Romance.Tier tier, boolean lighter, RandomSource rand) {
         List<ScareKind> options = new ArrayList<>();
         boolean fond = tier.ordinal() >= Romance.Tier.FOND.ordinal();
         boolean curious = tier.ordinal() >= Romance.Tier.CURIOUS.ordinal();
@@ -76,9 +96,18 @@ public final class Torment {
                 continue;
             }
             if (fond && kind == ScareKind.CHEST) continue; // he wouldn't mess with your things anymore
-            if (kind.minStage <= stage) options.add(kind);
+            if (lighter && kind == ScareKind.TORCHES) {
+                options.add(kind);
+                options.add(kind);
+                options.add(kind);
+                continue;
+            }
+            if (kind.minStage <= stage && Dread.allowed(kind, data.tension)) options.add(kind);
         }
-        return options.get(rand.nextInt(options.size()));
+        List<ScareKind> fresh = new ArrayList<>(options);
+        fresh.removeIf(k -> Dread.recentlyUsed(data, k));
+        List<ScareKind> pool = fresh.isEmpty() ? options : fresh;
+        return pool.isEmpty() ? ScareKind.FOOTSTEPS : pool.get(rand.nextInt(pool.size()));
     }
 
     public static boolean trigger(ServerPlayer player, ScareKind kind, int stage) {

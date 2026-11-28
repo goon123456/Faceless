@@ -43,6 +43,7 @@ public final class HauntManager {
         if (player.isSpectator() || data.forest.active) return;
         if (data.firstTick < 0) data.firstTick = now;
         Habits.tick(player, data, now); // he's always learning where you go
+        Adapt.tick(player, data, now);  // and how you keep yourself safe
         if (data.ending.stopsHaunting()) return;
         // Newcomers get a few days of complete quiet.
         if (data.stageOverride < 0 && !data.proxy && now - data.firstTick < FacelessConfig.quietDays() * HauntData.DAY) return;
@@ -58,6 +59,8 @@ public final class HauntManager {
             return;
         }
         com.faceless.voice.VoiceHandler.maybeEcho(player, data, now, stage);
+        Dread.tick(player, data, stage, now);
+        Noise.tick(player, data, stage, now);
 
         // Sounds, messages and tampering start on day one. He himself waits.
         Torment.tick(player, data, stage, now);
@@ -71,7 +74,9 @@ public final class HauntManager {
             data.nextSighting = now + (1200 + rand.nextInt(3600)) * (long) FacelessConfig.rarity();
             return;
         }
-        if (now < data.nextSighting || hasActiveSighting(player)) return;
+        if (now < data.nextSighting || hasActiveSighting(player) || Dread.resting(data, now)) return;
+        // He waits for the tension to build (up to half a day), so he comes when it hurts most.
+        if (data.tension < 20f && now - data.nextSighting < HauntData.DAY / 2) return;
         // He comes no more often for knowing your places; he just waits until you're at one (up to a day).
         if (Habits.knowsAny(data) && !Habits.atOne(player, data) && now - data.nextSighting < HauntData.DAY) return;
 
@@ -84,7 +89,8 @@ public final class HauntManager {
 
         if (spawnSighting(player, stage, false)) {
             data.sightings++;
-            data.nextSighting = now + cooldown(stage, rand);
+            data.nextSighting = now + (long) (cooldown(stage, rand) * Dread.sightingFactor(data));
+            Dread.peak(player, data, now); // that was the moment; now a breather
         } else {
             data.nextSighting = now + 200; // nowhere good to stand; try again soon
         }
@@ -119,9 +125,18 @@ public final class HauntManager {
     public static boolean spawnSighting(ServerPlayer player, int stage, boolean forced) {
         double[] range = distanceRange(stage);
         boolean isDay = player.serverLevel().isDay();
-        boolean needTrees = !forced && (stage == 1 || (stage == 2 && isDay));
+        HauntData data = player.getData(ModAttachments.HAUNT);
+        // You never go near the trees? Then he doesn't need them.
+        boolean avoider = !forced && Adapt.countering(player, data, Adapt.Strategy.AVOIDER, stage);
+        boolean needTrees = !forced && !avoider && (stage == 1 || (stage == 2 && isDay));
 
-        Vec3 pos = SightingFinder.find(player, range[0], range[1], needTrees, false);
+        Vec3 pos = null;
+        // You hide indoors every night? Then he's inside, in the dark corner.
+        boolean indoors = !player.serverLevel().canSeeSky(player.blockPosition().above());
+        if (!forced && indoors && Adapt.countering(player, data, Adapt.Strategy.HIDER, stage) && player.getRandom().nextFloat() < 0.6f) {
+            pos = Adapt.darkCorner(player);
+        }
+        if (pos == null) pos = SightingFinder.find(player, range[0], range[1], needTrees, false);
         if (pos == null && forced) pos = SightingFinder.find(player, 12, 40, false, true);
         if (pos == null) return false;
 

@@ -179,6 +179,7 @@ public final class DeadForest {
 
         if (player.tickCount % 20 != 0) return;
         ServerLevel level = player.serverLevel();
+        sprintNoise(player, f);
         tendPages(player, f);
         ensureHunter(player, f, now);
         ambience(player, f, now);
@@ -466,6 +467,18 @@ public final class DeadForest {
             hunter.teleportTo(pos.x, pos.y, pos.z);
             HauntManager.teleportSound(victim, pos);
         }
+    }
+
+    /** Running is loud: every few seconds of sprinting, he steps closer (if you're not looking at him). */
+    private static void sprintNoise(ServerPlayer player, ForestState f) {
+        if (!player.isSprinting() || f.pendingExit != 0 || f.confessing) {
+            f.sprintSeconds = Math.max(0, f.sprintSeconds - 1);
+            return;
+        }
+        if (++f.sprintSeconds < 4) return;
+        f.sprintSeconds = 0;
+        FacelessEntity hunter = hunterFor(player);
+        if (hunter != null && !FacelessEntity.isLookedAtBy(player, hunter)) hunterStep(hunter, player, f.pages, hunter.distanceTo(player));
     }
 
     // ================================================================ his footsteps
