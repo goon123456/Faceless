@@ -26,6 +26,34 @@ public final class VoiceAudio {
         return out;
     }
 
+    /**
+     * Makes a voice clip sound like it's coming from far off in the trees, and not quite right:
+     * slowed and lowered, muffled, with an echo, a little hiss, and quieter.
+     */
+    public static short[] distort(short[] pcm, long seed) {
+        java.util.Random r = new java.util.Random(seed);
+        double speed = 0.86;
+        int n = (int) (pcm.length / speed);
+        double[] out = new double[n + RATE / 2];
+        double low = 0;
+        for (int i = 0; i < n; i++) {
+            double src = i * speed;
+            int a = (int) src;
+            double t = src - a;
+            double s = a + 1 < pcm.length ? pcm[a] * (1 - t) + pcm[a + 1] * t : pcm[Math.min(a, pcm.length - 1)];
+            low += (s - low) * 0.18; // muffled: a soft low-pass
+            out[i] += low * 0.75;
+        }
+        int echo = RATE * 9 / 40; // 225 ms
+        for (int i = echo; i < out.length; i++) out[i] += out[i - echo] * 0.38;
+        short[] result = new short[out.length];
+        for (int i = 0; i < out.length; i++) {
+            double v = out[i] + r.nextGaussian() * 90; // hiss
+            result[i] = (short) Math.max(Short.MIN_VALUE, Math.min(Short.MAX_VALUE, Math.round(v)));
+        }
+        return result;
+    }
+
     /** A complete .wav file (16-bit mono PCM). */
     public static byte[] wav(short[] pcm, int rate) {
         int dataLen = pcm.length * 2;

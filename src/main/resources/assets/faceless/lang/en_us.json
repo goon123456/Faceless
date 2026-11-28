@@ -91,5 +91,7 @@
   "faceless.no_settings": "This mod has no settings.",
   "faceless.configuration.section.ambientwoods.common.toml": "Ambient Woods",
   "faceless.configuration.section.ambientwoods.common.toml.title": "Ambient Woods",
-  "block.faceless.missing_poster": "Missing Poster"
+  "block.faceless.missing_poster": "Missing Poster",
+  "faceless.configuration.voiceEcho": "Voice echoes",
+  "faceless.configuration.voiceEcho.tooltip": "Reuse short recent voice clips for echo effects. Kept in memory only. Tell your players if you turn this on."
 }

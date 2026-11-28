@@ -117,7 +117,10 @@ public final class PageManager {
     // ---------------------------------------------------------------- placing
 
     public static boolean placeNear(ServerPlayer player, HauntData data, long now) {
-        Spot spot = find(player.serverLevel(), player.blockPosition(), 16, 40, true, player);
+        // He leaves them where you go: near one of your places, if he knows one around here.
+        BlockPos place = player.getRandom().nextFloat() < 0.7f ? Habits.favouriteNear(data, player.blockPosition(), 80) : null;
+        Spot spot = place != null ? find(player.serverLevel(), place, 6, 24, true, player) : null;
+        if (spot == null) spot = find(player.serverLevel(), player.blockPosition(), 16, 40, true, player);
         if (spot == null) return false;
         setPage(player, data, spot, now);
         return true;

@@ -102,6 +102,7 @@ public final class Correspondence {
     public static void onServerStopped(net.neoforged.neoforge.event.server.ServerStoppedEvent event) {
         DELAYED.clear();
         com.faceless.voice.VoiceHandler.LISTENER.clear();
+        com.faceless.voice.VoiceHandler.forgetAllClips();
     }
 
     // ================================================================ shared

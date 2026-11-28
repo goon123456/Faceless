@@ -14,6 +14,7 @@ public final class FacelessConfig {
     public static final ModConfigSpec.ConfigValue<String> ASSEMBLYAI_API_KEY;
     public static final ModConfigSpec.BooleanValue LISTEN_TO_CHAT;
     public static final ModConfigSpec.BooleanValue LISTEN_TO_VOICE;
+    public static final ModConfigSpec.BooleanValue VOICE_ECHO;
     public static final ModConfigSpec.BooleanValue ENDINGS;
     public static final ModConfigSpec.IntValue RARITY;
     public static final ModConfigSpec.IntValue QUIET_DAYS;
@@ -38,6 +39,9 @@ public final class FacelessConfig {
         b.comment("Simple Voice Chat integration (optional mod).").push("voice");
         LISTEN_TO_VOICE = b.comment("Use voice chat input.")
                 .define("voiceInput", true);
+        VOICE_ECHO = b.comment("Allow echo effects that reuse short recent voice clips. Clips are kept in memory only,",
+                        "never saved or sent anywhere. Off by default; if you turn it on, tell your players.")
+                .define("voiceEcho", false);
         TALK_DB = b.comment("Loudness, in decibels (-60 quiet to 0 loud), that counts as talking.")
                 .defineInRange("talkDecibels", -38, -60, 0);
         SHOUT_DB = b.comment("Loudness, in decibels, that counts as shouting.")

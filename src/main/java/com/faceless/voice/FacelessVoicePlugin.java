@@ -36,10 +36,31 @@ public class FacelessVoicePlugin implements VoicechatPlugin {
     @Override
     public void registerEvents(EventRegistration registration) {
         registration.registerEvent(MicrophonePacketEvent.class, this::onMicrophone);
+        registration.registerEvent(de.maxhenkel.voicechat.api.events.VoicechatServerStartedEvent.class, event -> {
+            de.maxhenkel.voicechat.api.VoicechatServerApi api = event.getVoicechat();
+            // Echoes: a few seconds of audio at one spot in the world, heard by one player only.
+            VoiceHandler.echoSink = (listener, at, pcm) -> {
+                try {
+                    var channel = api.createLocationalAudioChannel(UUID.randomUUID(),
+                            api.fromServerLevel(listener.serverLevel()), api.createPosition(at.x, at.y, at.z));
+                    if (channel == null) return;
+                    channel.setDistance(48f);
+                    channel.setFilter(p -> p.getUuid().equals(listener.getUUID()));
+                    api.createAudioPlayer(channel, api.createEncoder(), pcm).startPlaying();
+                } catch (Throwable t) {
+                    Faceless.LOGGER.debug("Voice echo skipped ({})", t.toString());
+                }
+            };
+        });
+        registration.registerEvent(de.maxhenkel.voicechat.api.events.VoicechatServerStoppedEvent.class, event -> {
+            VoiceHandler.echoSink = null;
+            VoiceHandler.forgetAllClips();
+        });
         registration.registerEvent(PlayerDisconnectedEvent.class, event -> {
             OpusDecoder decoder = decoders.remove(event.getPlayerUuid());
             if (decoder != null) decoder.close();
             VoiceHandler.LISTENER.forget(event.getPlayerUuid());
+            VoiceHandler.forgetClips(event.getPlayerUuid());
         });
     }
 

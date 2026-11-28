@@ -615,6 +615,44 @@ public class FacelessGameTests {
         helper.succeed();
     }
 
+    /** He learns your places (and forgets the ones you stop visiting); voice echoes are off by default and kept briefly. */
+    @GameTest(template = "empty")
+    public static void habitsAndEchoes(GameTestHelper helper) {
+        var data = new com.faceless.haunt.HauntData();
+        BlockPos base = new BlockPos(100, 64, -40), mine = new BlockPos(130, 20, -10);
+        helper.assertTrue(com.faceless.haunt.Habits.center(com.faceless.haunt.Habits.key(base)).distSqr(base) < 64,
+                "a cell's centre should be near where you were");
+        helper.assertTrue(!com.faceless.haunt.Habits.knowsAny(data), "a newcomer has no places yet");
+        data.habits.put(com.faceless.haunt.Habits.key(base), 3000);
+        data.habits.put(com.faceless.haunt.Habits.key(mine), 900);
+        data.habits.put(com.faceless.haunt.Habits.key(new BlockPos(0, 64, 0)), 100); // just passing through
+        helper.assertTrue(com.faceless.haunt.Habits.knowsAny(data), "after 10 minutes somewhere, it's yours");
+        BlockPos fav = com.faceless.haunt.Habits.favouriteNear(data, new BlockPos(110, 64, -30), 80);
+        helper.assertTrue(fav != null && fav.distSqr(base) < 64, "the base is the favourite place nearby");
+        helper.assertTrue(com.faceless.haunt.Habits.favouriteNear(data, new BlockPos(0, 64, 0), 30) == null,
+                "a place you only passed through doesn't count");
+        var reg = helper.getLevel().registryAccess();
+        var loaded = new com.faceless.haunt.HauntData();
+        loaded.deserializeNBT(reg, data.serializeNBT(reg));
+        helper.assertTrue(loaded.habits.equals(data.habits), "his knowledge of your places is saved");
+
+        helper.assertTrue(!com.faceless.voice.VoiceHandler.echoesOn(), "voice echoes must be off by default");
+        short[] second = new short[com.faceless.voice.VoiceAudio.RATE];
+        short[] echoed = com.faceless.voice.VoiceAudio.distort(second, 1);
+        helper.assertTrue(echoed.length > second.length, "echoes are slowed down and trail off");
+        java.util.UUID me = java.util.UUID.randomUUID(), friend = java.util.UUID.randomUUID();
+        long nowMs = System.currentTimeMillis();
+        for (int i = 0; i < 9; i++) com.faceless.voice.VoiceHandler.remember(new com.faceless.voice.VoiceHandler.Clip(friend, "Friend", second, nowMs));
+        com.faceless.voice.VoiceHandler.remember(new com.faceless.voice.VoiceHandler.Clip(me, "Me", second, nowMs - 3 * 60 * 60 * 1000L));
+        var rand = net.minecraft.util.RandomSource.create(3);
+        var clip = com.faceless.voice.VoiceHandler.pickClip(me, rand, nowMs);
+        helper.assertTrue(clip != null && clip.speaker().equals(friend), "an echo should be a friend's voice (your own old clip has expired)");
+        com.faceless.voice.VoiceHandler.forgetClips(friend);
+        helper.assertTrue(com.faceless.voice.VoiceHandler.pickClip(me, rand, nowMs) == null, "forgotten clips are gone; expired ones too");
+        com.faceless.voice.VoiceHandler.forgetAllClips();
+        helper.succeed();
+    }
+
     private static short[] tone(int samples, int amplitude) {
         short[] pcm = new short[samples];
         for (int i = 0; i < samples; i++) pcm[i] = (short) (Math.sin(i * 2 * Math.PI * 220 / 48000.0) * amplitude);

@@ -105,7 +105,9 @@ public final class Torment {
     static boolean leaveMark(ServerPlayer player) {
         ServerLevel level = player.serverLevel();
         BlockPos home = PageManager.home(player);
-        BlockPos center = home.distSqr(player.blockPosition()) < 64 * 64 && level.isLoaded(home) ? home : player.blockPosition();
+        BlockPos place = Habits.favouriteNear(player.getData(com.faceless.registry.ModAttachments.HAUNT), player.blockPosition(), 64);
+        BlockPos center = place != null && player.getRandom().nextBoolean() ? place
+                : home.distSqr(player.blockPosition()) < 64 * 64 && level.isLoaded(home) ? home : player.blockPosition();
         RandomSource r = player.getRandom();
         for (int attempt = 0; attempt < 60; attempt++) {
             BlockPos p = center.offset(r.nextInt(41) - 20, r.nextInt(9) - 3, r.nextInt(41) - 20);

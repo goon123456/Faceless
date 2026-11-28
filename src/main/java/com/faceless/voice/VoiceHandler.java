@@ -13,8 +13,14 @@ import com.faceless.haunt.Romance;
 import com.faceless.network.VoiceNoisePayload;
 import com.faceless.registry.ModAttachments;
 import com.faceless.registry.ModSounds;
+import java.util.Deque;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import javax.annotation.Nullable;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundSoundPacket;
@@ -68,12 +74,95 @@ public final class VoiceHandler {
 
     /** Someone finished saying something. With an AssemblyAI key, find out what. */
     private static void heardSpeech(ServerPlayer player, VoiceListener.Utterance u) {
-        if (!listening() || !AssemblyAI.enabled()) return;
+        if (!listening()) return;
         if (!u.whispered() && u.peakDb() < FacelessConfig.TALK_DB.get() - 10) return; // just background noise
+        keepClip(player, u);
+        if (!AssemblyAI.enabled()) return;
         AssemblyAI.transcribe(player.getServer(), player.getUUID(), u.pcm(), text -> {
             ServerPlayer now = player.getServer().getPlayerList().getPlayer(u.player());
             if (now != null) hear(now, text);
         });
+    }
+
+    // ================================================================ voice echoes (off by default)
+
+    /** A short thing someone said, kept in memory only (never saved, never sent anywhere). */
+    public record Clip(UUID speaker, String name, short[] pcm, long whenMs) {}
+
+    /** Plays audio at a spot in the world, heard by one player only (set by the voice chat plugin). */
+    public interface EchoSink {
+        void play(ServerPlayer listener, Vec3 at, short[] pcm48k);
+    }
+
+    public static volatile EchoSink echoSink;
+    private static final Map<UUID, Deque<Clip>> CLIPS = new ConcurrentHashMap<>();
+    /** Clips per player, and how long they're kept. */
+    public static final int CLIPS_PER_PLAYER = 6;
+    public static final long CLIP_LIFETIME_MS = 2 * 60 * 60 * 1000L;
+
+    public static boolean echoesOn() {
+        return FacelessConfig.SPEC.isLoaded() && FacelessConfig.VOICE_ECHO.get() && listening();
+    }
+
+    /** Remember a short, clear sentence (1-6 seconds, spoken out loud) for an echo later. */
+    static void keepClip(ServerPlayer player, VoiceListener.Utterance u) {
+        if (!echoesOn() || u.whispered()) return;
+        int len = u.pcm().length;
+        if (len < VoiceAudio.RATE || len > VoiceAudio.RATE * 6) return;
+        remember(new Clip(player.getUUID(), player.getGameProfile().getName(), u.pcm(), System.currentTimeMillis()));
+    }
+
+    public static void remember(Clip clip) {
+        Deque<Clip> list = CLIPS.computeIfAbsent(clip.speaker(), k -> new java.util.ArrayDeque<>());
+        synchronized (list) {
+            list.addLast(clip);
+            while (list.size() > CLIPS_PER_PLAYER) list.removeFirst();
+        }
+    }
+
+    /** A recent clip to echo at {@code listener}: a friend's voice if possible, now and then their own. */
+    @Nullable
+    public static Clip pickClip(UUID listener, RandomSource r, long nowMs) {
+        List<Clip> friends = new java.util.ArrayList<>(), own = new java.util.ArrayList<>();
+        for (Deque<Clip> list : CLIPS.values()) {
+            synchronized (list) {
+                for (Clip c : list) {
+                    if (nowMs - c.whenMs() > CLIP_LIFETIME_MS) continue;
+                    (c.speaker().equals(listener) ? own : friends).add(c);
+                }
+            }
+        }
+        if (!friends.isEmpty() && (own.isEmpty() || r.nextFloat() < 0.8f)) return friends.get(r.nextInt(friends.size()));
+        return own.isEmpty() ? null : own.get(r.nextInt(own.size()));
+    }
+
+    public static void forgetClips(UUID player) {
+        CLIPS.remove(player);
+    }
+
+    public static void forgetAllClips() {
+        CLIPS.clear();
+    }
+
+    /**
+     * Very rarely, at night, alone near the trees: a few seconds of something a friend said earlier,
+     * slowed, muffled and echoing, from somewhere behind you in the woods. Only you hear it.
+     */
+    public static void maybeEcho(ServerPlayer player, HauntData data, long now, int stage) {
+        if (echoSink == null || !echoesOn() || stage < 2 || data.proxy || now < data.nextMimic) return;
+        ServerLevel level = player.serverLevel();
+        if (level.isDay() || player.level().dimension() != Level.OVERWORLD) return;
+        for (ServerPlayer other : level.players()) {
+            if (other != player && !other.isSpectator() && other.distanceToSqr(player) < 48 * 48) return; // only when you're alone
+        }
+        if (player.getRandom().nextInt(1200 * FacelessConfig.rarity()) != 0) return;
+        Clip clip = pickClip(player.getUUID(), player.getRandom(), System.currentTimeMillis());
+        if (clip == null) return;
+        data.nextMimic = now + HauntData.DAY * (long) FacelessConfig.rarity();
+        Vec3 back = player.getViewVector(1f).multiply(1, 0, 1).normalize().scale(-(16 + player.getRandom().nextInt(10)));
+        Vec3 side = new Vec3(-back.z, 0, back.x).normalize().scale(player.getRandom().nextInt(13) - 6);
+        Vec3 at = player.position().add(back).add(side).add(0, 1.6, 0);
+        echoSink.play(player, at, VoiceAudio.distort(clip.pcm(), player.getRandom().nextLong()));
     }
 
     // ================================================================ words

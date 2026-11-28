@@ -42,6 +42,7 @@ public final class HauntManager {
         Endings.tick(player, data, now);
         if (player.isSpectator() || data.forest.active) return;
         if (data.firstTick < 0) data.firstTick = now;
+        Habits.tick(player, data, now); // he's always learning where you go
         if (data.ending.stopsHaunting()) return;
         // Newcomers get a few days of complete quiet.
         if (data.stageOverride < 0 && !data.proxy && now - data.firstTick < FacelessConfig.quietDays() * HauntData.DAY) return;
@@ -56,6 +57,7 @@ public final class HauntManager {
             Romance.tick(player, data, now);
             return;
         }
+        com.faceless.voice.VoiceHandler.maybeEcho(player, data, now, stage);
 
         // Sounds, messages and tampering start on day one. He himself waits.
         Torment.tick(player, data, stage, now);
@@ -70,6 +72,8 @@ public final class HauntManager {
             return;
         }
         if (now < data.nextSighting || hasActiveSighting(player)) return;
+        // He comes no more often for knowing your places; he just waits until you're at one (up to a day).
+        if (Habits.knowsAny(data) && !Habits.atOne(player, data) && now - data.nextSighting < HauntData.DAY) return;
 
         // Early on he only appears in the woods, and never deep in a cave.
         boolean underground = !player.serverLevel().canSeeSky(player.blockPosition().above());

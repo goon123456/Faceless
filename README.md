@@ -33,6 +33,10 @@ A proxy's mask and hood **age with the work**: cracked and torn after 3 missions
 
 **Missing posters**: when someone is killed, erased or taken by him, or dragged into the Dead Forest, "MISSING" posters with their face (from their own skin) and name appear on trees and walls around their home, around every other online player's home, and around the world spawn.
 
+**He learns your habits**: he keeps track of where you actually spend your time (your base, your mine, your farm, your usual path) and slowly forgets places you stop visiting. He doesn't come any more often for it, but when a sighting is due he waits (up to a day) until you're at one of your places. His pages turn up near them, his marks appear around them, and once in a long while he mentions it ("you always come back here.").
+
+**Voice echoes** (needs Simple Voice Chat; **off by default**, setting `voice.voiceEcho`): very rarely, at night, when you're alone near the trees, you hear a few seconds of something a friend said earlier, slowed, muffled and echoing, from somewhere behind you. Only you hear it. Clips (up to 6 per player, 1–6 seconds each) are kept **in the server's memory only**: never written to disk, never sent to any outside service, forgotten after 2 hours, when that player leaves, or when the server stops. **If you turn this on, tell your players** (for example in your server rules) that their voice may be replayed in-game.
+
 **Animals sense him**: wherever he stands, even where only one player (or only a camcorder) can see him, nearby animals turn to stare at him, dogs whine, cats hiss, horses snort, and anything too close backs away. Everyone else just sees animals staring at nothing.
 
 Proxies also **lose time**: now and then they black out and wake up somewhere else, with his mark on a nearby tree and their things moved around (and, if they're alone in the world, an hour or two gone).
@@ -61,6 +65,7 @@ The in-game settings screen only opens inside your own singleplayer world; anywh
 | `services.assemblyAiApiKey` | Understanding what people say over voice chat (optional) |
 | `services.chatReplies` | Whether he answers chat |
 | `voice.voiceInput` | Whether he listens to voice chat |
+| `voice.voiceEcho` | Voice echoes: replaying short, distorted clips of what players said (off by default; tell your players if you turn it on) |
 | `voice.talkDecibels` / `shoutDecibels` | How loud counts as talking / shouting in the Dead Forest |
 | `events.finale` | Whether he asks his question at the Dead Forest door, and the endings happen |
 | `events.eventSpacing` | Rarity: 1 = original pace, 5 = default, 20 = very rare |

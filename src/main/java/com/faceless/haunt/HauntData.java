@@ -83,6 +83,12 @@ public class HauntData implements INBTSerializable<CompoundTag> {
     public String missionType = "", missionTarget = "";
     public int missionGoal, missionProgress, missionsDone;
     public long missionDeadline, nextMission, sickUntil, huntedUntil, nextLostTime;
+    /** Habits: seconds spent in each 8x8x8 cell (see Habits). */
+    public final Map<Long, Integer> habits = new HashMap<>();
+    public long nextHabitFade, nextHabitWhisper;
+    /** Not saved. */
+    public boolean wasAtHabit;
+    public long nextMimic;
     /** Seconds the lure target has stood in the right place (not saved). */
     public int lureSeconds;
 
@@ -190,6 +196,17 @@ public class HauntData implements INBTSerializable<CompoundTag> {
         px.putLong("huntedUntil", huntedUntil);
         px.putLong("nextLostTime", nextLostTime);
         tag.put("proxy", px);
+        long[] hk = new long[habits.size()];
+        int[] hv = new int[habits.size()];
+        int i = 0;
+        for (Map.Entry<Long, Integer> e : habits.entrySet()) {
+            hk[i] = e.getKey();
+            hv[i++] = e.getValue();
+        }
+        tag.putLongArray("habitCells", hk);
+        tag.putIntArray("habitTimes", hv);
+        tag.putLong("nextHabitFade", nextHabitFade);
+        tag.putLong("nextHabitWhisper", nextHabitWhisper);
         tag.putLong("lastKindness", lastKindness);
         CompoundTag gifts = new CompoundTag();
         giftDay.forEach(gifts::putLong);
@@ -256,6 +273,12 @@ public class HauntData implements INBTSerializable<CompoundTag> {
         sickUntil = px.getLong("sickUntil");
         huntedUntil = px.getLong("huntedUntil");
         nextLostTime = px.getLong("nextLostTime");
+        habits.clear();
+        long[] hk = tag.getLongArray("habitCells");
+        int[] hv = tag.getIntArray("habitTimes");
+        for (int i = 0; i < Math.min(hk.length, hv.length); i++) habits.put(hk[i], hv[i]);
+        nextHabitFade = tag.getLong("nextHabitFade");
+        nextHabitWhisper = tag.getLong("nextHabitWhisper");
         lastKindness = tag.getLong("lastKindness");
         giftDay.clear();
         CompoundTag gifts = tag.getCompound("giftDay");
