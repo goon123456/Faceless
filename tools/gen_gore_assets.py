@@ -237,7 +237,7 @@ def main():
                     "model": f"faceless:block/blood/{name}", "y": 0 if shape >= 4 else k * 90}
     with open(f"{A}/blockstates/blood.json", "w") as f:
         json.dump({"variants": variants}, f, indent=2)
-    overlay().save(f"{A}/textures/entity/gore_overlay.png")
+    # (the blood soaked into torn bodies is made by tools/gen_gore_overlays.py)
     stump().save(f"{A}/textures/entity/gore_stump.png")
     print("done")
 

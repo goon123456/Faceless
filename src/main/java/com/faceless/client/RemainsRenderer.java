@@ -4,7 +4,9 @@ import com.faceless.Faceless;
 import com.faceless.entity.RemainsEntity;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.math.Axis;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
 import java.util.UUID;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.PlayerModel;
@@ -21,12 +23,18 @@ import net.minecraft.client.resources.PlayerSkin;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
-/** One half of a torn body, in the victim's own skin, with blood over it and a raw, red cut. */
+/**
+ * A piece of someone he tore apart, in their own skin. While he holds them they struggle, then
+ * spasm; the blood spreads out from the cut only as it opens; what still joins the pieces stretches
+ * and snaps (flesh, or the spine being drawn out). Once dropped, they go limp and fall.
+ */
 public class RemainsRenderer extends EntityRenderer<RemainsEntity> {
-    private static final ResourceLocation OVERLAY = Faceless.id("textures/entity/gore_overlay.png");
     private static final ResourceLocation STUMP = Faceless.id("textures/entity/gore_stump.png");
+    private static final ResourceLocation SPINE = Faceless.id("textures/entity/spine.png");
+    private static final ResourceLocation SINEW = Faceless.id("textures/entity/sinew.png");
     private final PlayerModel<LivingEntity> wide;
     private final PlayerModel<LivingEntity> slim;
 
@@ -51,75 +59,58 @@ public class RemainsRenderer extends EntityRenderer<RemainsEntity> {
         return skin(entity.owner()).texture();
     }
 
-    private static final ResourceLocation SPINE = Faceless.id("textures/entity/spine.png");
+    /** The blood soaked into them so far: spreading out from the cut in three stages (none at first). */
+    private static ResourceLocation blood(RemainsEntity e) {
+        float b = e.blood();
+        int stage = b < 0.08f ? 0 : b < 0.4f ? 1 : b < 0.8f ? 2 : 3;
+        return stage == 0 ? null : Faceless.id("textures/entity/gore/" + e.part().cut() + "_" + stage + ".png");
+    }
 
     @Override
     public void render(RemainsEntity entity, float yaw, float partial, PoseStack pose, MultiBufferSource buffers, int light) {
         PlayerSkin skin = skin(entity.owner());
         boolean slimSkin = skin.model() == PlayerSkin.Model.SLIM;
         PlayerModel<LivingEntity> model = slimSkin ? slim : wide;
-        RemainsEntity.Part part = entity.part();
         model.young = false; // body models start out as babies (half size) unless told otherwise
         model.riding = false;
         model.crouching = false;
+        RemainsEntity.Part part = entity.part();
+        ResourceLocation blood = blood(entity);
 
-        // Held up in his tendrils: bent as he pulls. Let go: it falls the rest of the way.
-        float fall, tilt;
-        if (entity.isHeld()) {
-            fall = 0f;
-            tilt = Mth.lerp(partial, entity.tiltO, entity.tiltNow);
-        } else {
-            int from = Math.max(0, entity.releasedAt);
-            fall = Mth.clamp((entity.tickCount - from + partial) / 8f, 0f, 1f);
-            tilt = Mth.lerp(fall * fall, entity.releasedTilt, part.fallTo);
-        }
         if (entity.isHeld()) joins(entity, part, partial, pose, buffers, light);
 
         pose.pushPose();
-        // Facing the way they faced; bends are negated to match, so every movement keeps its direction in the world.
-        pose.mulPose(Axis.YP.rotationDegrees(-entity.getYRot()));
+        RemainsPose.apply(pose, entity, partial);
         switch (part) {
             case TOP, BOTTOM -> {
                 boolean top = part == RemainsEntity.Part.TOP;
                 show(model, top, top, top, !top);
-                resetPose(model, entity, top);
-                pose.translate(0, 0.13 * fall, 0);
-                pose.mulPose(Axis.XP.rotationDegrees(-tilt));
-                pose.translate(0, -0.75, 0); // pivot at the waist, where it tore
-                modelAndCut(model, skin, pose, buffers, light, -4, 4, -2.1f, 2.1f, 12);
+                animate(model, entity, partial);
+                draw(model, skin, blood, pose, buffers, light, -4, 4, -2.1f, 2.1f, 12);
             }
             case BODY -> {
                 show(model, false, true, true, true);
-                resetPose(model, entity, true);
-                pose.translate(0, 0.13 * fall, 0);
-                pose.mulPose(Axis.XP.rotationDegrees(-tilt)); // pivot at the feet: it folds over
-                modelAndCut(model, skin, pose, buffers, light, -4, 4, -2.1f, 2.1f, 0);
+                animate(model, entity, partial);
+                draw(model, skin, blood, pose, buffers, light, -4, 4, -2.1f, 2.1f, 0);
             }
             case HEAD -> {
                 show(model, true, false, false, false);
-                resetPose(model, entity, false);
-                model.head.xRot = model.head.yRot = model.head.zRot = 0;
+                model.head.resetPose();
                 model.hat.copyFrom(model.head);
-                pose.translate(0, 0.25 * fall, 0);
-                pose.mulPose(Axis.XP.rotationDegrees(-tilt));
                 if (!entity.isHeld()) {
-                    // The spine, still hanging from it.
-                    vertebrae(buffers.getBuffer(RenderType.entityCutoutNoCull(SPINE)), pose, java.util.List.of(
-                            new net.minecraft.world.phys.Vec3(0, 0, 0), new net.minecraft.world.phys.Vec3(0.03, -0.22, 0.03),
-                            new net.minecraft.world.phys.Vec3(-0.02, -0.45, 0.06), new net.minecraft.world.phys.Vec3(0.04, -0.68, 0.04),
-                            new net.minecraft.world.phys.Vec3(0.0, -0.86, 0.0)), light);
+                    // The spine, still hanging from it (model space: down is +y).
+                    vertebrae(buffers.getBuffer(RenderType.entityCutoutNoCull(SPINE)), pose, List.of(
+                            new Vec3(0, 0, 0.06), new Vec3(0.03, 0.22, 0.09), new Vec3(-0.02, 0.45, 0.12),
+                            new Vec3(0.04, 0.68, 0.10), new Vec3(0.0, 0.86, 0.06)), light);
                 }
-                pose.translate(0, -1.5, 0); // pivot at the neck
-                modelAndCut(model, skin, pose, buffers, light, -4, 4, -4, 4, 0);
+                draw(model, skin, blood, pose, buffers, light, -4, 4, -4, 4, 0);
             }
             case LEFT, RIGHT -> {
-                int side = part == RemainsEntity.Part.LEFT ? 1 : -1;
-                pose.translate(0, 0.25 * fall, 0);
-                pose.mulPose(Axis.ZP.rotationDegrees(-tilt)); // pivot at the feet: peeling away, then lying on its side
-                pose.scale(-1f, -1f, 1f);
-                pose.translate(0, -1.501, 0);
+                int side = RemainsPose.splitSide(entity);
                 SkinBoxes.half(pose.last(), buffers.getBuffer(RenderType.entityTranslucent(skin.texture())), null, slimSkin, side, light, true);
-                SkinBoxes.half(pose.last(), buffers.getBuffer(RenderType.entityTranslucent(OVERLAY)), null, slimSkin, side, light, false);
+                if (blood != null) {
+                    SkinBoxes.half(pose.last(), buffers.getBuffer(RenderType.entityTranslucent(blood)), null, slimSkin, side, light, false);
+                }
                 SkinBoxes.half(pose.last(), null, buffers.getBuffer(RenderType.entityCutoutNoCull(STUMP)), slimSkin, side, light, false);
             }
         }
@@ -136,135 +127,53 @@ public class RemainsRenderer extends EntityRenderer<RemainsEntity> {
     }
 
     /** The model in their skin, the blood over it, and the raw cut at model height {@code cutY} (pixels). */
-    private static void modelAndCut(PlayerModel<LivingEntity> model, PlayerSkin skin, PoseStack pose, MultiBufferSource buffers, int light,
-                                    float x0, float x1, float z0, float z1, float cutY) {
-        pose.scale(-1f, -1f, 1f);
-        pose.translate(0, -1.501, 0);
-        // (translucent: a cutout pass with the same skin as a player in view didn't draw at all)
+    private static void draw(PlayerModel<LivingEntity> model, PlayerSkin skin, ResourceLocation blood, PoseStack pose,
+                             MultiBufferSource buffers, int light, float x0, float x1, float z0, float z1, float cutY) {
+        // (translucent, the way players themselves are drawn)
         model.renderToBuffer(pose, buffers.getBuffer(RenderType.entityTranslucent(skin.texture())), light, OverlayTexture.NO_OVERLAY, -1);
-        model.renderToBuffer(pose, buffers.getBuffer(RenderType.entityTranslucent(OVERLAY)), light, OverlayTexture.NO_OVERLAY, -1);
+        if (blood != null) model.renderToBuffer(pose, buffers.getBuffer(RenderType.entityTranslucent(blood)), light, OverlayTexture.NO_OVERLAY, -1);
         VertexConsumer v = buffers.getBuffer(RenderType.entityCutoutNoCull(STUMP));
         quad(v, pose, pose.last().pose(), x0 / 16f, x1 / 16f, z0 / 16f, z1 / 16f, cutY / 16f, light);
     }
 
-    /** A spine: bone, bulging at every vertebra. */
-    private static void vertebrae(VertexConsumer v, PoseStack pose, java.util.List<net.minecraft.world.phys.Vec3> path, int light) {
-        int k = 0;
-        for (int i = 0; i + 1 < path.size(); i++) {
-            net.minecraft.world.phys.Vec3 a = path.get(i), b = path.get(i + 1);
-            int steps = Math.max(1, (int) Math.ceil(a.distanceTo(b) / 0.07));
-            for (int s = 0; s < steps; s++, k++) {
-                net.minecraft.world.phys.Vec3 p0 = a.lerp(b, s / (double) steps), p1 = a.lerp(b, (s + 1) / (double) steps);
-                float w = k % 2 == 0 ? 0.105f : 0.07f;
-                Tubes.segment(v, pose.last(), p0, p1, w, w, 0f, 1f, light);
-            }
-        }
-    }
+    // ================================================================ alive, then not
 
-    /** What still joins the two pieces while he pulls: flesh stretching between them, or the spine coming out. */
-    private static void joins(RemainsEntity entity, RemainsEntity.Part part, float partial, PoseStack pose, MultiBufferSource buffers, int light) {
-        RemainsEntity other = entity.partner();
-        if (other == null) return;
-        net.minecraft.world.phys.Vec3 me = entity.getPosition(partial);
-        net.minecraft.world.phys.Vec3 fwd = net.minecraft.world.phys.Vec3.directionFromRotation(0f, entity.getYRot());
-        net.minecraft.world.phys.Vec3 right = new net.minecraft.world.phys.Vec3(-fwd.z, 0, fwd.x);
-        java.util.Random r = new java.util.Random(entity.getId());
-        if (part == RemainsEntity.Part.HEAD) {
-            // The spine, pulled up out of the body after the head.
-            net.minecraft.world.phys.Vec3 neck = other.getPosition(partial).add(0, 1.5, 0).subtract(me);
-            double len = neck.length();
-            java.util.List<net.minecraft.world.phys.Vec3> path = new java.util.ArrayList<>();
-            for (int i = 0; i <= 6; i++) {
-                double t = i / 6.0;
-                path.add(neck.scale(t).add(right.scale(Math.sin(t * Math.PI) * 0.06 * Math.min(1, len))));
-            }
-            vertebrae(buffers.getBuffer(RenderType.entityCutoutNoCull(SPINE)), pose, path, light);
-            strands(buffers, pose, r, net.minecraft.world.phys.Vec3.ZERO, neck, right.scale(0.18), fwd.scale(0.12), len, 5, light);
-            return;
-        }
-        net.minecraft.world.phys.Vec3 to = other.getPosition(partial).subtract(me);
-        if (part == RemainsEntity.Part.TOP) {
-            strands(buffers, pose, r, net.minecraft.world.phys.Vec3.ZERO, to, right.scale(0.42), fwd.scale(0.18), to.length(), 9, light);
-        } else if (part == RemainsEntity.Part.LEFT) {
-            // Down the whole length of the split: from the crotch to the top of the head.
-            VertexConsumer v = buffers.getBuffer(RenderType.entityCutoutNoCull(SINEW));
-            double gap = to.length();
-            for (int k = 0; k < 14; k++) {
-                double breaksAt = 0.3 + r.nextDouble() * 1.0;
-                if (gap > breaksAt) continue;
-                double h = 0.8 + r.nextDouble() * 1.2;
-                net.minecraft.world.phys.Vec3 off = fwd.scale((r.nextDouble() - 0.5) * (h > 1.5 ? 0.45 : 0.22)).add(0, h, 0);
-                float width = (float) (0.06 * (1 - gap / breaksAt) + 0.012) * (0.6f + r.nextFloat() * 0.8f);
-                net.minecraft.world.phys.Vec3 a = off, b = to.add(off);
-                net.minecraft.world.phys.Vec3 mid = a.add(b).scale(0.5).add(0, -0.04 - r.nextDouble() * 0.06, 0);
-                Tubes.path(v, pose.last(), java.util.List.of(a, mid, b), width * 1.4f, width * 1.4f, light);
-            }
-        }
-    }
+    /**
+     * Held: fighting him (arms clawing, legs kicking, head thrashing) until the tearing takes hold;
+     * then only spasms. Dropped: easing into a limp, dead sprawl.
+     */
+    private static void animate(PlayerModel<LivingEntity> model, RemainsEntity e, float partial) {
+        float t = e.tickCount + partial;
+        float dead = e.isHeld() ? 0f : Mth.clamp((t - Math.max(0, e.releasedAt)) / 10f, 0f, 1f);
+        float fight = e.isHeld() ? Mth.clamp(1f - e.blood() * 2.4f, 0f, 1f) : 0f;
+        float spasm = e.isHeld() ? (1f - fight) : 0f;
+        float jerk = spasm * (float) Math.pow(Math.max(0f, Mth.sin(t * 0.9f)), 6); // a sudden twitch now and then
 
-    /** Strands of flesh from around {@code from} to around {@code to}, each snapping at its own point. */
-    private static void strands(MultiBufferSource buffers, PoseStack pose, java.util.Random r, net.minecraft.world.phys.Vec3 from,
-                                net.minecraft.world.phys.Vec3 to, net.minecraft.world.phys.Vec3 across, net.minecraft.world.phys.Vec3 depth,
-                                double gap, int count, int light) {
-        if (gap < 0.04) return;
-        VertexConsumer v = buffers.getBuffer(RenderType.entityCutoutNoCull(SINEW));
-        for (int k = 0; k < count; k++) {
-            double breaksAt = 0.3 + r.nextDouble() * 1.1;
-            if (gap > breaksAt) continue;
-            net.minecraft.world.phys.Vec3 off = across.scale(r.nextDouble() - 0.5).add(depth.scale(r.nextDouble() - 0.5));
-            float width = (float) (0.06 * (1 - gap / breaksAt) + 0.012) * (0.6f + r.nextFloat() * 0.8f);
-            net.minecraft.world.phys.Vec3 a = from.add(off), b = to.add(off.scale(0.9));
-            net.minecraft.world.phys.Vec3 mid = a.add(b).scale(0.5).add(across.normalize().scale((r.nextDouble() - 0.5) * 0.08));
-            Tubes.path(v, pose.last(), java.util.List.of(a, mid, b), width * 1.4f, width * 1.4f, light);
-        }
-    }
+        float headX = -0.3f * fight + 0.25f * jerk;
+        float headY = 0.55f * fight * Mth.sin(t * 0.47f);
+        float headZ = 0.12f * spasm * Mth.sin(t * 1.3f);
+        float rArmX = -0.5f - 1.0f * fight * (0.5f + 0.5f * Mth.sin(t * 0.8f)) + 0.35f * jerk;
+        float lArmX = -0.5f - 1.0f * fight * (0.5f + 0.5f * Mth.sin(t * 0.8f + 2.3f)) + 0.35f * jerk;
+        float rArmZ = 0.2f + 0.5f * fight * (0.5f + 0.5f * Mth.sin(t * 0.63f + 1f)) + 0.15f * spasm;
+        float lArmZ = -(0.2f + 0.5f * fight * (0.5f + 0.5f * Mth.sin(t * 0.63f + 3f)) + 0.15f * spasm);
+        float rLegX = 0.65f * fight * Mth.sin(t * 0.95f) + 0.2f * jerk;
+        float lLegX = -0.65f * fight * Mth.sin(t * 0.95f) - 0.15f * jerk;
 
-    private static final ResourceLocation SINEW = Faceless.id("textures/entity/sinew.png");
-
-    private static void quad(VertexConsumer v, PoseStack pose, Matrix4f m, float x0, float x1, float z0, float z1, float y, int light) {
-        var n = pose.last();
-        v.addVertex(m, x0, y, z0).setColor(-1).setUv(0, 0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(n, 0, 1, 0);
-        v.addVertex(m, x0, y, z1).setColor(-1).setUv(0, 1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(n, 0, 1, 0);
-        v.addVertex(m, x1, y, z1).setColor(-1).setUv(1, 1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(n, 0, 1, 0);
-        v.addVertex(m, x1, y, z0).setColor(-1).setUv(1, 0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(n, 0, 1, 0);
-    }
-
-    /** Held: hanging, arms down and swaying a little. Dropped: easing into a dead pose, arms limp and splayed. */
-    private static void resetPose(PlayerModel<LivingEntity> model, RemainsEntity entity, boolean top) {
-        float dead = entity.isHeld() ? 0f : Mth.clamp((entity.tickCount - Math.max(0, entity.releasedAt)) / 10f, 0f, 1f);
-        deadPose(model, entity, top);
-        float sway = (float) Math.sin(entity.tickCount * 0.35f) * 0.12f;
-        model.head.xRot *= dead;
-        model.head.yRot *= dead;
-        model.rightArm.xRot = Mth.lerp(dead, sway, model.rightArm.xRot);
-        model.rightArm.zRot = Mth.lerp(dead, 0.08f, model.rightArm.zRot);
-        model.leftArm.xRot = Mth.lerp(dead, -sway, model.leftArm.xRot);
-        model.leftArm.zRot = Mth.lerp(dead, -0.08f, model.leftArm.zRot);
-        model.rightLeg.xRot = Mth.lerp(dead, -sway * 0.5f, model.rightLeg.xRot);
-        model.leftLeg.xRot = Mth.lerp(dead, sway * 0.5f, model.leftLeg.xRot);
-        model.rightLeg.zRot *= dead;
-        model.leftLeg.zRot *= dead;
-        model.hat.copyFrom(model.head);
-        model.rightSleeve.copyFrom(model.rightArm);
-        model.leftSleeve.copyFrom(model.leftArm);
-        model.rightPants.copyFrom(model.rightLeg);
-        model.leftPants.copyFrom(model.leftLeg);
-    }
-
-    private static void deadPose(PlayerModel<LivingEntity> model, RemainsEntity entity, boolean top) {
-        model.head.xRot = top ? 0.5f : 0f;
-        model.head.yRot = (entity.getId() % 5 - 2) * 0.25f;
-        model.head.zRot = 0;
+        // dead sprawl
+        float dHeadX = 0.5f, dHeadY = (e.getId() % 5 - 2) * 0.25f;
+        model.head.xRot = Mth.lerp(dead, headX, dHeadX);
+        model.head.yRot = Mth.lerp(dead, headY, dHeadY);
+        model.head.zRot = Mth.lerp(dead, headZ, 0f);
         model.body.xRot = model.body.yRot = model.body.zRot = 0;
-        model.rightArm.xRot = -0.3f;
-        model.rightArm.zRot = 0.9f;
-        model.leftArm.xRot = 0.2f;
-        model.leftArm.zRot = -0.6f;
+        model.rightArm.xRot = Mth.lerp(dead, rArmX, -0.3f);
+        model.rightArm.zRot = Mth.lerp(dead, rArmZ, 0.9f);
+        model.leftArm.xRot = Mth.lerp(dead, lArmX, 0.2f);
+        model.leftArm.zRot = Mth.lerp(dead, lArmZ, -0.6f);
         model.rightArm.yRot = model.leftArm.yRot = 0;
-        model.rightLeg.xRot = 0.15f;
-        model.leftLeg.xRot = -0.1f;
-        model.rightLeg.zRot = 0.12f;
-        model.leftLeg.zRot = -0.18f;
+        model.rightLeg.xRot = Mth.lerp(dead, rLegX, 0.15f);
+        model.leftLeg.xRot = Mth.lerp(dead, lLegX, -0.1f);
+        model.rightLeg.zRot = Mth.lerp(dead, 0.04f, 0.12f);
+        model.leftLeg.zRot = Mth.lerp(dead, -0.04f, -0.18f);
         model.rightLeg.yRot = model.leftLeg.yRot = 0;
         model.hat.copyFrom(model.head);
         model.jacket.copyFrom(model.body);
@@ -272,5 +181,85 @@ public class RemainsRenderer extends EntityRenderer<RemainsEntity> {
         model.leftSleeve.copyFrom(model.leftArm);
         model.rightPants.copyFrom(model.rightLeg);
         model.leftPants.copyFrom(model.leftLeg);
+    }
+
+    // ================================================================ what still joins them
+
+    /** Flesh stretching between the pieces while he pulls (or the spine being drawn out), snapping strand by strand. */
+    private static void joins(RemainsEntity e, RemainsEntity.Part part, float partial, PoseStack pose, MultiBufferSource buffers, int light) {
+        RemainsEntity other = e.partner();
+        if (other == null) return;
+        Vec3 me = e.getPosition(partial);
+        Random r = new Random(e.getId() * 31L + 7);
+        List<Vec3[]> strands = new ArrayList<>();
+        List<Double> breaks = new ArrayList<>();
+        switch (part) {
+            case TOP -> { // across the waist
+                for (int k = 0; k < 11; k++) {
+                    float px = (r.nextFloat() - 0.5f) * 7.6f, pz = (r.nextFloat() - 0.5f) * 3.6f;
+                    strands.add(new Vec3[] {RemainsPose.point(e, partial, px, 12, pz), RemainsPose.point(other, partial, px, 12, pz)});
+                    breaks.add(0.15 + r.nextDouble() * 0.85);
+                }
+            }
+            case LEFT -> { // all along the split, from the crotch up; the gap opens from below, so they snap from below
+                for (int k = 0; k < 22; k++) {
+                    float py = -7.5f + r.nextFloat() * 21f;
+                    float pz = (r.nextFloat() - 0.5f) * (py < 0 ? 7f : 3.6f);
+                    strands.add(new Vec3[] {RemainsPose.point(e, partial, 0, py, pz), RemainsPose.point(other, partial, 0, py, pz)});
+                    breaks.add(0.12 + r.nextDouble() * 0.4);
+                }
+            }
+            case HEAD -> { // the neck, and the spine being pulled up out of the body
+                Vec3 top = RemainsPose.point(e, partial, 0, 0, 1.0f), base = RemainsPose.point(other, partial, 0, 0, 1.0f);
+                Vec3 along = base.subtract(top);
+                double len = along.length();
+                Vec3 sideways = Vec3.directionFromRotation(0f, e.getYRot() + 90f);
+                List<Vec3> spine = new ArrayList<>();
+                for (int i = 0; i <= 8; i++) {
+                    double s = i / 8.0;
+                    spine.add(top.add(along.scale(s)).add(sideways.scale(Math.sin(s * Math.PI) * 0.05 * Math.min(1, len))).subtract(me));
+                }
+                vertebrae(buffers.getBuffer(RenderType.entityCutoutNoCull(SPINE)), pose, spine, light);
+                for (int k = 0; k < 9; k++) {
+                    float px = (r.nextFloat() - 0.5f) * 7f, pz = (r.nextFloat() - 0.5f) * 3.6f;
+                    strands.add(new Vec3[] {RemainsPose.point(e, partial, px, 0, pz), RemainsPose.point(other, partial, px, 0, pz)});
+                    breaks.add(0.1 + r.nextDouble() * 0.6);
+                }
+            }
+            default -> {
+                return;
+            }
+        }
+        VertexConsumer v = buffers.getBuffer(RenderType.entityCutoutNoCull(SINEW));
+        for (int k = 0; k < strands.size(); k++) {
+            Vec3 a = strands.get(k)[0].subtract(me), b = strands.get(k)[1].subtract(me);
+            double gap = a.distanceTo(b), breaksAt = breaks.get(k);
+            if (gap < 0.03 || gap > breaksAt) continue;
+            float width = (float) (0.055 * (1 - gap / breaksAt) + 0.012) * (0.6f + r.nextFloat() * 0.8f);
+            Vec3 mid = a.add(b).scale(0.5).add(0, -0.03 - 0.08 * gap, 0); // sagging under their own weight
+            Tubes.path(v, pose.last(), List.of(a, mid, b), width * 1.4f, width * 1.1f, light);
+        }
+    }
+
+    /** A spine: bone, bulging at every vertebra. */
+    private static void vertebrae(VertexConsumer v, PoseStack pose, List<Vec3> path, int light) {
+        int k = 0;
+        for (int i = 0; i + 1 < path.size(); i++) {
+            Vec3 a = path.get(i), b = path.get(i + 1);
+            int steps = Math.max(1, (int) Math.ceil(a.distanceTo(b) / 0.07));
+            for (int s = 0; s < steps; s++, k++) {
+                Vec3 p0 = a.lerp(b, s / (double) steps), p1 = a.lerp(b, (s + 1) / (double) steps);
+                float w = k % 2 == 0 ? 0.105f : 0.07f;
+                Tubes.segment(v, pose.last(), p0, p1, w, w, 0f, 1f, light);
+            }
+        }
+    }
+
+    private static void quad(VertexConsumer v, PoseStack pose, Matrix4f m, float x0, float x1, float z0, float z1, float y, int light) {
+        var n = pose.last();
+        v.addVertex(m, x0, y, z0).setColor(-1).setUv(0, 0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(n, 0, 1, 0);
+        v.addVertex(m, x0, y, z1).setColor(-1).setUv(0, 1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(n, 0, 1, 0);
+        v.addVertex(m, x1, y, z1).setColor(-1).setUv(1, 1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(n, 0, 1, 0);
+        v.addVertex(m, x1, y, z0).setColor(-1).setUv(1, 0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(n, 0, 1, 0);
     }
 }

@@ -36,8 +36,8 @@ public class FacelessEntity extends PathfinderMob {
             net.minecraft.network.syncher.SynchedEntityData.defineId(FacelessEntity.class, net.minecraft.network.syncher.EntityDataSerializers.INT);
     private static final net.minecraft.network.syncher.EntityDataAccessor<Integer> GRAB_BOTTOM =
             net.minecraft.network.syncher.SynchedEntityData.defineId(FacelessEntity.class, net.minecraft.network.syncher.EntityDataSerializers.INT);
-    /** Client: the tick his tendrils lashed out. */
-    public int grabbedAt = -1;
+    /** Client: the tick his tendrils lashed out, the tick they let go (-1 while holding), and what they held. */
+    public int grabbedAt = -1, letGoAt = -1, heldTopId = -1, heldBottomId = -1;
     private static final net.minecraft.network.syncher.EntityDataAccessor<Boolean> CAMERA_ONLY =
             net.minecraft.network.syncher.SynchedEntityData.defineId(FacelessEntity.class, net.minecraft.network.syncher.EntityDataSerializers.BOOLEAN);
     private int unrecordedTicks;
@@ -149,7 +149,19 @@ public class FacelessEntity extends PathfinderMob {
     @Override
     public void onSyncedDataUpdated(net.minecraft.network.syncher.EntityDataAccessor<?> key) {
         super.onSyncedDataUpdated(key);
-        if (key == GRAB_TOP && level().isClientSide) grabbedAt = entityData.get(GRAB_TOP) >= 0 ? tickCount : -1;
+        if (!level().isClientSide) return;
+        if (key == GRAB_TOP) {
+            int id = entityData.get(GRAB_TOP);
+            if (id >= 0) {
+                grabbedAt = tickCount;
+                letGoAt = -1;
+                heldTopId = id;
+            } else if (grabbedAt >= 0 && letGoAt < 0) {
+                letGoAt = tickCount; // the tendrils let go, and draw back from where the pieces fell
+            }
+        } else if (key == GRAB_BOTTOM && entityData.get(GRAB_BOTTOM) >= 0) {
+            heldBottomId = entityData.get(GRAB_BOTTOM);
+        }
     }
 
     public void setCameraOnly(boolean cameraOnly) {

@@ -42,6 +42,22 @@ public class FacelessModel extends HierarchicalModel<FacelessEntity> {
     private final ModelPart[] thigh = new ModelPart[2], shin = new ModelPart[2];
     private final ModelPart[][] tendrils = new ModelPart[TENDRILS][SEGMENTS];
 
+    // ---- holding someone (set by FacelessRenderer before each frame; zero otherwise)
+    /** 0..1: how firmly his hands are on them. */
+    public float grip;
+    /** Where each hand (0 = his right, 1 = his left) grips, in model pixels. */
+    public final org.joml.Vector3f[] gripAt = {new org.joml.Vector3f(), new org.joml.Vector3f()};
+    /** Tendrils (bit i) that are busy holding them: drawn by the renderer instead, reaching from the same root. */
+    public int hiddenTendrils;
+    private static final float UPPER_ARM = 15f, FOREARM_TO_GRIP = 19f;
+    private static final float[] SHOULDER_X = {-4.5f, 4.5f};
+    private static final float SHOULDER_Y = -23.5f;
+
+    /** Where tendril {@code i} grows from, in model pixels. */
+    public static org.joml.Vector3f tendrilRoot(int i) {
+        return new org.joml.Vector3f(TENDRIL_X[i], -24f + 3f + (i % 2) * 2f, 1.5f);
+    }
+
     public FacelessModel(ModelPart root) {
         this.root = root;
         this.head = root.getChild("head");
@@ -144,6 +160,50 @@ public class FacelessModel extends HierarchicalModel<FacelessEntity> {
                           float netHeadYaw, float headPitch) {
         float dist = distanceToCamera(entity);
         pose(netHeadYaw, headPitch, age, agitation(dist), lash(dist), entity.getId(), 0f, 0f);
+        applyGrip(age);
+    }
+
+    /**
+     * His hands on them: each arm bends at shoulder and elbow so the long fingers close on the point
+     * (two-bone reach, elbows down and a little out, the way you'd hold someone in front of you).
+     * Blended in by {@link #grip}.
+     */
+    private void applyGrip(float age) {
+        if (grip <= 0f) return;
+        float g = grip;
+        for (int s = 0; s < 2; s++) {
+            org.joml.Vector3f v = new org.joml.Vector3f(gripAt[s]).sub(SHOULDER_X[s], SHOULDER_Y, 0f);
+            float d = v.length();
+            if (d < 1e-3f) continue;
+            v.div(d);
+            // aim straight at it (the arm hangs along +y; it's turned about x, then z) ...
+            float z0 = (float) Math.atan2(-v.x, v.y);
+            float x0 = (float) Math.asin(Mth.clamp(v.z, -1f, 1f));
+            // ... then bend: the upper arm drops by alpha, the elbow folds forward again by (pi - gamma)
+            float dc = Mth.clamp(d, Math.abs(UPPER_ARM - FOREARM_TO_GRIP) + 0.5f, UPPER_ARM + FOREARM_TO_GRIP - 0.2f);
+            float alpha = (float) Math.acos(Mth.clamp((UPPER_ARM * UPPER_ARM + dc * dc - FOREARM_TO_GRIP * FOREARM_TO_GRIP)
+                    / (2f * UPPER_ARM * dc), -1f, 1f));
+            float gamma = (float) Math.acos(Mth.clamp((UPPER_ARM * UPPER_ARM + FOREARM_TO_GRIP * FOREARM_TO_GRIP - dc * dc)
+                    / (2f * UPPER_ARM * FOREARM_TO_GRIP), -1f, 1f));
+            float splay = s == 0 ? 0.14f : -0.14f; // elbows out to the sides (his right arm is at -x)
+            upperArm[s].xRot = Mth.lerp(g, upperArm[s].xRot, x0 + alpha);
+            upperArm[s].yRot = Mth.lerp(g, upperArm[s].yRot, 0f);
+            upperArm[s].zRot = Mth.lerp(g, upperArm[s].zRot, z0 + splay);
+            forearm[s].xRot = Mth.lerp(g, forearm[s].xRot, -(Mth.PI - gamma));
+            forearm[s].yRot = Mth.lerp(g, forearm[s].yRot, 0f);
+            forearm[s].zRot = Mth.lerp(g, forearm[s].zRot, -splay);
+            hand[s].xRot = Mth.lerp(g, hand[s].xRot, 0.3f);
+            for (int f = 0; f < FINGERS; f++) {
+                // closed tight, the knuckles working
+                float knead = 0.08f * Mth.sin(age * 0.7f + f * 1.3f + s * 2f);
+                finger[s][f].xRot = Mth.lerp(g, finger[s][f].xRot, -1.05f - knead);
+                fingerTip[s][f].xRot = Mth.lerp(g, fingerTip[s][f].xRot, -1.3f - knead);
+                finger[s][f].zRot = Mth.lerp(g, finger[s][f].zRot, (f - 1.5f) * 0.12f);
+            }
+        }
+        // He looks down at what he's holding.
+        head.xRot = Mth.lerp(g, head.xRot, 0.65f);
+        head.yRot = Mth.lerp(g, head.yRot, 0f);
     }
 
     /**
@@ -203,6 +263,7 @@ public class FacelessModel extends HierarchicalModel<FacelessEntity> {
         // ---- tendrils: always alive. A slow wave runs from root to tip, like seaweed in a current.
         float speed = 1f + 3f * lash;
         for (int i = 0; i < TENDRILS; i++) {
+            tendrils[i][0].visible = (hiddenTendrils & (1 << i)) == 0;
             float side = (i - (TENDRILS - 1) / 2f) / ((TENDRILS - 1) / 2f); // -1 .. 1
             ModelPart base = tendrils[i][0];
             // Fanned out wide behind him, a little above the shoulders.

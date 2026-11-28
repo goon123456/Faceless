@@ -134,13 +134,15 @@ public final class Butcher {
     }
 
     private static final List<Tear> ACTIVE = new ArrayList<>();
+    /** Feet to the top of the head, as the body is drawn (1.5 to the neck, half a block of head). */
+    private static final double HEAD_TOP = 2.001;
 
     // Timeline, in ticks.
     private static final int GRAB = 4;    // the halves take the victim's place, held by his tendrils
     private static final int LIFT = 16;   // he lifts them off the ground
-    private static final int PULL = 30;   // he starts to pull
-    private static final int SNAP = 92;   // they come apart
-    private static final int GONE = 125;  // and he's gone
+    private static final int PULL = 34;   // he starts to pull (until then they fight him)
+    private static final int SNAP = 96;   // they come apart
+    private static final int GONE = 132;  // and he's gone
 
     /** He comes up behind you, takes hold of you with his tendrils, and slowly tears you in half (also /faceless tear). */
     public static boolean tear(ServerPlayer victim) {
@@ -257,32 +259,39 @@ public final class Butcher {
             double rise = Mth.clamp((t - LIFT) / 14.0, 0, 1);
             switch (tear.kind) {
                 case WAIST -> {
-                    // The top half up and bent back toward him; the legs down and away.
-                    double lift = rise * 0.9;
-                    tear.top.moveTo(waist.x + back.x * 0.15 * ease + jitter.x, waist.y + lift + 0.95 * ease + jitter.y,
-                            waist.z + back.z * 0.15 * ease + jitter.z, tear.yaw, 0f);
-                    tear.top.setTilt((float) (38 * ease + Math.sin(t * 1.3) * 2.5 * p));
-                    tear.bottom.moveTo(waist.x - back.x * 0.1 * ease - jitter.x, waist.y + lift - 0.5 * ease - jitter.y,
-                            waist.z - back.z * 0.1 * ease - jitter.z, tear.yaw, 0f);
-                    tear.bottom.setTilt((float) (-18 * ease));
+                    // The top half up and bent back over his hands; the legs dragged down by the tendrils.
+                    double lift = rise * 0.55;
+                    tear.top.moveTo(waist.x - back.x * 0.08 * ease + jitter.x, waist.y + lift + 0.7 * ease + jitter.y,
+                            waist.z - back.z * 0.08 * ease + jitter.z, tear.yaw, 0f);
+                    tear.top.setTilt((float) (24 * ease + Math.sin(t * 1.3) * 2.5 * p));
+                    tear.bottom.moveTo(waist.x - back.x * 0.08 * ease - jitter.x, waist.y + lift - 0.45 * ease - jitter.y,
+                            waist.z - back.z * 0.08 * ease - jitter.z, tear.yaw, 0f);
+                    tear.bottom.setTilt((float) (-14 * ease));
                 }
                 case SPLIT -> {
-                    // Left and right, pulled apart sideways, each half peeling outward.
-                    double lift = rise * 0.7;
-                    Vec3 base = tear.origin.add(0, lift, 0);
-                    Vec3 l = base.add(left.scale(0.55 * ease)).add(jitter), rr = base.add(left.scale(-0.55 * ease)).subtract(jitter);
-                    tear.top.moveTo(l.x, l.y, l.z, tear.yaw, 0f);
-                    tear.bottom.moveTo(rr.x, rr.y, rr.z, tear.yaw, 0f);
-                    tear.top.setTilt((float) (RemainsEntity.Part.LEFT.fallTo * 0.3 * ease + Math.sin(t * 1.3) * 2 * p));
-                    tear.bottom.setTilt((float) (RemainsEntity.Part.RIGHT.fallTo * 0.3 * ease + Math.sin(t * 1.1 + 2) * 2 * p));
+                    // Legs first: held up by the shoulders, the legs are dragged apart, so it tears from the
+                    // crotch upward; each half swings out around the top of its head, and the head splits last.
+                    // (Each piece is drawn turning about its feet, so the feet are placed where that swing puts them.)
+                    double lift = rise * 0.6;
+                    Vec3 headTop = tear.origin.add(0, HEAD_TOP + lift, 0).add(jitter);
+                    double swing = Math.toRadians(28 * ease + Math.sin(t * 1.3) * 1.5 * p);
+                    double apart = 0.2 * Mth.clamp((p - 0.7) / 0.3, 0, 1);
+                    Vec3 hl = headTop.add(left.scale(apart)), hr = headTop.add(left.scale(-apart));
+                    Vec3 fl = hl.add(left.scale(HEAD_TOP * Math.sin(swing))).add(0, -HEAD_TOP * Math.cos(swing), 0);
+                    Vec3 fr = hr.add(left.scale(-HEAD_TOP * Math.sin(swing))).add(0, -HEAD_TOP * Math.cos(swing), 0);
+                    tear.top.moveTo(fl.x, fl.y, fl.z, tear.yaw, 0f);
+                    tear.bottom.moveTo(fr.x, fr.y, fr.z, tear.yaw, 0f);
+                    // a sideways lean: positive tips a piece toward the victim's left, so the left half leans in (negative)
+                    tear.top.setTilt((float) -Math.toDegrees(swing));
+                    tear.bottom.setTilt((float) Math.toDegrees(swing));
                 }
                 case HEAD -> {
                     // The head pulled slowly up and back, the spine coming out after it; the body held down.
-                    double lift = rise * 0.5;
+                    double lift = rise * 0.35;
                     Vec3 neck = tear.origin.add(0, 1.5 + lift, 0);
-                    tear.top.moveTo(neck.x + back.x * 0.25 * ease + jitter.x, neck.y + 1.0 * ease + jitter.y,
-                            neck.z + back.z * 0.25 * ease + jitter.z, tear.yaw, 0f);
-                    tear.top.setTilt((float) (30 * ease + Math.sin(t * 1.3) * 3 * p));
+                    tear.top.moveTo(neck.x + back.x * 0.15 * ease + jitter.x, neck.y + 0.8 * ease + jitter.y,
+                            neck.z + back.z * 0.15 * ease + jitter.z, tear.yaw, 0f);
+                    tear.top.setTilt((float) (24 * ease + Math.sin(t * 1.3) * 3 * p));
                     tear.bottom.moveTo(tear.origin.x - jitter.x * 0.5, tear.origin.y + lift - 0.2 * ease, tear.origin.z - jitter.z * 0.5, tear.yaw, 0f);
                     tear.bottom.setTilt((float) (-6 * ease));
                 }
@@ -290,10 +299,14 @@ public final class Butcher {
             if (t == PULL) {
                 level.playSound(null, waist.x, waist.y + 0.5, waist.z, ModSounds.TEAR.get(), SoundSource.HOSTILE, 3f, 0.8f);
             }
+            // The blood spreads from the cut only as it opens.
+            float soaked = (float) Mth.clamp((p - 0.12) / 0.9, 0, 0.92); // (from when the gap is visibly open)
+            tear.top.setBlood(soaked);
+            tear.bottom.setBlood(soaked);
             if (t > PULL) {
                 // Bleeding from the widening gap, more and more.
                 Vec3 gap = tear.top.position().add(tear.bottom.position()).scale(0.5);
-                if (tear.kind == Kind.SPLIT) gap = gap.add(0, 1.0, 0);
+                if (tear.kind == Kind.SPLIT) gap = gap.add(0, 0.75 + 1.1 * p, 0); // the tear climbs from the crotch
                 if (tear.kind == Kind.HEAD) gap = tear.top.position().add(tear.bottom.position().add(0, 1.5, 0)).scale(0.5);
                 level.sendParticles(DRIP, gap.x, gap.y, gap.z, 1 + (int) (3 * p), tear.kind == Kind.SPLIT ? 0.05 : 0.15,
                         tear.kind == Kind.SPLIT ? 0.5 : 0.05, 0.15, 0.0);
@@ -314,8 +327,14 @@ public final class Butcher {
             Vec3 at = tear.top != null ? tear.top.position().add(tear.bottom.position()).scale(0.5) : waist;
             if (tear.kind == Kind.SPLIT) at = at.add(0, 1.0, 0);
             gore(level, new Vec3(tear.origin.x, tear.origin.y, tear.origin.z), at, tear.yaw, r);
-            if (tear.top != null) tear.top.release();
-            if (tear.bottom != null) tear.bottom.release();
+            if (tear.top != null) {
+                tear.top.setBlood(1f);
+                tear.top.release();
+            }
+            if (tear.bottom != null) {
+                tear.bottom.setBlood(1f);
+                tear.bottom.release();
+            }
             if (tear.top != null && tear.bottom != null) {
                 switch (tear.kind) {
                     case WAIST -> {
@@ -328,7 +347,7 @@ public final class Butcher {
                     }
                     case HEAD -> {
                         // He drops the head, spine and all; the body folds forward.
-                        tear.top.setDeltaMovement(fwd.scale(-0.08).add(0, 0.18, 0));
+                        tear.top.setDeltaMovement(fwd.scale(-0.06).add(0, 0.08, 0));
                         tear.bottom.setDeltaMovement(fwd.scale(0.03));
                     }
                 }

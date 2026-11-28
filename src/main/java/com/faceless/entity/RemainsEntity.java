@@ -20,26 +20,36 @@ public class RemainsEntity extends Entity {
     private static final EntityDataAccessor<Integer> PART = SynchedEntityData.defineId(RemainsEntity.class, EntityDataSerializers.INT);
 
     /**
-     * Which piece of them this is. {@code anchor}: where the entity's position sits on the piece
-     * (waist, feet or neck); {@code coil}: where his tendrils wrap, relative to that; {@code fallTo}: how it ends up lying.
+     * Which piece of them this is, and how it ends up lying once dropped ({@code fallTo}, degrees of
+     * backward lean: positive falls back toward him, negative forward). The entity's position sits at
+     * the waist (TOP, BOTTOM), between the feet (LEFT, RIGHT, BODY) or at the neck (HEAD).
+     * A split half bends sideways while held (tilt, positive = toward the victim's left) and falls onto its back.
      */
     public enum Part {
-        TOP(0.32, 0.31, 90f), BOTTOM(-0.32, 0.31, -90f),   // torn at the waist (position = the waist)
-        LEFT(1.15, 0.2, 90f), RIGHT(1.15, 0.2, -90f),      // torn down the middle (position = between the feet)
-        HEAD(0.25, 0.27, 90f), BODY(1.15, 0.31, -90f);     // the head torn off (head: the neck; body: the feet)
+        TOP(90f), BOTTOM(-90f),   // torn at the waist
+        LEFT(90f), RIGHT(90f),    // torn down the middle
+        HEAD(90f), BODY(-90f);    // the head torn off
 
-        public final double coil, coilRadius;
         public final float fallTo;
 
-        Part(double coil, double coilRadius, float fallTo) {
-            this.coil = coil;
-            this.coilRadius = coilRadius;
+        Part(float fallTo) {
             this.fallTo = fallTo;
+        }
+
+        /** How the cut runs through this piece (picks the blood that spreads from it). */
+        public String cut() {
+            return switch (this) {
+                case TOP, BOTTOM -> "waist";
+                case LEFT, RIGHT -> "split";
+                case HEAD, BODY -> "neck";
+            };
         }
     }
     private static final EntityDataAccessor<Boolean> HELD = SynchedEntityData.defineId(RemainsEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Float> TILT = SynchedEntityData.defineId(RemainsEntity.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Integer> PARTNER = SynchedEntityData.defineId(RemainsEntity.class, EntityDataSerializers.INT);
+    /** 0..1: how far the blood has spread from the cut (none while they're still whole). */
+    private static final EntityDataAccessor<Float> BLOOD_LEVEL = SynchedEntityData.defineId(RemainsEntity.class, EntityDataSerializers.FLOAT);
     /** Client: smooth movement between the server's updates. */
     private double lerpX, lerpY, lerpZ;
     private int lerpSteps;
@@ -107,6 +117,14 @@ public class RemainsEntity extends Entity {
         return entityData.get(TILT);
     }
 
+    public void setBlood(float level) {
+        entityData.set(BLOOD_LEVEL, Math.max(blood(), level)); // blood never un-spreads
+    }
+
+    public float blood() {
+        return entityData.get(BLOOD_LEVEL);
+    }
+
     /** The other half, while they're still held together. */
     public RemainsEntity partner() {
         int id = entityData.get(PARTNER);
@@ -129,6 +147,7 @@ public class RemainsEntity extends Entity {
         builder.define(HELD, false);
         builder.define(TILT, 0f);
         builder.define(PARTNER, -1);
+        builder.define(BLOOD_LEVEL, 0f);
     }
 
     @Override
@@ -143,8 +162,14 @@ public class RemainsEntity extends Entity {
             tiltNow += (getTilt() - tiltNow) * 0.5f;
         }
         if (isHeld()) {
-            if (level().isClientSide && random.nextFloat() < 0.5f) {
-                level().addParticle(BLOOD, getX() + random.nextGaussian() * 0.1, getY(), getZ() + random.nextGaussian() * 0.1, 0, -0.05, 0);
+            // Dripping from the cut, only once it's open, more as it widens.
+            if (level().isClientSide && random.nextFloat() < blood() * 0.7f) {
+                double y = getY() + switch (part()) {
+                    case LEFT, RIGHT -> 0.8 + random.nextDouble() * 1.0; // somewhere along the split
+                    case BODY -> 1.45;                                  // the neck
+                    default -> 0.0;                                     // the waist, or under the head
+                };
+                level().addParticle(BLOOD, getX() + random.nextGaussian() * 0.1, y, getZ() + random.nextGaussian() * 0.1, 0, -0.05, 0);
             }
             if (!level().isClientSide && tickCount > 400) discard(); // never left hanging
             return;
