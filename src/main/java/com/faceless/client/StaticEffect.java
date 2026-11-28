@@ -50,6 +50,11 @@ public final class StaticEffect {
         return level;
     }
 
+    /** 0..1: how long you've been staring at him (fills up over a few seconds of looking). */
+    public static float stare() {
+        return stareProgress;
+    }
+
     private static int blackoutTicks;
 
     /** Called from the jumpscare packet. */

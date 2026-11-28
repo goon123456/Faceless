@@ -85,10 +85,33 @@ public final class Romance {
         }
     }
 
+    /**
+     * A slow, slightly out-of-tune music box from where he left you something. If that's far away,
+     * you still hear it faintly, from that direction.
+     */
+    public static void musicBox(ServerPlayer player, Vec3 at) {
+        if (player.level().dimension() != net.minecraft.world.level.Level.OVERWORLD) return;
+        Vec3 from = at;
+        double dist = player.position().distanceTo(at);
+        if (dist > 14) from = player.position().add(at.subtract(player.position()).normalize().scale(12));
+        player.connection.send(new net.minecraft.network.protocol.game.ClientboundSoundPacket(
+                com.faceless.registry.ModSounds.MUSIC_BOX, SoundSource.HOSTILE, from.x, from.y + 1, from.z,
+                dist > 14 ? 0.5f : 0.9f, 1f, player.getRandom().nextLong()));
+    }
+
     /** A line from him in chat: grey, lowercase, from nowhere. */
     public static void whisper(ServerPlayer player, String text) {
         // For a minute after he speaks, he's listening for your answer in chat.
-        player.getData(ModAttachments.HAUNT).lastWhisper = player.getServer().overworld().getGameTime();
+        HauntData data = player.getData(ModAttachments.HAUNT);
+        long now = player.getServer().overworld().getGameTime();
+        if (now - data.lastWhisper > 80) {
+            // A soft, wrong-sounding hum just behind you (not for every line in a burst of them).
+            Vec3 behind = player.position().subtract(player.getViewVector(1f).multiply(1, 0, 1).normalize().scale(2)).add(0, 1.5, 0);
+            player.connection.send(new net.minecraft.network.protocol.game.ClientboundSoundPacket(
+                    com.faceless.registry.ModSounds.HUM, SoundSource.HOSTILE, behind.x, behind.y, behind.z,
+                    0.45f, 0.95f + player.getRandom().nextFloat() * 0.1f, player.getRandom().nextLong()));
+        }
+        data.lastWhisper = now;
         player.sendSystemMessage(Component.translatable("commands.message.display.incoming",
                 Component.literal(" "), Component.literal(text)).withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
     }
@@ -223,6 +246,7 @@ public final class Romance {
             for (int i = 0; i < barrel.getContainerSize(); i++) {
                 if (barrel.getItem(i).isEmpty()) {
                     barrel.setItem(i, gift);
+                    musicBox(player, Vec3.atCenterOf(stump));
                     break;
                 }
             }
@@ -331,6 +355,7 @@ public final class Romance {
                     if (barrel.getItem(i).isEmpty()) {
                         barrel.setItem(i, gift);
                         barrel.setChanged();
+                        musicBox(player, Vec3.atCenterOf(new BlockPos(data.shrineX, data.shrineY, data.shrineZ)));
                         whisper(player, "i left something in your barrel.");
                         return true;
                     }
@@ -355,6 +380,7 @@ public final class Romance {
         item.setDeltaMovement(Vec3.ZERO);
         item.setUnlimitedLifetime();
         level.addFreshEntity(item);
+        musicBox(player, Vec3.atCenterOf(spot));
         return true;
     }
 

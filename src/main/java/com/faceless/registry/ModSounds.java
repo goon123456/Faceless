@@ -6,7 +6,10 @@ import net.minecraft.sounds.SoundEvent;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
-/** All sounds are synthesized by tools/GenSounds.java. */
+/**
+ * Most sounds are synthesized by tools/GenSounds.java. Heartbeat, teleport, music_box and hum are
+ * public-domain (CC0) recordings from OpenGameArt, trimmed and mixed (credits in the README).
+ */
 public final class ModSounds {
     public static final DeferredRegister<SoundEvent> SOUNDS =
             DeferredRegister.create(Registries.SOUND_EVENT, Faceless.MODID);
@@ -18,6 +21,10 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> WHISPER = register("whisper");
     public static final DeferredHolder<SoundEvent, SoundEvent> BREATH = register("breath");
     public static final DeferredHolder<SoundEvent, SoundEvent> KNOCK = register("knock");
+    public static final DeferredHolder<SoundEvent, SoundEvent> HEARTBEAT = register("heartbeat");
+    public static final DeferredHolder<SoundEvent, SoundEvent> TELEPORT = register("teleport");
+    public static final DeferredHolder<SoundEvent, SoundEvent> MUSIC_BOX = register("music_box");
+    public static final DeferredHolder<SoundEvent, SoundEvent> HUM = register("hum");
 
     private static DeferredHolder<SoundEvent, SoundEvent> register(String name) {
         return SOUNDS.register(name, () -> SoundEvent.createVariableRangeEvent(Faceless.id(name)));

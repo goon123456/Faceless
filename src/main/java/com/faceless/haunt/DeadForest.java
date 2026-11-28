@@ -450,6 +450,7 @@ public final class DeadForest {
         hunter.init(player, 3);
         hunter.setHunter(true);
         player.serverLevel().addFreshEntity(hunter);
+        HauntManager.teleportSound(player, pos);
     }
 
     /** Classic rules: every time you are not looking, he is a little closer. More pages, bigger steps. */
@@ -458,7 +459,10 @@ public final class DeadForest {
         double target = dist > 40 ? 26 : dist - (4 + pages * 1.3 + r.nextDouble() * 3);
         target = Math.max(target, pages >= 6 ? 2.5 : 5);
         Vec3 pos = SightingFinder.find(victim, Math.max(2, target - 2), target + 2, false, false, false);
-        if (pos != null) hunter.teleportTo(pos.x, pos.y, pos.z);
+        if (pos != null) {
+            hunter.teleportTo(pos.x, pos.y, pos.z);
+            HauntManager.teleportSound(victim, pos);
+        }
     }
 
     /** Something made him lunge: he is suddenly right behind you. */
@@ -466,7 +470,10 @@ public final class DeadForest {
         FacelessEntity hunter = hunterFor(victim);
         if (hunter == null) return;
         Vec3 pos = SightingFinder.find(victim, 4, 7, false, false, false);
-        if (pos != null) hunter.teleportTo(pos.x, pos.y, pos.z);
+        if (pos != null) {
+            hunter.teleportTo(pos.x, pos.y, pos.z);
+            HauntManager.teleportSound(victim, pos);
+        }
     }
 
     // ================================================================ atmosphere

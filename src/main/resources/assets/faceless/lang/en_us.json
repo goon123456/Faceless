@@ -32,5 +32,9 @@
   "faceless.configuration.story": "Story",
   "faceless.configuration.story.tooltip": "The endings at the Dead Forest door.",
   "faceless.configuration.endings": "Endings",
-  "faceless.configuration.endings.tooltip": "Whether he asks his question at the Dead Forest door. Some endings are real (killed, erased, taken, heartbroken) but can be undone."
+  "faceless.configuration.endings.tooltip": "Whether he asks his question at the Dead Forest door. Some endings are real (killed, erased, taken, heartbroken) but can be undone.",
+  "subtitles.faceless.heartbeat": "Your heart pounds",
+  "subtitles.faceless.teleport": "Static crackles",
+  "subtitles.faceless.music_box": "A music box plays",
+  "subtitles.faceless.hum": "Something hums"
 }

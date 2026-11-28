@@ -326,6 +326,39 @@ public class FacelessGameTests {
         helper.succeed();
     }
 
+    /** His new sounds are registered, listed in sounds.json, and their files are really in the mod. */
+    @GameTest(template = "empty")
+    public static void newSounds(GameTestHelper helper) {
+        var sounds = new java.util.LinkedHashMap<String, net.neoforged.neoforge.registries.DeferredHolder<net.minecraft.sounds.SoundEvent, net.minecraft.sounds.SoundEvent>>();
+        sounds.put("heartbeat", com.faceless.registry.ModSounds.HEARTBEAT);
+        sounds.put("teleport", com.faceless.registry.ModSounds.TELEPORT);
+        sounds.put("music_box", com.faceless.registry.ModSounds.MUSIC_BOX);
+        sounds.put("hum", com.faceless.registry.ModSounds.HUM);
+        String json;
+        try (var in = Faceless.class.getResourceAsStream("/assets/faceless/sounds.json")) {
+            helper.assertTrue(in != null, "sounds.json missing");
+            json = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        } catch (java.io.IOException e) {
+            throw new RuntimeException(e);
+        }
+        var obj = JsonParser.parseString(json).getAsJsonObject();
+        for (var e : sounds.entrySet()) {
+            helper.assertTrue(e.getValue().isBound(), "sound " + e.getKey() + " is not registered");
+            helper.assertTrue(obj.has(e.getKey()), "sounds.json has no entry for " + e.getKey());
+            for (var file : obj.getAsJsonObject(e.getKey()).getAsJsonArray("sounds")) {
+                String name = file.isJsonObject() ? file.getAsJsonObject().get("name").getAsString() : file.getAsString();
+                String path = "/assets/faceless/sounds/" + name.substring(name.indexOf(':') + 1) + ".ogg";
+                helper.assertTrue(Faceless.class.getResource(path) != null, "missing sound file " + path);
+            }
+        }
+        // Sending the teleport sound to a player works (it plays wherever he moved to).
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        com.faceless.haunt.HauntManager.teleportSound(player, player.position().add(20, 0, 0));
+        com.faceless.haunt.Romance.musicBox(player, player.position().add(30, 0, 0));
+        com.faceless.haunt.Romance.whisper(player, "test");
+        helper.succeed();
+    }
+
     private static short[] tone(int samples, int amplitude) {
         short[] pcm = new short[samples];
         for (int i = 0; i < samples; i++) pcm[i] = (short) (Math.sin(i * 2 * Math.PI * 220 / 48000.0) * amplitude);

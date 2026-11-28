@@ -336,6 +336,7 @@ public final class Correspondence {
                     if (barrel.getItem(i).isEmpty()) {
                         barrel.setItem(i, letter);
                         barrel.setChanged();
+                        Romance.musicBox(p, Vec3.atCenterOf(new BlockPos(data.shrineX, data.shrineY, data.shrineZ)));
                         return;
                     }
                 }
@@ -351,6 +352,7 @@ public final class Correspondence {
             item.setDeltaMovement(Vec3.ZERO);
             item.setUnlimitedLifetime();
             overworld.addFreshEntity(item);
+            Romance.musicBox(p, Vec3.atCenterOf(stump));
         }));
     }
 

@@ -38,6 +38,17 @@ By default he answers with hand-written lines. To let him write his own, put a f
 
 For voice, also add an AssemblyAI key, which turns speech into words. With it, what everyone says over voice chat is sent to AssemblyAI. Without it, he can't understand words, but Dead Forest loudness still works. `listenToVoice` turns voice off; `talkDecibels` and `shoutDecibels` tune how loud counts as talking and shouting.
 
+## Sound credits
+
+These sounds are public domain (CC0) recordings from [OpenGameArt](https://opengameart.org), trimmed and mixed for the mod. Credit isn't required, but they deserve it:
+
+- Heartbeat: "Heartbeat (single sound)" by Independent.nu
+- Teleport: "Frequency Static Sound Effects" by bretbernhoft, and "Muffled Distant Explosion" by NenadSimic
+- Music box: "4 Music Box Tracks" (spooky waltz) by Aureolus_Omicron, slowed and detuned
+- Hum: "Ghostly Humming" by Nocturnal_Vanguard
+
+All other sounds are synthesized by `tools/GenSounds.java`.
+
 ## Developing
 
 | Command | What it does |

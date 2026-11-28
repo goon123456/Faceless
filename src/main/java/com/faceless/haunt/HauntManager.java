@@ -116,7 +116,9 @@ public final class HauntManager {
         if (faceless == null) return false;
         faceless.moveTo(pos.x, pos.y, pos.z, 0f, 0f);
         faceless.init(player, stage);
-        return level.addFreshEntity(faceless);
+        if (!level.addFreshEntity(faceless)) return false;
+        teleportSound(player, pos);
+        return true;
     }
 
     /** You looked away; when you look back, he is nearer. */
@@ -126,7 +128,17 @@ public final class HauntManager {
         Vec3 pos = SightingFinder.find(player, Math.max(10, max - 10), max, false, false);
         if (pos == null) return false;
         faceless.teleportTo(pos.x, pos.y, pos.z);
+        teleportSound(player, pos);
         return true;
+    }
+
+    /** A burst of static and a low thump where he just moved to. Only the victim hears it. */
+    public static void teleportSound(ServerPlayer victim, Vec3 at) {
+        double dist = victim.position().distanceTo(at);
+        float volume = (float) Math.max(0.7, Math.min(3.0, dist / 14.0)); // reaches about as far as he is
+        victim.connection.send(new net.minecraft.network.protocol.game.ClientboundSoundPacket(
+                com.faceless.registry.ModSounds.TELEPORT, net.minecraft.sounds.SoundSource.HOSTILE, at.x, at.y + 1.5, at.z,
+                volume, 0.9f + victim.getRandom().nextFloat() * 0.2f, victim.getRandom().nextLong()));
     }
 
     // ---------------------------------------------------------------- commands (ops only, for testing)
