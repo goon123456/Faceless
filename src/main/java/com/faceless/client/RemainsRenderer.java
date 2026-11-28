@@ -59,6 +59,9 @@ public class RemainsRenderer extends EntityRenderer<RemainsEntity> {
         boolean slimSkin = skin.model() == PlayerSkin.Model.SLIM;
         PlayerModel<LivingEntity> model = slimSkin ? slim : wide;
         RemainsEntity.Part part = entity.part();
+        model.young = false; // body models start out as babies (half size) unless told otherwise
+        model.riding = false;
+        model.crouching = false;
 
         // Held up in his tendrils: bent as he pulls. Let go: it falls the rest of the way.
         float fall, tilt;
@@ -73,14 +76,15 @@ public class RemainsRenderer extends EntityRenderer<RemainsEntity> {
         if (entity.isHeld()) joins(entity, part, partial, pose, buffers, light);
 
         pose.pushPose();
-        pose.mulPose(Axis.YP.rotationDegrees(180f - entity.getYRot()));
+        // Facing the way they faced; bends are negated to match, so every movement keeps its direction in the world.
+        pose.mulPose(Axis.YP.rotationDegrees(-entity.getYRot()));
         switch (part) {
             case TOP, BOTTOM -> {
                 boolean top = part == RemainsEntity.Part.TOP;
                 show(model, top, top, top, !top);
                 resetPose(model, entity, top);
                 pose.translate(0, 0.13 * fall, 0);
-                pose.mulPose(Axis.XP.rotationDegrees(tilt));
+                pose.mulPose(Axis.XP.rotationDegrees(-tilt));
                 pose.translate(0, -0.75, 0); // pivot at the waist, where it tore
                 modelAndCut(model, skin, pose, buffers, light, -4, 4, -2.1f, 2.1f, 12);
             }
@@ -88,7 +92,7 @@ public class RemainsRenderer extends EntityRenderer<RemainsEntity> {
                 show(model, false, true, true, true);
                 resetPose(model, entity, true);
                 pose.translate(0, 0.13 * fall, 0);
-                pose.mulPose(Axis.XP.rotationDegrees(tilt)); // pivot at the feet: it folds over
+                pose.mulPose(Axis.XP.rotationDegrees(-tilt)); // pivot at the feet: it folds over
                 modelAndCut(model, skin, pose, buffers, light, -4, 4, -2.1f, 2.1f, 0);
             }
             case HEAD -> {
@@ -97,7 +101,7 @@ public class RemainsRenderer extends EntityRenderer<RemainsEntity> {
                 model.head.xRot = model.head.yRot = model.head.zRot = 0;
                 model.hat.copyFrom(model.head);
                 pose.translate(0, 0.25 * fall, 0);
-                pose.mulPose(Axis.XP.rotationDegrees(tilt));
+                pose.mulPose(Axis.XP.rotationDegrees(-tilt));
                 if (!entity.isHeld()) {
                     // The spine, still hanging from it.
                     vertebrae(buffers.getBuffer(RenderType.entityCutoutNoCull(SPINE)), pose, java.util.List.of(
@@ -111,10 +115,10 @@ public class RemainsRenderer extends EntityRenderer<RemainsEntity> {
             case LEFT, RIGHT -> {
                 int side = part == RemainsEntity.Part.LEFT ? 1 : -1;
                 pose.translate(0, 0.25 * fall, 0);
-                pose.mulPose(Axis.ZP.rotationDegrees(tilt)); // pivot at the feet: peeling away, then lying on its side
+                pose.mulPose(Axis.ZP.rotationDegrees(-tilt)); // pivot at the feet: peeling away, then lying on its side
                 pose.scale(-1f, -1f, 1f);
                 pose.translate(0, -1.501, 0);
-                SkinBoxes.half(pose.last(), buffers.getBuffer(RenderType.entityCutoutNoCull(skin.texture())), null, slimSkin, side, light, true);
+                SkinBoxes.half(pose.last(), buffers.getBuffer(RenderType.entityTranslucent(skin.texture())), null, slimSkin, side, light, true);
                 SkinBoxes.half(pose.last(), buffers.getBuffer(RenderType.entityTranslucent(OVERLAY)), null, slimSkin, side, light, false);
                 SkinBoxes.half(pose.last(), null, buffers.getBuffer(RenderType.entityCutoutNoCull(STUMP)), slimSkin, side, light, false);
             }
@@ -136,7 +140,8 @@ public class RemainsRenderer extends EntityRenderer<RemainsEntity> {
                                     float x0, float x1, float z0, float z1, float cutY) {
         pose.scale(-1f, -1f, 1f);
         pose.translate(0, -1.501, 0);
-        model.renderToBuffer(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(skin.texture())), light, OverlayTexture.NO_OVERLAY, -1);
+        // (translucent: a cutout pass with the same skin as a player in view didn't draw at all)
+        model.renderToBuffer(pose, buffers.getBuffer(RenderType.entityTranslucent(skin.texture())), light, OverlayTexture.NO_OVERLAY, -1);
         model.renderToBuffer(pose, buffers.getBuffer(RenderType.entityTranslucent(OVERLAY)), light, OverlayTexture.NO_OVERLAY, -1);
         VertexConsumer v = buffers.getBuffer(RenderType.entityCutoutNoCull(STUMP));
         quad(v, pose, pose.last().pose(), x0 / 16f, x1 / 16f, z0 / 16f, z1 / 16f, cutY / 16f, light);
