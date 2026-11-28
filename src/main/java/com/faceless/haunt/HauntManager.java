@@ -63,6 +63,7 @@ public final class HauntManager {
         Dread.tick(player, data, stage, now);
         Noise.tick(player, data, stage, now);
         Trust.tick(player, data, now);
+        Butcher.tick(player, data, stage, now);
 
         // Sounds, messages and tampering start on day one. He himself waits.
         Torment.tick(player, data, stage, now);
@@ -208,6 +209,7 @@ public final class HauntManager {
                     ctx.getSource().sendFailure(Component.literal("Nowhere for him to wait nearby."));
                     return 0;
                 }))
+                .then(Commands.literal("tear").executes(ctx -> Butcher.tear(ctx.getSource().getPlayerOrException()) ? 1 : 0))
                 .then(Commands.literal("nightmare").executes(ctx -> {
                     if (Nightmare.begin(ctx.getSource().getPlayerOrException())) return 1;
                     ctx.getSource().sendFailure(Component.literal("Nowhere for him to stand nearby."));

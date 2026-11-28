@@ -93,5 +93,10 @@
   "faceless.configuration.section.ambientwoods.common.toml.title": "Ambient Woods",
   "block.faceless.missing_poster": "Missing Poster",
   "faceless.configuration.voiceEcho": "Voice echoes",
-  "faceless.configuration.voiceEcho.tooltip": "Reuse short recent voice clips for echo effects. Kept in memory only. Tell your players if you turn this on."
+  "faceless.configuration.voiceEcho.tooltip": "Reuse short recent voice clips for echo effects. Kept in memory only. Tell your players if you turn this on.",
+  "subtitles.faceless.tear": "Something tears",
+  "death.attack.faceless.torn": "%1$s was torn in half",
+  "death.attack.faceless.torn.player": "%1$s was torn in half",
+  "block.faceless.blood": "Blood",
+  "entity.faceless.remains": "Remains"
 }

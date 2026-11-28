@@ -152,5 +152,12 @@
         "stream": true
       }
     ]
+  },
+  "tear": {
+    "subtitle": "subtitles.faceless.tear",
+    "sounds": [
+      "faceless:tear1",
+      "faceless:tear2"
+    ]
   }
 }

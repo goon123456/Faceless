@@ -22,6 +22,7 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> BREATH = register("breath");
     public static final DeferredHolder<SoundEvent, SoundEvent> KNOCK = register("knock");
     public static final DeferredHolder<SoundEvent, SoundEvent> HEARTBEAT = register("heartbeat");
+    public static final DeferredHolder<SoundEvent, SoundEvent> TEAR = register("tear");
     public static final DeferredHolder<SoundEvent, SoundEvent> TELEPORT = register("teleport");
     public static final DeferredHolder<SoundEvent, SoundEvent> MUSIC_BOX = register("music_box");
     public static final DeferredHolder<SoundEvent, SoundEvent> HUM = register("hum");

@@ -42,5 +42,14 @@ public final class ModEntities {
                     .clientTrackingRange(8)
                     .build("doppelganger"));
 
+    public static final DeferredHolder<EntityType<?>, EntityType<com.faceless.entity.RemainsEntity>> REMAINS =
+            ENTITIES.register("remains", () -> EntityType.Builder
+                    .<com.faceless.entity.RemainsEntity>of(com.faceless.entity.RemainsEntity::new, MobCategory.MISC)
+                    .sized(0.8f, 0.4f)
+                    .noSummon()
+                    .clientTrackingRange(8)
+                    .updateInterval(2)
+                    .build("remains"));
+
     private ModEntities() {}
 }

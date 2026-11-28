@@ -99,6 +99,11 @@ public final class ModBlocks {
             () -> new com.faceless.block.MissingPosterBlock(BlockBehaviour.Properties.of().mapColor(MapColor.SNOW)
                     .noCollission().instabreak().sound(SoundType.GRASS).pushReaction(PushReaction.DESTROY)));
 
+    /** Blood on the ground. No item: it only comes from him. */
+    public static final DeferredBlock<com.faceless.block.BloodBlock> BLOOD = BLOCKS.register("blood", () -> new com.faceless.block.BloodBlock(
+            BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_RED).noCollission().instabreak().sound(SoundType.SLIME_BLOCK)
+                    .noOcclusion().pushReaction(PushReaction.DESTROY).replaceable()));
+
     public static final DeferredRegister<net.minecraft.world.level.block.entity.BlockEntityType<?>> BLOCK_ENTITIES =
             DeferredRegister.create(net.minecraft.core.registries.Registries.BLOCK_ENTITY_TYPE, Faceless.MODID);
     @SuppressWarnings("DataFlowIssue")

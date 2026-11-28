@@ -50,6 +50,7 @@ public class FacelessClient {
         event.registerBlockEntityRenderer(com.faceless.registry.ModBlocks.MISSING_POSTER_ENTITY.get(), MissingPosterRenderer::new);
         event.registerEntityRenderer(ModEntities.PAGE.get(), PageRenderer::new);
         event.registerEntityRenderer(ModEntities.DOPPELGANGER.get(), DoppelgangerRenderer::new);
+        event.registerEntityRenderer(ModEntities.REMAINS.get(), RemainsRenderer::new);
     }
 
     private static void onRegisterLayers(EntityRenderersEvent.RegisterLayerDefinitions event) {

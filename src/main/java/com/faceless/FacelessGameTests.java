@@ -861,6 +861,31 @@ public class FacelessGameTests {
         });
     }
 
+    /** He tears someone in half: they die, two halves are left, and blood stains the ground, then dries. */
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void tornInHalf(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        BlockPos floor = player.blockPosition().below();
+        for (int dx = -5; dx <= 5; dx++) for (int dz = -5; dz <= 5; dz++) {
+            BlockPos f = floor.offset(dx, 0, dz);
+            if (helper.getLevel().getBlockState(f).isAir()) helper.getLevel().setBlockAndUpdate(f, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+        }
+        helper.assertTrue(com.faceless.haunt.Butcher.tear(player), "he should appear behind them");
+        helper.runAfterDelay(20, () -> {
+            helper.assertTrue(player.isDeadOrDying(), "torn in half is fatal");
+            var area = player.getBoundingBox().inflate(8);
+            int halves = helper.getLevel().getEntitiesOfClass(com.faceless.entity.RemainsEntity.class, area).size();
+            helper.assertTrue(halves == 2, "two halves: " + halves);
+            int stains = 0;
+            for (BlockPos p : BlockPos.betweenClosed(floor.offset(-6, -2, -6), floor.offset(6, 3, 6))) {
+                if (helper.getLevel().getBlockState(p).is(com.faceless.registry.ModBlocks.BLOOD.get())) stains++;
+            }
+            helper.assertTrue(stains >= 5, "blood on the ground: " + stains);
+            helper.succeed();
+        });
+    }
+
     /** His words are a plain grey chat line; after he speaks, what you type goes only to him for a while. */
     @GameTest(template = "empty")
     public static void talkingInChat(GameTestHelper helper) {

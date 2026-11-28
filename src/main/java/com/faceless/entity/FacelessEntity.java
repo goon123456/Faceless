@@ -44,6 +44,13 @@ public class FacelessEntity extends PathfinderMob {
     }
 
     private boolean nightmare;
+    private boolean executioner;
+
+    /** Tearing someone apart: for once, everyone nearby can see him. He stays a moment, then he's gone. */
+    public void setExecutioner(boolean executioner) {
+        this.executioner = executioner;
+        if (executioner) this.maxLife = 45;
+    }
 
     /** Inside a nightmare: he comes closer whenever you look away. */
     public void setNightmare(boolean nightmare) {
@@ -129,7 +136,7 @@ public class FacelessEntity extends PathfinderMob {
     /** Only the victim's client ever learns he exists. */
     @Override
     public boolean broadcastToPlayer(ServerPlayer player) {
-        return isVictim(player);
+        return executioner || isVictim(player);
     }
 
     @Override
@@ -139,6 +146,11 @@ public class FacelessEntity extends PathfinderMob {
 
         ServerPlayer victim = victimId == null ? null
                 : ((ServerLevel) level()).getServer().getPlayerList().getPlayer(victimId);
+        if (executioner && victim != null && !victim.isAlive()) {
+            // He stands over what's left of them for a moment.
+            if (++life > maxLife) discard();
+            return;
+        }
         if (victim == null || victim.level() != level() || victim.isSpectator() || !victim.isAlive()) {
             discard();
             return;
@@ -153,6 +165,10 @@ public class FacelessEntity extends PathfinderMob {
         }
         if (nightmare) {
             nightmareTick(victim);
+            return;
+        }
+        if (executioner) {
+            if (++life > maxLife) discard();
             return;
         }
 
