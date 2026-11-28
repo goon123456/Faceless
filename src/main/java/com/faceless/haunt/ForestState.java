@@ -35,6 +35,8 @@ public class ForestState {
     public long nextNoise;
     public int talkTicks;
     public int syncedNoise;
+    /** He's at the door asking you to stay: the hunt is paused. */
+    public boolean confessing;
 
     public ForestState() {
         reset();
@@ -53,6 +55,9 @@ public class ForestState {
         stash = null;
         pendingExit = 0;
         syncedHud = -1;
+        confessing = false;
+        nextNoise = 0;
+        talkTicks = 0;
         for (int i = 0; i < PAGES; i++) resY[i] = -1;
     }
 

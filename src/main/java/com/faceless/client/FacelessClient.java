@@ -20,6 +20,9 @@ public class FacelessClient {
         modBus.addListener(FacelessClient::onRegisterLayers);
         modBus.addListener(FacelessClient::onRegisterGuiLayers);
         modBus.addListener(FacelessClient::onRegisterDimensionEffects);
+        modBus.addListener(FacelessPlayers::onRegisterKeys);
+        NeoForge.EVENT_BUS.addListener(FacelessPlayers::onClientTick);
+        NeoForge.EVENT_BUS.addListener(FacelessPlayers::onRenderPlayer);
         NeoForge.EVENT_BUS.addListener(ForestClient::onRenderFog);
         NeoForge.EVENT_BUS.addListener(ForestClient::onFogColor);
 

@@ -17,6 +17,7 @@ public final class FacelessConfig {
     public static final ModConfigSpec.ConfigValue<String> ASSEMBLYAI_API_KEY;
     public static final ModConfigSpec.BooleanValue LISTEN_TO_CHAT;
     public static final ModConfigSpec.BooleanValue LISTEN_TO_VOICE;
+    public static final ModConfigSpec.BooleanValue ENDINGS;
     public static final ModConfigSpec.IntValue TALK_DB;
     public static final ModConfigSpec.IntValue SHOUT_DB;
 
@@ -45,6 +46,12 @@ public final class FacelessConfig {
                 .defineInRange("talkDecibels", -38, -60, 0);
         SHOUT_DB = b.comment("How loud counts as shouting in the Dead Forest: he comes straight for you.")
                 .defineInRange("shoutDecibels", -18, -60, 0);
+        b.pop();
+        b.comment("The story's endings.").push("story");
+        ENDINGS = b.comment("Whether he waits at the Dead Forest door with his question, and the endings happen.",
+                        "Some endings are real (killed, erased, taken, heartbroken); an op can undo them with",
+                        "/faceless undoending, or anyone can by leaving a Totem of Undying in that player's shrine barrel.")
+                .define("endings", true);
         b.pop();
         SPEC = b.build();
     }

@@ -109,7 +109,7 @@ public class PageEntity extends Entity {
         if (isRemoved()) return;
         if (note != null) {
             discard();
-            PacketDistributor.sendToPlayer(player, new NotePayload(note));
+            com.faceless.network.Net.send(player, new NotePayload(note));
             return;
         }
         if (forestIndex >= 0) DeadForest.collectPage(player, this);

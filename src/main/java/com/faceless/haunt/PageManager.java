@@ -97,7 +97,7 @@ public final class PageManager {
         int state = data.pagesCollected * 2 + (started ? 1 : 0);
         if (state == data.syncedPageState) return;
         data.syncedPageState = state;
-        PacketDistributor.sendToPlayer(player, new PageCountPayload(data.pagesCollected, started));
+        com.faceless.network.Net.send(player, new PageCountPayload(data.pagesCollected, started));
     }
 
     private static final DustParticleOptions GUIDE_DUST = new DustParticleOptions(new Vector3f(0.85f, 0.1f, 0.1f), 1.3f);
@@ -242,6 +242,15 @@ public final class PageManager {
         return player.serverLevel().getEntitiesOfClass(PageEntity.class, area, p -> p.isOwner(player) && p.getNote() == null);
     }
 
+    /** He stops leaving pages for you, for good (heartbroken). */
+    static void forget(ServerPlayer player, HauntData data) {
+        removeEntity(player);
+        data.hasPage = false;
+        data.pagesCollected = 0;
+        data.nextPage = Long.MAX_VALUE;
+        syncCounter(player, data);
+    }
+
     /**
      * He answers on a page nailed to a tree (or a wall) near you, somewhere you aren't looking.
      * Nothing is placed in the world: the page is an entity only you can see.
@@ -284,7 +293,7 @@ public final class PageManager {
         data.nextPage = now + (long) (DAY * 0.85) + player.getRandom().nextInt((int) (DAY * 0.3));
 
         boolean love = Romance.tier(player).ordinal() >= Romance.Tier.FOND.ordinal();
-        PacketDistributor.sendToPlayer(player, new OpenPagePayload(index, love));
+        com.faceless.network.Net.send(player, new OpenPagePayload(index, love));
         Romance.add(player, 3, love ? "he wrote that one just for you." : "he wanted you to read that.");
         syncCounter(player, data);
 
@@ -300,7 +309,7 @@ public final class PageManager {
     private static void handleTaken(ServerPlayer player, HauntData data, long now) {
         if (data.takenAt < 0 || now < data.takenAt) return;
         if (data.takenStep == 0) {
-            PacketDistributor.sendToPlayer(player, new JumpscarePayload(4));
+            com.faceless.network.Net.send(player, new JumpscarePayload(4));
             data.takenStep = 1;
             data.takenAt = now + 35;
             return;
@@ -311,7 +320,7 @@ public final class PageManager {
         data.hasPage = false;
         data.nextPage = now + DAY;
         removeEntity(player);
-        PacketDistributor.sendToPlayer(player, new BlackoutPayload(80));
+        com.faceless.network.Net.send(player, new BlackoutPayload(80));
         DeadForest.enter(player, data);
     }
 

@@ -31,14 +31,26 @@ public final class HauntManager {
         // The Dead Forest runs every tick (flashlight, hunter, the door).
         if (data.forest.active || data.forest.pendingExit != 0) {
             DeadForest.tick(player, data, now);
-            if (data.forest.active) return;
+            if (data.forest.active) {
+                if (player.tickCount % 20 == 0) Endings.tick(player, data, now); // rescues and waiting answers
+                return;
+            }
         }
 
-        if (player.tickCount % 20 != 0 || player.isSpectator()) return;
+        if (player.tickCount % 20 != 0) return;
+        Endings.tick(player, data, now);
+        if (player.isSpectator() || data.forest.active) return;
         if (data.firstTick < 0) data.firstTick = now;
+        if (data.ending.stopsHaunting()) return;
 
         int stage = data.stage(now);
         if (player.level().dimension() != Level.OVERWORLD) return;
+
+        if (data.ending.gentle()) {
+            // A happy ending: only the sweet parts are left.
+            Romance.tick(player, data, now);
+            return;
+        }
 
         // Sounds, messages and tampering start on day one. He himself waits.
         Torment.tick(player, data, stage, now);
@@ -146,6 +158,18 @@ public final class HauntManager {
                         .then(Commands.argument("count", IntegerArgumentType.integer(0, PageManager.TOTAL - 1))
                                 .executes(HauntManager::cmdPages)))
                 .then(Commands.literal("info").executes(HauntManager::cmdInfo))
+                // Endings: ask his question right now, play one directly, or undo one.
+                .then(Commands.literal("confess").executes(ctx -> {
+                    ServerPlayer p = ctx.getSource().getPlayerOrException();
+                    Endings.confess(p, p.getData(ModAttachments.HAUNT));
+                    return 1;
+                }))
+                .then(endingArgs())
+                .then(Commands.literal("undoending")
+                        .executes(ctx -> undoEnding(ctx, java.util.List.of(ctx.getSource().getPlayerOrException())))
+                        .then(Commands.argument("targets", net.minecraft.commands.arguments.EntityArgument.players())
+                                .executes(ctx -> undoEnding(ctx,
+                                        net.minecraft.commands.arguments.EntityArgument.getPlayers(ctx, "targets")))))
                 // Pretend you said something over voice chat (tests his voice replies without a microphone).
                 .then(Commands.literal("hear")
                         .then(Commands.argument("words", com.mojang.brigadier.arguments.StringArgumentType.greedyString())
@@ -172,6 +196,27 @@ public final class HauntManager {
                 .then(Commands.literal("stage")
                         .then(Commands.argument("stage", IntegerArgumentType.integer(-1, 3))
                                 .executes(HauntManager::cmdStage))));
+    }
+
+    private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> endingArgs() {
+        var root = Commands.literal("ending");
+        for (Ending e : Ending.values()) {
+            if (e == Ending.NONE) continue;
+            root.then(Commands.literal(e.name().toLowerCase()).executes(ctx -> {
+                Endings.play(ctx.getSource().getPlayerOrException(), e, e == Ending.FAMILY || e == Ending.MATCHMAKER ? "a friend" : "");
+                return 1;
+            }));
+        }
+        return root;
+    }
+
+    private static int undoEnding(CommandContext<CommandSourceStack> ctx, java.util.Collection<ServerPlayer> players) {
+        int n = 0;
+        for (ServerPlayer p : players) if (Endings.undo(p)) n++;
+        int count = n;
+        if (count == 0) ctx.getSource().sendFailure(Component.literal("Nobody there had an ending to undo."));
+        else ctx.getSource().sendSuccess(() -> Component.literal("Undid " + count + " ending(s)."), true);
+        return count;
     }
 
     private static int cmdSummon(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
@@ -334,7 +379,8 @@ public final class HauntManager {
                 "Days haunted: %d | Stage: %d%s | Sightings: %d | Next attempt in: %ss | Pages: %d/8%s",
                 data.daysHaunted(now), data.stage(now), data.stageOverride >= 0 ? " (forced)" : "",
                 data.sightings, next < 0 ? "-" : String.valueOf(next), data.pagesCollected,
-                data.hasPage ? String.format(" (waiting at %d %d %d)", data.pageX, data.pageY, data.pageZ) : "")), false);
+                data.hasPage ? String.format(" (waiting at %d %d %d)", data.pageX, data.pageY, data.pageZ) : "")
+                + " | Ending: " + data.ending.name().toLowerCase()), false);
         return 1;
     }
 }

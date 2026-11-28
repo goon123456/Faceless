@@ -26,5 +26,11 @@
   "faceless.configuration.talkDecibels": "Talking loudness",
   "faceless.configuration.talkDecibels.tooltip": "How loud counts as talking in the Dead Forest (-60 quiet, 0 loudest).",
   "faceless.configuration.shoutDecibels": "Shouting loudness",
-  "faceless.configuration.shoutDecibels.tooltip": "How loud counts as shouting in the Dead Forest. Shouting brings him straight to you."
+  "faceless.configuration.shoutDecibels.tooltip": "How loud counts as shouting in the Dead Forest. Shouting brings him straight to you.",
+  "key.faceless.step": "Step (when nobody is looking)",
+  "key.categories.faceless": "Faceless",
+  "faceless.configuration.story": "Story",
+  "faceless.configuration.story.tooltip": "The endings at the Dead Forest door.",
+  "faceless.configuration.endings": "Endings",
+  "faceless.configuration.endings.tooltip": "Whether he asks his question at the Dead Forest door. Some endings are real (killed, erased, taken, heartbroken) but can be undone."
 }

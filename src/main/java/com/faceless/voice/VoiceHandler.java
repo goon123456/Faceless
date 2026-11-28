@@ -193,7 +193,7 @@ public final class VoiceHandler {
         int level = loud.whispering() ? Math.min(meter(loud.peakDb()), meter(talkDb) - 1) : meter(loud.peakDb());
         if (level > 0 || f.syncedNoise > 0) {
             f.syncedNoise = level;
-            PacketDistributor.sendToPlayer(player, new VoiceNoisePayload(level, state, meter(talkDb), meter(shoutDb)));
+            com.faceless.network.Net.send(player, new VoiceNoisePayload(level, state, meter(talkDb), meter(shoutDb)));
         }
 
         FacelessEntity hunter = DeadForest.hunterFor(player);

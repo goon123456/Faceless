@@ -30,6 +30,8 @@ public class FacelessModel extends HierarchicalModel<FacelessEntity> {
     private final ModelPart head;
     private final ModelPart rightArm;
     private final ModelPart leftArm;
+    private final ModelPart rightLeg;
+    private final ModelPart leftLeg;
     private final ModelPart[][] tendrils = new ModelPart[TENDRILS][SEGMENTS];
 
     public FacelessModel(ModelPart root) {
@@ -37,6 +39,8 @@ public class FacelessModel extends HierarchicalModel<FacelessEntity> {
         this.head = root.getChild("head");
         this.rightArm = root.getChild("right_arm");
         this.leftArm = root.getChild("left_arm");
+        this.rightLeg = root.getChild("right_leg");
+        this.leftLeg = root.getChild("left_leg");
         for (int i = 0; i < TENDRILS; i++) {
             ModelPart part = root.getChild("tendril_" + i);
             for (int j = 0; j < SEGMENTS; j++) {
@@ -86,7 +90,17 @@ public class FacelessModel extends HierarchicalModel<FacelessEntity> {
     @Override
     public void setupAnim(FacelessEntity entity, float limbSwing, float limbSwingAmount, float age,
                           float netHeadYaw, float headPitch) {
+        pose(netHeadYaw, headPitch, age, agitation(entity), 0f, 0f);
+    }
+
+    /**
+     * Poses him. {@code agitation} 0..1 unfurls the tendrils; {@code walk}/{@code walkAmount} swing the legs
+     * (only used when a player who became Faceless walks; he himself never walks).
+     */
+    public void pose(float netHeadYaw, float headPitch, float age, float a, float walk, float walkAmount) {
         root.getAllParts().forEach(ModelPart::resetPose);
+        rightLeg.xRot = Mth.cos(walk * 0.4f) * 0.7f * walkAmount;
+        leftLeg.xRot = -Mth.cos(walk * 0.4f) * 0.7f * walkAmount;
 
         head.yRot = netHeadYaw * DEG;
         head.xRot = headPitch * DEG;
@@ -97,7 +111,6 @@ public class FacelessModel extends HierarchicalModel<FacelessEntity> {
         rightArm.zRot = 0.05f;
         leftArm.zRot = -0.05f;
 
-        float a = agitation(entity);
         boolean show = a > 0.12f;
         for (int i = 0; i < TENDRILS; i++) {
             ModelPart base = tendrils[i][0];

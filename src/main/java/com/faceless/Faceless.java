@@ -45,6 +45,8 @@ public class Faceless {
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Correspondence::onServerTick);
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Correspondence::onServerStopped);
         NeoForge.EVENT_BUS.addListener(com.faceless.voice.VoiceHandler::onServerTick);
+        NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Endings::onLogin);
+        NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Endings::onLogout);
     }
 
     public static ResourceLocation id(String path) {
@@ -73,6 +75,18 @@ public class Faceless {
         registrar.playToClient(com.faceless.network.VoiceNoisePayload.TYPE, com.faceless.network.VoiceNoisePayload.CODEC,
                 (payload, context) -> context.enqueueWork(() -> com.faceless.client.ClientHooks.voiceNoise(
                         payload.level(), payload.state(), payload.talkMark(), payload.shoutMark())));
+        registrar.playToClient(com.faceless.network.EndingPayload.TYPE, com.faceless.network.EndingPayload.CODEC,
+                (payload, context) -> context.enqueueWork(
+                        () -> com.faceless.client.ClientHooks.openEnding(payload.ending(), payload.partner())));
+        registrar.playToClient(com.faceless.network.FacelessPlayersPayload.TYPE, com.faceless.network.FacelessPlayersPayload.CODEC,
+                (payload, context) -> context.enqueueWork(
+                        () -> com.faceless.client.ClientHooks.setFacelessPlayers(payload.players())));
+        registrar.playToServer(com.faceless.network.StepPayload.TYPE, com.faceless.network.StepPayload.CODEC,
+                (payload, context) -> context.enqueueWork(() -> {
+                    if (context.player() instanceof net.minecraft.server.level.ServerPlayer sp) {
+                        com.faceless.haunt.Endings.step(sp);
+                    }
+                }));
         registrar.playToClient(com.faceless.network.DialoguePayload.TYPE, com.faceless.network.DialoguePayload.CODEC,
                 (payload, context) -> context.enqueueWork(
                         () -> com.faceless.client.ClientHooks.openDialogue(payload.line(), payload.options())));

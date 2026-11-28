@@ -86,7 +86,16 @@ public final class StaticEffect {
         float target = 0f;
         boolean staring = false;
 
-        for (FacelessEntity f : mc.level.getEntitiesOfClass(FacelessEntity.class, player.getBoundingBox().inflate(96))) {
+        // Him, and anyone who has become him.
+        java.util.List<net.minecraft.world.entity.Entity> sources = new java.util.ArrayList<>(
+                mc.level.getEntitiesOfClass(FacelessEntity.class, player.getBoundingBox().inflate(96)));
+        for (net.minecraft.world.entity.player.Player other : mc.level.players()) {
+            if (other != player && !other.isSpectator() && FacelessPlayers.contains(other.getUUID())
+                    && other.distanceToSqr(player) < 96 * 96) {
+                sources.add(other);
+            }
+        }
+        for (net.minecraft.world.entity.Entity f : sources) {
             Vec3 to = new Vec3(f.getX(), f.getY() + 2.2, f.getZ()).subtract(eye);
             double dist = to.length();
             double dot = to.normalize().dot(look);

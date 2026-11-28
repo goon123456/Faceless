@@ -2,7 +2,9 @@ package com.faceless;
 
 import com.faceless.ai.FallbackReplies;
 import com.faceless.haunt.Correspondence;
+import com.faceless.haunt.Ending;
 import com.faceless.haunt.Romance;
+import net.minecraft.server.level.ServerPlayer;
 import com.faceless.voice.VoiceAudio;
 import com.faceless.voice.VoiceHandler;
 import com.faceless.voice.VoiceListener;
@@ -235,6 +237,87 @@ public class FacelessGameTests {
         helper.assertTrue(VoiceHandler.meter(-60) == 0 && VoiceHandler.meter(0) == 100 && VoiceHandler.meter(-90) == 0,
                 "meter should run 0 to 100");
         helper.assertTrue(!com.faceless.ai.AssemblyAI.enabled(), "no AssemblyAI key in the test config");
+        helper.succeed();
+    }
+
+    /** The agreed ending map, and which endings are real, gentle, or end the haunting. */
+    @GameTest(template = "empty")
+    public static void endingMap(GameTestHelper helper) {
+        helper.assertTrue(Ending.choose(Romance.Tier.OBSESSED, true) == Ending.FACELESS, "obsessed + yes = become Faceless");
+        helper.assertTrue(Ending.choose(Romance.Tier.FOND, true) == Ending.HOME, "fond + yes = home in the forest");
+        helper.assertTrue(Ending.choose(Romance.Tier.OBSESSED, false) == Ending.TAKEN, "obsessed + no = taken");
+        helper.assertTrue(Ending.choose(Romance.Tier.FOND, false) == Ending.HEARTBROKEN, "fond + no = heartbroken");
+        for (boolean yes : new boolean[] {true, false}) {
+            helper.assertTrue(Ending.choose(Romance.Tier.CURIOUS, yes) == Ending.ERASED, "curious = erased");
+            helper.assertTrue(Ending.choose(Romance.Tier.WARY, yes) == Ending.ERASED, "wary = erased");
+            helper.assertTrue(Ending.choose(Romance.Tier.HOSTILE, yes) == Ending.KILLED, "hostile = killed");
+        }
+        for (Ending e : new Ending[] {Ending.KILLED, Ending.ERASED, Ending.TAKEN, Ending.HEARTBROKEN}) {
+            helper.assertTrue(e.real, e + " should be a real ending");
+        }
+        for (Ending e : new Ending[] {Ending.FACELESS, Ending.HOME, Ending.FAMILY, Ending.MATCHMAKER, Ending.NONE}) {
+            helper.assertTrue(!e.real, e + " should be story only");
+        }
+        helper.assertTrue(Ending.HOME.gentle() && Ending.FAMILY.gentle() && Ending.MATCHMAKER.gentle(), "happy endings are gentle");
+        helper.assertTrue(Ending.HEARTBROKEN.stopsHaunting() && Ending.KILLED.stopsHaunting() && Ending.FACELESS.stopsHaunting(),
+                "these endings stop the haunting");
+        helper.assertTrue(!Ending.ERASED.stopsHaunting(), "erased starts over instead");
+        helper.assertTrue(Ending.byName("taken") == Ending.TAKEN && Ending.byName("???") == Ending.NONE, "names should load safely");
+
+        // Everything about an ending survives a save and load.
+        var reg = helper.getLevel().registryAccess();
+        com.faceless.haunt.HauntData data = new com.faceless.haunt.HauntData();
+        java.util.UUID friend = java.util.UUID.randomUUID();
+        data.ending = Ending.ERASED;
+        data.endingPartner = "Alex";
+        data.erasedBackup = new net.minecraft.nbt.CompoundTag();
+        data.erasedBackup.putString("marker", "kept");
+        data.killedFromMode = 2;
+        data.hasRescueSpot = true;
+        data.rescueX = 10; data.rescueY = 64; data.rescueZ = -5;
+        data.friendCredit.put(friend, 12);
+        data.closeness.put(friend, 1300);
+        com.faceless.haunt.HauntData loaded = new com.faceless.haunt.HauntData();
+        loaded.deserializeNBT(reg, data.serializeNBT(reg));
+        helper.assertTrue(loaded.ending == Ending.ERASED && loaded.endingPartner.equals("Alex"), "ending should be saved");
+        helper.assertTrue(loaded.erasedBackup != null && loaded.erasedBackup.getString("marker").equals("kept"), "backup should be saved");
+        helper.assertTrue(loaded.hasRescueSpot && loaded.rescueX == 10 && loaded.rescueY == 64 && loaded.rescueZ == -5, "rescue spot saved");
+        helper.assertTrue(loaded.friendCredit.getOrDefault(friend, 0) == 12, "friend credit saved");
+        helper.assertTrue(loaded.closeness.getOrDefault(friend, 0) == 1300, "closeness saved");
+        helper.assertTrue(loaded.killedFromMode == 2, "game mode to restore saved");
+        helper.assertTrue(com.faceless.haunt.Endings.FAMILY_SECONDS == 1200, "family needs 20 minutes together");
+        helper.succeed();
+    }
+
+    /** Real endings really can be undone: erased gives back every item; killed gives back your game mode. */
+    @GameTest(template = "empty", timeoutTicks = 200)
+    public static void endingsUndo(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        player.getInventory().add(new ItemStack(Items.DIAMOND, 5));
+        player.getEnderChestInventory().setItem(3, new ItemStack(Items.EMERALD, 7));
+
+        com.faceless.haunt.Endings.play(player, Ending.ERASED, "");
+        com.faceless.haunt.HauntData data = player.getData(com.faceless.registry.ModAttachments.HAUNT);
+        helper.assertTrue(data.ending == Ending.ERASED, "should be erased");
+        helper.assertTrue(player.getInventory().countItem(Items.DIAMOND) == 0, "inventory should be wiped");
+        helper.assertTrue(player.getEnderChestInventory().isEmpty(), "ender chest should be wiped");
+        helper.assertTrue(data.erasedBackup != null, "a backup should be kept");
+
+        helper.assertTrue(com.faceless.haunt.Endings.undo(player), "undo should work");
+        int emeralds = player.getInventory().countItem(Items.EMERALD) + player.getEnderChestInventory().countItem(Items.EMERALD);
+        helper.assertTrue(player.getInventory().countItem(Items.DIAMOND) == 5, "diamonds should come back");
+        helper.assertTrue(emeralds == 7, "emeralds should come back, got " + emeralds);
+        helper.assertTrue(data.ending == Ending.NONE && data.erasedBackup == null, "ending should be cleared");
+
+        // Killed (applied directly here; in the game a jumpscare plays first).
+        data.ending = Ending.KILLED;
+        data.killedFromMode = net.minecraft.world.level.GameType.SURVIVAL.getId();
+        player.setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+        helper.assertTrue(com.faceless.haunt.Endings.undo(player), "undo killed should work");
+        helper.assertTrue(player.gameMode.getGameModeForPlayer() == net.minecraft.world.level.GameType.SURVIVAL,
+                "should be back in survival");
+        helper.assertTrue(!com.faceless.haunt.Endings.undo(player), "nothing left to undo");
         helper.succeed();
     }
 

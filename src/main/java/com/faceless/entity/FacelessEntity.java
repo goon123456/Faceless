@@ -160,9 +160,19 @@ public class FacelessEntity extends PathfinderMob {
             discard();
             return;
         }
-        ForestState f = victim.getData(ModAttachments.HAUNT).forest;
-        if (!f.active || f.pendingExit != 0) {
+        com.faceless.haunt.HauntData vd = victim.getData(ModAttachments.HAUNT);
+        ForestState f = vd.forest;
+        if (!f.active || f.pendingExit != 0 || f.confessing) {
             discard();
+            return;
+        }
+        if (vd.ending == com.faceless.haunt.Ending.TAKEN) {
+            // He has you now. He doesn't hunt you; he visits, and stands nearby, watching.
+            if (--moveCooldown <= 0) {
+                moveCooldown = 200 + random.nextInt(200);
+                double d = distanceTo(victim);
+                if (d > 14 && !isLookedAtBy(victim, this)) DeadForest.hunterStep(this, victim, 0, Math.min(d, 20));
+            }
             return;
         }
         int pages = f.pages;
@@ -207,7 +217,7 @@ public class FacelessEntity extends PathfinderMob {
 
     private void punishStare(ServerPlayer victim) {
         if (stage >= 2) {
-            PacketDistributor.sendToPlayer(victim, new JumpscarePayload(stage));
+            com.faceless.network.Net.send(victim, new JumpscarePayload(stage));
             victim.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 140, 0, false, false));
             if (stage >= 3) {
                 victim.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 100, 2, false, false));
@@ -247,7 +257,7 @@ public class FacelessEntity extends PathfinderMob {
         if (!level().isClientSide && source.getEntity() instanceof ServerPlayer attacker && isVictim(attacker)) {
             Romance.add(attacker, -15, "you hurt him.");
             // You should not have touched him.
-            if (stage >= 2) PacketDistributor.sendToPlayer(attacker, new JumpscarePayload(stage + 1));
+            if (stage >= 2) com.faceless.network.Net.send(attacker, new JumpscarePayload(stage + 1));
             attacker.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 200, 0, false, false));
             discard();
         }

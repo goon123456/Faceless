@@ -115,6 +115,11 @@ public final class Correspondence {
     public static void applyAffection(ServerPlayer owner, String author, int delta, String what) {
         if (delta == 0) return;
         boolean friend = !author.equalsIgnoreCase(owner.getGameProfile().getName());
+        if (friend && delta > 0) {
+            // Remember who helped: the matchmaker ending.
+            ServerPlayer f = owner.getServer().getPlayerList().getPlayerByName(author);
+            if (f != null) owner.getData(ModAttachments.HAUNT).friendCredit.merge(f.getUUID(), delta, Integer::sum);
+        }
         String feedback;
         if (friend) {
             feedback = delta > 0 ? "he liked what " + author + " " + what + " about you."

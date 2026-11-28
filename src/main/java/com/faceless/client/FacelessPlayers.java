@@ -1,0 +1,86 @@
+package com.faceless.client;
+
+import com.faceless.Faceless;
+import com.faceless.network.StepPayload;
+import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.math.Axis;
+import java.util.Collection;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
+import net.neoforged.neoforge.client.event.RenderPlayerEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
+import org.lwjgl.glfw.GLFW;
+
+/** Players who became Faceless: drawn as him, and they get a key to step forward while nobody is looking. */
+public final class FacelessPlayers {
+    private FacelessPlayers() {}
+
+    private static final ResourceLocation TEXTURE = Faceless.id("textures/entity/faceless.png");
+    private static final Set<UUID> PLAYERS = ConcurrentHashMap.newKeySet();
+    public static final KeyMapping STEP = new KeyMapping("key.faceless.step", InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_V, "key.categories.faceless");
+    private static FacelessModel model;
+
+    public static void set(Collection<UUID> players) {
+        PLAYERS.clear();
+        PLAYERS.addAll(players);
+    }
+
+    public static boolean contains(UUID id) {
+        return PLAYERS.contains(id);
+    }
+
+    public static void onRegisterKeys(RegisterKeyMappingsEvent event) {
+        event.register(STEP);
+    }
+
+    public static void onClientTick(ClientTickEvent.Post event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null) {
+            PLAYERS.clear(); // left the world
+            return;
+        }
+        while (STEP.consumeClick()) {
+            if (contains(mc.player.getUUID())) PacketDistributor.sendToServer(new StepPayload());
+        }
+    }
+
+    /** Instead of a normal player, draw him (a little smaller than the real one). */
+    public static void onRenderPlayer(RenderPlayerEvent.Pre event) {
+        Player p = event.getEntity();
+        if (!contains(p.getUUID())) return;
+        event.setCanceled(true);
+        if (model == null) model = new FacelessModel(Minecraft.getInstance().getEntityModels().bakeLayer(FacelessModel.LAYER));
+
+        float pt = event.getPartialTick();
+        float body = Mth.rotLerp(pt, p.yBodyRotO, p.yBodyRot);
+        float head = Mth.rotLerp(pt, p.yHeadRotO, p.yHeadRot);
+        Entity camera = Minecraft.getInstance().getCameraEntity();
+        float dist = camera == null || camera == p ? 64f : p.distanceTo(camera);
+        float agitation = Mth.clamp((20f - dist) / 14f, 0f, 1f);
+
+        PoseStack ps = event.getPoseStack();
+        ps.pushPose();
+        ps.mulPose(Axis.YP.rotationDegrees(180f - body));
+        ps.scale(0.8f, 0.8f, 0.8f);
+        ps.scale(-1f, -1f, 1f);
+        ps.translate(0f, -1.501f, 0f);
+        model.pose(Mth.wrapDegrees(head - body), Mth.lerp(pt, p.xRotO, p.getXRot()), p.tickCount + pt, agitation,
+                p.walkAnimation.position(pt), Math.min(1f, p.walkAnimation.speed(pt)));
+        VertexConsumer vc = event.getMultiBufferSource().getBuffer(model.renderType(TEXTURE));
+        model.renderToBuffer(ps, vc, event.getPackedLight(), OverlayTexture.NO_OVERLAY);
+        ps.popPose();
+    }
+}

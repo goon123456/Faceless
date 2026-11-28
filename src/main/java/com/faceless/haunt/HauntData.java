@@ -1,6 +1,9 @@
 package com.faceless.haunt;
 
+import java.util.HashMap;
 import java.util.Iterator;
+import java.util.Map;
+import java.util.UUID;
 import java.util.LinkedHashSet;
 import java.util.Set;
 import net.minecraft.core.HolderLookup;
@@ -68,6 +71,26 @@ public class HauntData implements INBTSerializable<CompoundTag> {
      */
     public final Set<String> answeredSigns = new LinkedHashSet<>();
 
+    // ---- endings
+    /** Which ending this player got (see {@link Ending}); NONE while the story is still going. */
+    public Ending ending = Ending.NONE;
+    /** The other player in a two-player ending (family, matchmaker), for the ending card. */
+    public String endingPartner = "";
+    /** Erased: everything he took, kept so it can be given back. Null when nothing is held. */
+    @javax.annotation.Nullable public CompoundTag erasedBackup;
+    /** Killed: the game mode to give back if it's undone. */
+    public int killedFromMode;
+    /** Where your shrine was when the ending happened; a Totem of Undying left there undoes it. */
+    public boolean hasRescueSpot;
+    public int rescueX, rescueY, rescueZ;
+    /** How much each friend raised his affection for you by writing or talking about you (matchmaker). */
+    public final Map<UUID, Integer> friendCredit = new HashMap<>();
+    /** Seconds spent near each other player (family ending, jealousy). */
+    public final Map<UUID, Integer> closeness = new HashMap<>();
+    /** Seconds spent close to another player while he's obsessed with you. */
+    public int jealousy;
+    public int jealousyStage;
+
     public void markSignAnswered(String key) {
         answeredSigns.add(key);
         Iterator<String> it = answeredSigns.iterator();
@@ -118,6 +141,16 @@ public class HauntData implements INBTSerializable<CompoundTag> {
         ListTag signs = new ListTag();
         for (String key : answeredSigns) signs.add(StringTag.valueOf(key));
         tag.put("answeredSigns", signs);
+        tag.putString("ending", ending.name());
+        tag.putString("endingPartner", endingPartner);
+        if (erasedBackup != null) tag.put("erasedBackup", erasedBackup);
+        tag.putInt("killedFromMode", killedFromMode);
+        tag.putBoolean("hasRescueSpot", hasRescueSpot);
+        tag.putIntArray("rescue", new int[] {rescueX, rescueY, rescueZ});
+        tag.put("friendCredit", saveMap(friendCredit));
+        tag.put("closeness", saveMap(closeness));
+        tag.putInt("jealousy", jealousy);
+        tag.putInt("jealousyStage", jealousyStage);
         return tag;
     }
 
@@ -152,5 +185,35 @@ public class HauntData implements INBTSerializable<CompoundTag> {
         answeredSigns.clear();
         ListTag signs = tag.getList("answeredSigns", Tag.TAG_STRING);
         for (int i = 0; i < signs.size(); i++) answeredSigns.add(signs.getString(i));
+        ending = Ending.byName(tag.getString("ending"));
+        endingPartner = tag.getString("endingPartner");
+        erasedBackup = tag.contains("erasedBackup") ? tag.getCompound("erasedBackup") : null;
+        killedFromMode = tag.getInt("killedFromMode");
+        int[] rescue = tag.getIntArray("rescue");
+        hasRescueSpot = tag.getBoolean("hasRescueSpot") && rescue.length == 3;
+        if (hasRescueSpot) {
+            rescueX = rescue[0]; rescueY = rescue[1]; rescueZ = rescue[2];
+        }
+        loadMap(tag.getCompound("friendCredit"), friendCredit);
+        loadMap(tag.getCompound("closeness"), closeness);
+        jealousy = tag.getInt("jealousy");
+        jealousyStage = tag.getInt("jealousyStage");
+    }
+
+    private static CompoundTag saveMap(Map<UUID, Integer> map) {
+        CompoundTag tag = new CompoundTag();
+        map.forEach((id, v) -> tag.putInt(id.toString(), v));
+        return tag;
+    }
+
+    private static void loadMap(CompoundTag tag, Map<UUID, Integer> map) {
+        map.clear();
+        for (String key : tag.getAllKeys()) {
+            try {
+                map.put(UUID.fromString(key), tag.getInt(key));
+            } catch (IllegalArgumentException ignored) {
+                // not a player id; skip it
+            }
+        }
     }
 }

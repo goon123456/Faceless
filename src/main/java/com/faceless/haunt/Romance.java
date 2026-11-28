@@ -395,11 +395,12 @@ public final class Romance {
         String name = player.getGameProfile().getName();
         List<String> options = new ArrayList<>();
         for (Dialogues.Option o : node.options()) options.add(o.text());
-        PacketDistributor.sendToPlayer(player, new DialoguePayload(node.line().replace("{name}", name), options));
-        PacketDistributor.sendToPlayer(player, new ScarePayload(ScareKind.DRONE.ordinal()));
+        com.faceless.network.Net.send(player, new DialoguePayload(node.line().replace("{name}", name), options));
+        com.faceless.network.Net.send(player, new ScarePayload(ScareKind.DRONE.ordinal()));
     }
 
     public static void onChoice(ServerPlayer player, int choice) {
+        if (Endings.onChoice(player, choice)) return; // his question at the door
         Pending pending = PENDING.remove(player.getUUID());
         if (pending == null) return;
         Dialogues.Option[] options = pending.node().options();
@@ -409,7 +410,7 @@ public final class Romance {
         }
         Dialogues.Option option = options[choice];
         add(player, option.delta(), option.delta() > 0 ? "he liked that." : option.delta() < 0 ? "he didn't like that." : null);
-        PacketDistributor.sendToPlayer(player, new DialoguePayload(
+        com.faceless.network.Net.send(player, new DialoguePayload(
                 option.reply().replace("{name}", player.getGameProfile().getName()), List.of()));
     }
 }

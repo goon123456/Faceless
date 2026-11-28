@@ -23,6 +23,14 @@ public final class ClientHooks {
         NoiseMeter.update(level, state, talkMark, shoutMark);
     }
 
+    public static void openEnding(int ending, String partner) {
+        Minecraft.getInstance().setScreen(new EndingScreen(ending, partner));
+    }
+
+    public static void setFacelessPlayers(List<java.util.UUID> players) {
+        FacelessPlayers.set(players);
+    }
+
     public static void openDialogue(String line, List<String> options) {
         Minecraft.getInstance().setScreen(new DialogueScreen(line, options));
     }

@@ -93,7 +93,7 @@ public class DoppelgangerEntity extends PathfinderMob {
             getNavigation().stop();
             faceTowards(victim);
             if (++reveal > 6) {
-                PacketDistributor.sendToPlayer(victim, new JumpscarePayload(2));
+                com.faceless.network.Net.send(victim, new JumpscarePayload(2));
                 DeadForest.lunge(victim);
                 discard();
             }

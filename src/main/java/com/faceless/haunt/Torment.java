@@ -78,7 +78,7 @@ public final class Torment {
 
     public static boolean trigger(ServerPlayer player, ScareKind kind, int stage) {
         if (kind.clientSide) {
-            PacketDistributor.sendToPlayer(player, new ScarePayload(kind.ordinal()));
+            com.faceless.network.Net.send(player, new ScarePayload(kind.ordinal()));
             return true;
         }
         return switch (kind) {
@@ -117,7 +117,7 @@ public final class Torment {
         };
         if (pool == null) return false;
         Romance.whisper(player, pool[r.nextInt(pool.length)]);
-        PacketDistributor.sendToPlayer(player, new ScarePayload(ScareKind.WHISPER.ordinal()));
+        com.faceless.network.Net.send(player, new ScarePayload(ScareKind.WHISPER.ordinal()));
         return true;
     }
 

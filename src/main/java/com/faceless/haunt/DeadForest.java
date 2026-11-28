@@ -156,11 +156,17 @@ public final class DeadForest {
         }
         if (!f.active) return;
 
+        boolean taken = data.ending == Ending.TAKEN;
         if (!isForest(player.level())) {
+            if (taken) {
+                returnTaken(player, f); // there's no leaving any more
+                return;
+            }
             // Left without the door (died, or was moved out some other way): counts as caught, quietly.
             if (f.pendingExit == 0) finish(player, data, false);
             return;
         }
+        if (taken) f.battery = MAX_BATTERY; // he keeps your light on for you
 
         wrapAround(player);
         // The battery only drains while the flashlight is on and in your hand.
@@ -173,7 +179,7 @@ public final class DeadForest {
         tendPages(player, f);
         ensureHunter(player, f, now);
         ambience(player, f, now);
-        maybeDoppelganger(player, f, now);
+        if (!taken) maybeDoppelganger(player, f, now);
         if (f.exitOpen) humFromExit(player, f, now);
         if (player.isCreative()) guide(player, f);
         FlashlightItem.showBattery(player, f.battery, MAX_BATTERY);
@@ -318,10 +324,52 @@ public final class DeadForest {
     private static void checkExit(ServerPlayer player, ForestState f, long now) {
         double dx = player.getX() - (f.exitX + 0.5), dz = player.getZ() - (f.exitZ + 0.5);
         if (dx * dx + dz * dz < 1.0 && Math.abs(player.getY() - f.exitY) < 2.5) {
+            // He's waiting at the door.
+            if (Endings.atDoor(player, player.getData(ModAttachments.HAUNT))) return;
             f.pendingExit = 2;
             f.pendingAt = now + 8;
-            PacketDistributor.sendToPlayer(player, new BlackoutPayload(90));
+            com.faceless.network.Net.send(player, new BlackoutPayload(90));
         }
+    }
+
+    // ================================================================ taken
+
+    /** Taken: the door is gone for good, and every page is already found. */
+    public static void closeDoor(ServerPlayer player, ForestState f) {
+        if (f.exitOpen) {
+            ServerLevel level = level(player.getServer());
+            if (level != null) {
+                BlockPos door = new BlockPos(f.exitX, f.exitY, f.exitZ);
+                for (int y = 0; y < 3; y++) {
+                    if (level.getBlockState(door.above(y)).is(Blocks.LIGHT)) {
+                        level.setBlock(door.above(y), Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+                    }
+                }
+            }
+        }
+        f.exitOpen = false;
+        f.pages = ForestState.PAGES;
+        f.takenMask = 0xFF;
+        f.pendingExit = 0;
+        f.confessing = false;
+        f.battery = MAX_BATTERY;
+        level(player.getServer()).getEntitiesOfClass(PageEntity.class,
+                new AABB(-HALF - 64, 0, -HALF - 64, HALF + 64, 128, HALF + 64), p -> p.isOwner(player)).forEach(PageEntity::discard);
+        syncHud(player, f);
+    }
+
+    /** A taken player who left somehow (died, mostly) is brought straight back, with a fresh light. */
+    private static void returnTaken(ServerPlayer player, ForestState f) {
+        ServerLevel forest = level(player.getServer());
+        if (forest == null || !player.isAlive()) return;
+        if (!player.getInventory().hasAnyMatching(s -> s.is(ModItems.FLASHLIGHT.get()))) {
+            ItemStack light = new ItemStack(ModItems.FLASHLIGHT.get());
+            FlashlightItem.setOn(light, true);
+            if (!player.getInventory().add(light)) player.drop(light, false);
+        }
+        BlockPos start = randomStandingSpot(forest, player.getRandom());
+        player.teleportTo(forest, start.getX() + 0.5, start.getY(), start.getZ() + 0.5, player.getRandom().nextFloat() * 360f, 0f);
+        player.displayClientMessage(Component.literal("welcome home.").withStyle(ChatFormatting.DARK_RED, ChatFormatting.ITALIC), true);
     }
 
     // ================================================================ caught / escaped
@@ -329,15 +377,20 @@ public final class DeadForest {
     public static void caught(ServerPlayer player) {
         HauntData data = player.getData(ModAttachments.HAUNT);
         ForestState f = data.forest;
-        if (!f.active || f.pendingExit != 0) return;
+        if (!f.active || f.pendingExit != 0 || f.confessing || data.ending == Ending.TAKEN) return;
         f.pendingExit = 1;
         f.pendingAt = player.getServer().overworld().getGameTime() + 35;
-        PacketDistributor.sendToPlayer(player, new JumpscarePayload(5));
+        com.faceless.network.Net.send(player, new JumpscarePayload(5));
         player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 60, 6, false, false));
     }
 
     /** Leave the forest: home, and either your things back (escaped) or nothing at all (caught). */
     public static void finish(ServerPlayer player, HauntData data, boolean escaped) {
+        finish(player, data, escaped, false);
+    }
+
+    /** {@code ending}: leaving because the story ended; the ending card says the rest. */
+    public static void finish(ServerPlayer player, HauntData data, boolean escaped, boolean ending) {
         ForestState f = data.forest;
         clearLight(player);
         ServerLevel forest = level(player.getServer());
@@ -349,14 +402,16 @@ public final class DeadForest {
         }
 
         long now = player.getServer().overworld().getGameTime();
-        PacketDistributor.sendToPlayer(player, new BlackoutPayload(escaped ? 80 : 140));
+        com.faceless.network.Net.send(player, new BlackoutPayload(escaped ? 80 : 140));
         if (isForest(player.level())) PageManager.sendHome(player);
 
         if (escaped) {
             player.getInventory().clearContent();
             if (f.stash != null) player.getInventory().load(f.stash);
-            player.sendSystemMessage(Component.literal("You wake up at home. For now.")
-                    .withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
+            if (!ending) {
+                player.sendSystemMessage(Component.literal("You wake up at home. For now.")
+                        .withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
+            }
             // He lets you go. He remembers you.
             data.escapes++;
             data.firstTick = now;
@@ -386,7 +441,7 @@ public final class DeadForest {
     }
 
     private static void ensureHunter(ServerPlayer player, ForestState f, long now) {
-        if (now < f.hunterAt || f.pendingExit != 0 || hunterFor(player) != null) return;
+        if (now < f.hunterAt || f.pendingExit != 0 || f.confessing || hunterFor(player) != null) return;
         Vec3 pos = SightingFinder.find(player, 24, 34, false, false, false);
         if (pos == null) return;
         FacelessEntity hunter = ModEntities.FACELESS.get().create(player.serverLevel());
@@ -421,7 +476,7 @@ public final class DeadForest {
         RandomSource r = player.getRandom();
         f.nextAmbient = now + 500 + r.nextInt(500);
         ScareKind[] kinds = {ScareKind.WHISPER, ScareKind.BREATH, ScareKind.FOOTSTEPS, ScareKind.DRONE};
-        PacketDistributor.sendToPlayer(player, new ScarePayload(kinds[r.nextInt(kinds.length)].ordinal()));
+        com.faceless.network.Net.send(player, new ScarePayload(kinds[r.nextInt(kinds.length)].ordinal()));
     }
 
     /** Sometimes, in the fog, someone you know. It isn't them. */
@@ -583,6 +638,6 @@ public final class DeadForest {
         int state = f.active ? (1 + f.pages * 2 + (f.exitOpen ? 100 : 0) + pct * 1000) : 0;
         if (state == f.syncedHud) return;
         f.syncedHud = state;
-        PacketDistributor.sendToPlayer(player, new ForestHudPayload(f.active, f.pages, pct, f.exitOpen));
+        com.faceless.network.Net.send(player, new ForestHudPayload(f.active, f.pages, pct, f.exitOpen));
     }
 }
