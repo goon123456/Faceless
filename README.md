@@ -46,6 +46,7 @@ These sounds are public domain (CC0) recordings from [OpenGameArt](https://openg
 - Teleport: "Frequency Static Sound Effects" by bretbernhoft, and "Muffled Distant Explosion" by NenadSimic
 - Music box: "4 Music Box Tracks" (spooky waltz) by Aureolus_Omicron, slowed and detuned
 - Hum: "Ghostly Humming" by Nocturnal_Vanguard
+- Tendrils: "Tree Creaking" by AntumDeluge (from Department64), "40 CC0 water / splash / slime SFX" by rubberduck, and "Squish Sounds Effects" by EZduzziteh
 
 All other sounds are synthesized by `tools/GenSounds.java`.
 

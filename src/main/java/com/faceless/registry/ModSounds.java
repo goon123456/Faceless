@@ -7,7 +7,7 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
 /**
- * Most sounds are synthesized by tools/GenSounds.java. Heartbeat, teleport, music_box and hum are
+ * Most sounds are synthesized by tools/GenSounds.java. Heartbeat, teleport, music_box, hum and the tendril sounds are
  * public-domain (CC0) recordings from OpenGameArt, trimmed and mixed (credits in the README).
  */
 public final class ModSounds {
@@ -25,6 +25,8 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> TELEPORT = register("teleport");
     public static final DeferredHolder<SoundEvent, SoundEvent> MUSIC_BOX = register("music_box");
     public static final DeferredHolder<SoundEvent, SoundEvent> HUM = register("hum");
+    public static final DeferredHolder<SoundEvent, SoundEvent> TENDRILS = register("tendrils");
+    public static final DeferredHolder<SoundEvent, SoundEvent> TENDRIL_LASH = register("tendril_lash");
 
     private static DeferredHolder<SoundEvent, SoundEvent> register(String name) {
         return SOUNDS.register(name, () -> SoundEvent.createVariableRangeEvent(Faceless.id(name)));

@@ -69,5 +69,19 @@
       "faceless:hum1",
       "faceless:hum2"
     ]
+  },
+  "tendrils": {
+    "subtitle": "subtitles.faceless.tendrils",
+    "sounds": [
+      "faceless:tendril_loop"
+    ]
+  },
+  "tendril_lash": {
+    "subtitle": "subtitles.faceless.tendril_lash",
+    "sounds": [
+      "faceless:tendril_lash1",
+      "faceless:tendril_lash2",
+      "faceless:tendril_lash3"
+    ]
   }
 }
