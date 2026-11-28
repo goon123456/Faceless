@@ -42,12 +42,12 @@ public final class Butcher {
     private static final DustParticleOptions DARK_BLOOD = new DustParticleOptions(new Vector3f(0.28f, 0f, 0f), 1.6f);
 
     /** Blood on the ground at this column (only into air, on something solid). */
-    private static void stain(ServerLevel level, int x, double y, int z, RandomSource r, net.minecraft.world.level.block.state.BlockState blood) {
+    private static void stain(ServerLevel level, int x, double y, int z, RandomSource r, net.minecraft.world.level.block.state.BlockState blood, boolean pool) {
         BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
         for (int dy = 2; dy >= -3; dy--) {
             p.set(x, (int) Math.floor(y) + dy, z);
             if (level.getBlockState(p).isAir() && !level.getBlockState(p.below()).isAir()) {
-                BloodBlock.splash(level, p.immutable(), r, blood);
+                BloodBlock.splash(level, p.immutable(), r, blood, pool);
                 return;
             }
         }
@@ -123,14 +123,14 @@ public final class Butcher {
         int bx = (int) Math.floor(at.x), bz = (int) Math.floor(at.z);
         for (int dx = -1; dx <= 1; dx++) {
             for (int dz = -1; dz <= 1; dz++) {
-                if (Math.abs(dx) + Math.abs(dz) < 2 || r.nextBoolean()) stain(level, bx + dx, at.y, bz + dz, r, blood);
+                if (Math.abs(dx) + Math.abs(dz) < 2 || r.nextBoolean()) stain(level, bx + dx, at.y, bz + dz, r, blood, dx == 0 && dz == 0 || r.nextBoolean());
             }
         }
         double heading = Math.atan2(away.z, away.x);
-        for (int i = 0; i < 14; i++) {
+        for (int i = 0; i < 9; i++) {
             double d = 1.5 + r.nextDouble() * 3.5;
             double a = heading + r.nextGaussian() * 0.55;
-            stain(level, (int) Math.floor(at.x + Math.cos(a) * d), at.y, (int) Math.floor(at.z + Math.sin(a) * d), r, blood);
+            stain(level, (int) Math.floor(at.x + Math.cos(a) * d), at.y, (int) Math.floor(at.z + Math.sin(a) * d), r, blood, false);
         }
 
         // The two halves of you.
@@ -138,8 +138,9 @@ public final class Butcher {
             RemainsEntity half = ModEntities.REMAINS.get().create(level);
             if (half == null) continue;
             half.setup(victim.getUUID(), top);
-            half.moveTo(at.x, at.y + (top ? 0.9 : 0.1), at.z, victim.getYRot(), 0f);
-            half.setDeltaMovement(top ? away.scale(0.35).add(0, 0.32, 0) : away.scale(-0.08).add(0, 0.05, 0));
+            // They land in the pool, a body-length apart, each twisted its own way.
+            half.moveTo(at.x, at.y + (top ? 0.9 : 0.1), at.z, victim.getYRot() + (float) r.nextGaussian() * 35f + (top ? 0 : 25), 0f);
+            half.setDeltaMovement(top ? away.scale(0.13).add(0, 0.22, 0) : away.scale(-0.05).add(0, 0.04, 0));
             level.addFreshEntity(half);
         }
 

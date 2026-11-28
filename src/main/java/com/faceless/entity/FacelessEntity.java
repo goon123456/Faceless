@@ -146,8 +146,8 @@ public class FacelessEntity extends PathfinderMob {
 
         ServerPlayer victim = victimId == null ? null
                 : ((ServerLevel) level()).getServer().getPlayerList().getPlayer(victimId);
-        if (executioner && victim != null && !victim.isAlive()) {
-            // He stands over what's left of them for a moment.
+        if (executioner) {
+            // He stands over what's left of them for a moment, then he's gone.
             if (++life > maxLife) discard();
             return;
         }
@@ -165,10 +165,6 @@ public class FacelessEntity extends PathfinderMob {
         }
         if (nightmare) {
             nightmareTick(victim);
-            return;
-        }
-        if (executioner) {
-            if (++life > maxLife) discard();
             return;
         }
 

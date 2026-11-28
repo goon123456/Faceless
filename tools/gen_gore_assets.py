@@ -1,66 +1,118 @@
-"""Blood stains (4 shapes x 4 stages of drying), the bloody overlay for torn bodies, and their models.
+"""Blood: pools (where the body was) and spatter (thrown outward), each in 4 stages of drying.
+Also the bloody overlay for torn bodies and the raw cut. 64x64 textures for smooth, organic edges.
 
 Run from the project folder:  python3 tools/gen_gore_assets.py
 """
 import json, math, os, random
-from PIL import Image
+from PIL import Image, ImageFilter
 
 A = "src/main/resources/assets/faceless"
-R = random.Random(13)
+S = 64
 
-STAGES = [  # fresh, tacky, drying, nearly gone
-    ((118, 4, 6), (176, 18, 16), 1.0, 0.0),
-    ((96, 6, 6), (140, 16, 12), 1.0, 0.1),
-    ((72, 16, 10), (98, 24, 14), 0.92, 0.35),
-    ((56, 22, 14), (70, 28, 18), 0.75, 0.62),
+# per stage: deep colour, rim colour, shine colour (or None), opacity, how much has dried away
+STAGES = [
+    ((92, 2, 6), (58, 0, 3), (170, 40, 44), 0.96, 0.0),
+    ((78, 4, 6), (50, 2, 3), (125, 28, 30), 0.94, 0.08),
+    ((64, 16, 10), (44, 12, 8), None, 0.85, 0.3),
+    ((54, 24, 16), (40, 18, 12), None, 0.65, 0.55),
 ]
 
 
-def splat_mask(seed, size=32):
+def noise_field(r, size, scale):
+    """Smooth value noise in 0..1."""
+    g = int(size / scale) + 3
+    grid = [[r.random() for _ in range(g)] for _ in range(g)]
+    out = [[0.0] * size for _ in range(size)]
+    for y in range(size):
+        for x in range(size):
+            fx, fy = x / scale, y / scale
+            ix, iy = int(fx), int(fy)
+            tx, ty = fx - ix, fy - iy
+            tx, ty = tx * tx * (3 - 2 * tx), ty * ty * (3 - 2 * ty)
+            a = grid[iy][ix] * (1 - tx) + grid[iy][ix + 1] * tx
+            b = grid[iy + 1][ix] * (1 - tx) + grid[iy + 1][ix + 1] * tx
+            out[y][x] = a * (1 - ty) + b * ty
+    return out
+
+
+def pool_mask(seed):
+    """A thick, lumpy pool that stays inside the tile, with a few drips around it."""
     r = random.Random(seed)
-    m = [[0.0] * size for _ in range(size)]
-    cx, cy = size / 2 + r.uniform(-6, 6), size / 2 + r.uniform(-6, 6)
-
-    def disc(x, y, rad, v=1.0):
-        for yy in range(int(y - rad - 1), int(y + rad + 2)):
-            for xx in range(int(x - rad - 1), int(x + rad + 2)):
-                if 0 <= xx < size and 0 <= yy < size and (xx - x) ** 2 + (yy - y) ** 2 <= rad * rad:
-                    m[yy][xx] = max(m[yy][xx], v)
-
-    for _ in range(12):  # the main pool, lumpy, reaching the edges so stains run together
-        disc(cx + r.uniform(-9, 9), cy + r.uniform(-9, 9), r.uniform(3.0, 7.5))
-    ang = r.uniform(0, math.tau)
-    for _ in range(5):  # streaks thrown one way
-        a = ang + r.uniform(-0.6, 0.6)
-        length = r.uniform(6, 13)
-        for k in range(int(length * 2)):
-            t = k / 2
-            disc(cx + math.cos(a) * t, cy + math.sin(a) * t, max(0.6, 2.2 - t * 0.17))
-    for _ in range(30):  # droplets
-        a, d = r.uniform(0, math.tau), r.uniform(8, 20)
-        disc(cx + math.cos(a) * d, cy + math.sin(a) * d, r.uniform(0.4, 1.4))
+    n1, n2 = noise_field(r, S, 14), noise_field(r, S, 6)
+    cx, cy = S / 2 + r.uniform(-4, 4), S / 2 + r.uniform(-4, 4)
+    m = [[0.0] * S for _ in range(S)]
+    for y in range(S):
+        for x in range(S):
+            d = math.hypot(x - cx, y - cy) / (S * 0.42)
+            v = 1.15 - d * 1.25 + (n1[y][x] - 0.5) * 0.9 + (n2[y][x] - 0.5) * 0.25
+            m[y][x] = max(0.0, min(1.0, v * 4))
+    for _ in range(14):  # drips
+        a, dist = r.uniform(0, math.tau), r.uniform(S * 0.36, S * 0.46)
+        x, y, rad = cx + math.cos(a) * dist, cy + math.sin(a) * dist, r.uniform(0.8, 2.2)
+        for yy in range(int(y - 3), int(y + 4)):
+            for xx in range(int(x - 3), int(x + 4)):
+                if 1 <= xx < S - 1 and 1 <= yy < S - 1 and math.hypot(xx - x, yy - y) <= rad:
+                    m[yy][xx] = 1.0
     return m
 
 
-def stain(shape, stage):
-    dark, light, keep, erode = STAGES[stage]
-    m = splat_mask(100 + shape)
-    r = random.Random(shape * 10 + stage)
-    img = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
-    for y in range(32):
-        for x in range(32):
-            if m[y][x] <= 0:
+def spatter_mask(seed):
+    """Droplets flung one way: elongated, bigger near the start, with a few long streaks."""
+    r = random.Random(seed)
+    m = [[0.0] * S for _ in range(S)]
+    ang = r.uniform(0, math.tau)
+    ox, oy = S / 2 - math.cos(ang) * S * 0.3, S / 2 - math.sin(ang) * S * 0.3
+    for i in range(70):
+        t = r.random() ** 0.7
+        a = ang + r.gauss(0, 0.45)
+        dist = t * S * 0.75
+        x, y = ox + math.cos(a) * dist, oy + math.sin(a) * dist
+        size = max(0.6, (1 - t) * 4.2 + r.uniform(-0.5, 0.8))
+        stretch = 1 + t * 2.5  # drops elongate the faster they flew
+        ca, sa = math.cos(a), math.sin(a)
+        for yy in range(int(y - size * stretch - 2), int(y + size * stretch + 3)):
+            for xx in range(int(x - size * stretch - 2), int(x + size * stretch + 3)):
+                if not (1 <= xx < S - 1 and 1 <= yy < S - 1):
+                    continue
+                dx, dy = xx - x, yy - y
+                along, across = dx * ca + dy * sa, -dx * sa + dy * ca
+                if (along / stretch) ** 2 + across ** 2 <= size * size:
+                    m[yy][xx] = 1.0
+    return m
+
+
+def paint(mask, stage, seed):
+    deep, rim, shine, alpha, erode = STAGES[stage]
+    r = random.Random(seed)
+    crack = noise_field(r, S, 3)
+    img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    # distance from the edge of the stain, roughly
+    edge = [[0] * S for _ in range(S)]
+    for y in range(S):
+        for x in range(S):
+            if mask[y][x] < 0.5:
                 continue
-            # Drying from the edges in: count empty neighbours.
-            edge = sum(1 for dx in (-1, 0, 1) for dy in (-1, 0, 1)
-                       if not (0 <= x + dx < 32 and 0 <= y + dy < 32) or m[y + dy][x + dx] <= 0)
-            if r.random() < erode * (0.4 + edge * 0.15):
+            e = 0
+            for k in range(1, 5):
+                if all(0 <= x + dx < S and 0 <= y + dy < S and mask[y + dy][x + dx] >= 0.5
+                       for dx, dy in ((k, 0), (-k, 0), (0, k), (0, -k))):
+                    e = k
+                else:
+                    break
+            edge[y][x] = e
+    for y in range(S):
+        for x in range(S):
+            if mask[y][x] < 0.5:
                 continue
-            t = r.random() * 0.35
-            c = [int(dark[i] + (light[i] - dark[i]) * t) for i in range(3)]
-            if stage == 0 and edge == 0 and r.random() < 0.05:
-                c = [200, 40, 34]  # wet shine
-            img.putpixel((x, y), (*c, int(255 * keep * (0.85 + r.random() * 0.15))))
+            if erode and crack[y][x] < erode * (1.1 - edge[y][x] * 0.12):
+                continue  # dried away
+            t = min(1.0, edge[y][x] / 4)
+            c = [int(rim[i] + (deep[i] - rim[i]) * t) for i in range(3)]
+            v = r.uniform(-6, 6)
+            c = [max(0, min(255, int(ch + v))) for ch in c]
+            if shine and edge[y][x] >= 3 and crack[y][x] > 0.83:
+                c = list(shine)  # wet shine
+            img.putpixel((x, y), (*c, int(255 * alpha)))
     return img
 
 
@@ -68,27 +120,24 @@ def overlay():
     """Blood soaked into a player skin (64x64 layout), heaviest around the waist where they tore."""
     img = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
     r = random.Random(7)
-    # skin regions: [x, y, w, h, weight] (weight = how bloody)
-    regions = [(16, 16, 24, 16, 0.55), (16, 32, 24, 16, 0.55),    # body + jacket
-               (0, 16, 16, 16, 0.45), (16, 48, 16, 16, 0.45),     # right leg, left leg
-               (0, 32, 16, 16, 0.4), (0, 48, 16, 16, 0.4),        # leg overlays
-               (40, 16, 16, 16, 0.35), (32, 48, 16, 16, 0.35),    # arms
-               (0, 0, 32, 16, 0.18)]                             # head
-    for (rx, ry, w, h, weight) in regions:
-        for _ in range(int(w * h * weight / 5)):
-            x, y = rx + r.randrange(w), ry + r.randrange(h)
-            rad = r.choice((0, 0, 1, 1, 2))
-            for dy in range(-rad, rad + 1):
-                for dx in range(-rad, rad + 1):
-                    if rx <= x + dx < rx + w and ry <= y + dy < ry + h and dx * dx + dy * dy <= rad * rad + 1:
-                        c = r.randint(90, 150)
-                        img.putpixel((x + dx, y + dy), (c, r.randint(0, 12), r.randint(0, 10), r.randint(190, 245)))
-        # drips running down
-        for _ in range(int(w * weight / 2)):
-            x, y = rx + r.randrange(w), ry + r.randrange(h // 2)
+    regions = [(16, 16, 24, 16, 0.6, True), (16, 32, 24, 16, 0.6, True),
+               (0, 16, 16, 16, 0.5, False), (16, 48, 16, 16, 0.5, False),
+               (0, 32, 16, 16, 0.45, False), (0, 48, 16, 16, 0.45, False),
+               (40, 16, 16, 16, 0.4, True), (32, 48, 16, 16, 0.4, True),
+               (0, 0, 32, 16, 0.2, True)]
+    for (rx, ry, w, h, weight, upper) in regions:
+        for y in range(ry, ry + h):
+            # soaked from the cut: bottom of the upper body, top of the legs
+            near_cut = (y - ry) / h if upper else 1 - (y - ry) / h
+            for x in range(rx, rx + w):
+                if r.random() < weight * (0.25 + near_cut * 1.1):
+                    c = r.randint(70, 120)
+                    img.putpixel((x, y), (c, r.randint(0, 6), r.randint(0, 6), r.randint(200, 250)))
+        for _ in range(int(w * weight)):  # drips running down
+            x, y = rx + r.randrange(w), ry + r.randrange(max(1, h // 2))
             for k in range(r.randint(2, h)):
                 if ry <= y + k < ry + h:
-                    img.putpixel((x, y + k), (r.randint(80, 130), 0, 0, 230))
+                    img.putpixel((x, y + k), (r.randint(70, 110), 0, 0, 235))
     return img
 
 
@@ -98,12 +147,15 @@ def stump():
     for y in range(16):
         for x in range(16):
             v = r.random()
-            if v < 0.12:
-                c = (214, 196, 170)  # bone
-            elif v < 0.3:
-                c = (150, 30, 40)    # meat
+            d = math.hypot(x - 7.5, y - 7.5)
+            if d < 2.2:
+                c = (226, 214, 190)  # spine
+            elif v < 0.08:
+                c = (210, 190, 165)  # bone
+            elif v < 0.35:
+                c = (150, 34, 44)    # meat
             else:
-                c = (r.randint(80, 130), r.randint(0, 10), r.randint(0, 10))
+                c = (r.randint(70, 115), r.randint(0, 8), r.randint(0, 8))
             img.putpixel((x, y), (*c, 255))
     return img
 
@@ -111,11 +163,14 @@ def stump():
 def main():
     os.makedirs(f"{A}/textures/block/blood", exist_ok=True)
     os.makedirs(f"{A}/models/block/blood", exist_ok=True)
+    for f in os.listdir(f"{A}/textures/block/blood"):
+        os.remove(f"{A}/textures/block/blood/{f}")
     variants = {}
     for shape in range(4):
+        mask = pool_mask(50 + shape) if shape < 2 else spatter_mask(80 + shape)
         for stage in range(4):
             name = f"blood_{shape}_{stage}"
-            stain(shape, stage).save(f"{A}/textures/block/blood/{name}.png")
+            paint(mask, stage, shape * 7 + stage).save(f"{A}/textures/block/blood/{name}.png")
             model = {
                 "ambientocclusion": False,
                 "render_type": "minecraft:cutout",
@@ -126,10 +181,10 @@ def main():
             }
             with open(f"{A}/models/block/blood/{name}.json", "w") as f:
                 json.dump(model, f, indent=2)
-            variants[f"age={stage},shape={shape}"] = {"model": f"faceless:block/blood/{name}", "y": shape * 90}
+            variants[f"age={stage},shape={shape}"] = [
+                {"model": f"faceless:block/blood/{name}", "y": rot} for rot in (0, 90, 180, 270)]
     with open(f"{A}/blockstates/blood.json", "w") as f:
         json.dump({"variants": variants}, f, indent=2)
-    os.makedirs(f"{A}/textures/entity", exist_ok=True)
     overlay().save(f"{A}/textures/entity/gore_overlay.png")
     stump().save(f"{A}/textures/entity/gore_stump.png")
     print("done")

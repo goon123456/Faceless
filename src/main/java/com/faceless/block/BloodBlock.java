@@ -74,10 +74,11 @@ public class BloodBlock extends Block {
         }
     }
 
-    /** A fresh stain at {@code pos}, only into empty air on solid ground. */
-    public static boolean splash(Level level, BlockPos pos, RandomSource random, BlockState blood) {
+    /** A fresh stain (a pool, or spray) at {@code pos}, only into empty air on solid ground. */
+    public static boolean splash(Level level, BlockPos pos, RandomSource random, BlockState blood, boolean pool) {
         if (!level.getBlockState(pos).isAir()) return false;
         if (!level.getBlockState(pos.below()).isFaceSturdy(level, pos.below(), Direction.UP)) return false;
-        return level.setBlock(pos, blood.setValue(SHAPE, random.nextInt(4)), Block.UPDATE_ALL);
+        // Shapes 0-1 are thick pools; 2-3 are droplets flung outward.
+        return level.setBlock(pos, blood.setValue(SHAPE, (pool ? 0 : 2) + random.nextInt(2)), Block.UPDATE_ALL);
     }
 }
