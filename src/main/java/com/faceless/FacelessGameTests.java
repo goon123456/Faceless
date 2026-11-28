@@ -74,6 +74,66 @@ public class FacelessGameTests {
         helper.succeed();
     }
 
+    /** His mind without an AI key: reads negations, remembers his questions, doesn't repeat himself, fits signs, writes letters. */
+    @GameTest(template = "empty")
+    public static void offlineMind(GameTestHelper helper) {
+        net.minecraft.util.RandomSource r = net.minecraft.util.RandomSource.create(7);
+        helper.assertTrue(FallbackReplies.sentiment("i don't love you") < 0, "'i don't love you' is unkind");
+        helper.assertTrue(FallbackReplies.sentiment("i dont hate you") > 0, "'i dont hate you' is kind");
+        helper.assertTrue(FallbackReplies.sentiment("i don't like creepers") == 0, "not liking creepers is not about him");
+        helper.assertTrue(FallbackReplies.sentiment("i'm on a diet") == 0, "'diet' is not 'die'");
+        helper.assertTrue(FallbackReplies.sentiment("ily") > 0, "slang counts");
+        helper.assertTrue(FallbackReplies.sentiment("i'm sorry") > 0, "apologies count");
+        helper.assertTrue(FallbackReplies.affectionDelta("i'll kill you") < FallbackReplies.affectionDelta("go away"), "threats are worse");
+        helper.assertTrue(FallbackReplies.isFarewell("ok bye") && FallbackReplies.isFarewell("good night"), "goodbyes");
+        helper.assertTrue(!FallbackReplies.isFarewell("hello"), "hello is not goodbye");
+        helper.assertTrue(FallbackReplies.isDistress("honestly kms") && !FallbackReplies.isDistress("10 kms away"), "distress words, whole words only");
+
+        java.util.UUID id = java.util.UUID.randomUUID();
+        var ctx = new FallbackReplies.Context(id, "Alex", Romance.Tier.FOND, com.faceless.ai.FacelessAI.Channel.CHAT,
+                true, false, false, false, false, java.util.List.of("Steve"));
+        // Saying the same thing twice: he notices, and it doesn't count twice.
+        helper.assertTrue(FallbackReplies.respond("i love you", ctx, r).affectionDelta() > 0, "love counts once");
+        helper.assertTrue(FallbackReplies.respond("i love you", ctx, r).affectionDelta() == 0, "repeating doesn't farm affection");
+        // Different neutral lines: four different answers.
+        java.util.Set<String> answers = new java.util.HashSet<>();
+        for (String m : new String[] {"the river is nice", "i built a wall", "it smells like pine", "the moon is out"}) {
+            answers.add(FallbackReplies.respond(m, ctx, r).text());
+        }
+        helper.assertTrue(answers.size() == 4, "he shouldn't repeat himself: " + answers);
+        // Friends by name.
+        boolean named = false;
+        for (int i = 0; i < 12 && !named; i++) named = FallbackReplies.respond("steve is nearby " + i, ctx, r).text().contains("steve");
+        helper.assertTrue(named, "he should know your friend's name");
+
+        // He asks a question, and understands your yes.
+        var curious = new FallbackReplies.Context(id, "Alex", Romance.Tier.CURIOUS, com.faceless.ai.FacelessAI.Channel.CHAT,
+                false, false, false, false, false, java.util.List.of());
+        boolean asked = false;
+        for (int i = 0; i < 40 && !asked; i++) {
+            FallbackReplies.respond("where are you " + i + "?", curious, r);
+            asked = FallbackReplies.pendingQuestion(id).equals("COME");
+        }
+        helper.assertTrue(asked, "he should sometimes ask you to come to the trees");
+        var yes = FallbackReplies.respond("yeah", curious, r);
+        helper.assertTrue(yes.affectionDelta() == 1, "saying yes to coming should please him: " + yes);
+        helper.assertTrue(FallbackReplies.pendingQuestion(id).equals("NONE"), "answered");
+
+        // Signs stay short; letters are letters.
+        var sign = new FallbackReplies.Context(null, "Alex", Romance.Tier.OBSESSED, com.faceless.ai.FacelessAI.Channel.SIGN,
+                true, true, true, true, false, java.util.List.of());
+        for (String m : new String[] {"hello", "i love you", "who are you?", "i'm scared", "nice suit", "why me", "i'm so tired"}) {
+            String t = FallbackReplies.respond(m, sign, r).text();
+            helper.assertTrue(t.length() <= 56, "sign reply too long: " + t);
+        }
+        var book = new FallbackReplies.Context(null, "Alex", Romance.Tier.FOND, com.faceless.ai.FacelessAI.Channel.BOOK,
+                false, false, false, false, false, java.util.List.of());
+        String letter = FallbackReplies.respond("dear you, i left you flowers", book, r).text();
+        helper.assertTrue(letter.startsWith("dear alex,") && letter.contains("- yours, in the woods"), "a proper letter: " + letter);
+        FallbackReplies.forget(id);
+        helper.succeed();
+    }
+
     /** His hand-written replies: right mood, right affection, and distress always gets the gentle answer. */
     @GameTest(template = "empty")
     public static void fallbackReplies(GameTestHelper helper) {

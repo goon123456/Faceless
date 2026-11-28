@@ -60,6 +60,8 @@ public final class FacelessAI {
         String clean = message.replaceAll("\\s+", " ").trim();
         if (clean.length() > 600) clean = clean.substring(0, 600);
 
+        final FallbackReplies.Context ctx = context(player, channel);
+
         // Real distress always gets the gentle, out-of-character answer, never an AI roll of the dice.
         if (FallbackReplies.isDistress(clean)) {
             onReply.accept(new Reply(FallbackReplies.GENTLE, 0));
@@ -70,7 +72,7 @@ public final class FacelessAI {
         Long last = LAST_CALL.get(player.getUUID());
         boolean rateLimited = last != null && now - last < 6000;
         if (!enabled() || rateLimited) {
-            onReply.accept(fallback(clean, tier, name, player));
+            onReply.accept(fallback(clean, ctx, player));
             return;
         }
         LAST_CALL.put(player.getUUID(), now);
@@ -102,15 +104,36 @@ public final class FacelessAI {
             }
             final Reply result = reply;
             server.execute(() -> {
-                Reply r = result != null ? result : fallback(text, tier, name, player);
+                Reply r = result != null ? result : fallback(text, ctx, player);
                 remember(player.getUUID(), text, r.text());
                 onReply.accept(r);
             });
         });
     }
 
-    private static Reply fallback(String message, Romance.Tier tier, String name, ServerPlayer player) {
-        return new Reply(FallbackReplies.reply(message, tier, name, player.getRandom()), FallbackReplies.affectionDelta(message));
+    private static Reply fallback(String message, FallbackReplies.Context ctx, ServerPlayer player) {
+        return FallbackReplies.respond(message, ctx, player.getRandom());
+    }
+
+    /** What he can see about you, for his hand-written answers. */
+    public static FallbackReplies.Context context(ServerPlayer player, Channel channel) {
+        var level = player.serverLevel();
+        boolean overworld = level.dimension() == net.minecraft.world.level.Level.OVERWORLD;
+        boolean sky = level.canSeeSky(player.blockPosition().above());
+        java.util.List<String> friends = new java.util.ArrayList<>();
+        for (ServerPlayer other : player.getServer().getPlayerList().getPlayers()) {
+            if (other != player) friends.add(other.getGameProfile().getName());
+        }
+        return new FallbackReplies.Context(player.getUUID(), player.getGameProfile().getName(), Romance.tier(player), channel,
+                overworld && !level.isDay(), overworld && sky && level.isRaining(), player.getHealth() <= 6f,
+                isLight(player.getMainHandItem()) || isLight(player.getOffhandItem()),
+                overworld && !sky && player.getY() < 50, friends);
+    }
+
+    private static boolean isLight(net.minecraft.world.item.ItemStack stack) {
+        return stack.is(net.minecraft.world.item.Items.TORCH) || stack.is(net.minecraft.world.item.Items.SOUL_TORCH)
+                || stack.is(net.minecraft.world.item.Items.LANTERN) || stack.is(net.minecraft.world.item.Items.SOUL_LANTERN)
+                || stack.is(com.faceless.registry.ModItems.FLASHLIGHT.get());
     }
 
     private static JsonObject buildRequest(ServerPlayer player, String name, String author, Romance.Tier tier,

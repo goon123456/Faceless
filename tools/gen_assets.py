@@ -22,6 +22,14 @@ R = random.Random(1666)
 def save_png(img, path):
     path = f"{A}/textures/{path}.png"
     os.makedirs(os.path.dirname(path), exist_ok=True)
+    # Hand-made art (bigger than what this script draws) is never overwritten.
+    if os.path.exists(path) and not os.environ.get("OVERWRITE_ART"):
+        try:
+            from PIL import Image as _I
+            if _I.open(path).size[0] > img.size[0]:
+                return
+        except Exception:
+            pass
     img.save(path)
 
 

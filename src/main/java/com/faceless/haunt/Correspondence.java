@@ -421,10 +421,15 @@ public final class Correspondence {
                 sendGentle(p);
                 return;
             }
-            later(p, 30 + p.getRandom().nextInt(50), q -> {
+            boolean farewell = FallbackReplies.isFarewell(message);
+            // He takes a moment, longer for longer answers, as if he's choosing every word.
+            int delay = Math.min(110, 25 + reply.text().length() / 2 + p.getRandom().nextInt(30));
+            later(p, delay, q -> {
                 applyAffection(q, name, reply.affectionDelta(), "said");
                 Romance.whisper(q, reply.text());
-                openConversation(q, q.getData(ModAttachments.HAUNT), q.getServer().overworld().getGameTime());
+                HauntData qd = q.getData(ModAttachments.HAUNT);
+                if (farewell) qd.conversationUntil = 0; // you said goodbye: chat goes back to normal
+                else openConversation(q, qd, q.getServer().overworld().getGameTime());
             });
         }));
     }
