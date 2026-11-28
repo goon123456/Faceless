@@ -25,7 +25,7 @@ public class RemainsEntity extends Entity {
      */
     public enum Part {
         TOP(0.32, 0.31, 90f), BOTTOM(-0.32, 0.31, -90f),   // torn at the waist (position = the waist)
-        LEFT(1.15, 0.2, -90f), RIGHT(1.15, 0.2, 90f),      // torn down the middle (position = between the feet)
+        LEFT(1.15, 0.2, 90f), RIGHT(1.15, 0.2, -90f),      // torn down the middle (position = between the feet)
         HEAD(0.25, 0.27, 90f), BODY(1.15, 0.31, -90f);     // the head torn off (head: the neck; body: the feet)
 
         public final double coil, coilRadius;
@@ -40,6 +40,20 @@ public class RemainsEntity extends Entity {
     private static final EntityDataAccessor<Boolean> HELD = SynchedEntityData.defineId(RemainsEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Float> TILT = SynchedEntityData.defineId(RemainsEntity.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Integer> PARTNER = SynchedEntityData.defineId(RemainsEntity.class, EntityDataSerializers.INT);
+    /** Client: smooth movement between the server's updates. */
+    private double lerpX, lerpY, lerpZ;
+    private int lerpSteps;
+    public float tiltO, tiltNow;
+
+    @Override
+    public void lerpTo(double x, double y, double z, float yRot, float xRot, int steps) {
+        lerpX = x;
+        lerpY = y;
+        lerpZ = z;
+        lerpSteps = 3;
+        setYRot(yRot);
+    }
+
     /** Client: when it was let go, and how it was bent at the time (to fall from there). */
     public int releasedAt = -1;
     public float releasedTilt;
@@ -120,6 +134,14 @@ public class RemainsEntity extends Entity {
     @Override
     public void tick() {
         super.tick();
+        if (level().isClientSide) {
+            if (lerpSteps > 0) {
+                setPos(getX() + (lerpX - getX()) / lerpSteps, getY() + (lerpY - getY()) / lerpSteps, getZ() + (lerpZ - getZ()) / lerpSteps);
+                lerpSteps--;
+            }
+            tiltO = tiltNow;
+            tiltNow += (getTilt() - tiltNow) * 0.5f;
+        }
         if (isHeld()) {
             if (level().isClientSide && random.nextFloat() < 0.5f) {
                 level().addParticle(BLOOD, getX() + random.nextGaussian() * 0.1, getY(), getZ() + random.nextGaussian() * 0.1, 0, -0.05, 0);
@@ -127,10 +149,12 @@ public class RemainsEntity extends Entity {
             if (!level().isClientSide && tickCount > 400) discard(); // never left hanging
             return;
         }
-        setDeltaMovement(getDeltaMovement().add(0, -0.04, 0));
-        move(MoverType.SELF, getDeltaMovement());
-        Vec3 v = getDeltaMovement();
-        setDeltaMovement(onGround() ? v.multiply(0.5, 0, 0.5) : v.scale(0.98));
+        if (!level().isClientSide) { // the server moves it; the client just follows smoothly
+            setDeltaMovement(getDeltaMovement().add(0, -0.04, 0));
+            move(MoverType.SELF, getDeltaMovement());
+            Vec3 v = getDeltaMovement();
+            setDeltaMovement(onGround() ? v.multiply(0.5, 0, 0.5) : v.scale(0.98));
+        }
         if (level().isClientSide) {
             // Still bleeding, for a while.
             if (tickCount < 300 && random.nextFloat() < (tickCount < 60 ? 0.9f : 0.25f)) {

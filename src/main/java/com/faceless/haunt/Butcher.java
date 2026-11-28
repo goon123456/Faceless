@@ -250,8 +250,9 @@ public final class Butcher {
         if (t >= GRAB && t < SNAP && tear.top != null && tear.bottom != null) {
             double p = Mth.clamp((t - PULL) / (double) (SNAP - PULL), 0, 1);
             double ease = p * p * (3 - 2 * p);
-            double shake = (t > LIFT ? 0.025 + 0.05 * p : 0.0);
-            Vec3 jitter = new Vec3(r.nextGaussian() * shake, r.nextGaussian() * shake, r.nextGaussian() * shake);
+            // A steady tremble, growing as he pulls (not random jumps).
+            double shake = (t > LIFT ? 0.015 + 0.035 * p : 0.0);
+            Vec3 jitter = new Vec3(Math.sin(t * 1.9) * shake, Math.sin(t * 2.3 + 1) * shake * 0.6, Math.cos(t * 1.7) * shake);
             Vec3 back = fwd.scale(-1);
             double rise = Mth.clamp((t - LIFT) / 14.0, 0, 1);
             switch (tear.kind) {
@@ -260,7 +261,7 @@ public final class Butcher {
                     double lift = rise * 0.9;
                     tear.top.moveTo(waist.x + back.x * 0.15 * ease + jitter.x, waist.y + lift + 0.95 * ease + jitter.y,
                             waist.z + back.z * 0.15 * ease + jitter.z, tear.yaw, 0f);
-                    tear.top.setTilt((float) (38 * ease + r.nextGaussian() * 2.5 * p));
+                    tear.top.setTilt((float) (38 * ease + Math.sin(t * 1.3) * 2.5 * p));
                     tear.bottom.moveTo(waist.x - back.x * 0.1 * ease - jitter.x, waist.y + lift - 0.5 * ease - jitter.y,
                             waist.z - back.z * 0.1 * ease - jitter.z, tear.yaw, 0f);
                     tear.bottom.setTilt((float) (-18 * ease));
@@ -272,8 +273,8 @@ public final class Butcher {
                     Vec3 l = base.add(left.scale(0.55 * ease)).add(jitter), rr = base.add(left.scale(-0.55 * ease)).subtract(jitter);
                     tear.top.moveTo(l.x, l.y, l.z, tear.yaw, 0f);
                     tear.bottom.moveTo(rr.x, rr.y, rr.z, tear.yaw, 0f);
-                    tear.top.setTilt((float) (RemainsEntity.Part.LEFT.fallTo * 0.3 * ease + r.nextGaussian() * 2 * p));
-                    tear.bottom.setTilt((float) (RemainsEntity.Part.RIGHT.fallTo * 0.3 * ease + r.nextGaussian() * 2 * p));
+                    tear.top.setTilt((float) (RemainsEntity.Part.LEFT.fallTo * 0.3 * ease + Math.sin(t * 1.3) * 2 * p));
+                    tear.bottom.setTilt((float) (RemainsEntity.Part.RIGHT.fallTo * 0.3 * ease + Math.sin(t * 1.1 + 2) * 2 * p));
                 }
                 case HEAD -> {
                     // The head pulled slowly up and back, the spine coming out after it; the body held down.
@@ -281,7 +282,7 @@ public final class Butcher {
                     Vec3 neck = tear.origin.add(0, 1.5 + lift, 0);
                     tear.top.moveTo(neck.x + back.x * 0.25 * ease + jitter.x, neck.y + 1.0 * ease + jitter.y,
                             neck.z + back.z * 0.25 * ease + jitter.z, tear.yaw, 0f);
-                    tear.top.setTilt((float) (30 * ease + r.nextGaussian() * 3 * p));
+                    tear.top.setTilt((float) (30 * ease + Math.sin(t * 1.3) * 3 * p));
                     tear.bottom.moveTo(tear.origin.x - jitter.x * 0.5, tear.origin.y + lift - 0.2 * ease, tear.origin.z - jitter.z * 0.5, tear.yaw, 0f);
                     tear.bottom.setTilt((float) (-6 * ease));
                 }

@@ -64,7 +64,7 @@ public class RemainsRenderer extends EntityRenderer<RemainsEntity> {
         float fall, tilt;
         if (entity.isHeld()) {
             fall = 0f;
-            tilt = entity.getTilt();
+            tilt = Mth.lerp(partial, entity.tiltO, entity.tiltNow);
         } else {
             int from = Math.max(0, entity.releasedAt);
             fall = Mth.clamp((entity.tickCount - from + partial) / 8f, 0f, 1f);
@@ -224,8 +224,29 @@ public class RemainsRenderer extends EntityRenderer<RemainsEntity> {
         v.addVertex(m, x1, y, z0).setColor(-1).setUv(1, 0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(n, 0, 1, 0);
     }
 
-    /** A dead pose: arms limp and splayed, legs a little apart. */
+    /** Held: hanging, arms down and swaying a little. Dropped: easing into a dead pose, arms limp and splayed. */
     private static void resetPose(PlayerModel<LivingEntity> model, RemainsEntity entity, boolean top) {
+        float dead = entity.isHeld() ? 0f : Mth.clamp((entity.tickCount - Math.max(0, entity.releasedAt)) / 10f, 0f, 1f);
+        deadPose(model, entity, top);
+        float sway = (float) Math.sin(entity.tickCount * 0.35f) * 0.12f;
+        model.head.xRot *= dead;
+        model.head.yRot *= dead;
+        model.rightArm.xRot = Mth.lerp(dead, sway, model.rightArm.xRot);
+        model.rightArm.zRot = Mth.lerp(dead, 0.08f, model.rightArm.zRot);
+        model.leftArm.xRot = Mth.lerp(dead, -sway, model.leftArm.xRot);
+        model.leftArm.zRot = Mth.lerp(dead, -0.08f, model.leftArm.zRot);
+        model.rightLeg.xRot = Mth.lerp(dead, -sway * 0.5f, model.rightLeg.xRot);
+        model.leftLeg.xRot = Mth.lerp(dead, sway * 0.5f, model.leftLeg.xRot);
+        model.rightLeg.zRot *= dead;
+        model.leftLeg.zRot *= dead;
+        model.hat.copyFrom(model.head);
+        model.rightSleeve.copyFrom(model.rightArm);
+        model.leftSleeve.copyFrom(model.leftArm);
+        model.rightPants.copyFrom(model.rightLeg);
+        model.leftPants.copyFrom(model.leftLeg);
+    }
+
+    private static void deadPose(PlayerModel<LivingEntity> model, RemainsEntity entity, boolean top) {
         model.head.xRot = top ? 0.5f : 0f;
         model.head.yRot = (entity.getId() % 5 - 2) * 0.25f;
         model.head.zRot = 0;
