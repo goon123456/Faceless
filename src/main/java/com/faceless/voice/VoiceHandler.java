@@ -207,6 +207,15 @@ public final class VoiceHandler {
         int sentiment = FallbackReplies.sentiment(text);
         String name = speaker.getGameProfile().getName();
 
+        // Said where friends could hear: his secret is out.
+        if (about) {
+            for (ServerPlayer friend : speaker.serverLevel().players()) {
+                if (friend != speaker && friend.distanceToSqr(speaker) < 48 * 48) {
+                    com.faceless.haunt.Trust.told(speaker);
+                    break;
+                }
+            }
+        }
         // Friends nearby were talking about him too: their own Faceless noticed.
         if (about) {
             for (ServerPlayer friend : speaker.serverLevel().players()) {

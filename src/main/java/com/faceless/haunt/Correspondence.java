@@ -376,14 +376,57 @@ public final class Correspondence {
                 f -> f.isVictim(player)).isEmpty();
     }
 
+    /** How long after he speaks that what you type goes only to him (30 seconds). */
+    public static final long CONVERSATION = 20 * 30;
+
+    /** He just spoke to you: for a little while, what you type is for him alone. */
+    public static void openConversation(ServerPlayer player, HauntData data, long now) {
+        data.conversationUntil = now + CONVERSATION;
+    }
+
+    public static boolean inConversation(ServerPlayer player) {
+        return player.getServer().overworld().getGameTime() < player.getData(ModAttachments.HAUNT).conversationUntil;
+    }
+
     public static void onChat(ServerChatEvent event) {
         ServerPlayer player = event.getPlayer();
         String message = event.getRawText();
         if (!FacelessConfig.SPEC.isLoaded() || !FacelessConfig.LISTEN_TO_CHAT.get()) return;
         MinecraftServer server = player.getServer();
         if (server == null) return;
+        if (inConversation(player)) {
+            // Talking to him: nobody else sees it. You see your own words, like any chat message.
+            event.setCanceled(true);
+            player.sendSystemMessage(Component.translatable("chat.type.text", player.getDisplayName(), Component.literal(message)));
+            server.execute(() -> handleConversation(player, message));
+            return;
+        }
         // Chat can arrive off the main thread; do the real work on it.
         server.execute(() -> handleChat(player, message));
+    }
+
+    /** A reply you typed to him, privately: he always answers, a moment later, and keeps listening. */
+    private static void handleConversation(ServerPlayer player, String message) {
+        if (player.isRemoved()) return;
+        HauntData data = player.getData(ModAttachments.HAUNT);
+        long now = player.getServer().overworld().getGameTime();
+        if (FallbackReplies.isDistress(message)) {
+            later(player, 40, Correspondence::sendGentle);
+            return;
+        }
+        openConversation(player, data, now); // he's still listening
+        String name = player.getGameProfile().getName();
+        FacelessAI.respond(player, name, Channel.CHAT, message, forPlayer(player, (p, reply) -> {
+            if (reply.text().equals(FallbackReplies.GENTLE)) {
+                sendGentle(p);
+                return;
+            }
+            later(p, 30 + p.getRandom().nextInt(50), q -> {
+                applyAffection(q, name, reply.affectionDelta(), "said");
+                Romance.whisper(q, reply.text());
+                openConversation(q, q.getData(ModAttachments.HAUNT), q.getServer().overworld().getGameTime());
+            });
+        }));
     }
 
     private static void handleChat(ServerPlayer player, String message) {
@@ -397,6 +440,8 @@ public final class Correspondence {
             later(player, 40, Correspondence::sendGentle);
             return;
         }
+        // Talking about him in public chat tells everyone: he'd rather you kept him secret.
+        if (mentionsHim(message)) Trust.told(player);
         if (Romance.tier(player).ordinal() < Romance.Tier.CURIOUS.ordinal()) return;
         if (player.level().dimension() != Level.OVERWORLD) return;
         if (!listening(player, data, message, now)) return;

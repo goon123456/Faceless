@@ -76,14 +76,43 @@ public final class Romance {
         return new float[] {whole, exact - whole};
     }
 
-    /** Change affection; {@code feedback} is shown faintly above the hotbar. Gains are cut hard, losses doubled. */
+    /**
+     * How far small gestures (gifts, kind words, letters, holding his gaze) can take him: the top of
+     * "curious". Past that, only trust can (see Trust).
+     */
+    public static final int GESTURE_CAP = 39;
+
+    /**
+     * Change affection; {@code feedback} is shown faintly above the hotbar. Gains are cut hard,
+     * losses doubled. Positive changes are gestures: they count toward his pace, do nothing while
+     * he's withdrawn, and can't go past {@link #GESTURE_CAP}.
+     */
     public static void add(ServerPlayer player, int delta, @Nullable String feedback) {
         if (delta == 0) return;
         HauntData data = player.getData(ModAttachments.HAUNT);
-        if (delta > 0) data.lastKindness = player.getServer().overworld().getGameTime();
+        long now = player.getServer().overworld().getGameTime();
+        if (delta > 0) {
+            data.lastKindness = now;
+            Trust.gesture(player, data, now);
+            if (Trust.withdrawn(data, now) || data.affection >= GESTURE_CAP) {
+                if (feedback != null) {
+                    com.faceless.config.FacelessConfig.hint(player, Component.literal("he noticed.")
+                            .withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC));
+                }
+                return;
+            }
+        }
         float[] r = scaled(delta, delta > 0 == data.affectionCarry >= 0 ? data.affectionCarry : 0f);
         data.affectionCarry = r[1];
-        change(player, data, (int) r[0], feedback, delta);
+        int whole = (int) r[0];
+        if (delta > 0) whole = Math.min(whole, GESTURE_CAP - data.affection);
+        change(player, data, whole, feedback, delta);
+    }
+
+    /** Trust: an exact change, not scaled and not capped like gestures (see Trust). */
+    static void raw(ServerPlayer player, int delta) {
+        HauntData data = player.getData(ModAttachments.HAUNT);
+        change(player, data, delta, null, delta);
     }
 
     /** Set affection exactly (endings, commands): no scaling. */
@@ -133,7 +162,7 @@ public final class Romance {
                 dist > 14 ? 0.5f : 0.9f, 1f, player.getRandom().nextLong()));
     }
 
-    /** A line from him in chat: grey, lowercase, from nowhere. */
+    /** A line from him in chat: grey, lowercase, from nowhere. Only you see it. */
     public static void whisper(ServerPlayer player, String text) {
         // For a minute after he speaks, he's listening for your answer in chat.
         HauntData data = player.getData(ModAttachments.HAUNT);
@@ -146,8 +175,12 @@ public final class Romance {
                     0.45f, 0.95f + player.getRandom().nextFloat() * 0.1f, player.getRandom().nextLong()));
         }
         data.lastWhisper = now;
-        player.sendSystemMessage(Component.translatable("commands.message.display.incoming",
-                Component.literal(" "), Component.literal(text)).withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
+        player.sendSystemMessage(line(text));
+    }
+
+    /** How his words look in chat: just a plain grey line, no name, seen by you alone. */
+    public static Component line(String text) {
+        return Component.literal(text).withStyle(ChatFormatting.GRAY);
     }
 
     // ================================================================ every second (overworld)
@@ -245,6 +278,7 @@ public final class Romance {
         Container barrel = shrineBarrel(player, data);
         if (barrel == null) {
             data.hasShrine = false; // you destroyed it
+            data.shrineLostAt = now;  // ...but you could still rebuild it (see Trust)
             add(player, -10, "he found what you did to his shrine.");
             return;
         }
@@ -290,7 +324,8 @@ public final class Romance {
 
         // He leaves something back.
         Tier tier = Tier.of(player.getData(ModAttachments.HAUNT).affection);
-        if (tier.ordinal() >= Tier.CURIOUS.ordinal() && player.getRandom().nextFloat() < 0.3f + 0.15f * (tier.ordinal() - 2)) {
+        if (tier.ordinal() >= Tier.CURIOUS.ordinal() && !Trust.withdrawn(data, now)
+                && player.getRandom().nextFloat() < 0.3f + 0.15f * (tier.ordinal() - 2)) {
             ItemStack gift = giftFor(player, tier);
             for (int i = 0; i < barrel.getContainerSize(); i++) {
                 if (barrel.getItem(i).isEmpty()) {
@@ -461,17 +496,18 @@ public final class Romance {
         return now >= data.nextDialogue && !PENDING.containsKey(player.getUUID());
     }
 
+    /**
+     * He's close enough to speak. His words arrive in chat, and for a little while after, whatever
+     * you type goes only to him (your friends don't see it) and he answers (see Correspondence).
+     */
     public static void startDialogue(ServerPlayer player) {
         HauntData data = player.getData(ModAttachments.HAUNT);
-        data.nextDialogue = player.getServer().overworld().getGameTime() + 20 * 60 * 4; // every few minutes at most
+        long now = player.getServer().overworld().getGameTime();
+        data.nextDialogue = now + 20 * 60 * 4; // every few minutes at most
         Dialogues.Node node = Dialogues.pick(Tier.of(data.affection), LAST_NODE.get(player.getUUID()), player.getRandom());
         LAST_NODE.put(player.getUUID(), node.id());
-        PENDING.put(player.getUUID(), new Pending(node));
-        String name = player.getGameProfile().getName();
-        List<String> options = new ArrayList<>();
-        for (Dialogues.Option o : node.options()) options.add(o.text());
-        com.faceless.network.Net.send(player, new DialoguePayload(node.line().replace("{name}", name), options));
-        com.faceless.network.Net.send(player, new ScarePayload(ScareKind.DRONE.ordinal()));
+        whisper(player, node.line().replace("{name}", player.getGameProfile().getName()).replace("\n", " "));
+        Correspondence.openConversation(player, data, now);
     }
 
     public static void onChoice(ServerPlayer player, int choice) {

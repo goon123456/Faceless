@@ -61,6 +61,7 @@ public final class HauntManager {
         com.faceless.voice.VoiceHandler.maybeEcho(player, data, now, stage);
         Dread.tick(player, data, stage, now);
         Noise.tick(player, data, stage, now);
+        Trust.tick(player, data, now);
 
         // Sounds, messages and tampering start on day one. He himself waits.
         Torment.tick(player, data, stage, now);
@@ -200,6 +201,12 @@ public final class HauntManager {
                                 .executes(HauntManager::cmdPages)))
                 .then(Commands.literal("info").executes(HauntManager::cmdInfo))
                 // Endings: ask his question right now, play one directly, or undo one.
+                .then(Commands.literal("call").executes(ctx -> {
+                    ServerPlayer p = ctx.getSource().getPlayerOrException();
+                    if (Trust.startCall(p, p.getData(ModAttachments.HAUNT), now(p))) return 1;
+                    ctx.getSource().sendFailure(Component.literal("Nowhere for him to wait nearby."));
+                    return 0;
+                }))
                 .then(Commands.literal("confess").executes(ctx -> {
                     ServerPlayer p = ctx.getSource().getPlayerOrException();
                     Endings.confess(p, p.getData(ModAttachments.HAUNT));

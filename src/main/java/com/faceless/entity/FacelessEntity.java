@@ -35,6 +35,17 @@ public class FacelessEntity extends PathfinderMob {
     private static final net.minecraft.network.syncher.EntityDataAccessor<Boolean> CAMERA_ONLY =
             net.minecraft.network.syncher.SynchedEntityData.defineId(FacelessEntity.class, net.minecraft.network.syncher.EntityDataSerializers.BOOLEAN);
     private int unrecordedTicks;
+    /** He called you, and you came: he just stands there with you (see Trust). Server only. */
+    private boolean meeting;
+
+    public void setMeeting(boolean meeting) {
+        this.meeting = meeting;
+        if (meeting) this.maxLife = 20 * 60 * 3;
+    }
+
+    public boolean isMeeting() {
+        return meeting;
+    }
     /** The longest you held his gaze this time (for noticing players who always look away at once). */
     private int peakStare;
     private boolean counted;
@@ -120,6 +131,11 @@ public class FacelessEntity extends PathfinderMob {
 
         faceTowards(victim);
         if (tickCount % 4 == 0) animalsSense();
+        if (meeting) {
+            // Nothing else: he waits with you. Trust decides when it's over.
+            if (++life > maxLife) discard();
+            return;
+        }
 
         // Seen only on tape: lower the camera for a moment and he's gone.
         if (isCameraOnly()) {
@@ -144,7 +160,8 @@ public class FacelessEntity extends PathfinderMob {
         }
 
         if (distanceTo(victim) < vanishDistance()) {
-            // You got too close. He was never there.
+            // You got too close. He was never there. (Chase him too often and he pulls back.)
+            if (seen) com.faceless.haunt.Trust.chased(victim);
             discard();
             return;
         }

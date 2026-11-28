@@ -385,12 +385,12 @@ public class FacelessGameTests {
 
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         com.faceless.haunt.HauntData data = player.getData(com.faceless.registry.ModAttachments.HAUNT);
-        Romance.set(player, 50);
-        helper.assertTrue(data.affection == 50, "set should be exact");
+        Romance.set(player, 20);
+        helper.assertTrue(data.affection == 20, "set should be exact");
         Romance.add(player, 9, null);
-        helper.assertTrue(data.affection == 53, "+9 should only give +3, got " + data.affection);
+        helper.assertTrue(data.affection == 23, "+9 should only give +3, got " + data.affection);
         Romance.add(player, -5, null);
-        helper.assertTrue(data.affection == 43, "-5 should cost 10, got " + data.affection);
+        helper.assertTrue(data.affection == 13, "-5 should cost 10, got " + data.affection);
         helper.succeed();
     }
 
@@ -709,6 +709,55 @@ public class FacelessGameTests {
         var loaded = new com.faceless.haunt.HauntData();
         loaded.deserializeNBT(reg, h.serializeNBT(reg));
         helper.assertTrue(loaded.tension == 42f && loaded.lookAways == 6 && loaded.recentScares.equals("KNOCK,DOOR"), "all of it is saved");
+        helper.succeed();
+    }
+
+    /** Romance through trust: gestures only go so far, trust goes further, and he pulls back if you push too hard. */
+    @GameTest(template = "empty")
+    public static void trustRomance(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        var data = player.getData(com.faceless.registry.ModAttachments.HAUNT);
+        Romance.set(player, 37);
+        for (int i = 0; i < 3; i++) Romance.add(player, 30, null);
+        helper.assertTrue(data.affection == Romance.GESTURE_CAP, "gifts and kind words stop at curious, got " + data.affection);
+        helper.assertTrue(Romance.tier(player) == Romance.Tier.CURIOUS, "gestures alone never make him fond");
+
+        com.faceless.haunt.Trust.gain(player, 12, "you came. you stayed.");
+        helper.assertTrue(data.affection == Romance.GESTURE_CAP + 12, "trust goes past the cap");
+        helper.assertTrue(Romance.tier(player) == Romance.Tier.FOND, "trust can make him fond");
+
+        // Too many gestures in one day: he pulls back.
+        long now = helper.getLevel().getServer().overworld().getGameTime();
+        data.withdrawnUntil = 0;
+        data.paceDay = now / com.faceless.haunt.HauntData.DAY;
+        data.gesturesToday = 0;
+        for (int i = 0; i <= com.faceless.haunt.Trust.TOO_MANY_GESTURES; i++) com.faceless.haunt.Trust.gesture(player, data, now);
+        helper.assertTrue(com.faceless.haunt.Trust.withdrawn(data, now + 1), "too much, too fast: he withdraws");
+        int before = data.affection;
+        com.faceless.haunt.Trust.gain(player, 12, "...");
+        helper.assertTrue(data.affection == before + 6, "while withdrawn, trust counts for half");
+
+        // Rebuilding his broken shrine is trust; so is it saved.
+        var reg = helper.getLevel().registryAccess();
+        data.shrineLostAt = now;
+        var loaded = new com.faceless.haunt.HauntData();
+        loaded.deserializeNBT(reg, data.serializeNBT(reg));
+        helper.assertTrue(loaded.withdrawnUntil == data.withdrawnUntil && loaded.shrineLostAt == now, "trust state is saved");
+        helper.succeed();
+    }
+
+    /** His words are a plain grey chat line; after he speaks, what you type goes only to him for a while. */
+    @GameTest(template = "empty")
+    public static void talkingInChat(GameTestHelper helper) {
+        var line = Romance.line("you came back.");
+        helper.assertTrue(line.getString().equals("you came back."), "just his words, no name, no 'whispers to you'");
+        helper.assertTrue(line.getStyle().getColor() != null && line.getStyle().getColor().getValue() == 0xAAAAAA, "in grey");
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        var data = player.getData(com.faceless.registry.ModAttachments.HAUNT);
+        helper.assertTrue(!com.faceless.haunt.Correspondence.inConversation(player), "not talking to him yet");
+        com.faceless.haunt.Correspondence.openConversation(player, data, helper.getLevel().getServer().overworld().getGameTime());
+        helper.assertTrue(com.faceless.haunt.Correspondence.inConversation(player), "after he speaks, you're talking to him");
+        helper.assertTrue(FallbackReplies.affectionDelta("hello") == 0, "small talk doesn't move him");
         helper.succeed();
     }
 

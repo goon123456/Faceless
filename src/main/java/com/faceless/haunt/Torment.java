@@ -49,7 +49,8 @@ public final class Torment {
         data.nextScare = now + interval(stage, rand);
 
         // Try a few kinds; world tampering can fail if there is nothing nearby to tamper with.
-        Romance.Tier tier = Romance.tier(player);
+        // Withdrawn: no gifts or sweet nothings for now.
+        Romance.Tier tier = Trust.withdrawn(data, now) ? Romance.Tier.WARY : Romance.tier(player);
         boolean lighter = Adapt.countering(player, data, Adapt.Strategy.LIGHTER, stage);
         for (int attempt = 0; attempt < 4; attempt++) {
             ScareKind kind = pick(data, stage, tier, lighter, rand);
@@ -198,9 +199,7 @@ public final class Torment {
         Component message = switch (roll) {
             case 0 -> Component.translatable("multiplayer.player.left", Component.literal(someone))
                     .withStyle(ChatFormatting.YELLOW);
-            case 1 -> Component.translatable("commands.message.display.incoming",
-                            Component.literal(" "), Component.literal(WHISPERS[r.nextInt(WHISPERS.length)]))
-                    .withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC);
+            case 1 -> Romance.line(WHISPERS[r.nextInt(WHISPERS.length)]);
             case 2 -> Component.literal("<" + name + "> " + OWN_WORDS[r.nextInt(OWN_WORDS.length)]);
             case 3 -> Component.translatable("multiplayer.player.joined", glitchName(r))
                     .withStyle(ChatFormatting.YELLOW);

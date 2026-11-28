@@ -77,7 +77,7 @@ public final class FallbackReplies {
         return switch (sentiment(message)) {
             case 1 -> 3;
             case -1 -> -4;
-            default -> 1; // he's just glad you wrote
+            default -> 0; // small talk doesn't move him either way
         };
     }
 }
