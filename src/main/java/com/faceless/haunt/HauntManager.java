@@ -175,6 +175,20 @@ public final class HauntManager {
 
     // ---------------------------------------------------------------- commands (ops only, for testing)
 
+    /** /faceless tear (or teardemo), optionally naming how: waist, split or head. */
+    private static com.mojang.brigadier.builder.LiteralArgumentBuilder<net.minecraft.commands.CommandSourceStack> tearCommand(String name, boolean demo) {
+        var cmd = Commands.literal(name).executes(ctx -> runTear(ctx.getSource().getPlayerOrException(), demo, null));
+        for (Butcher.Kind kind : Butcher.Kind.values()) {
+            cmd.then(Commands.literal(kind.name().toLowerCase()).executes(ctx -> runTear(ctx.getSource().getPlayerOrException(), demo, kind)));
+        }
+        return cmd;
+    }
+
+    private static int runTear(ServerPlayer player, boolean demo, Butcher.Kind kind) {
+        Butcher.forced = kind;
+        return (demo ? Butcher.demo(player) : Butcher.tear(player)) ? 1 : 0;
+    }
+
     public static void onRegisterCommands(RegisterCommandsEvent event) {
         var scare = Commands.literal("scare");
         for (ScareKind kind : ScareKind.values()) {
@@ -209,8 +223,8 @@ public final class HauntManager {
                     ctx.getSource().sendFailure(Component.literal("Nowhere for him to wait nearby."));
                     return 0;
                 }))
-                .then(Commands.literal("tear").executes(ctx -> Butcher.tear(ctx.getSource().getPlayerOrException()) ? 1 : 0))
-                .then(Commands.literal("teardemo").executes(ctx -> Butcher.demo(ctx.getSource().getPlayerOrException()) ? 1 : 0))
+                .then(tearCommand("tear", false))
+                .then(tearCommand("teardemo", true))
                 .then(Commands.literal("nightmare").executes(ctx -> {
                     if (Nightmare.begin(ctx.getSource().getPlayerOrException())) return 1;
                     ctx.getSource().sendFailure(Component.literal("Nowhere for him to stand nearby."));

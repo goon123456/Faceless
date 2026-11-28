@@ -46,7 +46,13 @@ public class FacelessRenderer extends MobRenderer<FacelessEntity, FacelessModel>
             net.minecraft.world.phys.Vec3 origin = new net.minecraft.world.phys.Vec3(0, 2.45 - (chest ? 0 : 0.25), 0)
                     .add(fwd.scale(-0.15)).add(right.scale(side * 0.2));
             net.minecraft.world.entity.Entity target = chest ? top : bottom;
-            net.minecraft.world.phys.Vec3 centre = target.getPosition(partial).subtract(me).add(0, chest ? 0.32 : -0.32, 0);
+            var part = target instanceof com.faceless.entity.RemainsEntity rem ? rem.part() : com.faceless.entity.RemainsEntity.Part.TOP;
+            net.minecraft.world.phys.Vec3 centre = target.getPosition(partial).subtract(me).add(0, part.coil, 0);
+            // a half split down the middle is off to its own side of where they stood
+            net.minecraft.world.phys.Vec3 tLeft = new net.minecraft.world.phys.Vec3(fwd.z, 0, -fwd.x);
+            if (part == com.faceless.entity.RemainsEntity.Part.LEFT) centre = centre.add(tLeft.scale(0.15));
+            if (part == com.faceless.entity.RemainsEntity.Part.RIGHT) centre = centre.add(tLeft.scale(-0.15));
+            double radius = part.coilRadius;
             java.util.List<net.minecraft.world.phys.Vec3> pts = new java.util.ArrayList<>();
             // the coil, around their body
             java.util.List<net.minecraft.world.phys.Vec3> coil = new java.util.ArrayList<>();
@@ -54,7 +60,7 @@ public class FacelessRenderer extends MobRenderer<FacelessEntity, FacelessModel>
             for (int k = 0; k <= 18; k++) {
                 double a = start + side * k / 18.0 * Math.PI * 2 * 1.35;
                 double h = (k / 18.0 - 0.5) * 0.26 + (i % 2) * 0.06;
-                coil.add(centre.add(right.scale(Math.cos(a) * 0.31)).add(fwd.scale(Math.sin(a) * 0.2)).add(0, h, 0));
+                coil.add(centre.add(right.scale(Math.cos(a) * radius)).add(fwd.scale(Math.sin(a) * radius * 0.65)).add(0, h, 0));
             }
             // the reach, from his back up over his shoulder and down to them, writhing a little
             net.minecraft.world.phys.Vec3 s = coil.get(0);

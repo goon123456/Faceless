@@ -44,6 +44,10 @@ public final class Butcher {
     private Butcher() {}
 
     public static final ResourceKey<DamageType> TORN = ResourceKey.create(Registries.DAMAGE_TYPE, Faceless.id("torn"));
+    public static final ResourceKey<DamageType> BEHEADED = ResourceKey.create(Registries.DAMAGE_TYPE, Faceless.id("beheaded"));
+
+    /** The ways he does it. */
+    public enum Kind { WAIST, SPLIT, HEAD }
     private static final DustParticleOptions BLOOD = new DustParticleOptions(new Vector3f(0.5f, 0f, 0.02f), 2.2f);
     private static final DustParticleOptions DRIP = new DustParticleOptions(new Vector3f(0.42f, 0f, 0.02f), 0.9f);
     private static final DustParticleOptions DARK_BLOOD = new DustParticleOptions(new Vector3f(0.28f, 0f, 0f), 1.6f);
@@ -115,7 +119,8 @@ public final class Butcher {
         final float yaw;     // the way they were facing
         final Entity standIn; // the demo dummy, if any
         FacelessEntity him;
-        RemainsEntity top, bottom;
+        RemainsEntity top, bottom; // (waist: top, legs; split: left, right; head: head, body)
+        Kind kind;
         int t;
 
         Tear(ServerLevel level, UUID victim, UUID skin, Vec3 origin, float yaw, Entity standIn) {
@@ -158,7 +163,8 @@ public final class Butcher {
         Vec3 at = viewer.position().add(look.scale(5));
         var dummy = ModEntities.DOPPELGANGER.get().create(level);
         if (dummy == null) return false;
-        float facing = viewer.getYRot() + 90f; // side-on to you, so you see it all; he comes up behind it
+        // Side-on to you, so you see it all (facing you, for a split down the middle); he comes up behind it.
+        float facing = viewer.getYRot() + (forced == Kind.SPLIT ? 180f : 90f);
         dummy.moveTo(at.x, viewer.getY(), at.z, facing, 0f);
         dummy.setYHeadRot(facing);
         dummy.setYBodyRot(facing);
@@ -170,7 +176,12 @@ public final class Butcher {
         return true;
     }
 
+    /** Which way: chosen at random, unless a command asked for one. */
+    public static Kind forced;
+
     private static boolean begin(Tear tear, ServerPlayer anchor) {
+        tear.kind = forced != null ? forced : Kind.values()[tear.level.random.nextInt(Kind.values().length)];
+        forced = null; // only ever for that one
         FacelessEntity him = ModEntities.FACELESS.get().create(tear.level);
         if (him == null) return false;
         Vec3 forward = Vec3.directionFromRotation(0f, tear.yaw);
@@ -210,11 +221,25 @@ public final class Butcher {
         }
 
         Vec3 waist = tear.origin.add(0, 0.75, 0);
+        Vec3 fwd = Vec3.directionFromRotation(0f, tear.yaw);
+        Vec3 left = new Vec3(fwd.z, 0, -fwd.x); // the victim's left
         if (t == GRAB) {
             if (victim != null) victim.setInvisible(true);
             if (tear.standIn != null) tear.standIn.discard();
-            tear.top = half(level, tear.skin, true, waist, tear.yaw);
-            tear.bottom = half(level, tear.skin, false, waist, tear.yaw);
+            switch (tear.kind) {
+                case WAIST -> {
+                    tear.top = half(level, tear.skin, RemainsEntity.Part.TOP, waist, tear.yaw);
+                    tear.bottom = half(level, tear.skin, RemainsEntity.Part.BOTTOM, waist, tear.yaw);
+                }
+                case SPLIT -> {
+                    tear.top = half(level, tear.skin, RemainsEntity.Part.LEFT, tear.origin, tear.yaw);
+                    tear.bottom = half(level, tear.skin, RemainsEntity.Part.RIGHT, tear.origin, tear.yaw);
+                }
+                case HEAD -> {
+                    tear.top = half(level, tear.skin, RemainsEntity.Part.HEAD, tear.origin.add(0, 1.5, 0), tear.yaw);
+                    tear.bottom = half(level, tear.skin, RemainsEntity.Part.BODY, tear.origin, tear.yaw);
+                }
+            }
             if (tear.top != null && tear.bottom != null) {
                 tear.top.hold(tear.bottom);
                 tear.bottom.hold(null);
@@ -223,26 +248,54 @@ public final class Butcher {
             level.playSound(null, waist.x, waist.y, waist.z, ModSounds.TENDRIL_LASH.get(), SoundSource.HOSTILE, 2f, 0.6f);
         }
         if (t >= GRAB && t < SNAP && tear.top != null && tear.bottom != null) {
-            double lift = Mth.clamp((t - LIFT) / 14.0, 0, 1) * 0.9;
             double p = Mth.clamp((t - PULL) / (double) (SNAP - PULL), 0, 1);
             double ease = p * p * (3 - 2 * p);
             double shake = (t > LIFT ? 0.025 + 0.05 * p : 0.0);
             Vec3 jitter = new Vec3(r.nextGaussian() * shake, r.nextGaussian() * shake, r.nextGaussian() * shake);
-            Vec3 back = Vec3.directionFromRotation(0f, tear.yaw).scale(-1);
-            // The top half up and bent back toward him; the legs down and away.
-            tear.top.moveTo(waist.x + back.x * 0.15 * ease + jitter.x, waist.y + lift + 0.95 * ease + jitter.y,
-                    waist.z + back.z * 0.15 * ease + jitter.z, tear.yaw, 0f);
-            tear.top.setTilt((float) (38 * ease + r.nextGaussian() * 2.5 * p));
-            tear.bottom.moveTo(waist.x - back.x * 0.1 * ease - jitter.x, waist.y + lift - 0.5 * ease - jitter.y,
-                    waist.z - back.z * 0.1 * ease - jitter.z, tear.yaw, 0f);
-            tear.bottom.setTilt((float) (-18 * ease));
+            Vec3 back = fwd.scale(-1);
+            double rise = Mth.clamp((t - LIFT) / 14.0, 0, 1);
+            switch (tear.kind) {
+                case WAIST -> {
+                    // The top half up and bent back toward him; the legs down and away.
+                    double lift = rise * 0.9;
+                    tear.top.moveTo(waist.x + back.x * 0.15 * ease + jitter.x, waist.y + lift + 0.95 * ease + jitter.y,
+                            waist.z + back.z * 0.15 * ease + jitter.z, tear.yaw, 0f);
+                    tear.top.setTilt((float) (38 * ease + r.nextGaussian() * 2.5 * p));
+                    tear.bottom.moveTo(waist.x - back.x * 0.1 * ease - jitter.x, waist.y + lift - 0.5 * ease - jitter.y,
+                            waist.z - back.z * 0.1 * ease - jitter.z, tear.yaw, 0f);
+                    tear.bottom.setTilt((float) (-18 * ease));
+                }
+                case SPLIT -> {
+                    // Left and right, pulled apart sideways, each half peeling outward.
+                    double lift = rise * 0.7;
+                    Vec3 base = tear.origin.add(0, lift, 0);
+                    Vec3 l = base.add(left.scale(0.55 * ease)).add(jitter), rr = base.add(left.scale(-0.55 * ease)).subtract(jitter);
+                    tear.top.moveTo(l.x, l.y, l.z, tear.yaw, 0f);
+                    tear.bottom.moveTo(rr.x, rr.y, rr.z, tear.yaw, 0f);
+                    tear.top.setTilt((float) (RemainsEntity.Part.LEFT.fallTo * 0.3 * ease + r.nextGaussian() * 2 * p));
+                    tear.bottom.setTilt((float) (RemainsEntity.Part.RIGHT.fallTo * 0.3 * ease + r.nextGaussian() * 2 * p));
+                }
+                case HEAD -> {
+                    // The head pulled slowly up and back, the spine coming out after it; the body held down.
+                    double lift = rise * 0.5;
+                    Vec3 neck = tear.origin.add(0, 1.5 + lift, 0);
+                    tear.top.moveTo(neck.x + back.x * 0.25 * ease + jitter.x, neck.y + 1.0 * ease + jitter.y,
+                            neck.z + back.z * 0.25 * ease + jitter.z, tear.yaw, 0f);
+                    tear.top.setTilt((float) (30 * ease + r.nextGaussian() * 3 * p));
+                    tear.bottom.moveTo(tear.origin.x - jitter.x * 0.5, tear.origin.y + lift - 0.2 * ease, tear.origin.z - jitter.z * 0.5, tear.yaw, 0f);
+                    tear.bottom.setTilt((float) (-6 * ease));
+                }
+            }
             if (t == PULL) {
                 level.playSound(null, waist.x, waist.y + 0.5, waist.z, ModSounds.TEAR.get(), SoundSource.HOSTILE, 3f, 0.8f);
             }
             if (t > PULL) {
                 // Bleeding from the widening gap, more and more.
                 Vec3 gap = tear.top.position().add(tear.bottom.position()).scale(0.5);
-                level.sendParticles(DRIP, gap.x, gap.y, gap.z, 1 + (int) (3 * p), 0.15, 0.05, 0.15, 0.0);
+                if (tear.kind == Kind.SPLIT) gap = gap.add(0, 1.0, 0);
+                if (tear.kind == Kind.HEAD) gap = tear.top.position().add(tear.bottom.position().add(0, 1.5, 0)).scale(0.5);
+                level.sendParticles(DRIP, gap.x, gap.y, gap.z, 1 + (int) (3 * p), tear.kind == Kind.SPLIT ? 0.05 : 0.15,
+                        tear.kind == Kind.SPLIT ? 0.5 : 0.05, 0.15, 0.0);
                 if (p > 0.6 && r.nextInt(3) == 0) {
                     level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.REDSTONE_BLOCK.defaultBlockState()),
                             gap.x, gap.y, gap.z, 2, 0.08, 0.05, 0.08, 0.02);
@@ -258,20 +311,32 @@ public final class Butcher {
         }
         if (t == SNAP) {
             Vec3 at = tear.top != null ? tear.top.position().add(tear.bottom.position()).scale(0.5) : waist;
+            if (tear.kind == Kind.SPLIT) at = at.add(0, 1.0, 0);
             gore(level, new Vec3(tear.origin.x, tear.origin.y, tear.origin.z), at, tear.yaw, r);
-            Vec3 away = Vec3.directionFromRotation(0f, tear.yaw);
-            if (tear.top != null) {
-                tear.top.release();
-                tear.top.setDeltaMovement(away.scale(0.12).add(0, 0.12, 0));
-            }
-            if (tear.bottom != null) {
-                tear.bottom.release();
-                tear.bottom.setDeltaMovement(away.scale(-0.04));
+            if (tear.top != null) tear.top.release();
+            if (tear.bottom != null) tear.bottom.release();
+            if (tear.top != null && tear.bottom != null) {
+                switch (tear.kind) {
+                    case WAIST -> {
+                        tear.top.setDeltaMovement(fwd.scale(0.12).add(0, 0.12, 0));
+                        tear.bottom.setDeltaMovement(fwd.scale(-0.04));
+                    }
+                    case SPLIT -> {
+                        tear.top.setDeltaMovement(left.scale(0.12).add(0, 0.06, 0));
+                        tear.bottom.setDeltaMovement(left.scale(-0.12).add(0, 0.06, 0));
+                    }
+                    case HEAD -> {
+                        // He drops the head, spine and all; the body folds forward.
+                        tear.top.setDeltaMovement(fwd.scale(-0.08).add(0, 0.18, 0));
+                        tear.bottom.setDeltaMovement(fwd.scale(0.03));
+                    }
+                }
             }
             if (tear.him != null) tear.him.grab(null, null);
             if (victim != null && victim.isAlive()) {
-                victim.setInvisible(true); // no ordinary death: the halves are what's left
-                DamageSource torn = new DamageSource(level.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(TORN));
+                victim.setInvisible(true); // no ordinary death: the pieces are what's left
+                var type = tear.kind == Kind.HEAD ? BEHEADED : TORN;
+                DamageSource torn = new DamageSource(level.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(type));
                 victim.hurt(torn, Float.MAX_VALUE);
                 if (victim.isAlive()) victim.setInvisible(false);
             }
@@ -284,10 +349,10 @@ public final class Butcher {
         return false;
     }
 
-    private static RemainsEntity half(ServerLevel level, UUID skin, boolean top, Vec3 at, float yaw) {
+    private static RemainsEntity half(ServerLevel level, UUID skin, RemainsEntity.Part part, Vec3 at, float yaw) {
         RemainsEntity half = ModEntities.REMAINS.get().create(level);
         if (half == null) return null;
-        half.setup(skin, top);
+        half.setup(skin, part);
         half.moveTo(at.x, at.y, at.z, yaw, 0f);
         level.addFreshEntity(half);
         return half;

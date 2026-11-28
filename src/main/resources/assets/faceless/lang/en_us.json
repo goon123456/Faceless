@@ -98,5 +98,7 @@
   "death.attack.faceless.torn": "%1$s was torn in half",
   "death.attack.faceless.torn.player": "%1$s was torn in half",
   "block.faceless.blood": "Blood",
-  "entity.faceless.remains": "Remains"
+  "entity.faceless.remains": "Remains",
+  "death.attack.faceless.beheaded": "%1$s had their head torn off",
+  "death.attack.faceless.beheaded.player": "%1$s had their head torn off"
 }

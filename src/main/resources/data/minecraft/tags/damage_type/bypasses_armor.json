@@ -1,6 +1,7 @@
 {
   "replace": false,
   "values": [
-    "faceless:torn"
+    "faceless:torn",
+    "faceless:beheaded"
   ]
 }

@@ -17,7 +17,26 @@ import org.joml.Vector3f;
 /** Half of someone he tore apart: wearing their skin, soaked in blood. Lies there for about a minute. */
 public class RemainsEntity extends Entity {
     private static final EntityDataAccessor<Optional<UUID>> OWNER = SynchedEntityData.defineId(RemainsEntity.class, EntityDataSerializers.OPTIONAL_UUID);
-    private static final EntityDataAccessor<Boolean> TOP = SynchedEntityData.defineId(RemainsEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Integer> PART = SynchedEntityData.defineId(RemainsEntity.class, EntityDataSerializers.INT);
+
+    /**
+     * Which piece of them this is. {@code anchor}: where the entity's position sits on the piece
+     * (waist, feet or neck); {@code coil}: where his tendrils wrap, relative to that; {@code fallTo}: how it ends up lying.
+     */
+    public enum Part {
+        TOP(0.32, 0.31, 90f), BOTTOM(-0.32, 0.31, -90f),   // torn at the waist (position = the waist)
+        LEFT(1.15, 0.2, -90f), RIGHT(1.15, 0.2, 90f),      // torn down the middle (position = between the feet)
+        HEAD(0.25, 0.27, 90f), BODY(1.15, 0.31, -90f);     // the head torn off (head: the neck; body: the feet)
+
+        public final double coil, coilRadius;
+        public final float fallTo;
+
+        Part(double coil, double coilRadius, float fallTo) {
+            this.coil = coil;
+            this.coilRadius = coilRadius;
+            this.fallTo = fallTo;
+        }
+    }
     private static final EntityDataAccessor<Boolean> HELD = SynchedEntityData.defineId(RemainsEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Float> TILT = SynchedEntityData.defineId(RemainsEntity.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Integer> PARTNER = SynchedEntityData.defineId(RemainsEntity.class, EntityDataSerializers.INT);
@@ -31,9 +50,13 @@ public class RemainsEntity extends Entity {
         super(type, level);
     }
 
-    public void setup(UUID owner, boolean top) {
+    public void setup(UUID owner, Part part) {
         entityData.set(OWNER, Optional.of(owner));
-        entityData.set(TOP, top);
+        entityData.set(PART, part.ordinal());
+    }
+
+    public Part part() {
+        return Part.values()[Math.floorMod(entityData.get(PART), Part.values().length)];
     }
 
     public UUID owner() {
@@ -41,7 +64,7 @@ public class RemainsEntity extends Entity {
     }
 
     public boolean isTop() {
-        return entityData.get(TOP);
+        return part() == Part.TOP;
     }
 
     /** Held up in his tendrils (no falling), linked to the other half while they're still joined. */
@@ -88,7 +111,7 @@ public class RemainsEntity extends Entity {
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         builder.define(OWNER, Optional.empty());
-        builder.define(TOP, true);
+        builder.define(PART, 0);
         builder.define(HELD, false);
         builder.define(TILT, 0f);
         builder.define(PARTNER, -1);
