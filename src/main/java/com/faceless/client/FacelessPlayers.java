@@ -77,7 +77,7 @@ public final class FacelessPlayers {
         ps.scale(0.8f, 0.8f, 0.8f);
         ps.scale(-1f, -1f, 1f);
         ps.translate(0f, -1.501f, 0f);
-        model.pose(Mth.wrapDegrees(head - body), Mth.lerp(pt, p.xRotO, p.getXRot()), p.tickCount + pt, agitation,
+        model.pose(Mth.wrapDegrees(head - body), Mth.lerp(pt, p.xRotO, p.getXRot()), p.tickCount + pt, agitation, 0f, p.getId(),
                 p.walkAnimation.position(pt), Math.min(1f, p.walkAnimation.speed(pt)));
         VertexConsumer vc = event.getMultiBufferSource().getBuffer(model.renderType(TEXTURE));
         model.renderToBuffer(ps, vc, event.getPackedLight(), OverlayTexture.NO_OVERLAY);

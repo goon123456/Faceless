@@ -19,6 +19,10 @@ public class GenTextures {
 
     public static void main(String[] args) throws Exception {
         entity();
+        if (args.length > 0 && args[0].equals("entity")) {
+            System.out.println("Entity texture written.");
+            return; // java tools/GenTextures.java entity  ->  only his skin
+        }
         face();
         pageEntity();
         paper("gui/page_scribble.png", true); // fallback last page if pages/page_8.png is missing
@@ -29,47 +33,148 @@ public class GenTextures {
         System.out.println("Textures written.");
     }
 
-    // ---------------------------------------------------------------- entity skin (64x64)
+    // ---------------------------------------------------------------- entity skin (128x128)
+
+    /** Colors one face of a model box; x, y are within that face (0..w-1, 0..h-1). */
+    interface Face {
+        int color(int x, int y, int w, int h);
+    }
+
+    static final int SUIT = 0x15151a, SKIN = 0xe2ddd6;
+
+    /**
+     * Paints a model box exactly where Minecraft looks for it: a w x h x d box at texture offset (u, v).
+     * Faces: top, bottom, right, front, left, back.
+     */
+    static void box(BufferedImage img, int u, int v, int w, int h, int d,
+                    Face top, Face bottom, Face right, Face front, Face left, Face back) {
+        face(img, u + d, v, w, d, top);
+        face(img, u + d + w, v, w, d, bottom);
+        face(img, u, v + d, d, h, right);
+        face(img, u + d, v + d, w, h, front);
+        face(img, u + d + w, v + d, d, h, left);
+        face(img, u + 2 * d + w, v + d, w, h, back);
+    }
+
+    static void face(BufferedImage img, int x0, int y0, int w, int h, Face f) {
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+                img.setRGB(x0 + x, y0 + y, 0xFF000000 | (f.color(x, y, w, h) & 0xFFFFFF));
+    }
+
+    static int noisy(int rgb, int n) {
+        return shift(rgb, ER.nextInt(n * 2 + 1) - n);
+    }
+
+    static final Random ER = new Random(777);
+
+    /** Black wool suit: a faint weave, soft vertical folds, darker toward the bottom. */
+    static Face suit() {
+        return (x, y, w, h) -> {
+            int fold = ((x * 7 + y / 5) % 5 == 0) ? 5 : 0;
+            int dark = y > h - 2 ? -3 : 0;
+            return noisy(shift(SUIT, fold + dark), 3);
+        };
+    }
+
+    static Face skin(int base) {
+        return (x, y, w, h) -> noisy(base, 4);
+    }
+
+    static Face solid(int rgb, int n) {
+        return (x, y, w, h) -> noisy(rgb, n);
+    }
 
     static void entity() throws Exception {
-        BufferedImage img = new BufferedImage(64, 64, BufferedImage.TYPE_INT_ARGB);
+        BufferedImage img = new BufferedImage(128, 128, BufferedImage.TYPE_INT_ARGB);
 
-        // Everything starts as the suit: near-black with a faint weave.
-        rect(img, 0, 0, 64, 64, 0x17171c, 6);
+        // Head 6x7x6 @ 0,0 (+ neck 2x1x2 @ 24,0). Pale and waxy. Where a face should be there is
+        // only a faint shadow, as if something was there once.
+        Face faceFront = (x, y, w, h) -> {
+            double dx = x - 2.5, dy = y - 3.3;
+            double hollow = 16 * Math.exp(-(dx * dx * 0.35 + dy * dy * 0.45));
+            int c = shift(0xebe7e1, (int) -hollow);
+            if ((x == 1 || x == 4) && y == 3) c = shift(c, -10);   // ghosts of eye sockets
+            if ((x == 2 || x == 3) && y == 5) c = shift(c, -7);    // ghost of a mouth
+            if (y == h - 1) c = shift(c, -12);                      // jaw shadow
+            return noisy(c, 3);
+        };
+        box(img, 0, 0, 6, 7, 6, skin(0xd9d3cb), skin(0xc4bdb4), skin(0xdcd6ce), faceFront, skin(0xdcd6ce), skin(0xd2ccc4));
+        box(img, 24, 0, 2, 1, 2, skin(0xbdb6ad), skin(0xbdb6ad), skin(0xc6bfb6), skin(0xc6bfb6), skin(0xc6bfb6), skin(0xc6bfb6));
 
-        // Head (texOffs 0,0 / 6x7x6): pale, waxy, featureless.
-        rect(img, 0, 0, 24, 13, 0xe2ddd6, 10);
-        rect(img, 6, 0, 6, 6, 0xd6d0c8, 8);          // top of head
-        rect(img, 12, 0, 6, 6, 0xc9c2b9, 6);         // under the chin
-        // Front face: blank, with only the faintest suggestion of where features should be.
-        rect(img, 6, 6, 6, 7, 0xebe7e1, 6);
-        px(img, 7, 9, 0xd9d3cb); px(img, 10, 9, 0xd9d3cb);   // ghost of eye sockets
-        px(img, 8, 11, 0xdcd6ce); px(img, 9, 11, 0xdcd6ce);  // ghost of a mouth
-        rect(img, 6, 12, 6, 1, 0xd2ccc3, 4);         // jaw shadow
-        rect(img, 18, 6, 6, 7, 0xd8d2ca, 6);         // back of head
+        // Torso 7x18x3 @ 0,14. A white shirt down the middle (the tie hangs over it), suit at the sides.
+        Face shirtFront = (x, y, w, h) -> {
+            if (y >= h - 3) return noisy(shift(SUIT, -2), 2);          // trousers / belt
+            boolean shirt = x >= 2 && x <= 4 || y == 0 && x >= 1 && x <= 5;
+            if (!shirt) return suit().color(x, y, w, h);
+            int c = 0xd8d8d5;
+            if (x == 3 && y % 4 == 2) c = 0xb0b0ac;                    // buttons
+            if ((x == 2 || x == 4) && y > 0) c = shift(c, -14);        // shadow under the jacket
+            return noisy(c, 3);
+        };
+        Face torsoBack = (x, y, w, h) -> {
+            int c = suit().color(x, y, w, h);
+            if (y >= 2 && y <= 6 && x >= 1 && x <= 5) c = shift(c, -6); // where the tendrils come out
+            if (x == 3) c = shift(c, 4);                                 // back seam
+            return c;
+        };
+        box(img, 0, 14, 7, 18, 3, solid(0x1c1c22, 2), solid(0x101014, 2), suit(), shirtFront, suit(), torsoBack);
 
-        // Body (texOffs 24,0 / 7x18x3). Front face is u27..34, v3..21.
-        rect(img, 29, 3, 3, 8, 0xd4d4d4, 8);         // shirt
-        rect(img, 30, 3, 1, 11, 0x240707, 4);        // tie
-        px(img, 29, 3, 0xbdbdbd); px(img, 31, 3, 0xbdbdbd); // collar points
-        rect(img, 27, 3, 7, 1, 0x101014, 3);         // shoulders
-        rect(img, 27, 20, 7, 1, 0x0d0d10, 3);        // belt line
+        // Jacket flaps 2x17x1 @ 24,6 and 36,6: lapels, stitching, a pocket and a button.
+        Face jacket = (x, y, w, h) -> {
+            int c = suit().color(x, y, w, h);
+            if (y < 6 && x == w - 1) c = shift(0x24242c, 0);           // lapel edge
+            if ((x == 0 || x == w - 1) && y % 2 == 0) c = 0x2a2a32;     // stitching
+            if (y == 11 && x >= 1 && x <= 2) c = 0x26262d;              // pocket
+            if (y == 9 && x == w - 1) c = 0x050506;                     // button
+            return noisy(c, 2);
+        };
+        for (int u : new int[] {24, 36}) box(img, u, 6, 2, 17, 1, suit(), suit(), suit(), jacket, suit(), suit());
 
-        // Arms (texOffs 0,22 and 8,22 / 2x34x2): pale, too-long hands at the end.
-        for (int u : new int[] {0, 8}) {
-            rect(img, u, 52, 8, 6, 0xcbc4bb, 10);     // hands
-            rect(img, u, 57, 8, 1, 0xa8a199, 6);      // fingertips
-            rect(img, u + 4, 22, 2, 2, 0xb9b2a9, 6);  // bottom face = palms
-        }
-        // Legs (texOffs 16,22 and 28,22 / 3x30x3): darker towards the shoes.
-        for (int u : new int[] {16, 28}) {
-            rect(img, u, 52, 12, 3, 0x0a0a0c, 3);
-            rect(img, u + 6, 22, 3, 3, 0x060607, 2);
-        }
+        // Tie 1x8x1 @ 48,6: deep red, the knot darker.
+        Face tie = (x, y, w, h) -> noisy(y == 0 ? 0x4a0709 : y == h - 1 ? 0x5a0a0c : 0x6d0d10, 3);
+        box(img, 48, 6, 1, 8, 1, tie, tie, tie, tie, tie, tie);
 
-        // Tendrils (texOffs 44,0 / 1x1x6): pure black, slightly glossy.
-        rect(img, 44, 0, 14, 7, 0x070708, 4);
-        for (int u = 44; u < 58; u += 3) px(img, u, 6, 0x1c1c22);
+        // Upper arms 2x15x2 @ 0,36 / 8,36; forearms 2x14x2 @ 16,36 / 24,36 with white cuffs.
+        Face sleeve = (x, y, w, h) -> {
+            int c = suit().color(x, y, w, h);
+            if (y >= h - 2) c = shift(c, 4); // crease at the elbow
+            return c;
+        };
+        Face cuff = (x, y, w, h) -> y >= h - 2 ? noisy(0xcfcfcb, 3) : suit().color(x, y, w, h);
+        for (int u : new int[] {0, 8}) box(img, u, 36, 2, 15, 2, suit(), suit(), sleeve, sleeve, sleeve, sleeve);
+        for (int u : new int[] {16, 24}) box(img, u, 36, 2, 14, 2, suit(), skin(0xc9c2b9), cuff, cuff, cuff, cuff);
+
+        // Hands 2x4x1 @ 32,36 / 38,36, and finger joints 1x3x1 @ 48,36 (base) and 52,36 (tip).
+        Face hand = (x, y, w, h) -> noisy(y == h - 1 ? 0xc3bcb3 : y == 0 ? 0xd2ccc3 : 0xcbc4bb, 3);
+        for (int u : new int[] {32, 38}) box(img, u, 36, 2, 4, 1, hand, hand, hand, hand, hand, hand);
+        Face fingerBase = (x, y, w, h) -> noisy(y == h - 1 ? 0xbfb8af : 0xcbc4bb, 3);
+        Face fingerTip = (x, y, w, h) -> noisy(y == h - 1 ? 0xa8a199 : 0xc6bfb6, 3); // nails, a little grey
+        box(img, 48, 36, 1, 3, 1, fingerBase, fingerBase, fingerBase, fingerBase, fingerBase, fingerBase);
+        box(img, 52, 36, 1, 3, 1, fingerTip, fingerTip, fingerTip, fingerTip, fingerTip, fingerTip);
+
+        // Thighs and shins 3x14x3 @ 0/12,56 and 24/36,56: pressed trousers with a crease down the front.
+        Face trouser = (x, y, w, h) -> {
+            int c = suit().color(x, y, w, h);
+            if (x == 1) c = shift(c, 5);
+            return c;
+        };
+        Face trouserLow = (x, y, w, h) -> {
+            int c = trouser.color(x, y, w, h);
+            if (y >= h - 2) c = shift(c, -4);
+            return c;
+        };
+        for (int u : new int[] {0, 12}) box(img, u, 56, 3, 14, 3, suit(), suit(), suit(), trouser, suit(), suit());
+        for (int u : new int[] {24, 36}) box(img, u, 56, 3, 14, 3, suit(), suit(), trouserLow, trouserLow, trouserLow, trouserLow);
+
+        // Shoes 3x2x5 @ 48,56: black, polished, a dull shine on the toe.
+        Face shoeTop = (x, y, w, h) -> noisy(y <= 1 ? 0x24242a : 0x0b0b0d, 2);
+        Face shoe = solid(0x08080a, 2);
+        box(img, 48, 56, 3, 2, 5, shoeTop, solid(0x030304, 1), shoe, solid(0x18181c, 2), shoe, shoe);
+
+        // Tendril segment 2x2x4 @ 64,0: pure black, wet-looking.
+        Face tendril = (x, y, w, h) -> (x + y * 3) % 7 == 0 ? noisy(0x23232b, 3) : noisy(0x060607, 2);
+        box(img, 64, 0, 2, 2, 4, tendril, tendril, tendril, tendril, tendril, tendril);
 
         write(img, "entity/faceless.png");
     }
