@@ -40,6 +40,7 @@ public final class HauntManager {
 
         if (player.tickCount % 20 != 0) return;
         Endings.tick(player, data, now);
+        if (!data.ending.gentle()) Romance.enforceCeiling(data); // romance switched off: he goes cold
         if (player.isSpectator() || data.forest.active) return;
         if (data.firstTick < 0) data.firstTick = now;
         Habits.tick(player, data, now); // he's always learning where you go
@@ -205,6 +206,11 @@ public final class HauntManager {
                     ServerPlayer p = ctx.getSource().getPlayerOrException();
                     if (Trust.startCall(p, p.getData(ModAttachments.HAUNT), now(p))) return 1;
                     ctx.getSource().sendFailure(Component.literal("Nowhere for him to wait nearby."));
+                    return 0;
+                }))
+                .then(Commands.literal("nightmare").executes(ctx -> {
+                    if (Nightmare.begin(ctx.getSource().getPlayerOrException())) return 1;
+                    ctx.getSource().sendFailure(Component.literal("Nowhere for him to stand nearby."));
                     return 0;
                 }))
                 .then(Commands.literal("confess").executes(ctx -> {

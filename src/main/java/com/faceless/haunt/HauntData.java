@@ -85,6 +85,7 @@ public class HauntData implements INBTSerializable<CompoundTag> {
     public long missionDeadline, nextMission, sickUntil, huntedUntil, nextLostTime;
     // ---- trust (see Trust): his pace, his secret, his calls, his things
     public long withdrawnUntil, paceDay, secretSince, nextCall, shrineLostAt, lastDefended;
+    public long nextNightmare;
     public int gesturesToday, chasesToday;
     public boolean secretWitnessed;
     /** Not saved: a call in progress, and whoever just broke the shrine. */
@@ -243,6 +244,7 @@ public class HauntData implements INBTSerializable<CompoundTag> {
         tr.putLong("nextCall", nextCall);
         tr.putLong("shrineLostAt", shrineLostAt);
         tr.putLong("lastDefended", lastDefended);
+        tr.putLong("nextNightmare", nextNightmare);
         tr.putInt("gestures", gesturesToday);
         tr.putInt("chases", chasesToday);
         tr.putBoolean("secretWitnessed", secretWitnessed);
@@ -338,6 +340,7 @@ public class HauntData implements INBTSerializable<CompoundTag> {
         nextCall = tr.getLong("nextCall");
         shrineLostAt = tr.getLong("shrineLostAt");
         lastDefended = tr.getLong("lastDefended");
+        nextNightmare = tr.getLong("nextNightmare");
         gesturesToday = tr.getInt("gestures");
         chasesToday = tr.getInt("chases");
         secretWitnessed = tr.getBoolean("secretWitnessed");

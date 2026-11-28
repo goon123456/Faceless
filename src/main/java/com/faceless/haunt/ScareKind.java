@@ -20,7 +20,11 @@ public enum ScareKind {
     GIFT(false, 0),
     SWEET(false, 0),
     // A mark drawn on a tree near your home while you weren't looking.
-    MARK(false, 1);
+    MARK(false, 1),
+    // On servers: a friend who isn't there (their words in chat, or their footsteps behind you).
+    MIMIC(false, 1),
+    // Every animal and villager nearby stops, turns, and stares at you.
+    STARE(false, 2);
 
     /** True if the client performs it; false if the server does. */
     public final boolean clientSide;

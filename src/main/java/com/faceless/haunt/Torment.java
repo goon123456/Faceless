@@ -125,8 +125,54 @@ public final class Torment {
             case GIFT -> Romance.leaveGiftByBed(player);
             case SWEET -> sweetNothing(player);
             case MARK -> leaveMark(player);
+            case MIMIC -> mimic(player);
+            case STARE -> Watchers.start(player);
             default -> false;
         };
+    }
+
+    // ---------------------------------------------------------------- a friend who isn't there
+
+    private static final String[] MIMIC_LINES = {"come to the woods real quick", "where are you", "did you hear that",
+            "i'm at your base", "come outside", "wait for me", "i found something in the trees", "turn around",
+            "are you home?", "why did you leave", "follow me", "i'm right behind you", "open the door", "who's that with you",
+            "don't go in the woods tonight", "come look at this", "hey", "where'd you go?"};
+
+    /**
+     * Only on servers, and only with a friend who is far away (or somewhere else entirely): a line in
+     * chat in their name that only you see, or their footsteps walking up behind you.
+     */
+    static boolean mimic(ServerPlayer player) {
+        List<ServerPlayer> far = new ArrayList<>();
+        for (ServerPlayer other : player.getServer().getPlayerList().getPlayers()) {
+            if (other == player || other.isSpectator()) continue;
+            if (other.level() != player.level() || other.distanceTo(player) > 96) far.add(other);
+        }
+        if (far.isEmpty()) return false;
+        RandomSource r = player.getRandom();
+        ServerPlayer friend = far.get(r.nextInt(far.size()));
+        if (r.nextBoolean()) {
+            player.sendSystemMessage(Component.translatable("chat.type.text", friend.getDisplayName(),
+                    Component.literal(MIMIC_LINES[r.nextInt(MIMIC_LINES.length)])));
+            return true;
+        }
+        // Footsteps: from the edge of hearing, up to just behind you, then nothing.
+        Vec3 back = player.getViewVector(1f).multiply(-1, 0, -1).normalize();
+        Vec3 side = new Vec3(-back.z, 0, back.x).scale(r.nextBoolean() ? 1 : -1);
+        int steps = 7 + r.nextInt(4);
+        for (int i = 0; i < steps; i++) {
+            double dist = 12 - i * (9.0 / steps);
+            int step = i;
+            Correspondence.later(player, 8 + i * 9, p -> {
+                Vec3 at = p.position().add(back.scale(dist)).add(side.scale(1.5 + step % 2 * 0.4));
+                BlockPos below = BlockPos.containing(at.x, p.getY() - 0.5, at.z);
+                var sound = p.level().getBlockState(below).getSoundType().getStepSound();
+                p.connection.send(new net.minecraft.network.protocol.game.ClientboundSoundPacket(
+                        net.minecraft.core.Holder.direct(sound), net.minecraft.sounds.SoundSource.PLAYERS,
+                        at.x, p.getY(), at.z, 0.35f, 1f, p.getRandom().nextLong()));
+            });
+        }
+        return true;
     }
 
     // ---------------------------------------------------------------- marks

@@ -16,6 +16,7 @@ public final class FacelessConfig {
     public static final ModConfigSpec.BooleanValue LISTEN_TO_VOICE;
     public static final ModConfigSpec.BooleanValue VOICE_ECHO;
     public static final ModConfigSpec.BooleanValue ENDINGS;
+    public static final ModConfigSpec.BooleanValue BONDING;
     public static final ModConfigSpec.IntValue RARITY;
     public static final ModConfigSpec.IntValue QUIET_DAYS;
     public static final ModConfigSpec.BooleanValue SUBTLE;
@@ -50,6 +51,8 @@ public final class FacelessConfig {
         b.comment("Ambient events.").push("events");
         ENDINGS = b.comment("Allow the long-term finale.")
                 .define("finale", true);
+        BONDING = b.comment("Allow the bonding storyline. If false, nothing ever warms up to anyone.")
+                .define("bonding", true);
         RARITY = b.comment("Event spacing: 1 = frequent, 5 = default, 20 = very rare.")
                 .defineInRange("eventSpacing", 5, 1, 20);
         QUIET_DAYS = b.comment("In-game days with no events for a newly joined player.")
@@ -64,6 +67,15 @@ public final class FacelessConfig {
 
     public static String groqKey() {
         return SPEC.isLoaded() ? GROQ_API_KEY.get().trim() : "";
+    }
+
+    /** False when the server owner turned romance off: he stays cold to everyone, forever. */
+    public static boolean romance() {
+        try {
+            return BONDING.get();
+        } catch (IllegalStateException notLoaded) {
+            return true;
+        }
     }
 
     public static int rarity() {

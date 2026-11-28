@@ -52,6 +52,14 @@ A proxy's mask and hood **age with the work**: cracked and torn after 3 missions
 
 **Voice echoes** (needs Simple Voice Chat; **off by default**, setting `voice.voiceEcho`): very rarely, at night, when you're alone near the trees, you hear a few seconds of something a friend said earlier, slowed, muffled and echoing, from somewhere behind you. Only you hear it. Clips (up to 6 per player, 1–6 seconds each) are kept **in the server's memory only**: never written to disk, never sent to any outside service, forgotten after 2 hours, when that player leaves, or when the server stops. **If you turn this on, tell your players** (for example in your server rules) that their voice may be replayed in-game.
 
+**Nightmares**: rarely, when you wake up from sleeping, you haven't. Your home is black and close and silent, and something is standing in it. Every time you look away it's nearer. Stare at it too long, or let it reach you, and you wake up for real. (`/faceless nightmare` to try it.)
+
+**He mimics your friends** (servers only): with a friend far away or in another dimension, you might see a chat line in their name that only you can see ("come outside", "i'm at your base"), or hear their footsteps walk up behind you and stop.
+
+**Watching mobs**: now and then every animal and villager around you stops, turns, and stares at you in silence for a few seconds, then carries on as if nothing happened. (`/faceless scare stare`, `/faceless scare mimic`.)
+
+**Romance off-switch**: server owners can set `bonding = false` under `[events]` in `config/ambientwoods-common.toml`. He then never warms up to anyone (anyone he already liked goes cold again): no shrine, gifts, letters or calls, and only the cold endings. He still answers when you talk to him, coldly. Swearing at him still makes things worse.
+
 **Animals sense him**: wherever he stands, even where only one player (or only a camcorder) can see him, nearby animals turn to stare at him, dogs whine, cats hiss, horses snort, and anything too close backs away. Everyone else just sees animals staring at nothing.
 
 Proxies also **lose time**: now and then they black out and wake up somewhere else, with his mark on a nearby tree and their things moved around (and, if they're alone in the world, an hour or two gone).

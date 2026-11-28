@@ -59,6 +59,16 @@ public final class Romance {
         }
     }
 
+    /** Highest affection allowed: with romance off he never gets past wary. */
+    public static int romanceCeiling() {
+        return com.faceless.config.FacelessConfig.romance() ? 100 : 9;
+    }
+
+    /** Romance was turned off on a server where he already liked someone: he goes cold again. */
+    public static void enforceCeiling(HauntData data) {
+        if (data.affection > romanceCeiling()) data.affection = romanceCeiling();
+    }
+
     public static Tier tier(ServerPlayer player) {
         return Tier.of(player.getData(ModAttachments.HAUNT).affection);
     }
@@ -89,6 +99,7 @@ public final class Romance {
      */
     public static void add(ServerPlayer player, int delta, @Nullable String feedback) {
         if (delta == 0) return;
+        if (delta > 0 && !com.faceless.config.FacelessConfig.romance()) return; // romance is off: nothing warms him
         HauntData data = player.getData(ModAttachments.HAUNT);
         long now = player.getServer().overworld().getGameTime();
         if (delta > 0) {
@@ -124,7 +135,9 @@ public final class Romance {
 
     private static void change(ServerPlayer player, HauntData data, int delta, @Nullable String feedback, int feelingSign) {
         Tier before = Tier.of(data.affection);
-        data.affection = Math.max(-100, Math.min(100, data.affection + delta));
+        int old = data.affection;
+        data.affection = Math.max(-100, Math.min(Math.max(old, romanceCeiling()), old + delta));
+        if (delta > 0) delta = data.affection - old; // capped by the romance switch
         Tier after = Tier.of(data.affection);
         if (delta == 0 && feedback != null) {
             // Too small to change anything yet; he noticed, though.

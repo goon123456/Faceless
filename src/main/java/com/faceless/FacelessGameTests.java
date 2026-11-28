@@ -819,6 +819,48 @@ public class FacelessGameTests {
         helper.succeed();
     }
 
+    /** Romance switched off: kindness does nothing, and anyone he already liked goes cold. */
+    @GameTest(template = "empty")
+    public static void romanceSwitch(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        var data = player.getData(com.faceless.registry.ModAttachments.HAUNT);
+        var config = com.faceless.config.FacelessConfig.BONDING;
+        config.set(false);
+        try {
+            Romance.set(player, 0);
+            Romance.add(player, 9, null);
+            helper.assertTrue(data.affection == 0, "kindness should do nothing with romance off: " + data.affection);
+            Romance.add(player, -5, null);
+            helper.assertTrue(data.affection < 0, "cruelty still counts");
+            data.affection = 60;
+            Romance.enforceCeiling(data);
+            helper.assertTrue(Romance.tier(player) == Romance.Tier.WARY, "he goes cold: " + Romance.tier(player));
+        } finally {
+            config.set(true);
+        }
+        Romance.set(player, 0);
+        Romance.add(player, 9, null);
+        helper.assertTrue(data.affection > 0, "back on: kindness counts again");
+        helper.succeed();
+    }
+
+    /** The animals stop, turn and stare, then go back to normal. */
+    @GameTest(template = "empty", timeoutTicks = 220)
+    public static void watchingMobs(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        var a = helper.spawn(net.minecraft.world.entity.EntityType.COW, new BlockPos(1, 1, 1));
+        var b = helper.spawn(net.minecraft.world.entity.EntityType.SHEEP, new BlockPos(3, 1, 1));
+        a.moveTo(player.getX() + 3, player.getY(), player.getZ());
+        b.moveTo(player.getX() - 3, player.getY(), player.getZ() + 1);
+        helper.assertTrue(com.faceless.haunt.Watchers.start(player), "two animals should be enough to stare");
+        helper.assertTrue(a.isNoAi() && b.isNoAi(), "they freeze");
+        helper.runAfterDelay(150, () -> {
+            helper.assertTrue(!a.isNoAi() && !b.isNoAi(), "and go back to normal");
+            helper.assertTrue(!a.getTags().contains("aw_still"), "no trace left");
+            helper.succeed();
+        });
+    }
+
     /** His words are a plain grey chat line; after he speaks, what you type goes only to him for a while. */
     @GameTest(template = "empty")
     public static void talkingInChat(GameTestHelper helper) {

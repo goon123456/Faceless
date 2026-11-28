@@ -460,7 +460,8 @@ public final class Correspondence {
             }
         }
         final boolean alreadyPunished = punished;
-        if (Romance.tier(player).ordinal() < Romance.Tier.CURIOUS.ordinal()) return;
+        // He only talks to people he's curious about... unless romance is off: then he's cold, but he still talks.
+        if (com.faceless.config.FacelessConfig.romance() && Romance.tier(player).ordinal() < Romance.Tier.CURIOUS.ordinal()) return;
         if (player.level().dimension() != Level.OVERWORLD) return;
         if (!listening(player, data, message, now)) return;
         if (now < data.nextChatReply) return;

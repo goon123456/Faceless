@@ -64,6 +64,9 @@ public class Faceless {
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Proxy::onOpen);
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Proxy::onClose);
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Endings::onLogout);
+        NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Watchers::onServerTick);
+        NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Watchers::onJoin);
+        NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Nightmare::onWake);
     }
 
     public static ResourceLocation id(String path) {
@@ -80,6 +83,9 @@ public class Faceless {
         registrar.playToClient(JumpscarePayload.TYPE, JumpscarePayload.CODEC,
                 (payload, context) -> context.enqueueWork(
                         () -> com.faceless.client.StaticEffect.jumpscare(payload.strength())));
+        registrar.playToClient(com.faceless.network.NightmarePayload.TYPE, com.faceless.network.NightmarePayload.CODEC,
+                (payload, context) -> context.enqueueWork(
+                        () -> com.faceless.client.ClientHooks.nightmare(payload.ticks())));
         registrar.playToClient(ScarePayload.TYPE, ScarePayload.CODEC,
                 (payload, context) -> context.enqueueWork(
                         () -> com.faceless.client.ScareClient.play(payload.kind())));

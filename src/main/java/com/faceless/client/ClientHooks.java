@@ -10,6 +10,10 @@ import net.minecraft.client.Minecraft;
 public final class ClientHooks {
     private ClientHooks() {}
 
+    public static void nightmare(int ticks) {
+        NightmareClient.set(ticks);
+    }
+
     public static void openPage(int index, boolean love) {
         Minecraft.getInstance().setScreen(new PageScreen(index, love));
     }

@@ -43,6 +43,21 @@ public class FacelessEntity extends PathfinderMob {
         if (meeting) this.maxLife = 20 * 60 * 3;
     }
 
+    private boolean nightmare;
+
+    /** Inside a nightmare: he comes closer whenever you look away. */
+    public void setNightmare(boolean nightmare) {
+        this.nightmare = nightmare;
+        if (nightmare) {
+            this.maxLife = com.faceless.haunt.Nightmare.TICKS;
+            this.moveCooldown = 40;
+        }
+    }
+
+    public boolean isNightmare() {
+        return nightmare;
+    }
+
     public boolean isMeeting() {
         return meeting;
     }
@@ -134,6 +149,10 @@ public class FacelessEntity extends PathfinderMob {
         if (meeting) {
             // Nothing else: he waits with you. Trust decides when it's over.
             if (++life > maxLife) discard();
+            return;
+        }
+        if (nightmare) {
+            nightmareTick(victim);
             return;
         }
 
@@ -231,6 +250,22 @@ public class FacelessEntity extends PathfinderMob {
      * Classic rules. Too close, or stared at too long, and you are caught.
      * Every so often, if you are not looking, he steps closer. More pages make him faster and bolder.
      */
+    private void nightmareTick(ServerPlayer victim) {
+        double dist = distanceTo(victim);
+        boolean looked = isLookedAtBy(victim, this);
+        stareTicks = looked ? stareTicks + 1 : Math.max(0, stareTicks - 1);
+        boolean caught = dist < 2.2 || stareTicks > 70;
+        if (caught || ++life > maxLife || dist > 40) {
+            com.faceless.haunt.Nightmare.end(victim, caught);
+            discard();
+            return;
+        }
+        if (--moveCooldown <= 0) {
+            moveCooldown = 25 + random.nextInt(30);
+            if (!looked) com.faceless.haunt.Nightmare.step(this, victim);
+        }
+    }
+
     private void hunterTick(ServerPlayer victim) {
         if (!DeadForest.isForest(victim.level())) {
             discard();
