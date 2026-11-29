@@ -89,6 +89,7 @@ public final class Butcher {
         // Hunted, he doesn't wait so long for his moment; marked, hardly at all.
         Him.Standing standing = Him.standing(data);
         int patience = standing == Him.Standing.MARKED ? 4 : standing == Him.Standing.HUNTED ? 2 : 1;
+        if (Company.straggler(player)) patience = Math.max(patience, 3); // (fallen behind the others: that's the one)
         if (r.nextInt((witness ? 30 : 600) / patience) != 0) return;
         // What they've put round themselves (see Wards) turns him away, once or twice: it costs most of the ward, and he's
         // back the night after.
@@ -103,7 +104,7 @@ public final class Butcher {
             return;
         }
         // (again in two days; hunted, the next day; marked, every night)
-        if (tear(player)) data.nextTear = now + HauntData.DAY * FacelessConfig.rarity() * 2L / Math.min(patience, 2) / (patience == 4 ? 2 : 1);
+        if (tear(player)) data.nextTear = now + HauntData.DAY * FacelessConfig.rarity() * 2L / Math.min(patience, 2) / (patience >= 4 ? 2 : 1);
     }
 
     private static boolean eligible(ServerPlayer player, HauntData data, long now) {

@@ -164,6 +164,10 @@ Ops can try each with `/faceless mind flicker|fake|steps|items|names|stranger|cr
 
 **Safety in numbers.** With one other player within 16 blocks he shows himself and scares you about a third less; with two or more, half as much. Off on your own while others are online, he's at you about a third more. And **he won't take anyone a friend is looking straight at** (his proxies don't count as friends).
 
+**He picks off the stragglers.** In a group of three or more, whoever has fallen furthest behind (more than 12 blocks from the nearest of the others) is the one he goes for: he's at them about 70% more than usual, and his kills come for them three times as readily.
+
+**He tries to split you up.** A group that keeps together gets something every few minutes meant to draw one of them away: a friend's voice calling from the trees, someone they know waving from the dark, a stranger who joins and asks for help ("can someone come here? i need help"), a door swinging open.
+
 **Going in after someone.** When he takes a player into the Dead Forest, the spot where they vanished stays wrong for ten minutes: a dark seam in the air, a low hum. Walk into it and you're in his woods too, with only a flashlight, somewhere near them, hunted like they are. Reach them and a door opens for both of you, no pages needed. Get caught in there and you lose what you were carrying, as they would.
 
 **He sets friends against each other** (servers only): while you're a good way from home, a few stacks really move out of a chest by your bed and into a chest by a friend's, and muddy **boot prints** lead away from yours and up to theirs (they wear off in a day or so, sooner in rain). The next time you talk to him he tells you where to look ("something's missing from your chest. look in sam's."). Ops: `/faceless frame <victim> <blamed>`.

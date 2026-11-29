@@ -73,6 +73,7 @@ public final class HauntManager {
         Atmosphere.tick(player, data, now, stage);
         Framing.tick(player, data, now, stage);
         MissingTrail.tick(player, data, now, stage);
+        Company.splitUp(player, data, now, stage);
         Dread.tick(player, data, stage, now);
         Noise.tick(player, data, stage, now);
         Butcher.tick(player, data, stage, now);

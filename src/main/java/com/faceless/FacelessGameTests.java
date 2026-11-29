@@ -3093,6 +3093,20 @@ public class FacelessGameTests {
                 friend.setYHeadRot(180f);
                 helper.assertTrue(!com.faceless.haunt.Company.watched(player), "looking away, they're no help");
 
+                // the one who's fallen behind a group is the one he goes for
+                ServerPlayer third = mock(helper);
+                friend.moveTo(c.getX() + 2.5, c.getY(), c.getZ() + 1.5, 0f, 0f);
+                third.moveTo(c.getX() + 4.5, c.getY(), c.getZ() + 1.5, 0f, 0f);
+                player.moveTo(c.getX() + 2.5, c.getY(), c.getZ() + 30.5, 0f, 0f);
+                helper.assertTrue(com.faceless.haunt.Company.straggler(player) && !com.faceless.haunt.Company.straggler(friend) && !com.faceless.haunt.Company.straggler(third),
+                        "one of three has fallen behind");
+                helper.assertTrue(com.faceless.haunt.Company.factor(player) == com.faceless.haunt.Company.STRAGGLER && com.faceless.haunt.Company.factor(friend) < 1.0,
+                        "and he's at them far more than at the two who kept together");
+                player.moveTo(c.getX() + 3.5, c.getY(), c.getZ() + 3.5, 0f, 0f);
+                helper.assertTrue(!com.faceless.haunt.Company.straggler(player), "back with the others, nobody is");
+                third.discard();
+                level.getServer().getPlayerList().remove(third);
+
                 // ---- going in after someone
                 var theirs = friend.getData(com.faceless.registry.ModAttachments.HAUNT);
                 if (com.faceless.haunt.DeadForest.enter(friend, theirs)) {

@@ -58,6 +58,20 @@ public final class Strangers {
      * Someone joins, for {@code player} alone, and stands watching them from a way off. False if there's nowhere for
      * them to stand (or one's already out there, unless {@code forced}: then they're replaced).
      */
+    /** A stranger who joins and at once asks for help, from a way off: something to walk away from the others toward. */
+    public static boolean askForHelp(ServerPlayer player) {
+        if (!appear(player, false)) return false;
+        for (DoppelgangerEntity them : player.serverLevel().getEntitiesOfClass(DoppelgangerEntity.class, player.getBoundingBox().inflate(64),
+                d -> d.isVictim(player) && d.isStranger())) {
+            String name = them.getCustomName() == null ? "" : them.getCustomName().getString();
+            String[] calls = {"can someone come here? i need help", "hey can you come look at this", "i'm stuck. over here", "help. please. just one of you"};
+            Correspondence.later(player, 60, p -> say(p, name, calls[p.getRandom().nextInt(calls.length)]));
+            TALK.put(player.getUUID(), new Talk(them.getId(), name, System.currentTimeMillis(), 1));
+            them.setActivity(0, null); // (standing, waiting for you)
+        }
+        return true;
+    }
+
     public static boolean appear(ServerPlayer player, boolean forced) {
         ServerLevel level = player.serverLevel();
         if (level.dimension() != Level.OVERWORLD && !forced) return false;
