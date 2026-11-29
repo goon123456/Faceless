@@ -13,6 +13,21 @@ He has no face. He stands at the edge of the trees. Look too long and the static
 
 5. **He watches you**: he doesn't love anyone, and nothing you do will make him. At best he's wary of you; hurt him, run from him, swear at him, and he comes to hate you. When he speaks to you it's just a plain grey line in your chat, no name, that only you can see. If you hold his gaze, he says something and you can simply type back in chat for the next 30 seconds: your replies go only to him (nobody else sees them), and he answers each one. Say goodbye ("bye", "good night"...) and chat goes back to normal.
 
+   **Where you stand with him** (you're never shown it: you learn it from what he does, and a faint line above your hotbar when it changes). Eight steps:
+
+   | Standing | How you get there | What it means |
+   | --- | --- | --- |
+   | Marked | The very bottom | He comes to kill you every night, and barely waits for his moment |
+   | Hunted | Worse still | His kills come twice as often; he shows himself and scares you twice as much |
+   | Hated | Hurt him, insult him, run from him, a lot | He can kill you; he answers everything you say with open contempt |
+   | Disliked | Keep at it | He's at you about a third more than usual |
+   | Noticed | A few insults or blows | A little more than usual |
+   | Wary | Where everyone starts | As far as kind words ever get you |
+   | Tolerated | Be of use to him: his work, or blood poured out under his mark | He bothers you a little less. It isn't fondness |
+   | Useful | A lot of that | He bothers you about a third less. That's all it is |
+
+   Standing is lost twice as fast as it's gained, and nothing makes him like you.
+
    **No AI key? He still talks properly.** Without a Groq key he uses his own built-in mind: he understands dozens of topics (greetings, who he is, his face, love, apologies, insults, threats, fear, sadness, sleep, your friends by name, gifts, pages, mining and monsters...), reads "i don't love you" the right way round, understands slang ("ily", "u", "gn"), asks you questions and understands a plain "yes" or "no" afterwards, remembers how you said you felt, notices the night, the rain, your torch or your wounds, never repeats a line he said recently, keeps sign replies short, and writes proper letters with a greeting and a sign-off. Saying the same kind thing twice doesn't count twice.
 
    **Don't swear at him.** Swearing at him (in private chat, in public chat, out loud over voice chat, on a sign or in a letter, even censored like "f*ck" or stretched like "fuuuck") always hurts how he feels about whoever said it, with or without an AI key. Kind words with swearing in them don't count as kind. Swearing about other things near him ("this stupid creeper") doesn't count against you; he just tells you to watch your language.
@@ -26,6 +41,22 @@ He has no face. He stands at the edge of the trees. Look too long and the static
 9. **His proxies**: if he doesn't hate you and you've taken his pages, one day he leaves a blank white mask behind you. Put it on and you're his proxy: he stops haunting you and gives you missions through a journal: kill villagers (or, in multiplayer, a named player), mark trees with his sign, post signs or nail pages near where people live, build him an altar or a circle of totems, lure a player into the woods at night, steal from someone's chest, kill a villager and carry the body to one of his marks (he takes it once nobody's looking), string a villager's body up from a tree by their village, or bring him blood (bottles, or a bucket, poured out under his mark). Succeed and he rewards you (the knife once, then the hood, then useful things, better the longer you serve), you see in the dark while masked, and monsters leave you alone. Fail (run out of time) and his sickness gets worse, for a night he hunts you, and he gives you no new work for a day.
 
    The longer you're his, the harder the work: every three jobs he asks for more (more villagers, trees, signs, totems, things to steal; longer lures) and gives you less time, from a week at first down to a single day; killing or luring a player only comes once he trusts you. Do it **wearing his mask (and, once he's given it to you, the hood)**: work done with your face showing doesn't count, and he gets angrier each time (a warning, then the dark and his breath, then the sickness, then a night of being hunted); doing it properly calms him. He talks to his proxies a lot: the orders, reminders as time runs out, remarks while you work and about where you are and who you're with, and in chat he answers like the one you work for.
+
+   **What the work pays.** Every job pays: his usual gift, plus loot that grows with how far he trusts you (one step every three jobs): iron, food and gold at first; then emeralds and diamonds; enchanted books; bottles of experience; and at the top, netherite scrap and ingots and enchanted golden apples. Each step of trust also brings a one-off gift (a totem of undying at step three, netherite ingots and another totem at step six) and a perk you keep:
+
+   | Trust | Perk |
+   | --- | --- |
+   | From the start | In his mask you see in the dark, and monsters leave you alone |
+   | 1 (3 jobs) | You don't take fall damage |
+   | 2 (6 jobs) | At night, in his mask, you're fast |
+   | 3 (9 jobs) | In his mask, iron golems leave you alone |
+   | 4 (12 jobs) | At night, in his mask, you're strong |
+   | 5 (15 jobs) | At night, in his mask, you're hard to hurt |
+   | 6 (18 jobs) | He won't let you die: once every three days, what would have killed you doesn't |
+
+   The journal lists the perks you have and how many jobs until the next.
+
+   **What refusing costs.** Let a job run out of time and it counts against you. Once: sickness and a night of him hunting you. Twice: he also takes back the best things you're carrying. Three times: a last warning, worse sickness, a whole day hunted. **The fourth time he's finished with you**: you're no longer his proxy, you lose your rank and every perk, he tears you in half, and you come back as someone he's hunting. Each job you finish makes up for one failure. (His favorite is only ever scolded.)
 
    **His favorite**: do a hundred and fifty jobs for him and you're his favorite proxy. That's as close as anyone gets: he's pleased with you, the way someone is pleased with a good tool. Now and then (rarely, every few days) he leaves something by your bed (a better knife, ender pearls, golden apples, now and then a totem), and when you fail him his punishment is lighter: a short sickness and a warning, never a night of being hunted.
 

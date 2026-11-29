@@ -102,6 +102,19 @@ public final class Proxy {
         }
     }
 
+    /**
+     * What he gives a proxy he trusts, one more each level (see {@link #level}); the journal lists the ones you have.
+     * The first is every proxy's from the start.
+     */
+    public static final String[] PERKS = {
+            "In his mask you see in the dark, and monsters leave you be.",
+            "You don't get hurt by falling.",
+            "At night, in his mask, you're fast.",
+            "In his mask, iron golems leave you be.",
+            "At night, in his mask, you're strong.",
+            "At night, in his mask, you're hard to hurt.",
+            "He won't let you die: once every three days, what would kill you doesn't."};
+
     /** How far he trusts you, from 0 (new) to 6 (his hardest work): one step every three jobs done. */
     public static int level(HauntData data) {
         return Math.min(6, data.missionsDone / 3);
@@ -132,6 +145,13 @@ public final class Proxy {
         if (MaskItem.wearing(player)) {
             // The dark hides nothing from a masked proxy.
             player.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 20 * 15, 0, true, false));
+            // What he gives those he trusts (see PERKS), at night, in his mask.
+            int lvl = level(data);
+            if (player.serverLevel().isNight() || player.level().dimension() != net.minecraft.world.level.Level.OVERWORLD) {
+                if (lvl >= 2) player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 20 * 6, 0, true, false));
+                if (lvl >= 4) player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, 20 * 6, 0, true, false));
+                if (lvl >= 5) player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 20 * 6, 0, true, false));
+            }
         }
         Sickness.tick(player, data, now);
         Thirst.tick(player, data, now);
@@ -549,6 +569,17 @@ public final class Proxy {
             sb.append("\n\nTime left: about ").append(String.format(Locale.ROOT, "%.1f", left / (double) HauntData.DAY)).append(" days.");
         }
         sb.append("\n\nDone for him so far: ").append(data.missionsDone);
+        int lvl = level(data);
+        sb.append("\n\nWhat he's given you:");
+        for (int i = 0; i <= lvl; i++) sb.append("\n- ").append(PERKS[i]);
+        if (lvl < 6) sb.append("\n(").append(3 * (lvl + 1) - data.missionsDone).append(" more jobs and he'll give you more.)");
+        if (data.proxyFails > 0) {
+            sb.append("\n\n").append(switch (data.proxyFails) {
+                case 1 -> "You failed him once. He hasn't forgotten. A job done makes up for it.";
+                case 2 -> "You've failed him twice. He took things back.";
+                default -> "You've failed him three times. Once more and he kills you, and you're no longer his.";
+            });
+        }
         if (Sickness.sick(data)) sb.append("\n\nYou are sick. You failed him. Finish his work and it eases.");
         String thirst = Thirst.journal(data, now);
         if (!thirst.isEmpty()) sb.append("\n\n").append(thirst);
@@ -685,9 +716,20 @@ public final class Proxy {
             Him.whisper(player, praise[player.getRandom().nextInt(praise.length)]);
             // (an admin may have chosen the reward: an item of theirs, or nothing)
             if (data.questRewardMode == 1 && !data.questReward.isEmpty()) give(player, data.questReward.copy());
-            else if (data.questRewardMode != 2) give(player, reward(player, data));
+            else if (data.questRewardMode != 2) {
+                give(player, reward(player, data));
+                for (ItemStack more : pay(player, data)) give(player, more); // and he pays, better the more he trusts you
+            }
         }
-        if (level(data) > before) ProxyTalk.onLevelUp(player, data);
+        data.proxyFails = Math.max(0, data.proxyFails - 1); // making up for a failure
+        Him.earn(player, 2); // being of use is the only thing that moves him
+        if (level(data) > before) {
+            ProxyTalk.onLevelUp(player, data);
+            int lvl = level(data);
+            Him.whisper(player, "i'm giving you something.");
+            com.faceless.config.FacelessConfig.hint(player, Component.literal(PERKS[lvl]).withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC));
+            for (ItemStack gift : levelGift(player, lvl)) give(player, gift);
+        }
         ageGear(player, data);
         if (data.missionsDone == Favorite.JOBS) Favorite.become(player, data, now);
     }
@@ -733,6 +775,94 @@ public final class Proxy {
         };
     }
 
+    /**
+     * His pay for a job, on top of {@link #reward}: plain things at first (iron, food, gold), then diamonds and
+     * emeralds, enchanted books, and for those he trusts most, netherite. More of it, and better, each level.
+     */
+    static List<ItemStack> pay(ServerPlayer player, HauntData data) {
+        RandomSource r = player.getRandom();
+        int lvl = level(data);
+        List<ItemStack> out = new ArrayList<>();
+        for (int roll = 0; roll < 1 + (lvl + 1) / 2; roll++) {
+            // each roll is from one of the kinds of thing he trusts you with so far (the newest most often)
+            int kind = r.nextInt(3) == 0 ? r.nextInt(lvl + 1) : Math.max(0, lvl - r.nextInt(2));
+            out.add(switch (kind) {
+                case 0 -> r.nextBoolean() ? new ItemStack(Items.IRON_INGOT, 4 + r.nextInt(4)) : new ItemStack(Items.COOKED_BEEF, 6 + r.nextInt(4));
+                case 1 -> r.nextBoolean() ? new ItemStack(Items.GOLD_INGOT, 4 + r.nextInt(4)) : new ItemStack(Items.ARROW, 16 + r.nextInt(16));
+                case 2 -> r.nextBoolean() ? new ItemStack(Items.EMERALD, 6 + r.nextInt(6)) : new ItemStack(Items.DIAMOND, 1 + r.nextInt(2));
+                case 3 -> book(player, 15);
+                case 4 -> r.nextBoolean() ? new ItemStack(Items.DIAMOND, 3 + r.nextInt(3)) : new ItemStack(Items.EXPERIENCE_BOTTLE, 12 + r.nextInt(8));
+                case 5 -> r.nextInt(3) == 0 ? new ItemStack(Items.NETHERITE_SCRAP, 1 + r.nextInt(2)) : book(player, 30);
+                default -> r.nextInt(4) == 0 ? new ItemStack(Items.NETHERITE_INGOT) : r.nextBoolean() ? new ItemStack(Items.NETHERITE_SCRAP, 2)
+                        : new ItemStack(Items.ENCHANTED_GOLDEN_APPLE);
+            });
+        }
+        return out;
+    }
+
+    public static List<ItemStack> payForTest(ServerPlayer player, HauntData data) {
+        return pay(player, data);
+    }
+
+    /** A book with an enchantment on it, as from a table of {@code power} levels. */
+    private static ItemStack book(ServerPlayer player, int power) {
+        return net.minecraft.world.item.enchantment.EnchantmentHelper.enchantItem(player.getRandom(), new ItemStack(Items.BOOK), power,
+                player.registryAccess(), java.util.Optional.empty());
+    }
+
+    /** Something he gives once, for each step of trust. */
+    static List<ItemStack> levelGift(ServerPlayer player, int lvl) {
+        return switch (lvl) {
+            case 1 -> List.of(new ItemStack(Items.IRON_INGOT, 16), new ItemStack(Items.GOLDEN_APPLE, 2));
+            case 2 -> List.of(new ItemStack(Items.DIAMOND, 4), new ItemStack(Items.ENDER_PEARL, 8));
+            case 3 -> List.of(new ItemStack(Items.TOTEM_OF_UNDYING), book(player, 30));
+            case 4 -> List.of(new ItemStack(Items.DIAMOND, 8), new ItemStack(Items.ENCHANTED_GOLDEN_APPLE));
+            case 5 -> List.of(new ItemStack(Items.NETHERITE_SCRAP, 4), new ItemStack(Items.GOLD_INGOT, 4), book(player, 30));
+            case 6 -> List.of(new ItemStack(Items.NETHERITE_INGOT, 2), new ItemStack(Items.TOTEM_OF_UNDYING), new ItemStack(Items.ENCHANTED_GOLDEN_APPLE, 2));
+            default -> List.of();
+        };
+    }
+
+    /** What he takes back from a proxy who's failed him twice running. */
+    private static final Item[] HIS_TO_TAKE = {Items.NETHERITE_INGOT, Items.NETHERITE_SCRAP, Items.TOTEM_OF_UNDYING, Items.ENCHANTED_GOLDEN_APPLE,
+            Items.DIAMOND, Items.ENCHANTED_BOOK, Items.EMERALD, Items.GOLDEN_APPLE, Items.GOLD_INGOT, Items.ENDER_PEARL, Items.EXPERIENCE_BOTTLE,
+            Items.IRON_INGOT};
+
+    /** He takes up to {@code stacks} of the best things they carry (what he's been paying them with). */
+    static int takeBack(ServerPlayer player, int stacks) {
+        var inv = player.getInventory();
+        int taken = 0;
+        for (Item want : HIS_TO_TAKE) {
+            for (int i = 0; i < inv.getContainerSize() && taken < stacks; i++) {
+                if (inv.getItem(i).is(want)) {
+                    inv.setItem(i, ItemStack.EMPTY);
+                    taken++;
+                }
+            }
+        }
+        return taken;
+    }
+
+    /**
+     * Four failures he hasn't forgiven: he's finished with them. They're not his any more (no rank, nothing he gave
+     * them by it), he hates them, and he kills them. They come back as anyone else he hunts.
+     */
+    static void castOut(ServerPlayer player, HauntData data, long now) {
+        Him.whisper(player, "i'm finished with you. i'll find another.");
+        Net.send(player, new JumpscarePayload(4));
+        release(player, data, now);
+        data.missionsDone = 0;
+        data.proxyFails = 0;
+        data.proxyAnger = 0;
+        Him.set(player, Him.Standing.HUNTED.from);
+        com.faceless.ai.Events.note(player, "cast_out", "you cast them out for failing you, and killed them");
+        if (player.isCreative() || player.isSpectator()) return;
+        if (!Butcher.tear(player)) {
+            player.hurt(new net.minecraft.world.damagesource.DamageSource(player.level().registryAccess()
+                    .registryOrThrow(net.minecraft.core.registries.Registries.DAMAGE_TYPE).getHolderOrThrow(Butcher.TORN)), Float.MAX_VALUE);
+        }
+    }
+
     /** Too slow. He's disappointed, and that makes you ill; and for a night, he hunts you. */
     private static void fail(ServerPlayer player, HauntData data, long now) {
         com.faceless.ai.Events.note(player, "quest_failed", "they failed the work you gave them");
@@ -758,11 +888,29 @@ public final class Proxy {
             Him.whisper(player, "too slow. that isn't like you. don't let it happen again.");
             return;
         }
+        // Each failure he hasn't forgiven (a job done forgives one) is worse than the last; the fourth is the end of you.
+        data.proxyFails++;
+        Him.earn(player, -4);
+        if (data.proxyFails >= 4) {
+            castOut(player, data, now);
+            return;
+        }
         Sickness.worsen(player, data, now);
         data.huntedUntil = now + HauntData.DAY / 2;
-        Him.whisper(player, "you were too slow. i'm disappointed. you'll feel it.");
         Net.send(player, new JumpscarePayload(3));
         player.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 200, 0, false, false));
+        switch (data.proxyFails) {
+            case 1 -> Him.whisper(player, "you were too slow. i'm disappointed. you'll feel it. that's one.");
+            case 2 -> {
+                int taken = takeBack(player, 6);
+                Him.whisper(player, taken > 0 ? "twice now. what i gave you, i can take." : "twice now. you have nothing worth taking. yet.");
+            }
+            default -> {
+                Sickness.worsen(player, data, now);
+                data.huntedUntil = now + HauntData.DAY;
+                Him.whisper(player, "three times. once more and i'm finished with you. you know what i do with what i've finished with.");
+            }
+        }
     }
 
     // ================================================================ sickness and the hunt
@@ -914,8 +1062,49 @@ public final class Proxy {
         return facing.dot(toAttacker) < -0.3;
     }
 
-    /** Monsters leave a masked proxy alone. */
+    /** A proxy he trusts a little (level 1) isn't hurt by falling. */
+    public static void onFall(net.neoforged.neoforge.event.entity.living.LivingFallEvent event) {
+        if (event.getEntity() instanceof ServerPlayer p) {
+            HauntData data = p.getData(ModAttachments.HAUNT);
+            if (data.proxy && level(data) >= 1) event.setDamageMultiplier(0f);
+        }
+    }
+
+    /** How long between the times he keeps his most trusted from dying. */
+    public static final long SAVE_EVERY = HauntData.DAY * 3;
+
+    /**
+     * A proxy he trusts completely (level 6) and what would have killed them: not yet. Once every three days; not from
+     * him (or his other proxies' knives), and not from the void or a command.
+     */
+    public static void onProxyDeath(LivingDeathEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer p)) return;
+        HauntData data = p.getData(ModAttachments.HAUNT);
+        long now = p.getServer().overworld().getGameTime();
+        var src = event.getSource();
+        if (!data.proxy || level(data) < 6 || (data.proxySavedAt != 0 && now - data.proxySavedAt < SAVE_EVERY)) return;
+        if (src.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY) || src.is(Butcher.TORN) || src.is(Butcher.BEHEADED)
+                || src.is(Backstab.BACKSTAB)) return;
+        event.setCanceled(true);
+        data.proxySavedAt = now;
+        p.setHealth(6f);
+        p.removeAllEffects();
+        p.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 20 * 12, 1));
+        p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 20 * 6, 3));
+        p.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 20 * 20, 0));
+        p.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 80, 0, false, false));
+        p.level().playSound(null, p.blockPosition(), com.faceless.registry.ModSounds.TELEPORT.get(), SoundSource.HOSTILE, 0.8f, 0.6f);
+        Him.whisper(p, "not yet. you still have work to do.");
+    }
+
+    /** Monsters leave a masked proxy alone (and, once he trusts them enough, so do iron golems). */
     public static void onTarget(LivingChangeTargetEvent event) {
+        if (event.getEntity() instanceof net.minecraft.world.entity.animal.IronGolem
+                && event.getNewAboutToBeSetTarget() instanceof ServerPlayer g) {
+            HauntData gd = g.getData(ModAttachments.HAUNT);
+            if (gd.proxy && level(gd) >= 3 && MaskItem.wearing(g)) event.setCanceled(true);
+            return;
+        }
         if (event.getEntity() instanceof Mob && event.getEntity() instanceof Enemy
                 && event.getNewAboutToBeSetTarget() instanceof ServerPlayer p
                 && p.getData(ModAttachments.HAUNT).proxy && MaskItem.wearing(p)
@@ -957,6 +1146,8 @@ public final class Proxy {
         } else if (data.proxyAnger > 0) {
             data.proxyAnger--; // it pleases him: a little less angry
             Him.whisper(player, "...better.");
+        } else {
+            Him.earn(player, 1); // an offering he didn't ask for
         }
     }
 

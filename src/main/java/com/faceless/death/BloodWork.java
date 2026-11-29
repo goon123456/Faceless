@@ -218,7 +218,9 @@ public final class BloodWork {
             com.faceless.haunt.Proxy.onOffering(player, data, levels, now);
         } else if (now - data.lastOffering > HauntData.DAY / 2) {
             data.lastOffering = now;
-            com.faceless.haunt.Him.add(player, 2 + levels, null);
+            // (an offering is being of use: the one thing, short of working for him, that gets you past wary)
+            if (data.affection >= com.faceless.haunt.Him.KIND_CEILING) com.faceless.haunt.Him.earn(player, levels >= 3 ? 2 : 1);
+            else com.faceless.haunt.Him.add(player, 2 + levels, null);
             if (com.faceless.haunt.Correspondence.hasShownHimself(data, now) && r.nextInt(3) == 0) {
                 com.faceless.haunt.Him.whisper(player, r.nextBoolean() ? "for me?" : "i saw that.");
             }

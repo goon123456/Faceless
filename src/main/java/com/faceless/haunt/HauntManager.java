@@ -99,7 +99,7 @@ public final class HauntManager {
 
         if (spawnSighting(player, stage, false)) {
             data.sightings++;
-            data.nextSighting = now + (long) (cooldown(stage, rand) * Dread.sightingFactor(data));
+            data.nextSighting = now + (long) (cooldown(stage, rand) * Dread.sightingFactor(data) / Him.pressure(data));
             Dread.peak(player, data, now); // that was the moment; now a breather
         } else {
             data.nextSighting = now + 200; // nowhere good to stand; try again soon

@@ -39,8 +39,64 @@ public final class Him {
         }
     }
 
-    /** As high as his regard goes: wary. */
-    public static final int CEILING = 9;
+    /**
+     * Where you stand with him, more finely than {@link Tier}: six steps down from wary into hatred, and two above it
+     * that aren't warmth, only use. Nobody's told which they are: they find out from what he does (and a faint line when
+     * it changes).
+     */
+    public enum Standing {
+        /** He means to kill you, and comes for it every night. */
+        MARKED(-100, 2.5, "You are marked. He is coming for you."),
+        /** He's after you: his kills come twice as often. */
+        HUNTED(-89, 2.0, "He is hunting you now."),
+        /** He hates you (this and below is {@link Tier#HOSTILE}): he can kill. */
+        HATED(-69, 1.6, "He hates you."),
+        DISLIKED(-40, 1.3, "He has taken a dislike to you."),
+        NOTICED(-22, 1.12, "He has noticed you. Not kindly."),
+        /** Where everyone starts. */
+        WARY(-8, 1.0, "He only watches you again."),
+        /** Earned by being of use to him (his work, offerings): he bothers you a little less. Not fondness. */
+        TOLERATED(10, 0.85, "He tolerates you."),
+        USEFUL(20, 0.7, "He finds you useful. That is all it is.");
+
+        /** The lowest regard that's still this. */
+        public final int from;
+        /** How much more often he shows himself and does things to you (1: as for anyone). */
+        public final double pressure;
+        /** The faint line you get on arriving here. */
+        public final String hint;
+
+        Standing(int from, double pressure, String hint) {
+            this.from = from;
+            this.pressure = pressure;
+            this.hint = hint;
+        }
+
+        public static Standing of(int regard) {
+            Standing best = MARKED;
+            for (Standing s : values()) if (regard >= s.from) best = s;
+            return best;
+        }
+
+        /** Worse than wary. */
+        public boolean disliked() {
+            return ordinal() < WARY.ordinal();
+        }
+    }
+
+    public static Standing standing(HauntData data) {
+        return Standing.of(data.affection);
+    }
+
+    /** How much more (or less) often than usual he's at you, for where you stand with him. */
+    public static double pressure(HauntData data) {
+        return Standing.of(data.affection).pressure;
+    }
+
+    /** As high as his regard goes: useful to him. (Kind words only ever get you to {@link #KIND_CEILING}.) */
+    public static final int CEILING = 30;
+    /** As far as kindness gets you: wary. Past that it has to be earned (see {@link #earn}). */
+    public static final int KIND_CEILING = 9;
 
     public static Tier tier(ServerPlayer player) {
         HauntData data = player.getData(ModAttachments.HAUNT);
@@ -65,13 +121,22 @@ public final class Him {
         return new float[] {whole, exact - whole};
     }
 
+    private static final int WARY_ORDINAL = Standing.WARY.ordinal();
+
     /** Changes his regard; {@code feedback} is shown faintly above the hotbar. */
     public static void add(ServerPlayer player, int delta, @Nullable String feedback) {
         if (delta == 0) return;
         HauntData data = player.getData(ModAttachments.HAUNT);
         float[] r = scaled(delta, delta > 0 == data.affectionCarry >= 0 ? data.affectionCarry : 0f);
         data.affectionCarry = r[1];
-        change(player, data, (int) r[0], feedback);
+        int whole = (int) r[0];
+        if (whole > 0) whole = Math.max(0, Math.min(whole, KIND_CEILING - data.affection)); // words don't get you past wary
+        change(player, data, whole, feedback);
+    }
+
+    /** Being of use to him (his work done, an offering): the only thing that takes you past wary. Not scaled. */
+    public static void earn(ServerPlayer player, int amount) {
+        change(player, player.getData(ModAttachments.HAUNT), amount, null);
     }
 
     /** Sets his regard exactly (endings, commands): no scaling. */
@@ -83,7 +148,16 @@ public final class Him {
 
     private static void change(ServerPlayer player, HauntData data, int delta, @Nullable String feedback) {
         Tier before = Tier.of(data.affection);
+        Standing stood = Standing.of(data.affection);
         data.affection = Math.max(-100, Math.min(CEILING, data.affection + delta));
+        Standing stands = Standing.of(data.affection);
+        if (stands != stood && Correspondence.hasShownHimself(data, player.getServer().overworld().getGameTime())) {
+            // a faint line, no number: worse reads as it is; better, only that it's eased (unless it's somewhere new)
+            String line = stands.ordinal() < stood.ordinal() || stands.ordinal() > WARY_ORDINAL ? stands.hint
+                    : stands == Standing.WARY ? stands.hint : "He hates you a little less.";
+            com.faceless.config.FacelessConfig.hint(player, Component.literal(line)
+                    .withStyle(stands.ordinal() < stood.ordinal() ? ChatFormatting.DARK_RED : ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC));
+        }
         if (feedback != null) {
             com.faceless.config.FacelessConfig.hint(player, Component.literal(feedback)
                     .withStyle(delta < 0 ? ChatFormatting.DARK_RED : ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC));

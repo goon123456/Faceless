@@ -2530,4 +2530,100 @@ public class FacelessGameTests {
         for (BlockPos q : BlockPos.betweenClosed(c.offset(-4, -1, -4), c.offset(4, -1, 4))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
         helper.succeed();
     }
+
+    /**
+     * Where you stand with him: eight steps, from marked for death up to useful. Kind words stop at wary; only being of
+     * use (his work, offerings) gets past it; and the worse he thinks of you, the more he's at you.
+     */
+    @GameTest(template = "empty", batch = "standing")
+    public static void standingHasEightSteps(GameTestHelper helper) {
+        var S = Him.Standing.class;
+        int[] at = {-100, -80, -50, -30, -15, 0, 12, 25};
+        Him.Standing[] want = Him.Standing.values();
+        helper.assertTrue(want.length == 8, "eight of them");
+        for (int i = 0; i < at.length; i++) {
+            helper.assertTrue(Him.Standing.of(at[i]) == want[i], at[i] + " should be " + want[i] + ": " + Him.Standing.of(at[i]));
+            if (i > 0) helper.assertTrue(want[i].pressure < want[i - 1].pressure, "the better he thinks of you, the less he's at you");
+            // (the old, coarse split still holds: hated and worse is hostile)
+            helper.assertTrue((Him.Tier.of(at[i]) == Him.Tier.HOSTILE) == (i <= 2), "hostile from hated down: " + at[i]);
+        }
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        var data = player.getData(com.faceless.registry.ModAttachments.HAUNT);
+        Him.set(player, 0);
+        for (int i = 0; i < 60; i++) Him.add(player, 10, null);
+        helper.assertTrue(data.affection == Him.KIND_CEILING && Him.standing(data) == Him.Standing.WARY, "kindness stops at wary: " + data.affection);
+        Him.earn(player, 3);
+        helper.assertTrue(Him.standing(data) == Him.Standing.TOLERATED, "being of use gets past it: " + data.affection);
+        Him.add(player, 10, null);
+        helper.assertTrue(data.affection == 12, "and words still add nothing there: " + data.affection);
+        for (int i = 0; i < 30; i++) Him.earn(player, 2);
+        helper.assertTrue(data.affection == Him.CEILING && Him.standing(data) == Him.Standing.USEFUL, "useful is as far as it goes: " + data.affection);
+        Him.add(player, -30, null);
+        helper.assertTrue(Him.standing(data).disliked(), "and it's lost much faster than it's earned: " + data.affection);
+        Him.set(player, 0);
+        helper.succeed();
+    }
+
+    /**
+     * Working for him pays, more the further he trusts you, and each step of trust brings a gift and a lasting perk.
+     * Failing him gets worse each time: sickness, then he takes things back, a last warning, and the fourth time he's
+     * finished with you (no longer his, no rank, hunted). A job done makes up for one failure.
+     */
+    @GameTest(template = "empty", batch = "proxypay")
+    public static void proxyPayAndPunishment(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        var data = player.getData(com.faceless.registry.ModAttachments.HAUNT);
+        long now = level.getServer().overworld().getGameTime();
+        var P = com.faceless.haunt.Proxy.Mission.MARK_TREES;
+        com.faceless.haunt.Proxy.become(player, data, now);
+        Him.set(player, 0);
+        helper.assertTrue(com.faceless.haunt.Proxy.PERKS.length == 7, "a perk for each level");
+
+        // pay grows with trust
+        data.missionsDone = 0;
+        int few = com.faceless.haunt.Proxy.payForTest(player, data).size();
+        data.missionsDone = 18;
+        var best = com.faceless.haunt.Proxy.payForTest(player, data);
+        helper.assertTrue(few == 1 && best.size() == 4, "more of it the more he trusts you: " + few + " then " + best.size());
+        for (ItemStack st : best) helper.assertTrue(!st.isEmpty(), "real things");
+
+        // a step of trust: a gift, and standing earned
+        data.missionsDone = 2;
+        player.getInventory().clearContent();
+        com.faceless.haunt.Proxy.assign(player, data, now, P);
+        helper.assertTrue(com.faceless.haunt.Proxy.adminComplete(player, data, now), "done");
+        helper.assertTrue(com.faceless.haunt.Proxy.level(data) == 1 && player.getInventory().countItem(Items.IRON_INGOT) >= 16
+                && player.getInventory().countItem(Items.GOLDEN_APPLE) >= 2, "the first step's gift");
+        helper.assertTrue(data.affection == 2, "and it counts with him: " + data.affection);
+        var fall = new net.neoforged.neoforge.event.entity.living.LivingFallEvent(player, 30f, 1f);
+        com.faceless.haunt.Proxy.onFall(fall);
+        helper.assertTrue(fall.getDamageMultiplier() == 0f, "and he doesn't get hurt falling any more");
+
+        // failing: one, two (he takes things back), three, and the fourth is the end
+        java.util.function.IntConsumer failOnce = n -> {
+            com.faceless.haunt.Proxy.assign(player, data, now, P);
+            helper.assertTrue(com.faceless.haunt.Proxy.adminFail(player, data, now), "failed " + n);
+        };
+        player.getInventory().clearContent();
+        player.getInventory().add(new ItemStack(Items.DIAMOND, 5));
+        player.getInventory().add(new ItemStack(Items.DIRT, 5));
+        failOnce.accept(1);
+        helper.assertTrue(data.proxyFails == 1 && player.getInventory().countItem(Items.DIAMOND) == 5, "once: a warning");
+        failOnce.accept(2);
+        helper.assertTrue(data.proxyFails == 2 && player.getInventory().countItem(Items.DIAMOND) == 0
+                && player.getInventory().countItem(Items.DIRT) == 5, "twice: he takes back what's worth taking");
+        // a job done makes up for one
+        com.faceless.haunt.Proxy.assign(player, data, now, P);
+        com.faceless.haunt.Proxy.adminComplete(player, data, now);
+        helper.assertTrue(data.proxyFails == 1, "work makes up for it: " + data.proxyFails);
+        failOnce.accept(2);
+        failOnce.accept(3);
+        helper.assertTrue(data.proxy && data.proxyFails == 3, "three: still his, just");
+        failOnce.accept(4);
+        helper.assertTrue(!data.proxy && data.missionsDone == 0 && data.proxyFails == 0, "four: he's finished with them");
+        helper.assertTrue(Him.standing(data) == Him.Standing.HUNTED, "and he's after them: " + Him.standing(data));
+        Him.set(player, 0);
+        helper.succeed();
+    }
 }

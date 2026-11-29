@@ -293,7 +293,7 @@ public final class AdminPanel {
             // ------------------------------------------------ what he thinks of them, and how it ends
             case "affection":
                 Him.set(p, Math.max(-100, Math.min(Him.CEILING, Integer.parseInt(arg))));
-                return "He's " + name(Him.tier(p).name()) + " toward " + who + " (" + d.affection + ").";
+                return "He's " + name(Him.tier(p).name()) + " toward " + who + " (" + d.affection + ": " + name(Him.standing(d).name()) + ").";
             case "talk":
                 Him.startDialogue(p);
                 return "He's talking to " + who + ".";
@@ -450,7 +450,7 @@ public final class AdminPanel {
         if (d.forest.active) {
             out.add("In the woods: " + d.forest.pages + "/" + ForestState.PAGES + " pages" + (d.forest.exitOpen ? ", door open" : ""));
         }
-        out.add("He is " + name(Him.tier(p).name()) + " toward them (" + d.affection + "), tension " + (int) d.tension + (d.foughtHim > 0 ? ", they fought him" : "") + ", jobs " + d.missionsDone + "/" + Favorite.JOBS);
+        out.add("He is " + name(Him.tier(p).name()) + " toward them (" + d.affection + ": " + name(Him.standing(d).name()) + "), tension " + (int) d.tension + (d.foughtHim > 0 ? ", they fought him" : "") + ", jobs " + d.missionsDone + "/" + Favorite.JOBS);
         if (d.ending != Ending.NONE) out.add("Ending: " + name(d.ending.name()));
         return out;
     }

@@ -86,7 +86,10 @@ public final class Butcher {
         RandomSource r = player.getRandom();
         boolean witness = witness(player) != null;
         // With a friend nearby looking the other way: soon. Alone: rarely, some time in the night.
-        if (r.nextInt(witness ? 30 : 600) != 0) return;
+        // Hunted, he doesn't wait so long for his moment; marked, hardly at all.
+        Him.Standing standing = Him.standing(data);
+        int patience = standing == Him.Standing.MARKED ? 4 : standing == Him.Standing.HUNTED ? 2 : 1;
+        if (r.nextInt((witness ? 30 : 600) / patience) != 0) return;
         // What they've put round themselves (see Wards) turns him away, once or twice: it costs most of the ward, and he's
         // back the night after.
         if (com.faceless.world.Wards.turnAway(player.serverLevel(), player.blockPosition(), true)) {
@@ -95,7 +98,8 @@ public final class Butcher {
                     net.minecraft.sounds.SoundSource.HOSTILE, 0.5f, 0.6f);
             return;
         }
-        if (tear(player)) data.nextTear = now + HauntData.DAY * FacelessConfig.rarity() * 2L;
+        // (again in two days; hunted, the next day; marked, every night)
+        if (tear(player)) data.nextTear = now + HauntData.DAY * FacelessConfig.rarity() * 2L / Math.min(patience, 2) / (patience == 4 ? 2 : 1);
     }
 
     private static boolean eligible(ServerPlayer player, HauntData data, long now) {

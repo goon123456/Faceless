@@ -114,6 +114,10 @@ public class HauntData implements INBTSerializable<CompoundTag> {
     public int missionNotes;
     /** How angry he is with his proxy for working with their face showing (see Proxy.scold). */
     public int proxyAnger;
+    /** Jobs failed (or refused) that haven't been made up for: at four he's finished with you (see Proxy.fail). */
+    public int proxyFails;
+    /** When he last kept his proxy from dying (see Proxy.onProxyDeath). */
+    public long proxySavedAt;
     /** Not saved: the last time he scolded them (so one bad moment isn't punished five times over). */
     public long lastScold;
     public long nextNightmare, nextTear;
@@ -242,6 +246,8 @@ public class HauntData implements INBTSerializable<CompoundTag> {
         px.putLong("nextTalk", nextProxyTalk);
         px.putInt("notes", missionNotes);
         px.putInt("anger", proxyAnger);
+        px.putInt("fails", proxyFails);
+        px.putLong("savedAt", proxySavedAt);
         px.putInt("rewardMode", questRewardMode);
         px.putLong("nextFavoriteGift", nextFavoriteGift);
         if (!questReward.isEmpty()) px.put("reward", questReward.save(provider));
@@ -353,6 +359,8 @@ public class HauntData implements INBTSerializable<CompoundTag> {
         nextProxyTalk = px.getLong("nextTalk");
         missionNotes = px.getInt("notes");
         proxyAnger = px.getInt("anger");
+        proxyFails = px.getInt("fails");
+        proxySavedAt = px.getLong("savedAt");
         questRewardMode = px.getInt("rewardMode");
         nextFavoriteGift = px.getLong("nextFavoriteGift");
         questReward = px.contains("reward") ? net.minecraft.world.item.ItemStack.parseOptional(provider, px.getCompound("reward"))
