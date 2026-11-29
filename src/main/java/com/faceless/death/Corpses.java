@@ -99,8 +99,8 @@ public final class Corpses {
     }
 
     /**
-     * Their drops go into their body, as far as it has room. A player's go in just as they had them (see
-     * {@link #bodySlot}); anything else they dropped (another mod's slots) in the spare places.
+     * A player's drops go into their body, just as they had them (see {@link #bodySlot}); anything else they dropped
+     * (another mod's slots) in the spare places. A creature's are left where they fall.
      */
     public static void onDrops(LivingDropsEvent event) {
         CorpseEntity body = FRESH.remove(event.getEntity().getUUID());
@@ -122,14 +122,8 @@ public final class Corpses {
                 body.items.setItem(at, st.copy());
                 it.remove();
             }
-        } else {
-            for (Iterator<ItemEntity> it = event.getDrops().iterator(); it.hasNext(); ) {
-                ItemEntity drop = it.next();
-                ItemStack left = body.items.addItem(drop.getItem().copy());
-                if (left.isEmpty()) it.remove();
-                else drop.setItem(left);
-            }
         }
+        // (a creature's drops just fall on the ground by it, as they always have: only people carry things on their bodies)
         if (event.getEntity() instanceof Player && body.items.countItem(com.faceless.registry.ModItems.MASK.get()) > 0) {
             CompoundTag l = body.looks().copy();
             l.putBoolean("maskInside", true);

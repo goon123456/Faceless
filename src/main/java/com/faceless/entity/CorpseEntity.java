@@ -829,6 +829,11 @@ public class CorpseEntity extends Entity {
         if (hand != InteractionHand.MAIN_HAND || carried()) return InteractionResult.PASS;
         if (level().isClientSide) return InteractionResult.SUCCESS;
         if (com.faceless.death.Corpses.interact((net.minecraft.server.level.ServerPlayer) player, this)) return InteractionResult.CONSUME;
+        if (!person()) {
+            // only people carry things on them (a creature's body from before that still holds some: they fall out)
+            if (!items.isEmpty()) spill();
+            return InteractionResult.PASS;
+        }
         if (player.getUUID().equals(owner()) && com.faceless.death.Corpses.takeBack((net.minecraft.server.level.ServerPlayer) player, this) > 0) {
             // their own body: their things go back where they had them
             level().playSound(null, getX(), getY() + 0.5, getZ(), net.minecraft.sounds.SoundEvents.ARMOR_EQUIP_GENERIC.value(),

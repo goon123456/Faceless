@@ -46,12 +46,10 @@ public final class SpindlyVictim {
         BlockPos at = tree.impale();
         body.moveTo(at.getX() + 0.5, at.getY() - 0.7, at.getZ() + 0.5, tree.out().toYRot(), 0f);
         body.setDied(server.getGameTime() - (2 + r.nextInt(20)) * 24000L);
-        // a few things still on them
+        // a few things still on them (a person: a villager carries nothing on its body)
+        if (!body.person()) return body;
         ItemStack[] things = his
                 ? new ItemStack[] {new ItemStack(ModItems.KNIFE.get()), new ItemStack(ModItems.CHARCOAL.get())}
-                : looks.getString("kind").equals("minecraft:villager")
-                ? new ItemStack[] {new ItemStack(Items.BREAD, 1 + r.nextInt(3)), new ItemStack(Items.WHEAT, 2 + r.nextInt(6)),
-                new ItemStack(Items.EMERALD, r.nextInt(3))}
                 : new ItemStack[] {new ItemStack(Items.TORCH, 2 + r.nextInt(6)), new ItemStack(Items.BREAD, r.nextInt(3)),
                 new ItemStack(Items.PAPER, r.nextInt(4)), r.nextInt(4) == 0 ? new ItemStack(Items.COMPASS) : ItemStack.EMPTY};
         int slot = 0;
