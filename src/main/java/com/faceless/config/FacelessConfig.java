@@ -18,6 +18,8 @@ public final class FacelessConfig {
     public static final ModConfigSpec.BooleanValue ENDINGS;
     public static final ModConfigSpec.BooleanValue VILLAGER_TALK;
     public static final ModConfigSpec.BooleanValue CORPSES;
+    public static final ModConfigSpec.IntValue BODY_MINUTES;
+    public static final ModConfigSpec.IntValue PLAYER_BODY_MINUTES;
     public static final ModConfigSpec.BooleanValue BLOOD;
     public static final ModConfigSpec.BooleanValue PALE_TREES;
     public static final ModConfigSpec.IntValue RARITY;
@@ -63,8 +65,12 @@ public final class FacelessConfig {
                 .define("minimalHints", true);
         VILLAGER_TALK = b.comment("Villagers chat with you before trading (right-click opens a talk screen with a Trade button).")
                 .define("villagerChat", true);
-        CORPSES = b.comment("Creatures and players leave a body when they die (their drops stay in it until searched).")
+        CORPSES = b.comment("Creatures and players leave a body when they die (a player's things stay in theirs until searched).")
                 .define("bodies", true);
+        BODY_MINUTES = b.comment("Minutes a creature's body lies there before it rots away (bodies on hooks and his trees never do).")
+                .defineInRange("bodyMinutes", 5, 1, 180);
+        PLAYER_BODY_MINUTES = b.comment("Minutes a player's body lies there (holding their things) before it rots away and they spill out.")
+                .defineInRange("playerBodyMinutes", 20, 1, 600);
         BLOOD = b.comment("Hits draw blood, which stains the ground for a while.")
                 .define("blood", true);
         b.pop();
@@ -83,6 +89,17 @@ public final class FacelessConfig {
         } catch (IllegalStateException e) {
             return true;
         }
+    }
+
+    /** How long a body lies there before it's gone (ticks): a player's, or a creature's. */
+    public static int bodyTicks(boolean player) {
+        int minutes = player ? 20 : 5;
+        try {
+            if (SPEC.isLoaded()) minutes = (player ? PLAYER_BODY_MINUTES : BODY_MINUTES).get();
+        } catch (IllegalStateException e) {
+            // (the defaults)
+        }
+        return minutes * 60 * 20;
     }
 
     public static boolean blood() {

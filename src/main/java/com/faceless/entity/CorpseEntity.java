@@ -51,7 +51,7 @@ public class CorpseEntity extends Entity {
     }
 
     /** How fresh: a day to start rotting, three to be gone. */
-    public static final int ROTS = 24000, GONE = 72000;
+    // (how long a body lasts: see FacelessConfig.bodyTicks; it looks rotten from halfway)
     public static final byte FRESH = 0, ROTTING = 1;
 
     private static final EntityDataAccessor<CompoundTag> LOOKS = SynchedEntityData.defineId(CorpseEntity.class, EntityDataSerializers.COMPOUND_TAG);
@@ -763,8 +763,9 @@ public class CorpseEntity extends Entity {
 
     private void rot() {
         if (preserved || isRemoved()) return;
-        if (age >= ROTS && stage() == FRESH) entityData.set(STAGE, ROTTING);
-        if (age >= GONE) rotAway();
+        int gone = com.faceless.config.FacelessConfig.bodyTicks(owner() != null);
+        if (age >= gone / 2 && stage() == FRESH) entityData.set(STAGE, ROTTING);
+        if (age >= gone) rotAway();
     }
 
     /** Gone: whatever they still held spills onto the ground. */

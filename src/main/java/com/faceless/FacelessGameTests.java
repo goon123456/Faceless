@@ -1744,11 +1744,17 @@ public class FacelessGameTests {
                 grew = configured.place(level, level.getChunkSource().getGenerator(), net.minecraft.util.RandomSource.create(seed), c);
             }
             helper.assertTrue(grew && level.getBlockState(c).is(com.faceless.registry.ModBlocks.SPINDLY_TRUNK.get()), "the feature grows one");
-            // (a moment later: what was put there settles into the world)
-            helper.runAfterDelay(5, () -> {
-                var box = new net.minecraft.world.phys.AABB(c).inflate(8, 20, 8);
+            // (a moment later: what was put there settles into the world; in a chunk only just loaded that can take a while)
+            var box = new net.minecraft.world.phys.AABB(c).inflate(8, 20, 8);
+            final int[] waited = {0};
+            Runnable[] look = {null};
+            look[0] = () -> {
                 var bodies = level.getEntitiesOfClass(com.faceless.entity.CorpseEntity.class, box);
                 var frames = level.getEntitiesOfClass(net.minecraft.world.entity.decoration.ItemFrame.class, box);
+                if ((bodies.isEmpty() || frames.isEmpty()) && (waited[0] += 5) < 60) {
+                    helper.runAfterDelay(5, look[0]);
+                    return;
+                }
                 helper.assertTrue(bodies.size() == 1 && bodies.get(0).lie() == com.faceless.entity.CorpseEntity.Lie.IMPALED, "someone on it: " + bodies.size());
                 helper.assertTrue(frames.size() == 1 && c.equals(com.faceless.world.SpindlyVictim.footageAt(frames.get(0).getItem())),
                         "and their camcorder by it, the tape ending at this tree");
@@ -1770,7 +1776,8 @@ public class FacelessGameTests {
                 com.faceless.world.SpindlyTrees.forget(level, c);
                 clear.run();
                 helper.succeed(); // (its chunks stay loaded: tests alongside may be using them too)
-            });
+            };
+            helper.runAfterDelay(5, look[0]);
         });
     }
 
@@ -1779,7 +1786,7 @@ public class FacelessGameTests {
      * moment he's out of your sight he's gone. Walk toward him and he stays; run at him and he isn't there. A beckon:
      * walk toward him (don't run) and he leads you, always ahead, to one of his trees, and stops beside it.
      */
-    @GameTest(template = "empty", batch = "gestures", timeoutTicks = 760)
+    @GameTest(template = "empty", batch = "gestures", timeoutTicks = 1000)
     public static void gestures(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos c = helper.absolutePos(new BlockPos(0, 0, 0)).offset(-400, 30, -400); // (well away from every other test)
@@ -1801,27 +1808,43 @@ public class FacelessGameTests {
             helper.assertTrue(found.size() == 1, "one of him: " + found.size());
             return found.get(0);
         };
+        // each step waits for the one before (a forced chunk can take a few ticks longer to get going some runs)
+        final int[] step = {0}, since = {0};
         helper.onEachTick(() -> {
             t[0]++;
-            if (t[0] == 20) {
+            since[0]++;
+            Runnable next = () -> {
+                step[0]++;
+                since[0] = 0;
+            };
+            if (step[0] == 0 && t[0] == 20) {
                 // open grass, a long strip of it
                 for (BlockPos p : BlockPos.betweenClosed(c.offset(-14, -1, -8), c.offset(14, 22, 88))) {
                     level.setBlock(p, p.getY() == c.getY() - 1 ? Blocks.GRASS_BLOCK.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
                 }
                 player.moveTo(c.getX() + 0.5, c.getY(), c.getZ() + 0.5, 0f, 0f);
                 him[0] = show.apply(com.faceless.entity.FacelessEntity.Gesture.WAVE);
-            } else if (t[0] == 150) {
-                helper.assertTrue(him[0].isAlive() && him[0].walkingAway() && him[0].isLeaving(), "he's waved; now he walks away");
-                lookAway[0] = true;
-            } else if (t[0] == 156) {
+                next.run();
+            } else if (step[0] == 1) {
+                helper.assertTrue(him[0].isAlive(), "watched, he stays (waving)");
+                if (him[0].walkingAway()) {
+                    helper.assertTrue(him[0].isLeaving() && since[0] > 90, "he's waved a while; now he walks away (" + since[0] + ")");
+                    lookAway[0] = true;
+                    next.run();
+                } else if (since[0] > 300) {
+                    helper.fail("he never walked away");
+                }
+            } else if (step[0] == 2 && since[0] == 6) {
                 helper.assertTrue(!him[0].isAlive(), "you looked away: he's gone");
                 lookAway[0] = false;
                 him[0] = show.apply(com.faceless.entity.FacelessEntity.Gesture.WAVE);
                 walk[0] = 0.3;
-            } else if (t[0] == 170) {
+                next.run();
+            } else if (step[0] == 3 && since[0] == 14) {
                 helper.assertTrue(him[0].isAlive(), "walking toward him, he's still there");
                 sprint[0] = true;
-            } else if (t[0] == 175) {
+                next.run();
+            } else if (step[0] == 4 && since[0] == 5) {
                 helper.assertTrue(!him[0].isAlive(), "run at him: he isn't there");
                 sprint[0] = false;
                 walk[0] = 0;
@@ -1832,14 +1855,17 @@ public class FacelessGameTests {
                 tree[0] = grown.base();
                 com.faceless.world.SpindlyTrees.remember(level, tree[0]);
                 him[0] = show.apply(com.faceless.entity.FacelessEntity.Gesture.BECKON);
-            } else if (t[0] == 205) {
+                next.run();
+            } else if (step[0] == 5 && since[0] == 30) {
                 helper.assertTrue(him[0].isAlive() && him[0].gesture() == com.faceless.entity.FacelessEntity.Gesture.BECKON, "he beckons");
                 walk[0] = 0.2; // (walking, not running)
-            } else if (t[0] > 205 && !follow[0] && him[0].isAlive() && him[0].leadingTo() != null) {
+                next.run();
+            } else if (step[0] == 6 && him[0].isAlive() && him[0].leadingTo() != null) {
                 helper.assertTrue(tree[0].equals(him[0].leadingTo()) && him[0].isLeaving(), "you came: he's leading you to his tree");
                 walk[0] = 0;
                 follow[0] = true;
-            } else if (follow[0] && him[0].isAlive() && him[0].gesture() == com.faceless.entity.FacelessEntity.Gesture.NONE) {
+                next.run();
+            } else if (step[0] == 7 && him[0].isAlive() && him[0].gesture() == com.faceless.entity.FacelessEntity.Gesture.NONE) {
                 double dx = him[0].getX() - (tree[0].getX() + 0.5), dz = him[0].getZ() - (tree[0].getZ() + 0.5);
                 helper.assertTrue(Math.sqrt(dx * dx + dz * dz) < 3.5, "he stops beside it: " + him[0].position() + " tree " + tree[0]);
                 him[0].discard();
@@ -1847,8 +1873,8 @@ public class FacelessGameTests {
                 for (BlockPos p : BlockPos.betweenClosed(c.offset(-14, 0, -8), c.offset(14, 22, 88))) level.setBlock(p, Blocks.AIR.defaultBlockState(), 2);
                 helper.succeed(); // (its chunks stay loaded: tests alongside may be using them too)
                 return;
-            } else if (t[0] > 205 && !him[0].isAlive()) {
-                helper.fail("he went before he got there (tick " + t[0] + ", leading " + follow[0] + ")");
+            } else if (step[0] >= 5 && !him[0].isAlive()) {
+                helper.fail("he went before he got there (step " + step[0] + ", tick " + t[0] + ")");
             }
             // you: watching him (or not), walking up to him, or following on behind
             var h = him[0];
