@@ -1866,23 +1866,98 @@ public class FacelessGameTests {
     }
 
     /** The admin panel's "Call to the trees": he's out at the edge of the trees, beckoning them over (it used to do nothing). */
-    @GameTest(template = "empty", batch = "adminpanel", timeoutTicks = 60)
+    @GameTest(template = "empty", batch = "adminpanel", timeoutTicks = 100)
     public static void adminCallToTheTrees(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
         BlockPos here = helper.absolutePos(new BlockPos(2, 1, 2));
         player.moveTo(here.getX() + 0.5, here.getY(), here.getZ() + 0.5, 0f, 0f);
-        for (int dx = -12; dx <= 12; dx++) for (int dz = -12; dz <= 12; dz++) {
-            helper.getLevel().setBlockAndUpdate(here.offset(dx, -1, dz), Blocks.STONE.defaultBlockState());
+        // (everywhere he might stand, loaded: he's put 24 to 42 blocks off, and a test only keeps its own chunk going)
+        for (var ch : net.minecraft.world.level.ChunkPos.rangeClosed(new net.minecraft.world.level.ChunkPos(here.offset(-48, 0, -48)),
+                new net.minecraft.world.level.ChunkPos(here.offset(48, 0, 48))).toList()) {
+            level.setChunkForced(ch.x, ch.z, true);
         }
-        helper.getLevel().setDayTime(6000);
-        String status = com.faceless.haunt.AdminPanel.run(player, "call", player.getStringUUID(), "");
-        helper.assertTrue(status != null && !status.startsWith("Unknown button"), "the button does something: " + status);
-        var out = helper.getLevel().getEntitiesOfClass(com.faceless.entity.FacelessEntity.class, player.getBoundingBox().inflate(160),
-                f -> f.isVictim(player));
-        helper.assertTrue(out.size() == 1 && out.get(0).gesture() == com.faceless.entity.FacelessEntity.Gesture.BECKON,
-                "he's out there, beckoning them over: " + status);
-        out.forEach(net.minecraft.world.entity.Entity::discard);
-        helper.succeed();
+        for (int dx = -12; dx <= 12; dx++) for (int dz = -12; dz <= 12; dz++) {
+            level.setBlockAndUpdate(here.offset(dx, -1, dz), Blocks.STONE.defaultBlockState());
+        }
+        level.setDayTime(6000);
+        helper.runAfterDelay(20, () -> {
+            String status = com.faceless.haunt.AdminPanel.run(player, "call", player.getStringUUID(), "");
+            helper.assertTrue(status != null && !status.startsWith("Unknown button") && status.contains("calling"), "the button does something: " + status);
+            helper.runAfterDelay(3, () -> {
+                var out = level.getEntitiesOfClass(com.faceless.entity.FacelessEntity.class, player.getBoundingBox().inflate(160),
+                        f -> f.isVictim(player));
+                helper.assertTrue(out.size() == 1 && out.get(0).gesture() == com.faceless.entity.FacelessEntity.Gesture.BECKON,
+                        "he's out there, beckoning them over: " + out.size() + " " + status);
+                out.forEach(net.minecraft.world.entity.Entity::discard);
+                helper.succeed(); // (its chunks stay loaded: tests alongside may be using them too)
+            });
+        });
+    }
+
+    /**
+     * An admin sends one of his villagers after someone (survival, on a village's paths): while they watch it, it stands
+     * perfectly still; once they look away it comes, a few steps at a time, to their back, and the knife.
+     */
+    @GameTest(template = "empty", batch = "villagerhunt", timeoutTicks = 400)
+    public static void villagerSentAfterSomeone(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos c = helper.absolutePos(new BlockPos(0, 0, 0)).offset(400, 30, 400); // (well away from every other test)
+        var chunks = new java.util.HashSet<net.minecraft.world.level.ChunkPos>();
+        for (BlockPos p : BlockPos.betweenClosed(c.offset(-10, 0, -10), c.offset(10, 0, 22))) chunks.add(new net.minecraft.world.level.ChunkPos(p));
+        for (var ch : chunks) level.setChunkForced(ch.x, ch.z, true);
+        // (a test's mock player always counts as creative: this is an ordinary one, in survival, someone of their own)
+        var profile = new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "Hunted");
+        var cookie = net.minecraft.server.network.CommonListenerCookie.createInitial(profile, false);
+        ServerPlayer player = new ServerPlayer(level.getServer(), level, profile, cookie.clientInformation());
+        var connection = new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND);
+        new io.netty.channel.embedded.EmbeddedChannel(connection);
+        level.getServer().getPlayerList().placeNewPlayer(connection, player, cookie);
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        player.teleportTo(level, c.getX() + 0.5, c.getY(), c.getZ() + 0.5, 0f, 0f);
+        final net.minecraft.world.entity.npc.Villager[] villager = {null};
+        final double[] start = {0};
+        final boolean[] away = {false};
+        final int[] t = {0};
+        helper.onEachTick(() -> {
+            t[0]++;
+            if (t[0] == 20) {
+                // a village's dirt path, and nothing else around
+                for (BlockPos p : BlockPos.betweenClosed(c.offset(-8, -1, -6), c.offset(8, 4, 20))) {
+                    level.setBlock(p, p.getY() == c.getY() - 1 ? Blocks.DIRT_PATH.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
+                }
+                player.moveTo(c.getX() + 0.5, c.getY() - 0.0625, c.getZ() + 0.5, 0f, 0f);
+                var v = net.minecraft.world.entity.EntityType.VILLAGER.create(level);
+                helper.assertTrue(v != null, "a villager");
+                v.moveTo(c.getX() + 0.5, c.getY() - 0.0625, c.getZ() + 12.5, 180f, 0f);
+                level.addFreshEntity(v);
+                com.faceless.village.Villagers.soul(v).kind = com.faceless.village.VillagerSoul.HIS;
+                String msg = com.faceless.village.VillagerHunt.force(v, player);
+                helper.assertTrue(msg.contains("is coming for"), "sent after them: " + msg);
+                villager[0] = v;
+                start[0] = v.distanceTo(player);
+            } else if (t[0] == 90) {
+                helper.assertTrue(Math.abs(villager[0].distanceTo(player) - start[0]) < 0.01, "watched, it hasn't moved");
+                away[0] = true; // and now they look away
+            } else if (t[0] > 90 && com.faceless.haunt.Backstab.inScene(villager[0])) {
+                helper.assertTrue(villager[0].distanceTo(player) < 4.5, "right behind them");
+                // (the scene plays out and they die: as tested with the knife; here it's enough that it got to them)
+                level.getServer().getPlayerList().remove(player);
+                villager[0].discard();
+                helper.succeed();
+                return;
+            }
+            if (t[0] >= 20) {
+                float yaw = away[0] ? 180f : 0f; // (it's in front of them, +z; looking away, it's behind)
+                player.moveTo(player.getX(), player.getY(), player.getZ(), yaw, 0f);
+                player.setYHeadRot(yaw);
+                player.yHeadRotO = yaw;
+            }
+            if (t[0] == 380) {
+                level.getServer().getPlayerList().remove(player);
+                helper.fail("it never got to them: still " + villager[0].distanceTo(player) + " away (from " + start[0] + ")");
+            }
+        });
     }
 }

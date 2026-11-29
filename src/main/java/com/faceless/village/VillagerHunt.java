@@ -18,11 +18,13 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 /**
  * One of his villagers may, some nights, come for someone who lives in their village and isn't his:
- * a little closer every time you look away, perfectly still while you watch, and if they reach your
+ * walking to you whenever you're not looking, stock still the moment you look, and if they reach your
  * back unseen, the knife (the same scene as a player's backstab). People doing their work are spared.
  */
 public final class VillagerHunt {
@@ -66,33 +68,139 @@ public final class VillagerHunt {
             return;
         }
         ServerPlayer p = level.getServer().getPlayerList().getPlayer(h.victim());
-        boolean still = p != null && p.level() == level && (h.forced() ? vulnerable(p, p.getData(ModAttachments.HAUNT)) : prey(p, v, now));
+        // (sent by an admin, nothing else matters: only that they can still be got at)
+        boolean still = p != null && p.level() == level && (h.forced() ? whyNot(p) == null : prey(p, v, now));
         if (!still || now > h.until() || (!h.forced() && !Villagers.night(level))) {
             stop(v, s, level);
             return;
         }
-        face(v, p);
-        // Watched, they stand perfectly still. (You can see them now. You could do something about it.)
-        if (seenBy(p, v.position())) return;
-        if (v.distanceTo(p) < 3.6f) {
-            if (Backstab.start(v, p, true) == null) HUNTS.remove(v.getUUID());
+        // (the walking itself is every tick: see onServerTick)
+    }
+
+    /** Every tick: the ones on the hunt walk to you. Never seen moving: the moment they're in sight, they stop dead. */
+    public static void onServerTick(ServerTickEvent.Post event) {
+        if (HUNTS.isEmpty()) return;
+        ServerLevel level = event.getServer().overworld();
+        for (var e : HUNTS.entrySet()) {
+            if (level.getEntity(e.getKey()) instanceof Villager v && v.isAlive()) walk(v, e.getValue(), level);
+        }
+    }
+
+    /** Where each one's going and how (the way there, worked out now and then), and when its next step sounds. */
+    private static final Map<UUID, Route> ROUTES = new ConcurrentHashMap<>();
+
+    private static final class Route {
+        @Nullable Path path;
+        int index, age, nextStep;
+        Vec3 aimedAt = Vec3.ZERO;
+    }
+
+    private static void walk(Villager v, Hunt h, ServerLevel level) {
+        if (Backstab.inScene(v) || v.isTrading()) return;
+        ServerPlayer p = level.getServer().getPlayerList().getPlayer(h.victim());
+        if (p == null || p.level() != level || p.isSleeping()) return; // (asleep: it waits by the bed)
+        // Watched, they stand perfectly still, looking at you. (You could do something about it.)
+        if (seenBy(p, v.position())) {
+            face(v, p);
             return;
         }
-        // A few steps closer to your back while you're not looking (never into plain sight).
-        Vec3 back = p.position().add(Vec3.directionFromRotation(0, p.getYRot()).scale(-1.8));
-        Vec3 way = back.subtract(v.position()).multiply(1, 0, 1);
-        if (way.lengthSqr() < 1e-4) return;
-        Vec3 aim = v.position().add(way.normalize().scale(Math.min(way.length(), 3.5)));
-        BlockPos stand = stand(level, BlockPos.containing(aim), Mth.floor(p.getY()));
-        if (stand == null) return;
-        Vec3 to = Vec3.atBottomCenterOf(stand);
-        if (seenBy(p, to)) return;
-        v.teleportTo(to.x, to.y, to.z);
-        face(v, p);
-        if (v.distanceTo(p) < 14) {
-            var step = level.getBlockState(stand.below()).getSoundType(level, stand.below(), v).getStepSound();
-            level.playSound(null, to.x, to.y, to.z, step, SoundSource.HOSTILE, 0.35f, 0.9f);
+        if (v.distanceTo(p) < 3.6f) {
+            face(v, p);
+            if (Backstab.start(v, p, true) == null) forget(v.getUUID());
+            return;
         }
+        // to your back, along the way there (round walls, through doors), walking: a little quicker while you're far off
+        Vec3 back = p.position().add(Vec3.directionFromRotation(0, p.getYRot()).scale(-1.8));
+        Route r = ROUTES.computeIfAbsent(v.getUUID(), k -> new Route());
+        if (r.path == null || ++r.age > 20 || back.distanceToSqr(r.aimedAt) > 4) {
+            r.age = 0;
+            r.aimedAt = back;
+            r.path = v.getNavigation().createPath(BlockPos.containing(back), 1);
+            r.index = 0;
+        }
+        Vec3 aim = back;
+        if (r.path != null) {
+            while (r.index < r.path.getNodeCount()) {
+                var node = r.path.getNode(r.index);
+                double dx = node.x + 0.5 - v.getX(), dz = node.z + 0.5 - v.getZ();
+                if (dx * dx + dz * dz > 0.35 * 0.35) break;
+                r.index++;
+            }
+            if (r.index < r.path.getNodeCount()) {
+                var node = r.path.getNode(r.index);
+                aim = new Vec3(node.x + 0.5, node.y, node.z + 0.5);
+            }
+        }
+        double speed = v.distanceTo(p) > 16 ? 0.2 : 0.13;
+        if (step(v, level, aim.subtract(v.position()), speed)) {
+            lookWhileWalking(v, p);
+            if (++r.nextStep >= 7 && v.distanceTo(p) < 14) {
+                r.nextStep = 0;
+                BlockPos under = BlockPos.containing(v.getX(), v.getY() - 0.1, v.getZ());
+                var sound = level.getBlockState(under).getSoundType(level, under, v).getStepSound();
+                level.playSound(null, v.getX(), v.getY(), v.getZ(), sound, SoundSource.HOSTILE, 0.3f, 0.9f);
+            }
+        }
+    }
+
+    /**
+     * One step along {@code dir} ({@code speed} blocks): over the ground (up a block, or down a few), round what's in
+     * the way, opening a wooden door if it's shut. False if there's no way on just now.
+     */
+    private static boolean step(Villager v, ServerLevel level, Vec3 dir, double speed) {
+        Vec3 d = dir.multiply(1, 0, 1);
+        if (d.lengthSqr() < 1e-6) return false;
+        d = d.normalize();
+        for (float turn : new float[] {0f, 0.5f, -0.5f, 1f, -1f, 1.5f, -1.5f}) {
+            Vec3 hd = d.yRot(turn);
+            double nx = v.getX() + hd.x * speed, nz = v.getZ() + hd.z * speed;
+            if (turn == 0f && openDoor(v, level, nx + hd.x * 0.4, nz + hd.z * 0.4)) return false; // (it opens; next step it's through)
+            Double y = groundAt(level, nx, nz, v.getY());
+            if (y == null || y - v.getY() > 1.05 || v.getY() - y > 3.5) continue;
+            if (!level.noCollision(v, v.getDimensions(v.getPose()).makeBoundingBox(nx, y + 0.01, nz))) continue;
+            v.setPos(nx, y, nz);
+            float yaw = (float) (Mth.atan2(hd.z, hd.x) * Mth.RAD_TO_DEG) - 90f;
+            v.setYRot(Mth.approachDegrees(v.getYRot(), yaw, 20f));
+            v.setYBodyRot(v.getYRot());
+            return true;
+        }
+        return false;
+    }
+
+    /** A shut wooden door just ahead, at their feet or head: it opens (as if by itself). */
+    private static boolean openDoor(Villager v, ServerLevel level, double x, double z) {
+        for (int dy = 0; dy <= 1; dy++) {
+            BlockPos at = BlockPos.containing(x, v.getY() + 0.5 + dy, z);
+            var state = level.getBlockState(at);
+            if (state.getBlock() instanceof net.minecraft.world.level.block.DoorBlock door && door.type().canOpenByHand()
+                    && !state.getValue(net.minecraft.world.level.block.DoorBlock.OPEN)) {
+                door.setOpen(v, level, state, at, true);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** The ground at {@code (x, z)} near {@code around}: the top of something to stand on, with room above it; or null. */
+    @Nullable
+    private static Double groundAt(ServerLevel level, double x, double z, double around) {
+        int top = Mth.floor(around) + 1;
+        for (int y = top; y >= top - 4; y--) {
+            BlockPos at = BlockPos.containing(x, y, z);
+            if (!level.isLoaded(at)) return null;
+            var below = level.getBlockState(at.below());
+            var shape = below.getCollisionShape(level, at.below());
+            if (shape.isEmpty() || !below.getFluidState().isEmpty() || shape.max(Direction.Axis.Y) > 1.0) continue;
+            if (!level.getBlockState(at).getCollisionShape(level, at).isEmpty()) continue;
+            return at.getY() - 1 + shape.max(Direction.Axis.Y);
+        }
+        return null;
+    }
+
+    /** Walking, its body goes the way it walks; its head stays turned to you. */
+    private static void lookWhileWalking(Villager v, ServerPlayer p) {
+        float at = (float) (Mth.atan2(p.getZ() - v.getZ(), p.getX() - v.getX()) * Mth.RAD_TO_DEG) - 90f;
+        v.setYHeadRot(v.getYRot() + Mth.clamp(Mth.wrapDegrees(at - v.getYRot()), -75f, 75f));
     }
 
     private static void maybeBegin(Villager v, ServerLevel level, long now) {
@@ -111,22 +219,38 @@ public final class VillagerHunt {
         HUNTS.put(v.getUUID(), new Hunt(prey.getUUID(), now + 20 * 150, false));
     }
 
-    /** Admin: the villager (one of his) comes for {@code p} right now. */
+    /** Admin: the villager (one of his) comes for {@code p} right now. What happened (or why it can't). */
     public static String force(Villager v, ServerPlayer p) {
         VillagerSoul s = Villagers.soul(v);
-        if (!s.his()) return s.name + " isn't one of his. (/faceless villager his)";
+        if (!s.his()) return s.name + " isn't one of his. Make them his first (\"Make this villager his\").";
+        String who = p.getGameProfile().getName();
+        if (p.level() != v.level()) return who + " isn't in the same world as " + s.name + ".";
+        String no = whyNot(p);
+        if (no != null) return no;
         if (!s.masked) {
             s.dayPos = v.blockPosition();
             VillageLife.mask(v, true);
             s.masked = true;
         }
         HUNTS.put(v.getUUID(), new Hunt(p.getUUID(), p.serverLevel().getGameTime() + 20 * 150, true));
-        return s.name + " is coming for " + p.getGameProfile().getName() + ". Don't look away.";
+        return s.name + " is coming for " + who + ": perfectly still while " + who + " watches, a few steps closer every time "
+                + who + " looks away. Don't look away.";
+    }
+
+    /** Why a villager sent by an admin can't get at {@code p} (null: it can). */
+    @Nullable
+    private static String whyNot(ServerPlayer p) {
+        String who = p.getGameProfile().getName();
+        if (!p.isAlive()) return who + " is dead.";
+        if (p.isSpectator() || p.isCreative()) return who + " can't be hurt in creative or spectator. Switch them to survival first.";
+        if (HimMode.active(p)) return who + " is being him right now.";
+        return null;
     }
 
     /** Back to their watch, when nobody's looking. */
     private static void stop(Villager v, VillagerSoul s, ServerLevel level) {
         HUNTS.remove(v.getUUID());
+        ROUTES.remove(v.getUUID());
         if (s.edge != null && !Villagers.watched(level, v.blockPosition()) && !Villagers.watched(level, s.edge)) {
             v.teleportTo(s.edge.getX() + 0.5, s.edge.getY(), s.edge.getZ() + 0.5);
         }
@@ -135,10 +259,12 @@ public final class VillagerHunt {
     public static void forget(UUID villager) {
         HUNTS.remove(villager);
         NEXT_TRY.remove(villager);
+        ROUTES.remove(villager);
     }
 
+    /** In sight: anywhere on their screen, even at a wide field of view (and not behind anything). */
     private static boolean seenBy(ServerPlayer p, Vec3 feet) {
-        return Torment.isInView(p, feet.add(0, 1.6, 0)) || Torment.isInView(p, feet.add(0, 0.6, 0));
+        return Torment.isInView(p, feet.add(0, 1.6, 0), 0.1) || Torment.isInView(p, feet.add(0, 0.6, 0), 0.1);
     }
 
     private static void face(Villager v, ServerPlayer p) {
@@ -146,20 +272,5 @@ public final class VillagerHunt {
         v.setYRot(yaw);
         v.setYHeadRot(yaw);
         v.setYBodyRot(yaw);
-    }
-
-    /** Somewhere to stand at (x, z), as near the height {@code preferY} as possible (indoors too). */
-    @Nullable
-    static BlockPos stand(ServerLevel level, BlockPos at, int preferY) {
-        for (int dy : new int[] {0, 1, -1, 2, -2, 3, -3}) {
-            BlockPos p = new BlockPos(at.getX(), preferY + dy, at.getZ());
-            if (!level.isLoaded(p)) return null;
-            var below = level.getBlockState(p.below());
-            if (!below.isFaceSturdy(level, p.below(), Direction.UP)) continue;
-            if (!level.getBlockState(p).getCollisionShape(level, p).isEmpty() || !level.getBlockState(p).getFluidState().isEmpty()) continue;
-            if (!level.getBlockState(p.above()).getCollisionShape(level, p.above()).isEmpty()) continue;
-            return p;
-        }
-        return null;
     }
 }

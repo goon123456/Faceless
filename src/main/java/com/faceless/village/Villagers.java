@@ -137,7 +137,8 @@ public final class Villagers {
         for (ServerPlayer p : level.players()) {
             if (p.isSpectator()) continue;
             double d = p.position().distanceToSqr(c);
-            if (d < 6 * 6 || (d < 96 * 96 && com.faceless.haunt.Torment.isInView(p, c))) return true;
+            // (the whole screen, even at a wide field of view, and then some: they never move where anyone could catch it)
+            if (d < 6 * 6 || (d < 96 * 96 && com.faceless.haunt.Torment.isInView(p, c, 0.1))) return true;
         }
         return false;
     }

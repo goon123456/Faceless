@@ -367,8 +367,9 @@ public final class AdminScreen extends Screen {
         Panel regard = panel("regard", "HIM & ENDINGS", 0xFFB0B0C0);
         int affection = sel == null ? 0 : sel.getInt("affection");
         regard.spinner("Regard ◀ " + affection + " ▶", "What he thinks of " + who + ", from -100 (hates them) to " + com.faceless.haunt.Him.CEILING
-                        + " (wary: as warm as he ever gets). Below -40 he's hostile. Steps of 10; click the left or right side.",
-                act("affection", String.valueOf(Math.max(-100, affection - 10))), act("affection", String.valueOf(Math.min(9, affection + 10))));
+                        + " (wary: as warm as he ever gets). Below -40 he's hostile. Steps of 1 (hold Shift for 10); click the left or right side.",
+                () -> send("affection", String.valueOf(Math.max(-100, affection - (hasShiftDown() ? 10 : 1)))),
+                () -> send("affection", String.valueOf(Math.min(com.faceless.haunt.Him.CEILING, affection + (hasShiftDown() ? 10 : 1)))));
         regard.button("Talk to them", "He starts one of his conversations with " + who + " (they pick their answers).", act("talk", ""));
         regard.button("Make them his favorite", "Counts " + who + " as having done " + com.faceless.haunt.Favorite.JOBS + " jobs for him (they become"
                 + " his proxy if they aren't): rare gifts by their bed, and lighter punishments.", act("favorite", ""));

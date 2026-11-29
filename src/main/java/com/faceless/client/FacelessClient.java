@@ -41,6 +41,8 @@ public class FacelessClient {
         NeoForge.EVENT_BUS.addListener(DeathClient::onRenderPost);
         NeoForge.EVENT_BUS.addListener(VillagerKnife::onRenderPre);
         NeoForge.EVENT_BUS.addListener(VillagerKnife::onRenderPost);
+        NeoForge.EVENT_BUS.addListener(VillagerMaskFit::onRenderPre);
+        NeoForge.EVENT_BUS.addListener(VillagerMaskFit::onRenderPost);
         NeoForge.EVENT_BUS.addListener(MaskView::onRightClickEmpty);
         NeoForge.EVENT_BUS.addListener(CamcorderView::onComputeFov);
         NeoForge.EVENT_BUS.addListener(CamcorderView::onRenderHand);
