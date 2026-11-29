@@ -1313,6 +1313,17 @@ public class FacelessGameTests {
         helper.assertTrue(hitter != null, "something to hit them");
         hitter.moveTo(c.getX() + 0.5, c.getY(), c.getZ() + 2.5, 0f, 0f);
         for (var cow : cows) cow.hurt(level.damageSources().mobAttack(hitter), 1000f);
+        // a spider (flat: it goes over onto its back) and a pig (square: it mustn't rock back onto its feet)
+        var spider = net.minecraft.world.entity.EntityType.SPIDER.create(level);
+        var pig = net.minecraft.world.entity.EntityType.PIG.create(level);
+        helper.assertTrue(spider != null && pig != null, "a spider and a pig");
+        spider.moveTo(c.getX() - 2.5, c.getY(), c.getZ() + 2.5, 0f, 0f);
+        pig.moveTo(c.getX() + 1.5, c.getY(), c.getZ() + 3.2, 90f, 0f);
+        pig.setYBodyRot(90f);
+        level.addFreshEntity(spider);
+        level.addFreshEntity(pig);
+        spider.kill();
+        pig.kill();
         var hanged = com.faceless.entity.CorpseEntity.create(level);
         hanged.setLooks(com.faceless.death.BodyLooks.person("steve", false, ""));
         hanged.moveTo(c.getX() + 3.5, c.getY() + 0.6, c.getZ() + 0.5, 0f, 0f);
@@ -1355,6 +1366,29 @@ public class FacelessGameTests {
                 helper.assertTrue(high < floor + 1.15, "a cow over on its side, not standing: " + (high - floor));
                 helper.assertTrue(cowBody.getLightProbePosition(1f).y > floor, "lit from above the ground");
             }
+            // (which way a creature's box is up: 1 on its feet, 0 on its side, -1 on its back)
+            java.util.function.Function<com.faceless.entity.CorpseEntity, Double> upright = b -> {
+                double[][] q = com.faceless.death.Ragdoll.points(b.poseInfo());
+                double ux = 0, uy = 0, uz = 0;
+                for (int i = 0; i < 8; i++) {
+                    double su = (i & 2) != 0 ? 1 : -1;
+                    ux += su * q[0][i]; uy += su * q[1][i]; uz += su * q[2][i];
+                }
+                return uy / Math.sqrt(ux * ux + uy * uy + uz * uz);
+            };
+            var spiderBodies = level.getEntitiesOfClass(com.faceless.entity.CorpseEntity.class, new net.minecraft.world.phys.AABB(c).inflate(5),
+                    b -> b.kind().equals("minecraft:spider"));
+            helper.assertTrue(spiderBodies.size() == 1, "the spider left a body");
+            helper.assertTrue(upright.apply(spiderBodies.get(0)) < -0.8, "the spider's on its back: " + upright.apply(spiderBodies.get(0)));
+            double[][] sq = com.faceless.death.Ragdoll.points(spiderBodies.get(0).poseInfo());
+            double sLow = 1e9;
+            for (int i = 0; i < 8; i++) sLow = Math.min(sLow, sq[1][i]);
+            helper.assertTrue(sLow > floor - 0.03 && sLow < floor + 0.1, "on the ground: " + (sLow - floor));
+            var pigBodies = level.getEntitiesOfClass(com.faceless.entity.CorpseEntity.class, new net.minecraft.world.phys.AABB(c).inflate(5),
+                    b -> b.kind().equals("minecraft:pig"));
+            helper.assertTrue(pigBodies.size() == 1, "the pig left a body");
+            helper.assertTrue(Math.abs(upright.apply(pigBodies.get(0))) < 0.5, "the pig's over on its side: " + upright.apply(pigBodies.get(0)));
+
             double[][] h = com.faceless.death.Ragdoll.points(hanged.poseInfo());
             helper.assertTrue(h != null && h[1][com.faceless.death.Ragdoll.HEAD] > floor + 1.8, "the hanged body still hangs");
             helper.assertTrue(h[1][com.faceless.death.Ragdoll.FOOT_L] > floor + 0.1, "its feet off the ground");

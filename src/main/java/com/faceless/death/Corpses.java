@@ -71,8 +71,9 @@ public final class Corpses {
         CorpseEntity.Lie lie = lieFor(dead, backstab);
         body.setLie(lie);
         // it goes down where it stood, the way the blow pushed it, still moving the way it was
-        Ragdoll rd = Ragdoll.standing(Ragdoll.shapeOf(dead), dead.getBbWidth(), dead.getBbHeight(), dead.yBodyRot, dead.getX(), dead.getY(),
-                dead.getZ(), false);
+        Ragdoll.Shape shape = Ragdoll.shapeOf(dead);
+        Ragdoll rd = Ragdoll.standing(shape, dead.getBbWidth(), dead.getBbHeight(), dead.yBodyRot, dead.getX(), dead.getY(),
+                dead.getZ(), Ragdoll.onItsBack(shape, dead.getBbWidth(), dead.getBbHeight()));
         double[] way = body.fallDirection(lie, dead.yBodyRot);
         var from = source.getSourcePosition();
         if (from != null) {

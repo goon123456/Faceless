@@ -483,7 +483,7 @@ public class CorpseEntity extends Entity {
                 rd = runThrough(shape, w, h, yaw, ax, ay, az, r);
             }
             default -> {
-                rd = Ragdoll.standing(shape, w, h, yaw, getX(), getY(), getZ(), false);
+                rd = Ragdoll.standing(shape, w, h, yaw, getX(), getY(), getZ(), Ragdoll.onItsBack(shape, w, h));
                 double[] d = fallDirection(lie, yaw);
                 rd.collapse(d[0], d[1], r);
             }

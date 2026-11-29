@@ -8,6 +8,7 @@ import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 
 /**
@@ -21,12 +22,20 @@ public final class RagdollPose {
     /** Head, right arm, left arm, right leg, left leg: each {xRot, zRot}. */
     public record Limbs(float[] head, float[] rightArm, float[] leftArm, float[] rightLeg, float[] leftLeg) {}
 
+    /**
+     * A creature lying where it fell: which way the ground is (straight down, in its model's terms), how far it's gone
+     * limp (0 as it dies .. 1), something to tell its legs apart by, and its box (blocks).
+     */
+    public record Lying(double[] down, float gone, long seed, double w, double h) {}
+
     @Nullable private static LivingEntity drawing;
     @Nullable private static Limbs limbs;
     /** Parts hidden for the one being drawn (a villager's robe, folded at the hips), shown again after. */
     private static final java.util.List<ModelPart> HIDDEN = new java.util.ArrayList<>();
     /** Straight down, in the model's own terms, for an animal's legs to hang along (or null: as they are). */
     @Nullable private static double[] droop;
+    /** A creature lying on the ground, its legs gone limp (or null). */
+    @Nullable private static Lying lying;
     /** Parts turned for the one being drawn, and how they were (put back after: the model is shared with the living). */
     private static final java.util.Map<ModelPart, float[]> TOUCHED = new java.util.IdentityHashMap<>();
     /** Each model class's legs and head, found by name. */
@@ -57,9 +66,15 @@ public final class RagdollPose {
 
     /** As above; {@code down}: an animal's legs hang straight down (its head drooping), with this as down in its model's terms. */
     public static void drawing(@Nullable LivingEntity puppet, @Nullable Limbs how, @Nullable double[] down) {
+        drawing(puppet, how, down, null);
+    }
+
+    /** As above; {@code lies}: a creature lying on the ground, gone limp. */
+    public static void drawing(@Nullable LivingEntity puppet, @Nullable Limbs how, @Nullable double[] down, @Nullable Lying lies) {
         drawing = puppet;
         limbs = how;
         droop = down;
+        lying = lies;
         if (puppet == null) {
             for (ModelPart part : HIDDEN) part.visible = true;
             HIDDEN.clear();
@@ -81,14 +96,74 @@ public final class RagdollPose {
         if (entity != drawing) return;
         if (limbs != null) apply(model, limbs);
         if (droop != null) hangLimp(model, droop);
+        if (lying != null) layLimp(model, lying);
     }
 
-    /** An animal hanging (on a hook) or carried: its legs hang straight down, limp, and its head droops toward the ground. */
-    private static void hangLimp(EntityModel<?> model, double[] down) {
-        float[] leg = Ragdoll.limb(down);
-        double hx = down[0] * 0.65, hy = 0.35 + down[1] * 0.65, hz = down[2] * 0.65;
-        double l = Math.sqrt(hx * hx + hy * hy + hz * hz);
-        float[] head = Ragdoll.limb(new double[] {hx / l, hy / l, hz / l});
+    /** A spider's eight legs, by name. */
+    private static final String[] SPIDER_LEGS = {"right_hind_leg", "left_hind_leg", "right_middle_hind_leg", "left_middle_hind_leg",
+            "right_middle_front_leg", "left_middle_front_leg", "right_front_leg", "left_front_leg"};
+    /** About how long a creature's leg is (model pixels): how far a leg can fall before its foot's on the ground. */
+    private static final double LEG = 11;
+
+    /**
+     * A creature lying where it fell, gone limp: a spider (over on its back) with its legs curled up over its belly;
+     * anything else with its legs fallen toward the ground as far as they'll go (the ones underneath already on it,
+     * the ones on top dropped across them), every leg a little different, and its head lolling to the ground.
+     */
+    private static void layLimp(EntityModel<?> model, Lying ly) {
+        java.util.Random r = new java.util.Random(ly.seed());
+        float gone = ly.gone();
+        if (model instanceof net.minecraft.client.model.SpiderModel<?> spider) {
+            for (String name : SPIDER_LEGS) {
+                ModelPart leg = child(spider.root(), name);
+                if (leg == null) continue;
+                float side = name.startsWith("right") ? -1f : 1f; // (its right legs reach out along -x)
+                float z = side * (0.75f + r.nextFloat() * 0.65f);            // up off its belly, splayed, some further over
+                float y = leg.yRot * 0.85f + (r.nextFloat() - 0.5f) * 0.45f; // still fanned out the way they grow, each its own way
+                pose(leg, leg.xRot, Mth.lerp(gone, leg.yRot, y), Mth.lerp(gone, leg.zRot, z));
+            }
+            return;
+        }
+        double[] down = ly.down();
+        // how far below its middle the ground is, along `down` (model pixels: y 24 is its feet)
+        double wPx = ly.w() * 16, hPx = ly.h() * 16, midY = 24 - hPx / 2;
+        double ground = wPx / 2 * Math.abs(down[0]) + hPx / 2 * Math.abs(down[1]) + wPx / 2 * Math.abs(down[2]);
+        Parts parts = partsOf(model);
+        for (ModelPart leg : parts.legs()) {
+            org.joml.Vector3f rest = new org.joml.Quaternionf().rotationZYX(leg.zRot, leg.yRot, leg.xRot).transform(new org.joml.Vector3f(0, 1, 0));
+            double dot = rest.x * down[0] + rest.y * down[1] + rest.z * down[2];
+            // the way it falls (across the leg, toward the ground), and how far it can before its foot's on the ground
+            double fx = down[0] - dot * rest.x, fy = down[1] - dot * rest.y, fz = down[2] - dot * rest.z;
+            double fl = Math.sqrt(fx * fx + fy * fy + fz * fz);
+            double hip = ground - (leg.x * down[0] + (leg.y - midY) * down[1] + leg.z * down[2]);
+            double fall = fl < 0.05 ? 0 : Math.min(Math.acos(Mth.clamp(dot, -1, 1)), Math.asin(Mth.clamp(hip / LEG, 0, 1)) * 0.9);
+            double c = Math.cos(fall), sn = fl < 0.05 ? 0 : Math.sin(fall) / fl;
+            float[] rot = Ragdoll.limb(new double[] {rest.x * c + fx * sn, rest.y * c + fy * sn, rest.z * c + fz * sn});
+            // and no two legs alike
+            float x = rot[0] + (r.nextFloat() - 0.5f) * 0.55f, z = rot[1] + (r.nextFloat() - 0.5f) * 0.35f;
+            pose(leg, Mth.lerp(gone, leg.xRot, x), Mth.lerp(gone, leg.yRot, 0f), Mth.lerp(gone, leg.zRot, z));
+        }
+        ModelPart head = parts.head();
+        if (head != null && Math.abs(down[0]) > 0.3) {
+            // lying on its side: its head flops over to the ground
+            float to = (float) -Math.signum(down[0]) * (0.45f + r.nextFloat() * 0.25f);
+            pose(head, Mth.lerp(gone, head.xRot, head.xRot + 0.25f + r.nextFloat() * 0.2f), Mth.lerp(gone, head.yRot, to), head.zRot);
+        }
+    }
+
+    /** Turns {@code part} to {xRot, yRot, zRot}, remembering how it was. */
+    private static void pose(ModelPart part, float xRot, float yRot, float zRot) {
+        TOUCHED.computeIfAbsent(part, q -> new float[] {q.x, q.y, q.z, q.xRot, q.yRot, q.zRot});
+        part.xRot = xRot;
+        part.yRot = yRot;
+        part.zRot = zRot;
+    }
+
+    /** A creature's legs and head. */
+    private record Parts(java.util.List<ModelPart> legs, @Nullable ModelPart head) {}
+
+    /** Its legs and its head: by name (most of the game's creatures), or by its fields' names (the older models). */
+    private static Parts partsOf(EntityModel<?> model) {
         java.util.List<ModelPart> legs = new java.util.ArrayList<>();
         ModelPart h = null;
         if (model instanceof HierarchicalModel<?> hm) {
@@ -113,8 +188,18 @@ public final class RagdollPose {
                 }
             }
         }
-        for (ModelPart part : legs) turn(part, leg);
-        if (h != null) turn(h, head);
+        return new Parts(legs, h);
+    }
+
+    /** An animal hanging (on a hook) or carried: its legs hang straight down, limp, and its head droops toward the ground. */
+    private static void hangLimp(EntityModel<?> model, double[] down) {
+        float[] leg = Ragdoll.limb(down);
+        double hx = down[0] * 0.65, hy = 0.35 + down[1] * 0.65, hz = down[2] * 0.65;
+        double l = Math.sqrt(hx * hx + hy * hy + hz * hz);
+        float[] head = Ragdoll.limb(new double[] {hx / l, hy / l, hz / l});
+        Parts parts = partsOf(model);
+        for (ModelPart part : parts.legs()) turn(part, leg);
+        if (parts.head() != null) turn(parts.head(), head);
     }
 
     /** A model's leg fields and its head, by name (a baby's extra legs left out). */

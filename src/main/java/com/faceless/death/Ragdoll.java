@@ -83,6 +83,11 @@ public final class Ragdoll {
         return Shape.BOX;
     }
 
+    /** Flat creatures (wider than they're tall: a spider, a fish, a turtle) die on their backs, legs in the air. */
+    public static boolean onItsBack(Shape shape, double w, double h) {
+        return shape == Shape.BOX && h < w * 0.75;
+    }
+
     public final Shape shape;
     /** Blocks per model pixel (a person); a creature's box (blocks). */
     public final double scale, boxW, boxH, boxL;
@@ -262,7 +267,7 @@ public final class Ragdoll {
      */
     public void collapse(double dx, double dz, RandomSource r) {
         if (shape == Shape.BOX) {
-            if (boxH < boxW * 0.75) return; // too flat to tip over
+            if (onItsBack(shape, boxW, boxH)) return; // (flat: it went over onto its back as it died; see onItsBack)
             // an animal goes over onto its side: whichever side is nearer the way it was pushed
             double rx = x[1] - x[0], rz = z[1] - z[0];
             double rl = Math.sqrt(rx * rx + rz * rz);
@@ -275,7 +280,9 @@ public final class Ragdoll {
             dz = rz * Math.signum(side);
             // just enough to carry its middle over the edge it tips on (a little more, so it goes): it falls, it doesn't roll
             double lift = Math.sqrt(boxW * boxW + boxH * boxH) / 2 - boxH / 2;
-            double spin = Math.sqrt(2 * GRAVITY * lift / ((boxW * boxW + boxH * boxH) / 3)) * 2.2;
+            // (a squat, square one, like a pig, has to be shoved harder: it rocks back onto its feet otherwise)
+            double squat = Mth.clamp((1.3 - boxH / boxW) / 0.5, 0, 1);
+            double spin = Math.sqrt(2 * GRAVITY * lift / ((boxW * boxW + boxH * boxH) / 3)) * (2.2 + 1.1 * squat);
             for (int i = 0; i < 8; i++) {
                 double f = (i & 2) != 0 ? spin * boxH : 0;
                 push(i, dx * f + (r.nextDouble() - 0.5) * 0.01, 0, dz * f + (r.nextDouble() - 0.5) * 0.01);
@@ -397,7 +404,29 @@ public final class Ragdoll {
         } else {
             still = 0;
         }
+        if (asleep && shape == Shape.BOX && nh == 0 && shoves < 3 && !onItsBack(shape, boxW, boxH) && upright() > 0.85) {
+            // it rocked back onto its feet (or never went over): over it goes, a little further round
+            shoves++;
+            double a = level.getRandom().nextDouble() * Math.PI * 2;
+            collapse(Math.cos(a), Math.sin(a), level.getRandom());
+        }
         return true;
+    }
+
+    /** How many times a creature that stayed on its feet has been sent over again. */
+    private int shoves;
+
+    /** A creature's box: how straight up it's standing (1 on its feet .. 0 on its side .. -1 on its back). */
+    private double upright() {
+        double ux = 0, uy = 0, uz = 0;
+        for (int i = 0; i < 8; i++) {
+            double su = (i & 2) != 0 ? 1 : -1;
+            ux += su * x[i];
+            uy += su * y[i];
+            uz += su * z[i];
+        }
+        double l = Math.sqrt(ux * ux + uy * uy + uz * uz);
+        return l < 1e-9 ? 1 : uy / l;
     }
 
     /** Settles it at once (a body found long after it fell), up to {@code ticks} ticks. */

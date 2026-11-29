@@ -576,18 +576,32 @@ public class CorpseRenderer extends EntityRenderer<CorpseEntity> {
         EntityRenderer<? super LivingEntity> renderer = Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(puppet);
         ps.pushPose();
         ps.translate(f.ox(), f.oy(), f.oz());
-        ps.mulPose(rotation(f));
         RagdollPose.Limbs limbs = null;
         double[] down = null;
+        RagdollPose.Lying lying = null;
+        boolean held = body.lie() == CorpseEntity.Lie.HOOKED || body.lie() == CorpseEntity.Lie.IMPALED || body.carried();
+        float w = info.getFloat("w"), h = info.getFloat("h");
+        long seed = body.getUUID().getLeastSignificantBits();
+        float age = (float) (body.level().getGameTime() - body.died()) + partial;
+        if (!shape.person() && !held && Ragdoll.onItsBack(shape, w, h) && age >= 0f && age < ROLL_TICKS) {
+            // only just dead: it's still going over onto its back (the box is there already; this is the roll to it)
+            float k = smooth(age / ROLL_TICKS), a = (1f - k) * Mth.PI * ((seed & 1) == 0 ? 1f : -1f);
+            ps.translate(0, h / 2 * (Math.abs(Mth.cos(a)) - 1) + w / 2 * Math.abs(Mth.sin(a)), 0); // (over its edge, not through the ground)
+            double[] b = f.back();
+            ps.mulPose(new Quaternionf().rotationAxis(a, (float) b[0], (float) b[1], (float) b[2]));
+        }
+        ps.mulPose(rotation(f));
         if (shape.person()) {
             ps.translate(0, -shape.hipY * scale, 0); // its hips where the ragdoll's are
             limbs = RagdollPose.limbs(shape, scale, p, f);
             if (hanged) limbs = hangedHead(body, limbs);
         } else {
-            ps.translate(0, -info.getFloat("h") / 2f, 0); // its middle where the box's is
-            if (body.lie() == CorpseEntity.Lie.HOOKED || body.lie() == CorpseEntity.Lie.IMPALED || body.carried()) down = limp(body, f, partial);
+            ps.translate(0, -h / 2f, 0); // its middle where the box's is
+            if (held) down = limp(body, f, partial);
+            // lying where it fell: its legs go limp as it goes down (from the moment it died)
+            else lying = new RagdollPose.Lying(f.toModel(0, -1, 0), smooth(age / LIMP_TICKS), seed, w, h);
         }
-        RagdollPose.drawing(puppet, limbs, down);
+        RagdollPose.drawing(puppet, limbs, down, lying);
         try {
             renderer.render(puppet, 180f, partial, ps, buffers, light);
         } catch (RuntimeException ignored) {
@@ -596,6 +610,14 @@ public class CorpseRenderer extends EntityRenderer<CorpseEntity> {
             RagdollPose.drawing(null, null);
         }
         ps.popPose();
+    }
+
+    /** How long a flat creature takes to go over onto its back, and anything to go limp, as it dies (ticks). */
+    private static final float ROLL_TICKS = 9f, LIMP_TICKS = 12f;
+
+    private static float smooth(float t) {
+        t = Mth.clamp(t, 0f, 1f);
+        return t * t * (3f - 2f * t);
     }
 
     /**
