@@ -2626,4 +2626,51 @@ public class FacelessGameTests {
         Him.set(player, 0);
         helper.succeed();
     }
+
+    /**
+     * His woods are laid over the ordinary world's biomes: in patches, forest and taiga become the Slender Woods (and
+     * nothing else does); the game can still work out what to generate where with them added; and the biome has its
+     * trees, his pale trees, and no animals.
+     */
+    @GameTest(template = "empty", batch = "woods")
+    public static void slenderWoodsGrowInTheForest(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        var access = level.registryAccess();
+        var biomes = access.registryOrThrow(net.minecraft.core.registries.Registries.BIOME);
+        var woods = biomes.getHolderOrThrow(com.faceless.world.Woods.BIOME);
+        helper.assertTrue(woods.value().getMobSettings().getMobs(net.minecraft.world.entity.MobCategory.CREATURE).isEmpty(), "nothing lives there");
+        var preset = access.registryOrThrow(net.minecraft.core.registries.Registries.MULTI_NOISE_BIOME_SOURCE_PARAMETER_LIST)
+                .getHolderOrThrow(net.minecraft.world.level.biome.MultiNoiseBiomeSourceParameterLists.OVERWORLD);
+        long seed = 12345L;
+        var source = new com.faceless.world.WoodsBiomeSource(net.minecraft.world.level.biome.MultiNoiseBiomeSource.createFromPreset(preset), woods,
+                com.faceless.world.Woods.BECOMES, seed);
+        helper.assertTrue(source.possibleBiomes().contains(woods), "it's one of the world's biomes now");
+        // (this throws if his biome's features can't be ordered with everyone else's)
+        var steps = net.minecraft.world.level.biome.FeatureSorter.buildFeaturesPerStep(java.util.List.copyOf(source.possibleBiomes()),
+                b -> b.value().getGenerationSettings().features(), true);
+        helper.assertTrue(!steps.isEmpty(), "the world can still be generated");
+        var names = new java.util.HashSet<String>();
+        for (var step : woods.value().getGenerationSettings().features()) for (var f : step) f.unwrapKey().ifPresent(k -> names.add(k.location().toString()));
+        helper.assertTrue(names.contains("faceless:woods_trees") && names.contains("faceless:woods_spindly_tree"), "his trees grow there: " + names);
+
+        // a real overworld's climate, over 8 km by 8 km: some of the forest is his, and only forest
+        var random = net.minecraft.world.level.levelgen.RandomState.create(access.asGetterLookup(),
+                net.minecraft.world.level.levelgen.NoiseGeneratorSettings.OVERWORLD, seed);
+        var plain = net.minecraft.world.level.biome.MultiNoiseBiomeSource.createFromPreset(preset);
+        int his = 0, forest = 0, wrong = 0, all = 0;
+        for (int x = -1000; x < 1000; x += 8) for (int z = -1000; z < 1000; z += 8) {
+            var was = plain.getNoiseBiome(x, 20, z, random.sampler());
+            var is = source.getNoiseBiome(x, 20, z, random.sampler());
+            all++;
+            if (was.is(com.faceless.world.Woods.BECOMES)) forest++;
+            if (is.is(com.faceless.world.Woods.BIOME)) {
+                his++;
+                if (!was.is(com.faceless.world.Woods.BECOMES)) wrong++;
+            } else if (is != was) wrong++;
+        }
+        helper.assertTrue(wrong == 0, "only forest and taiga change, and only into his woods: " + wrong);
+        helper.assertTrue(forest > 0 && his > 0 && his * 100 / forest >= 3 && his * 100 / forest <= 30,
+                "some of the forest is his: " + his + " of " + forest + " (of " + all + ")");
+        helper.succeed();
+    }
 }

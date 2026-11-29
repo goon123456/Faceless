@@ -116,7 +116,12 @@ public final class SpindlyVictim {
             frame.setSilent(true); // (no clunk of it going in, out here)
             frame.setItem(camcorder(tree.base()), false);
             frame.setSilent(false);
-            frame.setRotation(r.nextInt(8));
+            // Turned some way round. (Not setRotation: that pokes the world's neighbours, and while the world is still
+            // being generated that waits on a chunk that's waiting on this: the game hangs.)
+            CompoundTag saved = new CompoundTag();
+            frame.addAdditionalSaveData(saved);
+            saved.putByte("ItemRotation", (byte) r.nextInt(8));
+            frame.readAdditionalSaveData(saved);
             return frame;
         }
         return null;

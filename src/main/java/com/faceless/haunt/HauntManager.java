@@ -99,7 +99,7 @@ public final class HauntManager {
 
         if (spawnSighting(player, stage, false)) {
             data.sightings++;
-            data.nextSighting = now + (long) (cooldown(stage, rand) * Dread.sightingFactor(data) / Him.pressure(data));
+            data.nextSighting = now + (long) (cooldown(stage, rand) * Dread.sightingFactor(data) / Him.pressure(data) / com.faceless.world.Woods.pressure(player));
             Dread.peak(player, data, now); // that was the moment; now a breather
         } else {
             data.nextSighting = now + 200; // nowhere good to stand; try again soon
@@ -486,6 +486,8 @@ public final class HauntManager {
                         .then(Commands.argument("attacker", net.minecraft.commands.arguments.EntityArgument.entity())
                                 .then(Commands.argument("victim", net.minecraft.commands.arguments.EntityArgument.entity())
                                         .executes(HauntManager::cmdBackstab))))
+                // Takes you to the nearest of his woods (the Slender Woods biome), if there are any within a few km.
+                .then(Commands.literal("woods").executes(HauntManager::cmdWoods))
                 .then(Commands.literal("undoending")
                         .executes(ctx -> undoEnding(ctx, java.util.List.of(ctx.getSource().getPlayerOrException())))
                         .then(Commands.argument("targets", net.minecraft.commands.arguments.EntityArgument.players())
@@ -653,6 +655,22 @@ public final class HauntManager {
         }
         ctx.getSource().sendFailure(Component.literal("He couldn't find anywhere to stand. Try somewhere more open."));
         return 0;
+    }
+
+    private static int cmdWoods(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        ServerPlayer p = ctx.getSource().getPlayerOrException();
+        ServerLevel level = p.serverLevel();
+        var found = level.findClosestBiome3d(b -> b.is(com.faceless.world.Woods.BIOME), p.blockPosition(), 6400, 32, 64);
+        if (found == null) {
+            ctx.getSource().sendFailure(Component.literal("None of his woods within 6 km of here (they only grow in newly made forest and taiga)."));
+            return 0;
+        }
+        BlockPos at = found.getFirst();
+        level.getChunk(at); // (so there's ground to stand on)
+        int y = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, at.getX(), at.getZ());
+        p.teleportTo(level, at.getX() + 0.5, y, at.getZ() + 0.5, p.getYRot(), 0f);
+        ctx.getSource().sendSuccess(() -> Component.literal("His woods. " + at.getX() + ", " + at.getZ() + "."), false);
+        return 1;
     }
 
     private static int cmdScare(CommandContext<CommandSourceStack> ctx, ScareKind kind, ServerPlayer player) {

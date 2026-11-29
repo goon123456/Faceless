@@ -48,6 +48,7 @@ public class Faceless {
         NeoForge.EVENT_BUS.addListener(HauntManager::onPlayerTick);
         NeoForge.EVENT_BUS.addListener(HauntManager::onRegisterCommands);
         NeoForge.EVENT_BUS.addListener(HauntManager::onBreak);
+        NeoForge.EVENT_BUS.addListener(com.faceless.world.Woods::onAboutToStart);
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Proxy::onBreakWard);
         NeoForge.EVENT_BUS.addListener(HauntManager::onPlace);
         NeoForge.EVENT_BUS.addListener(HauntManager::onLogout);

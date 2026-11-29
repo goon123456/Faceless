@@ -56,6 +56,7 @@ public class FacelessClient {
         NeoForge.EVENT_BUS.addListener(ForestClient::onRenderFog);
         NeoForge.EVENT_BUS.addListener(ForestClient::onFogColor);
         NeoForge.EVENT_BUS.addListener(NightmareClient::onRenderFog);
+        NeoForge.EVENT_BUS.addListener(WoodsClient::onRenderFog);
         NeoForge.EVENT_BUS.addListener(NightmareClient::onFogColor);
         NeoForge.EVENT_BUS.addListener(NightmareClient::onClientTick);
 

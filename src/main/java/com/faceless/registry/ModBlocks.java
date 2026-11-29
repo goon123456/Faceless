@@ -97,6 +97,12 @@ public final class ModBlocks {
             BlockBehaviour.Properties.of().mapColor(MapColor.WOOD).noCollission().instabreak().sound(SoundType.SCAFFOLDING)
                     .noOcclusion()));
 
+    /** What's left of the leaves on the dead-wood trees of his woods: thin, grey, mostly gaps. */
+    public static final DeferredBlock<net.minecraft.world.level.block.LeavesBlock> DEAD_LEAVES = block("dead_leaves",
+            () -> new net.minecraft.world.level.block.LeavesBlock(BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_GRAY).strength(0.2f)
+                    .randomTicks().sound(SoundType.GRASS).noOcclusion().isValidSpawn((s, l, p, e) -> false).isSuffocating((s, l, p) -> false)
+                    .isViewBlocking((s, l, p) -> false).ignitedByLava().pushReaction(PushReaction.DESTROY).isRedstoneConductor((s, l, p) -> false)));
+
     // ---- keeping him off (see world/Wards)
     public static final DeferredBlock<com.faceless.block.IncenseBurnerBlock> INCENSE_BURNER = block("incense_burner",
             () -> new com.faceless.block.IncenseBurnerBlock(BlockBehaviour.Properties.of().mapColor(MapColor.TERRACOTTA_BROWN).strength(0.4f)

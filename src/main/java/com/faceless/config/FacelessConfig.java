@@ -22,6 +22,7 @@ public final class FacelessConfig {
     public static final ModConfigSpec.IntValue PLAYER_BODY_MINUTES;
     public static final ModConfigSpec.BooleanValue BLOOD;
     public static final ModConfigSpec.BooleanValue PALE_TREES;
+    public static final ModConfigSpec.BooleanValue SLENDER_WOODS;
     public static final ModConfigSpec.IntValue RARITY;
     public static final ModConfigSpec.IntValue QUIET_DAYS;
     public static final ModConfigSpec.BooleanValue SUBTLE;
@@ -77,6 +78,8 @@ public final class FacelessConfig {
         b.comment("World generation.").push("world");
         PALE_TREES = b.comment("Rare pale, leafless trees grow in forests and taiga (new chunks only).")
                 .define("paleTrees", true);
+        SLENDER_WOODS = b.comment("His woods (a biome of grey dead trees, fog and his pale trees) take over patches of forest and taiga (new chunks only).")
+                .define("slenderWoods", true);
         b.pop();
         SPEC = b.build();
     }
@@ -108,6 +111,10 @@ public final class FacelessConfig {
         } catch (IllegalStateException e) {
             return true;
         }
+    }
+
+    public static boolean slenderWoods() {
+        return SLENDER_WOODS.get();
     }
 
     public static boolean paleTrees() {

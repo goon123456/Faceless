@@ -47,7 +47,7 @@ public final class Torment {
             data.nextScare = now + 600; // a breather: nothing at all
             return;
         }
-        data.nextScare = now + (long) (interval(stage, rand) / Him.pressure(data)); // (hated: more often; of use to him: less)
+        data.nextScare = now + (long) (interval(stage, rand) / Him.pressure(data) / com.faceless.world.Woods.pressure(player)); // (hated: more often; of use to him: less)
 
         // Try a few kinds; world tampering can fail if there is nothing nearby to tamper with.
         // Withdrawn: no gifts or sweet nothings for now.
