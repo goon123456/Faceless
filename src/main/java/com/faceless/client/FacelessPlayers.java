@@ -81,6 +81,8 @@ public final class FacelessPlayers {
         if (worldPass && FIRST_PERSON_MOD && p == mc.player && !p.isSleeping()
                 && mc.options.getCameraType().isFirstPerson() && mc.getCameraEntity() == p) return;
         event.setCanceled(true);
+        // gone (an admin playing him, vanished): nothing to see, except for themselves
+        if (p.isInvisible() && p != mc.player) return;
         if (model == null) model = new FacelessModel(Minecraft.getInstance().getEntityModels().bakeLayer(FacelessModel.LAYER));
 
         float pt = event.getPartialTick();

@@ -22,6 +22,7 @@ import net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -39,7 +40,7 @@ public final class AdminPanel {
     private static final long DAY = HauntData.DAY;
 
     public static int open(ServerPlayer admin) {
-        CompoundTag state = state(admin.getServer(), "");
+        CompoundTag state = state(admin, "");
         state.putBoolean("open", true); // (only this one opens the screen; the rest just refresh it)
         Net.send(admin, new AdminStatePayload(state));
         return 1;
@@ -61,7 +62,7 @@ public final class AdminPanel {
             Faceless.LOGGER.warn("Admin panel: {} failed", action, e);
             status = "That didn't work (" + e.getClass().getSimpleName() + ").";
         }
-        Net.send(admin, new AdminStatePayload(state(admin.getServer(), status == null ? "" : status)));
+        Net.send(admin, new AdminStatePayload(state(admin, status == null ? "" : status)));
     }
 
     @Nullable
@@ -84,6 +85,30 @@ public final class AdminPanel {
                 if (arg.isBlank()) return "Write something first.";
                 for (ServerPlayer p : server.getPlayerList().getPlayers()) Romance.whisper(p, arg);
                 return "He whispered it to everyone.";
+            case "become":
+                return HimMode.toggle(admin);
+            case "fakechat_all": {
+                String[] a = arg.split("\\|", 2);
+                if (a.length < 2 || a[1].isBlank()) return "Write something first.";
+                for (ServerPlayer p : server.getPlayerList().getPlayers()) fakeChat(p, a[0], a[1]);
+                return "Everyone saw <" + a[0] + "> say it.";
+            }
+            case "quest_save": {
+                String[] a = arg.split("\\|", 3);
+                if (a.length < 3 || a[2].isBlank()) return "Write the quest first.";
+                int mode = Integer.parseInt(a[1]);
+                ItemStack reward = rewardItem(admin, mode);
+                if (reward == null) return "Hold the reward in your hand first.";
+                if (!QuestBook.get(server).add(new QuestBook.Entry(a[2].trim(), Long.parseLong(a[0]), mode, reward))) {
+                    return "That's as many as can be saved (" + QuestBook.MAX + "). Delete one first.";
+                }
+                HimMode.questsChanged(server);
+                return "Saved (reward: " + QuestBook.describe(mode, reward) + ").";
+            }
+            case "quest_delete":
+                if (!QuestBook.get(server).remove(Integer.parseInt(arg))) return "That quest is already gone.";
+                HimMode.questsChanged(server);
+                return "Deleted.";
             default:
                 break;
         }
@@ -190,16 +215,30 @@ public final class AdminPanel {
                 Proxy.release(p, d, now);
                 return who + " is free of him (and haunted again).";
             case "mission": {
-                String[] a = arg.split("\\|", 2);
+                String[] a = arg.split("\\|", 3);
                 Proxy.Mission m = Proxy.Mission.valueOf(a[0]);
-                Proxy.adminAssign(p, d, now, m, Long.parseLong(a[1]), "");
-                return who + ": \"" + Proxy.orderFor(d) + "\"";
+                int mode = Integer.parseInt(a[2]);
+                ItemStack reward = rewardItem(admin, mode);
+                if (reward == null) return "Hold the reward in your hand first.";
+                Proxy.adminAssign(p, d, now, m, Long.parseLong(a[1]), "", mode, reward);
+                return who + ": \"" + Proxy.orderFor(d) + "\" (reward: " + QuestBook.describe(mode, reward) + ")";
             }
             case "custom": {
-                String[] a = arg.split("\\|", 2);
-                if (a.length < 2 || a[1].isBlank()) return "Write the quest first.";
-                Proxy.adminAssign(p, d, now, Proxy.Mission.CUSTOM, Long.parseLong(a[0]), a[1].trim());
-                return "Quest given to " + who + ".";
+                String[] a = arg.split("\\|", 3);
+                if (a.length < 3 || a[2].isBlank()) return "Write the quest first.";
+                int mode = Integer.parseInt(a[1]);
+                ItemStack reward = rewardItem(admin, mode);
+                if (reward == null) return "Hold the reward in your hand first.";
+                Proxy.adminAssign(p, d, now, Proxy.Mission.CUSTOM, Long.parseLong(a[0]), a[2].trim(), mode, reward);
+                return "Quest given to " + who + " (reward: " + QuestBook.describe(mode, reward) + ").";
+            }
+            case "quest_saved": {
+                var list = QuestBook.get(server).entries();
+                int i = Integer.parseInt(arg);
+                if (i < 0 || i >= list.size()) return "That quest is gone.";
+                QuestBook.Entry e = list.get(i);
+                Proxy.adminAssign(p, d, now, Proxy.Mission.CUSTOM, e.deadline(), e.text(), e.rewardMode(), e.reward());
+                return "Quest given to " + who + " (reward: " + QuestBook.describe(e.rewardMode(), e.reward()) + ").";
             }
             case "quest_done":
                 return Proxy.adminComplete(p, d, now) ? who + " did well (rewarded)." : who + " has no quest right now.";
@@ -227,9 +266,51 @@ public final class AdminPanel {
                 if (!big) p.connection.send(new ClientboundSetSubtitleTextPacket(Component.literal(arg).withStyle(ChatFormatting.DARK_RED)));
                 return "On " + who + "'s screen.";
             }
+            // ------------------------------------------------ his feelings, and how it ends
+            case "affection":
+                Romance.set(p, Math.max(-100, Math.min(100, Integer.parseInt(arg))));
+                return "He feels " + name(Romance.tier(p).name()) + " about " + who + " (" + d.affection + ").";
+            case "talk":
+                Romance.startDialogue(p);
+                return "He's talking to " + who + ".";
+            case "confess":
+                Endings.confess(p, d);
+                return "He's asking " + who + " his question.";
+            case "gift":
+                return Romance.leaveGiftByBed(p, true) ? "A gift is waiting by " + who + "'s bed." : who + " has no bed he can find.";
+            case "shrine":
+                return Romance.buildShrine(p, d) ? "He built " + who + " a shrine." : "No room near " + who + " for a shrine.";
+            case "ending": {
+                Ending e = Ending.valueOf(arg);
+                String partner = "a friend";
+                for (ServerPlayer o : server.getPlayerList().getPlayers()) if (o != p) partner = o.getGameProfile().getName();
+                Endings.play(p, e, partner);
+                return who + ": " + name(e.name()) + ".";
+            }
+            case "undo_ending":
+                return Endings.undo(p) ? who + "'s ending is undone." : who + " hasn't had an ending.";
+            case "fakechat": {
+                String[] a = arg.split("\\|", 2);
+                if (a.length < 2 || a[1].isBlank()) return "Write something first.";
+                fakeChat(p, a[0], a[1]);
+                return who + " saw <" + a[0] + "> say it.";
+            }
             default:
                 return "Unknown button: " + action;
         }
+    }
+
+    /** A chat line that looks exactly like someone said it (only this player sees it). */
+    private static void fakeChat(ServerPlayer to, String from, String text) {
+        to.sendSystemMessage(Component.translatable("chat.type.text", from, Component.literal(text)));
+    }
+
+    /** The reward the admin chose: 0 his usual, 1 (a copy of) what's in their hand, 2 nothing. Null: hand is empty. */
+    @Nullable
+    private static ItemStack rewardItem(ServerPlayer admin, int mode) {
+        if (mode != 1) return ItemStack.EMPTY;
+        ItemStack hand = admin.getMainHandItem();
+        return hand.isEmpty() ? null : hand.copy();
     }
 
     @Nullable
@@ -247,9 +328,26 @@ public final class AdminPanel {
 
     // ================================================================ what the panel shows
 
-    static CompoundTag state(MinecraftServer server, String status) {
+    static CompoundTag state(ServerPlayer admin, String status) {
+        MinecraftServer server = admin.getServer();
         long now = server.overworld().getGameTime();
         CompoundTag t = new CompoundTag();
+        t.putBoolean("him", HimMode.active(admin));
+        ListTag names = new ListTag();
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) names.add(StringTag.valueOf(p.getGameProfile().getName()));
+        t.put("names", names);
+        ListTag endings = new ListTag();
+        for (Ending e : Ending.values()) if (e != Ending.NONE) endings.add(StringTag.valueOf(e.name()));
+        t.put("endings", endings);
+        ListTag saved = new ListTag();
+        for (QuestBook.Entry e : QuestBook.get(server).entries()) {
+            CompoundTag q = new CompoundTag();
+            q.putString("text", e.text());
+            q.putLong("time", e.deadline());
+            q.putString("reward", QuestBook.describe(e.rewardMode(), e.reward()));
+            saved.add(q);
+        }
+        t.put("saved", saved);
         ListTag players = new ListTag();
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
             HauntData d = p.getData(ModAttachments.HAUNT);
@@ -262,6 +360,8 @@ public final class AdminPanel {
             c.putBoolean("paused", d.nextPage == PAGES_PAUSED);
             c.putBoolean("forest", d.forest.active);
             c.putBoolean("quest", Proxy.Mission.byName(d.missionType) != null);
+            c.putInt("affection", d.affection);
+            c.putBoolean("ended", d.ending != Ending.NONE);
             ListTag info = new ListTag();
             for (String line : info(p, d, now)) info.add(StringTag.valueOf(line));
             c.put("info", info);
@@ -312,6 +412,7 @@ public final class AdminPanel {
                 out.add("Quest: \"" + Proxy.orderFor(d) + "\"");
                 out.add((m == Proxy.Mission.CUSTOM ? "Yours to judge" : "Done " + d.missionProgress + "/" + d.missionGoal)
                         + ", " + time(d.missionDeadline - now) + " left");
+                out.add("Reward: " + QuestBook.describe(d.questRewardMode, d.questReward));
             }
         } else {
             out.add("Not his proxy");
@@ -319,7 +420,7 @@ public final class AdminPanel {
         if (d.forest.active) {
             out.add("In the woods: " + d.forest.pages + "/" + ForestState.PAGES + " pages" + (d.forest.exitOpen ? ", door open" : ""));
         }
-        out.add("Affection " + d.affection + ", tension " + (int) d.tension);
+        out.add("He feels " + name(Romance.tier(p).name()) + " (" + d.affection + "), tension " + (int) d.tension);
         if (d.ending != Ending.NONE) out.add("Ending: " + name(d.ending.name()));
         return out;
     }

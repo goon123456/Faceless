@@ -35,6 +35,10 @@ public final class ClientHooks {
         FacelessPlayers.set(players);
     }
 
+    public static void himState(net.minecraft.nbt.CompoundTag state) {
+        HimHud.update(state);
+    }
+
     public static void adminPanel(net.minecraft.nbt.CompoundTag state) {
         AdminScreen.show(state);
     }

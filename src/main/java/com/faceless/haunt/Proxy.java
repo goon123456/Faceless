@@ -197,13 +197,18 @@ public final class Proxy {
      * An admin gives this player work in his name: one of his missions, or (CUSTOM) whatever they wrote.
      * Not his proxy yet? Then they are now. A deadline of 0 keeps the mission's own.
      */
-    public static void adminAssign(ServerPlayer player, HauntData data, long now, Mission m, long deadline, String text) {
+    public static void adminAssign(ServerPlayer player, HauntData data, long now, Mission m, long deadline, String text,
+                                   int rewardMode, ItemStack reward) {
         if (!data.proxy) become(player, data, now);
         if (m != Mission.CUSTOM) {
             assign(player, data, now, m);
             if (deadline > 0) data.missionDeadline = now + deadline;
+            data.questRewardMode = rewardMode;
+            data.questReward = reward.copy();
             return;
         }
+        data.questRewardMode = rewardMode;
+        data.questReward = reward.copy();
         data.missionType = m.name();
         data.missionTarget = text.length() > 200 ? text.substring(0, 200) : text;
         data.missionGoal = 1;
@@ -276,6 +281,8 @@ public final class Proxy {
         data.missionType = m.name();
         data.missionProgress = 0;
         data.missionTarget = "";
+        data.questRewardMode = 0;
+        data.questReward = ItemStack.EMPTY;
         data.missionStart = now;
         data.missionNotes = 0;
         data.missionDeadline = now + (m == Mission.SACRIFICE ? HauntData.DAY : deadline(lvl));
@@ -499,7 +506,9 @@ public final class Proxy {
         } else {
             String[] praise = {"good.", "you did well. i was watching.", "yes. like that.", "you're learning."};
             Romance.whisper(player, praise[player.getRandom().nextInt(praise.length)]);
-            give(player, reward(player, data));
+            // (an admin may have chosen the reward: an item of theirs, or nothing)
+            if (data.questRewardMode == 1 && !data.questReward.isEmpty()) give(player, data.questReward.copy());
+            else if (data.questRewardMode != 2) give(player, reward(player, data));
         }
         if (level(data) > before) ProxyTalk.onLevelUp(player, data);
         ageGear(player, data);

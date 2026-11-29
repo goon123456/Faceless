@@ -85,6 +85,11 @@ public class HauntData implements INBTSerializable<CompoundTag> {
     public long missionDeadline, nextMission, sickUntil, huntedUntil, nextLostTime;
     /** When the current mission was given; what he has already said about it (bits, see ProxyTalk); when he next speaks. */
     public long missionStart, nextProxyTalk;
+    /** What finishing the current quest pays: 0 his usual reward, 1 {@link #questReward}, 2 nothing (an admin chose). */
+    public int questRewardMode;
+    public net.minecraft.world.item.ItemStack questReward = net.minecraft.world.item.ItemStack.EMPTY;
+    /** An admin playing as him (see HimMode); kept so a crash can't leave them flying and unkillable. */
+    public boolean beingHim;
     public int missionNotes;
     /** How angry he is with his proxy for working with their face showing (see Proxy.scold). */
     public int proxyAnger;
@@ -227,7 +232,10 @@ public class HauntData implements INBTSerializable<CompoundTag> {
         px.putLong("nextTalk", nextProxyTalk);
         px.putInt("notes", missionNotes);
         px.putInt("anger", proxyAnger);
+        px.putInt("rewardMode", questRewardMode);
+        if (!questReward.isEmpty()) px.put("reward", questReward.save(provider));
         tag.put("proxy", px);
+        tag.putBoolean("beingHim", beingHim);
         long[] hk = new long[habits.size()];
         int[] hv = new int[habits.size()];
         int i = 0;
@@ -331,6 +339,10 @@ public class HauntData implements INBTSerializable<CompoundTag> {
         nextProxyTalk = px.getLong("nextTalk");
         missionNotes = px.getInt("notes");
         proxyAnger = px.getInt("anger");
+        questRewardMode = px.getInt("rewardMode");
+        questReward = px.contains("reward") ? net.minecraft.world.item.ItemStack.parseOptional(provider, px.getCompound("reward"))
+                : net.minecraft.world.item.ItemStack.EMPTY;
+        beingHim = tag.getBoolean("beingHim");
         habits.clear();
         long[] hk = tag.getLongArray("habitCells");
         int[] hv = tag.getIntArray("habitTimes");

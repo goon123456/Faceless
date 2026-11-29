@@ -38,7 +38,8 @@ public final class AdminScreen extends Screen {
     private static final Set<String> FOLDED = new HashSet<>();
     private static final List<String> ORDER = new ArrayList<>();
     private static String selected = "";
-    private static int deadline = 2;
+    private static int deadline = 2, reward = 0, fakeFrom = 0;
+    private static final String[] REWARDS = {"his usual", "item in my hand", "nothing"};
     private static String messageDraft = "", questDraft = "";
 
     private CompoundTag state;
@@ -108,6 +109,7 @@ public final class AdminScreen extends Screen {
         final int color, height;
         final String field; // a text box sits here
         String text2, tip2; // a second item in the right half (two to a row)
+        Runnable delete; // a small x at the right end
 
         Row(String text, String tip, Runnable click, Runnable left, Runnable right, int color, int height, String field) {
             this.text = text;
@@ -164,6 +166,13 @@ public final class AdminScreen extends Screen {
             }, null, null, TEXT, ROW, null));
         }
 
+        /** A saved quest: click to give it, the x at the end to delete it. */
+        void quest(String text, String tip, Runnable give, Runnable delete) {
+            Row r = new Row(text, tip, give, null, null, TEXT, ROW, null);
+            r.delete = delete;
+            rows.add(r);
+        }
+
         /** Two buttons side by side (long lists take half the room). */
         void pair(String a, String tipA, Runnable clickA, String b, String tipB, Runnable clickB) {
             Row r = new Row(a, tipA, null, clickA, clickB == null ? () -> {} : clickB, TEXT, ROW, null);
@@ -215,6 +224,12 @@ public final class AdminScreen extends Screen {
         }
 
         Panel him = panel("him", "SLENDER MAN", 0xFFC81E1E);
+        boolean being = state.getBoolean("him");
+        him.rows.add(new Row(being ? "■ Stop being him" : "■ Become him", being
+                ? "Back to being yourself (your own hotbar back, no more flying)."
+                : "You turn into him: everyone sees Slender Man where you stand, nothing can hurt you, you can fly, "
+                        + "and your hotbar becomes his abilities: scroll or press a number to pick one, click to use it on whoever "
+                        + "you look at. (Also /faceless become.)", act("become", ""), null, null, 0xFFFF5050, ROW, null));
         him.button("Stalk them", "He appears near " + who + ", watching from the treeline.", act("stalk", ""));
         him.expand("scares", "Scares", "Open the list of his scares. Click one to play it on " + who + " right now.");
         if (expanded.contains("scares")) {
@@ -276,16 +291,39 @@ public final class AdminScreen extends Screen {
                     deadline = Math.min(DEADLINES.length - 1, deadline + 1);
                     build();
                 });
+        quests.spinner("Reward ◀ " + REWARDS[reward] + " ▶", "What they get for the next quest you give: his usual reward, "
+                + "a copy of whatever you're holding when you give it, or nothing. Click the left or right side.", () -> {
+                    reward = (reward + REWARDS.length - 1) % REWARDS.length;
+                    build();
+                }, () -> {
+                    reward = (reward + 1) % REWARDS.length;
+                    build();
+                });
         quests.expand("missions", "His missions", "Open his missions. Click one to give it to " + who + ", with the time above.");
         if (expanded.contains("missions")) {
             for (Tag t : state.getList("missions", Tag.TAG_STRING)) {
                 String m = t.getAsString();
-                quests.button("    " + nice(m), missionTip(m), act("mission", m + "|" + DEADLINES[deadline]));
+                quests.button("    " + nice(m), missionTip(m), act("mission", m + "|" + DEADLINES[deadline] + "|" + reward));
             }
         }
         quests.field("quest", "Type what he wants from them, in his words. They'll hear it from him, and it goes in their journal.");
         quests.button("Give this quest", "Gives " + who + " the quest you typed above, with the time above. You decide when it's done: use the buttons below.",
-                () -> send("custom", DEADLINES[deadline] + "|" + quest.getValue()));
+                () -> send("custom", DEADLINES[deadline] + "|" + reward + "|" + quest.getValue()));
+        quests.button("Save this quest", "Keeps the quest you typed (with the time and reward above) to give again later, to anyone. "
+                + "Saved quests are kept with the world, for every admin, and show up on his hotbar too.",
+                () -> send("quest_save", DEADLINES[deadline] + "|" + reward + "|" + quest.getValue()));
+        ListTag saved = state.getList("saved", Tag.TAG_COMPOUND);
+        quests.expand("saved", "Saved quests (" + saved.size() + ")", "Your saved quests. Click one to give it to " + who + "; the x deletes it.");
+        if (expanded.contains("saved")) {
+            if (saved.isEmpty()) quests.info("    none yet", DIM);
+            for (int i = 0; i < saved.size(); i++) {
+                CompoundTag q = saved.getCompound(i);
+                String text = q.getString("text"), idx = String.valueOf(i);
+                quests.quest("  " + font.plainSubstrByWidth(text, W - 26), "\"" + text + "\"\nTime: " + days(q.getLong("time"))
+                        + "\nReward: " + q.getString("reward") + "\n\nClick to give it to " + who + ". The x deletes it.",
+                        act("quest_saved", idx), () -> send("quest_delete", idx));
+            }
+        }
         quests.button("Mark done", "Says " + who + " did it: he praises them and gives them a reward.", act("quest_done", ""));
         quests.danger("Mark failed", "Says " + who + " failed: they get sick for a day and he hunts them for a night.", act("quest_fail", ""));
         quests.button("Take it back", "Cancels " + who + "'s quest. No reward, no punishment.", act("quest_cancel", ""));
@@ -297,6 +335,23 @@ public final class AdminScreen extends Screen {
         words.button("Note on a tree", "Nails it to a tree near " + who + " as a page only they can see and read.", () -> send("note", message.getValue()));
         words.button("Book in a chest", "Slips it into a chest or barrel near " + who + " (the one they're looking at, if any) as a book.", () -> send("book", message.getValue()));
         words.button("On their screen", "Shows it in big red letters across " + who + "'s screen.", () -> send("title", message.getValue()));
+        ListTag names = state.getList("names", Tag.TAG_STRING);
+        if (!names.isEmpty()) {
+            fakeFrom = Math.floorMod(fakeFrom, names.size());
+            String from = names.getString(fakeFrom);
+            words.info("  as someone else:", DIM);
+            words.spinner("From ◀ " + from + " ▶", "Whose name the fake chat line shows. Click the left or right side.", () -> {
+                fakeFrom--;
+                build();
+            }, () -> {
+                fakeFrom++;
+                build();
+            });
+            words.button("Fake chat to them", "The text above appears in " + who + "'s chat as if " + from + " said it (only " + who + " sees it).",
+                    () -> send("fakechat", from + "|" + message.getValue()));
+            words.button("Fake chat to everyone", "Everyone sees " + from + " say the text above (except it was you).",
+                    () -> send("fakechat_all", from + "|" + message.getValue()));
+        }
 
         Panel settings = panel("settings", "SETTINGS", 0xFF4A9BE8);
         int rarity = state.getInt("rarity"), quiet = state.getInt("quiet");
@@ -308,7 +363,46 @@ public final class AdminScreen extends Screen {
         settings.button("Hints: " + (subtle ? "minimal" : "shown"), "Whether players see small hints on screen (like \"a door has opened\" and the page counter).",
                 () -> send("set_subtle", String.valueOf(!subtle)));
 
+        Panel love = panel("romance", "ROMANCE & ENDINGS", 0xFFFF7EB6);
+        int affection = sel == null ? 0 : sel.getInt("affection");
+        love.spinner("Affection ◀ " + affection + " ▶", "How he feels about " + who + ", from -100 (hates them) to 100 (obsessed): "
+                        + "below -40 hostile, then wary, curious (10+), fond (40+), obsessed. Steps of 10; click the left or right side.",
+                act("affection", String.valueOf(Math.max(-100, affection - 10))), act("affection", String.valueOf(Math.min(100, affection + 10))));
+        love.button("Talk to them", "He starts one of his conversations with " + who + " (they pick their answers).", act("talk", ""));
+        love.button("Ask his question now", "He asks " + who + " the question that decides their ending, right now.", act("confess", ""));
+        love.button("Gift by their bed", "He leaves " + who + " a gift by their bed (what kind depends on how he feels).", act("gift", ""));
+        love.button("Build their shrine", "He builds " + who + " his little shrine nearby (where they can leave him letters).", act("shrine", ""));
+        love.expand("endings", "Play an ending", "Open the endings. Click one to give it to " + who + " right now.");
+        if (expanded.contains("endings")) {
+            for (Tag t : state.getList("endings", Tag.TAG_STRING)) {
+                String e = t.getAsString();
+                boolean real = e.equals("TAKEN") || e.equals("HEARTBROKEN") || e.equals("ERASED") || e.equals("KILLED");
+                if (real) love.danger("    " + nice(e), endingTip(e), act("ending", e));
+                else love.button("    " + nice(e), endingTip(e), act("ending", e));
+            }
+        }
+        love.button("Undo their ending", "Takes back " + who + "'s ending: whatever it took away comes back, and the story goes on.", act("undo_ending", ""));
+
         layout();
+    }
+
+    private static String days(long ticks) {
+        for (int i = 0; i < DEADLINES.length; i++) if (DEADLINES[i] == ticks) return DEADLINE_NAMES[i];
+        return String.format(Locale.ROOT, "%.1f days", ticks / (double) DAY);
+    }
+
+    private static String endingTip(String e) {
+        return switch (e) {
+            case "FACELESS" -> "They become one of his kind: drawn as him, and they can step forward while nobody's looking.";
+            case "HOME" -> "The gentle one: he's kind now, and lives near them.";
+            case "FAMILY" -> "The two-player happy ending, with another player on the server.";
+            case "MATCHMAKER" -> "They're the friend who brought someone and him together.";
+            case "TAKEN" -> "The door is gone: they live in the Dead Forest now. Takes things away (Undo brings them back).";
+            case "HEARTBROKEN" -> "He leaves them forever: no more of him, no more pages. Undo brings him back.";
+            case "ERASED" -> "Everything they had is gone, and they wake somewhere strange. Undo brings it back.";
+            case "KILLED" -> "They become a spectator. Undo brings them back.";
+            default -> "Plays this ending.";
+        };
     }
 
     /** Panels keep where you put them; new ones go in rows across the screen. */
@@ -405,6 +499,11 @@ public final class AdminScreen extends Screen {
                     g.fill(p.x + 1, y, p.x + 3, y + r.height, p.accent);
                 }
             }
+            if (r.delete != null) {
+                boolean onX = mx >= p.x + W - 14 && mx < p.x + W && my >= y && my < y + r.height;
+                if (onX) g.fill(p.x + W - 14, y, p.x + W - 1, y + r.height, 0x60FF3030);
+                g.drawString(font, "x", p.x + W - 10, y + (r.height - 8) / 2, 0xFFFF6A6A, false);
+            }
             if (r.field != null) {
                 EditBox box = r.field.equals("message") ? message : quest;
                 box.render(g, mx, my, 0f);
@@ -487,7 +586,9 @@ public final class AdminScreen extends Screen {
             return box.mouseClicked(mx, my, button);
         }
         setFocused(null);
-        if (r.left != null) {
+        if (r.delete != null && mx >= p.x + W - 14) {
+            r.delete.run();
+        } else if (r.left != null) {
             (mx < p.x + W / 2.0 ? r.left : r.right).run();
         } else if (r.click != null) {
             r.click.run();

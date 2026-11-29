@@ -50,6 +50,11 @@ public class FacelessClient {
         NeoForge.EVENT_BUS.addListener(StaticEffect::onCameraAngles);
         NeoForge.EVENT_BUS.addListener(StaticEffect::onComputeFov);
 
+        NeoForge.EVENT_BUS.addListener(HimHud::onGuiLayer);
+        NeoForge.EVENT_BUS.addListener(HimHud::onInteract);
+        NeoForge.EVENT_BUS.addListener(HimHud::onRenderHand);
+        NeoForge.EVENT_BUS.addListener(HimHud::onClientTick);
+        NeoForge.EVENT_BUS.addListener(HimHud::onLoggingOut);
         NeoForge.EVENT_BUS.addListener(BackstabClient::onClientTick);
         NeoForge.EVENT_BUS.addListener(BackstabClient::onLoggingOut);
         NeoForge.EVENT_BUS.addListener(BackstabClient::onScreenOpening);
@@ -90,6 +95,7 @@ public class FacelessClient {
         event.registerBelowAll(Faceless.id("camcorder"), CamcorderView::render);
         event.registerAboveAll(Faceless.id("static"), StaticEffect::render);
         event.registerAboveAll(BackstabClient.LETTERBOX, BackstabClient::renderLetterbox);
+        event.registerAbove(net.neoforged.neoforge.client.gui.VanillaGuiLayers.HOTBAR, Faceless.id("him_hotbar"), HimHud::render);
     }
 
     /** Mask and hood together: nobody can see your name. */

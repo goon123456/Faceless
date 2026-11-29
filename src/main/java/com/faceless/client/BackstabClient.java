@@ -61,7 +61,9 @@ public final class BackstabClient {
     private static float distance;
     private static Screen heldDeathScreen;
     private static int deathScreenAt = -1;
-    private static int barsFrom = -100, barsTo = -100; // letterbox: in at barsFrom, out at barsTo
+    // letterbox: sliding in (bars on) or out (off) since barsAt. Off, and long gone, to begin with.
+    private static boolean bars;
+    private static int barsAt = -100;
     // this frame's camera
     private static Vec3 camPos = Vec3.ZERO;
 
@@ -100,8 +102,8 @@ public final class BackstabClient {
         victimId = victim;
         lockYaw = me.getYRot();
         lockPitch = me.getXRot();
-        barsFrom = ticks;
-        barsTo = -100;
+        bars = true;
+        barsAt = ticks;
         deathScreenAt = -1;
         heldDeathScreen = null;
         // beside the two of them, on whichever side has room
@@ -124,7 +126,8 @@ public final class BackstabClient {
     private static void stopWatching(Minecraft mc) {
         if (!watching) return;
         watching = false;
-        barsTo = ticks;
+        bars = false;
+        barsAt = ticks;
         if (savedCamera != null) mc.options.setCameraType(savedCamera);
         savedCamera = null;
     }
@@ -247,9 +250,8 @@ public final class BackstabClient {
 
     public static void renderLetterbox(GuiGraphics g, DeltaTracker delta) {
         float partial = delta.getGameTimeDeltaPartialTick(false);
-        float in = ease((ticks - barsFrom + partial) / 8f);
-        float out = barsTo < 0 ? 1f : 1f - ease((ticks - barsTo + partial) / 8f);
-        float k = Math.min(in, out);
+        float since = ease((ticks - barsAt + partial) / 8f);
+        float k = bars ? since : 1f - since;
         if (k <= 0.001f) return;
         int w = g.guiWidth(), h = g.guiHeight();
         int bar = Math.round(h * 0.12f * k);

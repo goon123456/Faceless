@@ -41,7 +41,7 @@ public final class HauntManager {
         if (player.tickCount % 20 != 0) return;
         Endings.tick(player, data, now);
         if (!data.ending.gentle()) Romance.enforceCeiling(data); // romance switched off: he goes cold
-        if (player.isSpectator() || data.forest.active) return;
+        if (player.isSpectator() || data.forest.active || HimMode.active(player)) return; // (an admin playing him isn't haunted)
         if (data.firstTick < 0) data.firstTick = now;
         Habits.tick(player, data, now); // he's always learning where you go
         Adapt.tick(player, data, now);  // and how you keep yourself safe
@@ -188,6 +188,16 @@ public final class HauntManager {
         return cmd;
     }
 
+    private static int cheesePull(CommandContext<CommandSourceStack> ctx, ServerPlayer target, @javax.annotation.Nullable Butcher.Kind kind) {
+        Butcher.Kind k = kind != null ? kind : target.getRandom().nextBoolean() ? Butcher.Kind.WAIST : Butcher.Kind.SPLIT;
+        if (Butcher.tear(target, k)) {
+            ctx.getSource().sendSuccess(() -> Component.literal("He is behind " + target.getGameProfile().getName() + "."), true);
+            return 1;
+        }
+        ctx.getSource().sendFailure(Component.literal("He's already busy with them."));
+        return 0;
+    }
+
     private static int runTear(ServerPlayer player, boolean demo, Butcher.Kind kind) {
         return (demo ? Butcher.demo(player, kind) : Butcher.tear(player, kind)) ? 1 : 0;
     }
@@ -200,23 +210,29 @@ public final class HauntManager {
                     .then(Commands.argument("player", net.minecraft.commands.arguments.EntityArgument.player())
                             .executes(ctx -> cmdScare(ctx, kind, net.minecraft.commands.arguments.EntityArgument.getPlayer(ctx, "player")))));
         }
-        // /faceless scare cheesepull <player>: he comes for them and tears them in half (they really die).
-        scare.then(Commands.literal("cheesepull")
-                .then(Commands.argument("player", net.minecraft.commands.arguments.EntityArgument.player())
-                        .executes(ctx -> {
-                            ServerPlayer target = net.minecraft.commands.arguments.EntityArgument.getPlayer(ctx, "player");
-                            Butcher.Kind kind = target.getRandom().nextBoolean() ? Butcher.Kind.WAIST : Butcher.Kind.SPLIT;
-                            if (Butcher.tear(target, kind)) {
-                                ctx.getSource().sendSuccess(() -> Component.literal("He is behind " + target.getGameProfile().getName() + "."), true);
-                                return 1;
-                            }
-                            ctx.getSource().sendFailure(Component.literal("He's already busy with them."));
-                            return 0;
-                        })));
+        // /faceless scare cheesepull [player] [half|spine|head]: he comes for them and tears them apart (they really die).
+        // half (or waist): in two at the waist; spine (or split): down the middle; head: the head off. None given: half or spine.
+        var cheese = Commands.literal("cheesepull");
+        var cheeseFor = Commands.argument("player", net.minecraft.commands.arguments.EntityArgument.player())
+                .executes(ctx -> cheesePull(ctx, net.minecraft.commands.arguments.EntityArgument.getPlayer(ctx, "player"), null));
+        for (String[] k : new String[][] {{"half", "WAIST"}, {"waist", "WAIST"}, {"spine", "SPLIT"}, {"split", "SPLIT"}, {"head", "HEAD"}}) {
+            Butcher.Kind kind = Butcher.Kind.valueOf(k[1]);
+            cheeseFor.then(Commands.literal(k[0]).executes(ctx -> cheesePull(ctx,
+                    net.minecraft.commands.arguments.EntityArgument.getPlayer(ctx, "player"), kind)));
+            cheese.then(Commands.literal(k[0]).executes(ctx -> cheesePull(ctx, ctx.getSource().getPlayerOrException(), kind)));
+        }
+        scare.then(cheese.then(cheeseFor));
         event.getDispatcher().register(Commands.literal("faceless")
                 .requires(src -> src.hasPermission(2))
                 // Everything below, and more, from one panel.
                 .then(Commands.literal("admin").executes(ctx -> AdminPanel.open(ctx.getSource().getPlayerOrException())))
+                // Play as him (again to stop): his abilities on your hotbar.
+                .then(Commands.literal("become").executes(ctx -> {
+                    ServerPlayer p = ctx.getSource().getPlayerOrException();
+                    String msg = HimMode.toggle(p);
+                    ctx.getSource().sendSuccess(() -> Component.literal(msg), false);
+                    return 1;
+                }))
                 .then(forPlayer("summon", HauntManager::cmdSummon))
                 .then(forPlayer("note", (ctx, p) -> Notes.forceNext(p) ? 1 : 0))
                 .then(scare)

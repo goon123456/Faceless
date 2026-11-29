@@ -577,7 +577,7 @@ public final class Endings {
     public static List<UUID> facelessPlayers(MinecraftServer server) {
         List<UUID> list = new ArrayList<>();
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
-            if (p.getData(ModAttachments.HAUNT).ending == Ending.FACELESS) list.add(p.getUUID());
+            if (p.getData(ModAttachments.HAUNT).ending == Ending.FACELESS || HimMode.active(p)) list.add(p.getUUID());
         }
         return list;
     }
@@ -600,7 +600,7 @@ public final class Endings {
 
     /** A Faceless player's step: a short teleport forward, only while no one is looking at them. */
     public static void step(ServerPlayer player) {
-        if (player.getData(ModAttachments.HAUNT).ending != Ending.FACELESS || player.isSpectator()) return;
+        if ((player.getData(ModAttachments.HAUNT).ending != Ending.FACELESS && !HimMode.active(player)) || player.isSpectator()) return;
         long now = player.getServer().overworld().getGameTime();
         if (now < NEXT_STEP.getOrDefault(player.getUUID(), 0L)) return;
         for (ServerPlayer other : player.serverLevel().players()) {

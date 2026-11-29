@@ -72,6 +72,8 @@ public class Faceless {
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Nightmare::onWake);
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Butcher::onServerTick);
         if (!net.neoforged.fml.loading.FMLEnvironment.production) NeoForge.EVENT_BUS.addListener(DevTools::onServerTick);
+        NeoForge.EVENT_BUS.addListener(com.faceless.haunt.HimMode::onLogin);
+        NeoForge.EVENT_BUS.addListener(com.faceless.haunt.HimMode::onLogout);
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Backstab::onAttack);
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Backstab::onServerTick);
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Backstab::onIncomingDamage);
@@ -147,6 +149,14 @@ public class Faceless {
                 (payload, context) -> context.enqueueWork(() -> {
                     if (context.player() instanceof net.minecraft.server.level.ServerPlayer sp) {
                         com.faceless.haunt.AdminPanel.handle(sp, payload.action(), payload.target(), payload.arg());
+                    }
+                }));
+        registrar.playToClient(com.faceless.network.HimStatePayload.TYPE, com.faceless.network.HimStatePayload.CODEC,
+                (payload, context) -> context.enqueueWork(() -> com.faceless.client.ClientHooks.himState(payload.state())));
+        registrar.playToServer(com.faceless.network.HimUsePayload.TYPE, com.faceless.network.HimUsePayload.CODEC,
+                (payload, context) -> context.enqueueWork(() -> {
+                    if (context.player() instanceof net.minecraft.server.level.ServerPlayer sp) {
+                        com.faceless.haunt.HimMode.use(sp, payload.ability(), payload.arg(), payload.target());
                     }
                 }));
         registrar.playToClient(BlackoutPayload.TYPE, BlackoutPayload.CODEC,
