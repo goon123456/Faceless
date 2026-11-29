@@ -39,7 +39,7 @@ public final class Atmosphere {
     private static final class State {
         float storm;
         boolean stormSent;
-        long nextThunder, nextFlicker, nextBirds, nextSound, nextMind;
+        long nextThunder, nextFlicker, nextBirds, nextSound, nextMind, nextSnuff;
     }
 
     private static final Map<UUID, State> STATES = new ConcurrentHashMap<>();
@@ -69,6 +69,11 @@ public final class Atmosphere {
         if (him != null && near < 26 && now >= s.nextFlicker) {
             s.nextFlicker = now + 20 * (8 + r.nextInt(14));
             Net.send(player, new MindPayload(MindPayload.FLICKER, 24 + r.nextInt(20)));
+        }
+        // close enough, he puts out the flame they're carrying (not a flashlight: that he can't touch)
+        if (him != null && near < 18 && now >= s.nextSnuff) {
+            s.nextSnuff = now + 20 * (12 + r.nextInt(20));
+            if (!Wards.sanctuary(level, player.blockPosition())) CarriedLight.snuff(player);
         }
         if (him != null && near > 10 && now >= s.nextBirds) {
             s.nextBirds = now + 20 * (50 + r.nextInt(120));

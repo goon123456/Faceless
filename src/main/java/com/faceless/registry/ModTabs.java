@@ -27,6 +27,7 @@ public final class ModTabs {
                         out.accept(ModItems.BLOOD_BOTTLE.get());
                         out.accept(ModItems.BLOOD_BUCKET.get());
                         out.accept(ModItems.INCENSE.get());
+                        out.accept(ModItems.BLACK_BOTTLE.get());
                         for (var block : ModBlocks.WITH_ITEMS) out.accept(block.get());
                     })
                     .build());

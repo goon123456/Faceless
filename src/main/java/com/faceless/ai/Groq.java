@@ -98,8 +98,37 @@ public final class Groq {
      * is gone, picks another and tries once more.
      */
     static CompletableFuture<String> chat(JsonObject base, int timeoutSeconds) {
+        boolean groq = !FacelessConfig.groqKey().isEmpty(), openai = !FacelessConfig.openaiKey().isEmpty();
+        if (!groq) return openai ? openAI(base, timeoutSeconds) : CompletableFuture.failedFuture(new IllegalStateException("no AI key set"));
         refresh();
-        return send(base, timeoutSeconds, true);
+        CompletableFuture<String> first = send(base, timeoutSeconds, true);
+        if (!openai) return first;
+        // Groq couldn't answer (busy, down, a model gone): ask ChatGPT instead, so nobody's left waiting on nothing
+        return first.handle((text, error) -> error == null && text != null && !text.isBlank() ? CompletableFuture.completedFuture(text)
+                : openAI(base, timeoutSeconds)).thenCompose(f -> f);
+    }
+
+    private static volatile boolean openAiWarned;
+
+    /** The same request, to OpenAI (ChatGPT): the second service, for when the first has nothing to say. */
+    static CompletableFuture<String> openAI(JsonObject base, int timeoutSeconds) {
+        JsonObject body = base.deepCopy();
+        body.addProperty("model", FacelessConfig.OPENAI_MODEL.get().trim().isEmpty() ? "gpt-4o-mini" : FacelessConfig.OPENAI_MODEL.get().trim());
+        HttpRequest req = HttpRequest.newBuilder(URI.create("https://api.openai.com/v1/chat/completions"))
+                .timeout(Duration.ofSeconds(timeoutSeconds))
+                .header("Authorization", "Bearer " + FacelessConfig.openaiKey())
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(body.toString()))
+                .build();
+        return HTTP.sendAsync(req, HttpResponse.BodyHandlers.ofString()).thenCompose(resp -> {
+            if (resp.statusCode() == 200) return CompletableFuture.completedFuture(content(resp.body()));
+            String b = resp.body() == null ? "" : resp.body();
+            if (!openAiWarned) {
+                openAiWarned = true;
+                Faceless.LOGGER.warn("Faceless AI: OpenAI answered HTTP {} ({})", resp.statusCode(), b.substring(0, Math.min(200, b.length())));
+            }
+            return CompletableFuture.failedFuture(new IllegalStateException("OpenAI answered HTTP " + resp.statusCode()));
+        });
     }
 
     /** One question, one plain-text answer ({@code system}: who's answering and how). */

@@ -336,6 +336,8 @@ public final class Torment {
 
     private static boolean snuffTorches(ServerPlayer player, int stage, boolean forced) {
         ServerLevel level = player.serverLevel();
+        // the flame in their hand, first (half the time, when it's his own idea); a flashlight he can do nothing about
+        if ((forced || player.getRandom().nextBoolean()) && CarriedLight.snuff(player)) return true;
         List<BlockPos> torches = scan(player, forced ? 32 : 16, forced ? 10 : 6, forced, state -> state.is(Blocks.TORCH) || state.is(Blocks.WALL_TORCH)
                 || state.is(Blocks.SOUL_TORCH) || state.is(Blocks.SOUL_WALL_TORCH));
         if (torches.isEmpty()) {

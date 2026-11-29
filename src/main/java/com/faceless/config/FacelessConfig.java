@@ -10,6 +10,10 @@ public final class FacelessConfig {
     public static final ModConfigSpec SPEC;
 
     public static final ModConfigSpec.ConfigValue<String> GROQ_API_KEY;
+
+    public static final ModConfigSpec.ConfigValue<String> OPENAI_API_KEY;
+
+    public static final ModConfigSpec.ConfigValue<String> OPENAI_MODEL;
     public static final ModConfigSpec.ConfigValue<String> GROQ_MODEL;
     public static final ModConfigSpec.ConfigValue<String> ASSEMBLYAI_API_KEY;
     public static final ModConfigSpec.BooleanValue LISTEN_TO_CHAT;
@@ -24,6 +28,8 @@ public final class FacelessConfig {
     public static final ModConfigSpec.BooleanValue PALE_TREES;
     public static final ModConfigSpec.BooleanValue SLENDER_WOODS;
     public static final ModConfigSpec.BooleanValue ATMOSPHERE;
+    public static final ModConfigSpec.BooleanValue DARKNESS;
+    public static final ModConfigSpec.BooleanValue CARRIED_LIGHT;
     public static final ModConfigSpec.BooleanValue CAMPS;
     public static final ModConfigSpec.IntValue RARITY;
     public static final ModConfigSpec.IntValue QUIET_DAYS;
@@ -41,6 +47,11 @@ public final class FacelessConfig {
         GROQ_MODEL = b.comment("Groq model name (console.groq.com/docs/models), or \"auto\" to use the best one Groq offers.",
                         "A model Groq has retired is skipped automatically.")
                 .define("groqModel", "auto");
+        OPENAI_API_KEY = b.comment("OpenAI (ChatGPT) API key (platform.openai.com/api-keys). Optional: a second service for generated text.",
+                        "Used when Groq is busy, fails or has no key, so there are fewer gaps in conversation.")
+                .define("openaiApiKey", "");
+        OPENAI_MODEL = b.comment("OpenAI model name to use with that key.")
+                .define("openaiModel", "gpt-4o-mini");
         ASSEMBLYAI_API_KEY = b.comment("AssemblyAI API key (assemblyai.com/dashboard). Enables speech-to-text for voice chat.")
                 .define("assemblyAiApiKey", "");
         LISTEN_TO_CHAT = b.comment("Allow replies to chat messages.")
@@ -81,6 +92,11 @@ public final class FacelessConfig {
         ATMOSPHERE = b.comment("The world goes wrong around the haunted: weather that turns for them alone when he's near, lights stuttering,",
                         "crows, sounds in his woods, and seeing and hearing things that aren't there.")
                 .define("atmosphere", true);
+        DARKNESS = b.comment("The dark is truly dark: caves and unlit rooms are black, and night outside follows the moon.",
+                        "A torch, lantern or flashlight in your hand lights the way.")
+                .define("darkness", true);
+        CARRIED_LIGHT = b.comment("Torches, lanterns and the flashlight light the world around whoever holds them.")
+                .define("carriedLight", true);
         b.comment("World generation.").push("world");
         PALE_TREES = b.comment("Rare pale, leafless trees grow in forests and taiga (new chunks only).")
                 .define("paleTrees", true);
@@ -121,6 +137,14 @@ public final class FacelessConfig {
         }
     }
 
+    public static boolean darkness() {
+        return SPEC.isLoaded() && DARKNESS.get();
+    }
+
+    public static boolean carriedLight() {
+        return !SPEC.isLoaded() || CARRIED_LIGHT.get();
+    }
+
     public static boolean atmosphere() {
         return !SPEC.isLoaded() || ATMOSPHERE.get();
     }
@@ -147,6 +171,10 @@ public final class FacelessConfig {
         } catch (IllegalStateException e) {
             return true;
         }
+    }
+
+    public static String openaiKey() {
+        return SPEC.isLoaded() ? OPENAI_API_KEY.get().trim() : "";
     }
 
     public static String groqKey() {

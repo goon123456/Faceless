@@ -56,7 +56,7 @@ public final class FacelessAI {
     private static volatile boolean warnedOnce;
 
     public static boolean enabled() {
-        return !FacelessConfig.groqKey().isEmpty();
+        return !FacelessConfig.groqKey().isEmpty() || !FacelessConfig.openaiKey().isEmpty();
     }
 
     /**

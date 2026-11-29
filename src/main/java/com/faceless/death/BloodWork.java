@@ -234,10 +234,7 @@ public final class BloodWork {
     /** Someone drank a bottle of it. His proxies feel better for a while; anyone else just feels sick. */
     public static void drink(ServerPlayer player) {
         HauntData data = player.getData(ModAttachments.HAUNT);
-        if (data.proxy) {
-            com.faceless.haunt.Thirst.drank(player, data, player.getServer().overworld().getGameTime());
-            return;
-        }
+        // (it used to be what his proxies needed. It isn't: that's the black, and only he has it. Blood is just blood.)
         player.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 20 * 10, 0));
         player.addEffect(new MobEffectInstance(MobEffects.HUNGER, 20 * 30, 1));
         player.displayClientMessage(Component.literal("It's still warm.").withStyle(ChatFormatting.DARK_RED, ChatFormatting.ITALIC), true);

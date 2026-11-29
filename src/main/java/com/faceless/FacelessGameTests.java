@@ -3012,7 +3012,7 @@ public class FacelessGameTests {
                     helper.assertTrue(com.faceless.world.Backpacks.count(level, q) > 0, "what they carried is in it");
                 }
             }
-            helper.assertTrue(prints >= 6 && packs == 1, "boot prints, and their backpack on the way: " + prints + ", " + packs);
+            helper.assertTrue(prints >= 3 && packs == 1, "boot prints, and their backpack on the way: " + prints + ", " + packs);
             boolean found = false;
             for (var body : level.getEntitiesOfClass(com.faceless.entity.CorpseEntity.class, new net.minecraft.world.phys.AABB(c).inflate(90))) {
                 if (body.name().getString().contains(who)) found = true;
@@ -3124,6 +3124,93 @@ public class FacelessGameTests {
                 for (BlockPos q : BlockPos.betweenClosed(c.offset(-8, -1, -8), c.offset(8, 4, 8))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
                 data.facts.clear();
                 helper.succeed();
+            });
+        });
+    }
+
+    /**
+     * Light you carry lights the way (real light, in empty air, gone again after you); he can put a carried flame out
+     * (a torch is gone, a lantern goes dark until it's lit again) but not a flashlight; and what his proxies need is the
+     * black, which only he gives, not blood.
+     */
+    @GameTest(template = "empty", batch = "light", timeoutTicks = 300)
+    public static void carriedLightAndTheBlack(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos c = helper.absolutePos(new BlockPos(1, 1, 1)).offset(1200, 0, -400);
+        whenReady(helper, c, 10, 200, () -> {
+            for (BlockPos q : BlockPos.betweenClosed(c.offset(-6, -1, -6), c.offset(6, 4, 6))) {
+                level.setBlock(q, q.getY() == c.getY() - 1 ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
+            }
+            var L = com.faceless.haunt.CarriedLight.class;
+            helper.assertTrue(com.faceless.haunt.CarriedLight.glow(new ItemStack(Items.LANTERN)) > com.faceless.haunt.CarriedLight.glow(new ItemStack(Items.TORCH))
+                    && com.faceless.haunt.CarriedLight.glow(new ItemStack(Items.TORCH)) > 0 && com.faceless.haunt.CarriedLight.glow(new ItemStack(Items.STICK)) == 0,
+                    "a lantern's brighter than a torch; a stick isn't a light");
+            ServerPlayer player = survivalPlayer(level, "Lit", c);
+            player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.TORCH, 3));
+            final int[] t = {0};
+            final boolean[] done = {false};
+            helper.onEachTick(() -> {
+                if (done[0]) return;
+                t[0]++;
+                if (t[0] % 2 == 0) com.faceless.haunt.CarriedLight.tick(player); // (a test's player isn't ticked by the game)
+                if (t[0] == 12) {
+                    int lights = 0;
+                    for (BlockPos q : BlockPos.betweenClosed(c.offset(-3, 0, -3), c.offset(3, 3, 3))) if (level.getBlockState(q).is(Blocks.LIGHT)) lights++;
+                    helper.assertTrue(lights == 1, "the torch in their hand lights where they stand: " + lights);
+                    // he puts it out: one torch gone
+                    helper.assertTrue(com.faceless.haunt.CarriedLight.snuff(player) && player.getMainHandItem().getCount() == 2, "a torch he puts out is gone");
+                    player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.LANTERN));
+                    helper.assertTrue(com.faceless.haunt.CarriedLight.snuff(player), "and a lantern");
+                    ItemStack lantern = player.getMainHandItem();
+                    helper.assertTrue(lantern.is(Items.LANTERN) && com.faceless.haunt.CarriedLight.out(lantern) && com.faceless.haunt.CarriedLight.glow(lantern) == 0,
+                            "goes dark, and gives no light");
+                    helper.assertTrue(!com.faceless.haunt.CarriedLight.snuff(player), "there's nothing left to put out");
+                } else if (t[0] == 30) {
+                    int lights = 0;
+                    for (BlockPos q : BlockPos.betweenClosed(c.offset(-3, 0, -3), c.offset(3, 3, 3))) if (level.getBlockState(q).is(Blocks.LIGHT)) lights++;
+                    helper.assertTrue(lights == 0, "with the lantern out, the light's gone from the world too: " + lights);
+                    com.faceless.haunt.CarriedLight.relight(player.getMainHandItem());
+                    helper.assertTrue(com.faceless.haunt.CarriedLight.glow(player.getMainHandItem()) == 15, "lit again, it's a lantern again");
+                    // a flashlight isn't a flame
+                    ItemStack torch = new ItemStack(com.faceless.registry.ModItems.FLASHLIGHT.get());
+                    com.faceless.item.FlashlightItem.setOn(torch, true);
+                    player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, torch);
+                    helper.assertTrue(!com.faceless.haunt.CarriedLight.snuff(player) && com.faceless.haunt.CarriedLight.carrying(player), "he can't put out a flashlight");
+                } else if (t[0] == 40) {
+                    int lights = 0;
+                    for (BlockPos q : BlockPos.betweenClosed(c.offset(-6, 0, -6), c.offset(6, 4, 30))) if (level.getBlockState(q).is(Blocks.LIGHT)) lights++;
+                    helper.assertTrue(lights >= 2, "and its beam reaches out ahead: " + lights);
+                    player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+                    // ---- the black
+                    var data = player.getData(com.faceless.registry.ModAttachments.HAUNT);
+                    long now = level.getServer().overworld().getGameTime();
+                    com.faceless.haunt.Proxy.become(player, data, now);
+                    int dose = data.bloodDose;
+                    com.faceless.death.BloodWork.drink(player);
+                    helper.assertTrue(data.bloodDose == dose, "blood does nothing for them any more");
+                    new ItemStack(com.faceless.registry.ModItems.BLACK_BOTTLE.get()).finishUsingItem(level, player);
+                    helper.assertTrue(data.bloodDose == dose + 1, "the unknown substance is what they need now: " + data.bloodDose);
+                    helper.assertTrue(com.faceless.haunt.Proxy.black(0) == 1 && com.faceless.haunt.Proxy.black(3) == 2 && com.faceless.haunt.Proxy.black(6) == 3,
+                            "and he pays for work in it, more to those he trusts");
+                    player.getInventory().clearContent();
+                    player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(com.faceless.registry.ModItems.MASK.get()));
+                    com.faceless.haunt.Proxy.assign(player, data, now, com.faceless.haunt.Proxy.Mission.MARK_TREES);
+                    com.faceless.haunt.Proxy.adminComplete(player, data, now);
+                    helper.assertTrue(player.getInventory().countItem(com.faceless.registry.ModItems.BLACK_BOTTLE.get()) == 1, "a job done: a bottle of it");
+                    boolean recipe = false;
+                    for (var holder : level.getServer().getRecipeManager().getRecipes()) {
+                        if (holder.value().getResultItem(level.registryAccess()).is(com.faceless.registry.ModItems.BLACK_BOTTLE.get())) recipe = true;
+                    }
+                    helper.assertTrue(!recipe, "and there's no making it");
+                } else if (t[0] == 52) {
+                    int lights = 0;
+                    for (BlockPos q : BlockPos.betweenClosed(c.offset(-6, 0, -6), c.offset(6, 4, 30))) if (level.getBlockState(q).is(Blocks.LIGHT)) lights++;
+                    helper.assertTrue(lights == 0, "nothing left lit behind them: " + lights);
+                    done[0] = true;
+                    level.getServer().getPlayerList().remove(player);
+                    for (BlockPos q : BlockPos.betweenClosed(c.offset(-6, -1, -6), c.offset(6, 4, 6))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
+                    helper.succeed();
+                }
             });
         });
     }

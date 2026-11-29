@@ -38,6 +38,12 @@ public final class ModItems {
 
     public static final DeferredItem<MaskItem> MASK = ITEMS.register("mask", () -> new MaskItem(new Item.Properties().stacksTo(1)));
     /** His mask as his villagers wear it at night (shaped for a villager's head). Never in anyone's hands. */
+    /**
+     * What his proxies come to need: a bottle of something black. It can't be made or found; he gives it, for work done
+     * (see haunt/Thirst and Proxy).
+     */
+    public static final DeferredItem<com.faceless.item.BlackBottleItem> BLACK_BOTTLE = ITEMS.register("black_bottle",
+            () -> new com.faceless.item.BlackBottleItem(new Item.Properties().stacksTo(16)));
     /** Incense, for a burner (see block/IncenseBurnerBlock): it keeps him off for a while. */
     public static final DeferredItem<Item> INCENSE = ITEMS.register("incense", () -> new Item(new Item.Properties()));
     public static final DeferredItem<Item> VILLAGER_MASK = ITEMS.register("villager_mask", () -> new Item(new Item.Properties().stacksTo(1)));

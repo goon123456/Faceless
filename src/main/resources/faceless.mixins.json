@@ -4,7 +4,8 @@
   "package": "com.faceless.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
-    "LivingEntityRendererMixin"
+    "LivingEntityRendererMixin",
+    "LightTextureMixin"
   ],
   "injectors": {
     "defaultRequire": 0

@@ -719,6 +719,7 @@ public final class Proxy {
             else if (data.questRewardMode != 2) {
                 give(player, reward(player, data));
                 for (ItemStack more : pay(player, data)) give(player, more); // and he pays, better the more he trusts you
+                give(player, new ItemStack(ModItems.BLACK_BOTTLE.get(), black(level(data)))); // and in what they've come to need
             }
         }
         data.proxyFails = Math.max(0, data.proxyFails - 1); // making up for a failure
@@ -802,6 +803,11 @@ public final class Proxy {
 
     public static List<ItemStack> payForTest(ServerPlayer player, HauntData data) {
         return pay(player, data);
+    }
+
+    /** How many bottles of the black a finished job pays: one, two from the third step of trust, three at the last. */
+    public static int black(int level) {
+        return level >= 6 ? 3 : level >= 3 ? 2 : 1;
     }
 
     /** A book with an enchantment on it, as from a table of {@code power} levels. */

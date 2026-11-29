@@ -42,7 +42,9 @@ He has no face. He stands at the edge of the trees. Look too long and the static
 
    The longer you're his, the harder the work: every three jobs he asks for more (more villagers, trees, signs, totems, things to steal; longer lures) and gives you less time, from a week at first down to a single day; killing or luring a player only comes once he trusts you. Do it **wearing his mask (and, once he's given it to you, the hood)**: work done with your face showing doesn't count, and he gets angrier each time (a warning, then the dark and his breath, then the sickness, then a night of being hunted); doing it properly calms him. He talks to his proxies a lot: the orders, reminders as time runs out, remarks while you work and about where you are and who you're with, and in chat he answers like the one you work for.
 
-   **What the work pays.** Every job pays: his usual gift, plus loot that grows with how far he trusts you (one step every three jobs): iron, food and gold at first; then emeralds and diamonds; enchanted books; bottles of experience; and at the top, netherite scrap and ingots and enchanted golden apples. Each step of trust also brings a one-off gift (a totem of undying at step three, netherite ingots and another totem at step six) and a perk you keep:
+   **The Unknown Substance.** What a proxy comes to need is no longer blood: it's a bottle of black liquid called **Unknown Substance**. It can't be crafted or found. He pays it for finished work (one bottle a job, two from the third step of trust, three at the last), and it's in the creative tab. Go without and the craving, then the sickness, set in as before; drink too much at once and it poisons you. To anyone who isn't his proxy it's poison. Blood is still used for his missions, offerings and bargains, but drinking it does nothing for a proxy now.
+
+**What the work pays.** Every job pays: his usual gift, plus loot that grows with how far he trusts you (one step every three jobs): iron, food and gold at first; then emeralds and diamonds; enchanted books; bottles of experience; and at the top, netherite scrap and ingots and enchanted golden apples. Each step of trust also brings a one-off gift (a totem of undying at step three, netherite ingots and another totem at step six) and a perk you keep:
 
    | Trust | Perk |
    | --- | --- |
@@ -140,6 +142,12 @@ Proxies also **lose time**: now and then they black out and wake up somewhere el
 
 **The Slender Woods** (a biome): in new parts of the world, patches of forest and taiga a few hundred blocks across are his woods instead (about a ninth of all forest). Tall grey dead-wood trees with thin grey leaves, bare forked snags, dull grass, dead bushes, a grey sky, ash drifting, and fog that closes in as you walk in (thicker at night). No animals live there. It has its own sound: a low wind that never settles, branches creaking against each other, a crow now and then. His pale trees, with what he's hung on them, stand all through it instead of being rare. While you're in there he shows himself and does things to you half again as often. Ops can go to the nearest with `/faceless woods`; `/locate biome faceless:slender_woods` finds one too. Where the forest was snowy (snowy taiga, grove) it's the **Frozen Slender Woods** instead: the same dead trees under snow, a paler sky. It needs no extra mod for this, only appears in chunks made after installing this, and can be switched off (`world.slenderWoods` in the config). A world made with it still loads if the mod is removed. The trees drop dead logs, and their **dead leaves** can be taken with shears.
 
+**The dark is dark** (setting `haunt.darkness`): the game's leftover glow is gone. A cave, a shut room or deep forest at night with no light is black. Outside at night it follows the moon: under an open sky you can make out shapes at the full moon and almost nothing at the new moon, and less in rain or one of his storms. Night vision still works.
+
+**Light you carry lights the way** (setting `haunt.carriedLight`): a torch or lantern in either hand lights the ground around you as you move (a lantern further than a torch; soul flames less), and a switched-on **flashlight** throws a beam about 22 blocks where you point it. It's real light that everyone sees, and it's gone a moment after you've moved on.
+
+**He puts flames out, not flashlights.** When he's within about 18 blocks, and now and then as one of his tricks, the flame you're carrying goes out: **a torch is used up** (one from the stack), **a lantern goes dark** and stays dark until you hold flint and steel in your other hand and use it. A dark lantern can't be hung up until it's relit. He can do nothing about the flashlight, and nothing inside a shrine.
+
 **The world goes wrong around you** (setting `haunt.atmosphere`; everything here is seen and heard by the haunted player alone, and nothing in the world is changed):
 
 - **The weather turns**: when he's within about 40 blocks, or at night in his woods, the sky darkens and rain comes for you only, with thunder a long way off. It clears when he's gone. (Real rain is left alone.)
@@ -227,6 +235,8 @@ The in-game settings screen only opens inside your own singleplayer world; anywh
 Things that can still give it away to someone who goes looking: the F3 debug screen, advanced tooltips (F3+H) and the mod's details in the mods list show the id `faceless`. Players on a modded server always have to install the mod's file to join.
 
 ## Optional AI replies
+
+A second key is optional: `services.openaiApiKey` (an OpenAI / ChatGPT key, with `services.openaiModel`, default `gpt-4o-mini`). When Groq is busy, fails, or has no key set, the same request goes to OpenAI instead, so there are fewer gaps where he falls back to his built-in lines.
 
 By default he answers with hand-written lines. To let him write his own, put a free Groq API key into the mod's config (Mods > Ambient Woods > Config in game, or `config/ambientwoods-common.toml`). Messages players write to him are then sent to Groq. If someone writes about real distress he always drops the act and gives a gentle, out-of-character reply. `listenToChat` turns chat replies off.
 

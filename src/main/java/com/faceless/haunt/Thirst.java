@@ -13,7 +13,7 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 
 /**
- * For his proxies, blood is a drug. They come to rely on it, and both going without and taking too much hurt.
+ * For his proxies, the black (a bottle of something black that only he can give: see item/BlackBottleItem) is a drug. They come to rely on it, and both going without and taking too much hurt.
  * <ul>
  *   <li><b>Going without.</b> A couple of days after their last drink the craving starts: shaking hands, hunger, their
  *   heart loud in their ears. A day later, withdrawal: weak and slow to work, and the sickness won't ease while it
@@ -94,8 +94,8 @@ public final class Thirst {
         }
         if (!data.thirstExplained) {
             data.thirstExplained = true;
-            Him.whisper(player, "you feel it now. that's the blood. you'll need it from now on.");
-            com.faceless.config.FacelessConfig.hint(player, Component.literal("(A body on a meat hook bleeds into a cauldron under it. Bottles of blood can be drunk.)")
+            Him.whisper(player, "you feel it now. you'll need what i give you from now on. i'm the only one who has it.");
+            com.faceless.config.FacelessConfig.hint(player, Component.literal("(He pays for finished work in bottles of an unknown substance. There's no other way to get any.)")
                     .withStyle(ChatFormatting.DARK_GRAY));
         }
         // hungry all the time, hands shaking, the heart loud
@@ -108,7 +108,7 @@ public final class Thirst {
         if (r.nextInt(240) == 0) {
             String[] lines = stage == Stage.CRAVING
                     ? new String[] {"Your hands won't keep still.", "You can almost taste it.", "You need it."}
-                    : new String[] {"You need it. You need it now.", "Everything aches.", "You can smell blood on the wind."};
+                    : new String[] {"You need it. You need it now.", "Everything aches.", "You'd do anything he asked for a bottle."};
             player.displayClientMessage(Component.literal(lines[r.nextInt(lines.length)]).withStyle(ChatFormatting.DARK_RED, ChatFormatting.ITALIC), true);
         }
         if (stage == Stage.CRAVING) return;
@@ -182,9 +182,9 @@ public final class Thirst {
     public static String journal(HauntData data, long now) {
         return switch (stage(data, now)) {
             case FINE -> "";
-            case CRAVING -> "You need blood.";
-            case WITHDRAWAL -> "You need blood. The sickness won't pass until you have some.";
-            case SEVERE -> "You need blood. Every day without it, the sickness gets worse.";
+            case CRAVING -> "You need the substance. Finish his work: he pays in it.";
+            case WITHDRAWAL -> "You need the substance. The sickness won't pass until you have some. Finish his work.";
+            case SEVERE -> "You need the substance. Every day without it, the sickness gets worse. Only his work pays it.";
         };
     }
 }
