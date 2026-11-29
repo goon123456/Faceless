@@ -53,6 +53,22 @@ public final class CarriedLight {
     /** A lantern that's been put out carries this. */
     public static final String OUT = "faceless_out";
     private static final int LINGER = 5;
+    /** How far the flashlight reaches, and how near he has to be before it starts to fail. */
+    public static final double BEAM = 16, HIM_FLICKER = 26;
+    private static final Map<UUID, double[]> HIM = new ConcurrentHashMap<>();
+
+    /** How far off he is from {@code player} (looked for twice a second; a long way if he isn't about). */
+    static double himNear(ServerPlayer player, long now) {
+        double[] known = HIM.get(player.getUUID());
+        if (known != null && now - known[0] < 10) return known[1];
+        double near = 999;
+        for (var him : player.serverLevel().getEntitiesOfClass(com.faceless.entity.FacelessEntity.class, player.getBoundingBox().inflate(HIM_FLICKER),
+                f -> f.isVictim(player))) {
+            near = Math.min(near, him.distanceTo(player));
+        }
+        HIM.put(player.getUUID(), new double[] {now, near});
+        return near;
+    }
 
     private static final class Lit {
         final ResourceKey<Level> where;
@@ -114,11 +130,18 @@ public final class CarriedLight {
                 Vec3 eye = player.getEyePosition();
                 if (glow > 0) shine(level, lights, eye, glow, now);
                 if (beam) {
-                    Vec3 look = player.getViewVector(1f);
-                    BlockHitResult hit = level.clip(new ClipContext(eye, eye.add(look.scale(22)), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
-                    double reach = hit.getType() == HitResult.Type.MISS ? 22 : hit.getLocation().distanceTo(eye);
-                    for (double d = 3; d < reach - 1; d += 4) shine(level, lights, eye.add(look.scale(d)), 14, now);
-                    shine(level, lights, eye.add(look.scale(Math.max(1.0, reach - 0.7))), 15, now);
+                    // A beam, not a floodlight: a spot where it lands and a dim trail to it, sixteen blocks at most. And
+                    // when he's near it stutters: the closer he is, the more of the time it's out.
+                    double near = himNear(player, now);
+                    boolean out = near < HIM_FLICKER && player.getRandom().nextDouble() < 0.15 + 0.55 * (1 - near / HIM_FLICKER);
+                    if (!out) {
+                        int dim = near < HIM_FLICKER ? player.getRandom().nextInt(3) : 0;
+                        Vec3 look = player.getViewVector(1f);
+                        BlockHitResult hit = level.clip(new ClipContext(eye, eye.add(look.scale(BEAM)), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
+                        double reach = hit.getType() == HitResult.Type.MISS ? BEAM : hit.getLocation().distanceTo(eye);
+                        for (double d = 4; d < reach - 2; d += 4) shine(level, lights, eye.add(look.scale(d)), 9 - dim, now);
+                        shine(level, lights, eye.add(look.scale(Math.max(1.0, reach - 0.7))), 12 - dim, now);
+                    }
                 }
             }
         }
@@ -167,7 +190,10 @@ public final class CarriedLight {
     }
 
     public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player) darken(player.getServer(), player.getUUID());
+        if (event.getEntity() instanceof ServerPlayer player) {
+            darken(player.getServer(), player.getUUID());
+            HIM.remove(player.getUUID());
+        }
     }
 
     public static void onStopping(ServerStoppingEvent event) {

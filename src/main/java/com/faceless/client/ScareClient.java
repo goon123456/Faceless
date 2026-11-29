@@ -71,6 +71,10 @@ public final class ScareClient {
                 mc.getSoundManager().play(SimpleSoundInstance.forUI(ModSounds.DRONE.get(), 1f, 0.35f));
             }
             case DRONE -> mc.getSoundManager().play(SimpleSoundInstance.forUI(ModSounds.DRONE.get(), 0.9f, 0.5f));
+            case INVERT -> {
+                MindClient.invert(20 * (6 + RAND.nextInt(6)));
+                mc.getSoundManager().play(SimpleSoundInstance.forUI(ModSounds.HUM.get(), 0.6f, 0.7f));
+            }
             default -> {}
         }
     }

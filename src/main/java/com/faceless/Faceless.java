@@ -147,7 +147,7 @@ public class Faceless {
                 (payload, context) -> context.enqueueWork(
                         () -> com.faceless.client.ClientHooks.setFacelessPlayers(payload.players())));
         registrar.playToClient(com.faceless.network.DeathSettingsPayload.TYPE, com.faceless.network.DeathSettingsPayload.CODEC,
-                (payload, context) -> context.enqueueWork(() -> com.faceless.client.ClientHooks.deathSettings(payload.corpses(), payload.blood())));
+                (payload, context) -> context.enqueueWork(() -> com.faceless.client.ClientHooks.deathSettings(payload.corpses(), payload.blood(), payload.darkness())));
         registrar.playToClient(com.faceless.network.FolderSkinPayload.TYPE, com.faceless.network.FolderSkinPayload.CODEC,
                 (payload, context) -> context.enqueueWork(() -> com.faceless.client.ClientHooks.folderSkin(payload.name(), payload.png())));
         registrar.playToClient(com.faceless.network.VillagerTalkPayload.TYPE, com.faceless.network.VillagerTalkPayload.CODEC,

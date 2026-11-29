@@ -64,6 +64,7 @@ public class FacelessClient {
         NeoForge.EVENT_BUS.addListener(MindClient::onLoggingOut);
         NeoForge.EVENT_BUS.addListener(MindClient::onNameTag);
         NeoForge.EVENT_BUS.addListener(MindClient::onTooltip);
+        NeoForge.EVENT_BUS.addListener(MindClient::onMovementInput);
         NeoForge.EVENT_BUS.addListener(NightmareClient::onFogColor);
         NeoForge.EVENT_BUS.addListener(NightmareClient::onClientTick);
 

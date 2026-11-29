@@ -149,6 +149,7 @@ public final class Torment {
             case WAVE -> "waved to them from the edge of the trees";
             case BECKON -> "beckoned them into the woods";
             case CHILD -> "let them see you holding a child by the hand";
+            case INVERT -> "turned their own legs against them: forward was back, left was right";
         };
     }
 

@@ -30,7 +30,9 @@ public enum ScareKind {
     // sightings, never picked as scares: see Gestures.)
     WAVE(false, 1),
     BECKON(false, 2),
-    CHILD(false, 2);
+    CHILD(false, 2),
+    // Your legs don't do what you tell them: forward is back, left is right, for a few seconds. (Your side of the game does it.)
+    INVERT(true, 2);
 
     /** True if the client performs it; false if the server does. */
     public final boolean clientSide;

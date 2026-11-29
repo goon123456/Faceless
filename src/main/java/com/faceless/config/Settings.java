@@ -121,6 +121,8 @@ public final class Settings {
             return false;
         }
         FacelessConfig.SPEC.save();
+        var server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
+        if (server != null) com.faceless.death.DeathSync.tellAll(server); // (what players' games need to know of it)
         return true;
     }
 

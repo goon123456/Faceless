@@ -1,6 +1,5 @@
 package com.faceless.client;
 
-import com.faceless.config.FacelessConfig;
 import com.faceless.haunt.DeadForest;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -20,6 +19,13 @@ public final class Darkness {
     private Darkness() {}
 
     private static boolean on;
+    /** Whether this world has the dark turned on: the world says (as you join, and when it's changed), not your own config file. */
+    private static boolean world;
+
+    public static void fromServer(boolean darkness) {
+        world = darkness;
+    }
+
     /** How much of the night sky's light is left (0..1), and how far into day it is (0 night .. 1 day). */
     private static float night, day;
 
@@ -28,7 +34,7 @@ public final class Darkness {
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
         on = false;
-        if (level == null || mc.player == null || !FacelessConfig.darkness() || !level.dimensionType().hasSkyLight() || DeadForest.isForest(level)) return;
+        if (level == null || mc.player == null || !world || !level.dimensionType().hasSkyLight() || DeadForest.isForest(level)) return;
         if (mc.player.hasEffect(MobEffects.NIGHT_VISION) || mc.player.hasEffect(MobEffects.CONDUIT_POWER) || FootageReplay.playing()) return;
         on = true;
         day = Mth.clamp((level.getSkyDarken(1f) - 0.2f) / 0.8f, 0f, 1f);
@@ -38,9 +44,11 @@ public final class Darkness {
 
     /** How much of its brightness a spot with this much block light and sky light (0..15 each) keeps. */
     public static float keeps(int block, int sky) {
-        float fromBlock = Mth.clamp(block / 8f, 0f, 1f);
+        // (the first few steps of light count for little: at the very edge of a torch's reach it's still nearly black)
+        float b = block / 15f;
+        float fromBlock = Mth.clamp(b * b * 3.2f, 0f, 1f);
         float open = Mth.clamp(sky / 7f, 0f, 1f); // (how much of the sky reaches here at all)
-        float fromSky = open * Mth.lerp(day, night * (sky / 15f), 1f);
+        float fromSky = open * open * Mth.lerp(day, night * (sky / 15f), 1f);
         return Math.max(fromBlock, fromSky);
     }
 

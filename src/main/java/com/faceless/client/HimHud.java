@@ -162,6 +162,7 @@ public final class HimHud {
             case WAVE -> Items.WHITE_BANNER;
             case BECKON -> Items.LEAD;
             case CHILD -> Items.VILLAGER_SPAWN_EGG;
+            case INVERT -> Items.COMPASS;
         });
     }
 

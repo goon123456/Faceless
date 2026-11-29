@@ -26,7 +26,7 @@ public final class DeathSync {
 
     public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer p)) return;
-        Net.send(p, new DeathSettingsPayload(FacelessConfig.corpses(), FacelessConfig.blood()));
+        tell(p);
         for (Path file : files()) {
             try {
                 byte[] png = Files.readAllBytes(file);
@@ -35,6 +35,16 @@ public final class DeathSync {
                 // unreadable: skip it
             }
         }
+    }
+
+    /** What this world's settings mean for {@code p}'s side of the game (the world decides; their own config file doesn't). */
+    public static void tell(ServerPlayer p) {
+        Net.send(p, new DeathSettingsPayload(FacelessConfig.corpses(), FacelessConfig.blood(), FacelessConfig.darkness()));
+    }
+
+    /** A setting changed: everyone's told. */
+    public static void tellAll(net.minecraft.server.MinecraftServer server) {
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) tell(p);
     }
 
     public static Path folder() {

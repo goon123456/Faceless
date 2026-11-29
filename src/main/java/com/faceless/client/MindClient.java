@@ -36,6 +36,25 @@ public final class MindClient {
     private static final String[] WRONG_ITEMS = {"it isn't yours", "he's behind you", "don't turn around", "put it down", "he gave you this",
             "you won't need it", "look up"};
     private static int flicker, names, steps, items, fake;
+    /** Ticks left of your controls being the wrong way round. */
+    private static int inverted;
+
+    public static void invert(int ticks) {
+        inverted = ticks;
+    }
+
+    /** Forward is back, left is right. (Jumping and sneaking are left alone: it's disorienting, not a death sentence.) */
+    public static void onMovementInput(net.neoforged.neoforge.client.event.MovementInputUpdateEvent event) {
+        if (inverted <= 0) return;
+        var in = event.getInput();
+        in.forwardImpulse = -in.forwardImpulse;
+        in.leftImpulse = -in.leftImpulse;
+        boolean up = in.up, left = in.left;
+        in.up = in.down;
+        in.down = up;
+        in.left = in.right;
+        in.right = left;
+    }
     private static String wrongName = "", wrongItem = "";
     private static FacelessEntity puppet;
     private static Vec3 lastPos;
@@ -112,6 +131,7 @@ public final class MindClient {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
         if (player == null || mc.level == null || mc.isPaused()) return;
+        if (inverted > 0) inverted--;
         if (flicker > 0) flicker--;
         if (names > 0) names--;
         if (items > 0) items--;
@@ -137,6 +157,8 @@ public final class MindClient {
 
     public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
         puppet = null;
+        Darkness.fromServer(false);
+        inverted = 0;
         flicker = names = steps = items = fake = 0;
         stepIn = -1;
     }
