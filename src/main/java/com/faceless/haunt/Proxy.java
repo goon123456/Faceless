@@ -108,7 +108,7 @@ public final class Proxy {
      */
     public static final String[] PERKS = {
             "In his mask you see in the dark, and monsters leave you be.",
-            "You don't get hurt by falling.",
+            "You can eat rotten flesh: it feeds you well and never sickens you.",
             "At night, in his mask, you're fast.",
             "In his mask, iron golems leave you be.",
             "At night, in his mask, you're strong.",
@@ -1062,12 +1062,16 @@ public final class Proxy {
         return facing.dot(toAttacker) < -0.3;
     }
 
-    /** A proxy he trusts a little (level 1) isn't hurt by falling. */
-    public static void onFall(net.neoforged.neoforge.event.entity.living.LivingFallEvent event) {
-        if (event.getEntity() instanceof ServerPlayer p) {
-            HauntData data = p.getData(ModAttachments.HAUNT);
-            if (data.proxy && level(data) >= 1) event.setDamageMultiplier(0f);
-        }
+    /**
+     * A proxy he trusts a little (level 1) can live on rotten flesh: it doesn't make them ill (the hunger it gives is
+     * taken off again at once), and it feeds them as well as cooked meat.
+     */
+    public static void onEaten(net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent.Finish event) {
+        if (!(event.getEntity() instanceof ServerPlayer p) || !event.getItem().is(Items.ROTTEN_FLESH)) return;
+        HauntData data = p.getData(ModAttachments.HAUNT);
+        if (!data.proxy || level(data) < 1) return;
+        p.removeEffect(MobEffects.HUNGER);
+        p.getFoodData().eat(4, 0.8f); // (on top of its own four: a steak's worth altogether)
     }
 
     /** How long between the times he keeps his most trusted from dying. */

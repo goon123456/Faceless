@@ -44,6 +44,14 @@ public final class AssemblyAI {
      * (never called if it failed, or if nothing was said).
      */
     public static void transcribe(MinecraftServer server, UUID player, short[] pcm48k, Consumer<String> onText) {
+        transcribe(server, player, pcm48k, (text, words) -> onText.accept(text));
+    }
+
+    /** One word of what was said, and when in the recording (milliseconds). */
+    public record Word(String text, int startMs, int endMs, float confidence) {}
+
+    /** As {@link #transcribe(MinecraftServer, UUID, short[], Consumer)}, with each word and when it was said. */
+    public static void transcribe(MinecraftServer server, UUID player, short[] pcm48k, java.util.function.BiConsumer<String, java.util.List<Word>> onText) {
         String key = FacelessConfig.assemblyKey();
         if (key.isEmpty() || !BUSY.add(player)) return;
         byte[] wav = VoiceAudio.wav(VoiceAudio.downsample3(pcm48k), VoiceAudio.RATE / 3);
@@ -70,8 +78,9 @@ public final class AssemblyAI {
                     return HTTP.sendAsync(start, HttpResponse.BodyHandlers.ofString());
                 })
                 .thenCompose(r -> poll(key, field(check(r), "id"), 0))
-                .whenComplete((text, error) -> {
+                .whenComplete((json, error) -> {
                     BUSY.remove(player);
+                    String text = json != null && json.has("text") && !json.get("text").isJsonNull() ? json.get("text").getAsString() : "";
                     if (error != null) {
                         if (!warnedOnce) {
                             warnedOnce = true;
@@ -79,11 +88,23 @@ public final class AssemblyAI {
                         }
                         return;
                     }
-                    if (text != null && !text.isBlank()) server.execute(() -> onText.accept(text.trim()));
+                    java.util.List<Word> words = new java.util.ArrayList<>();
+                    try {
+                        if (json != null && json.has("words") && json.get("words").isJsonArray()) {
+                            for (var e : json.getAsJsonArray("words")) {
+                                JsonObject w = e.getAsJsonObject();
+                                words.add(new Word(w.get("text").getAsString(), w.get("start").getAsInt(), w.get("end").getAsInt(),
+                                        w.has("confidence") && !w.get("confidence").isJsonNull() ? w.get("confidence").getAsFloat() : 1f));
+                            }
+                        }
+                    } catch (RuntimeException ignored) {
+                        // (no word timings this time: the text is enough)
+                    }
+                    if (!text.isBlank()) server.execute(() -> onText.accept(text.trim(), words));
                 });
     }
 
-    private static CompletableFuture<String> poll(String key, String id, int attempt) {
+    private static CompletableFuture<JsonObject> poll(String key, String id, int attempt) {
         if (attempt > 40) return CompletableFuture.failedFuture(new IllegalStateException("transcript took too long"));
         HttpRequest get = HttpRequest.newBuilder(URI.create(BASE + "/transcript/" + id))
                 .timeout(Duration.ofSeconds(15))
@@ -96,8 +117,7 @@ public final class AssemblyAI {
                     JsonObject json = JsonParser.parseString(check(r)).getAsJsonObject();
                     String status = json.has("status") ? json.get("status").getAsString() : "";
                     return switch (status) {
-                        case "completed" -> CompletableFuture.completedFuture(
-                                json.has("text") && !json.get("text").isJsonNull() ? json.get("text").getAsString() : "");
+                        case "completed" -> CompletableFuture.completedFuture(json);
                         case "error" -> CompletableFuture.failedFuture(new IllegalStateException(
                                 json.has("error") ? json.get("error").getAsString() : "transcription error"));
                         default -> poll(key, id, attempt + 1);

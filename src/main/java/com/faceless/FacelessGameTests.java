@@ -772,7 +772,7 @@ public class FacelessGameTests {
         loaded.deserializeNBT(reg, data.serializeNBT(reg));
         helper.assertTrue(loaded.habits.equals(data.habits), "his knowledge of your places is saved");
 
-        helper.assertTrue(!com.faceless.voice.VoiceHandler.echoesOn(), "voice echoes must be off by default");
+        helper.assertTrue(com.faceless.voice.VoiceHandler.echoesOn(), "voice clips are used unless the server owner turns them off");
         short[] second = new short[com.faceless.voice.VoiceAudio.RATE];
         short[] echoed = com.faceless.voice.VoiceAudio.distort(second, 1);
         helper.assertTrue(echoed.length > second.length, "echoes are slowed down and trail off");
@@ -2596,9 +2596,13 @@ public class FacelessGameTests {
         helper.assertTrue(com.faceless.haunt.Proxy.level(data) == 1 && player.getInventory().countItem(Items.IRON_INGOT) >= 16
                 && player.getInventory().countItem(Items.GOLDEN_APPLE) >= 2, "the first step's gift");
         helper.assertTrue(data.affection == 2, "and it counts with him: " + data.affection);
-        var fall = new net.neoforged.neoforge.event.entity.living.LivingFallEvent(player, 30f, 1f);
-        com.faceless.haunt.Proxy.onFall(fall);
-        helper.assertTrue(fall.getDamageMultiplier() == 0f, "and he doesn't get hurt falling any more");
+        // (the first perk: rotten flesh feeds them, and doesn't sicken them)
+        player.getFoodData().setFoodLevel(4);
+        player.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.HUNGER, 600, 0));
+        com.faceless.haunt.Proxy.onEaten(new net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent.Finish(player,
+                new ItemStack(Items.ROTTEN_FLESH), 0, ItemStack.EMPTY));
+        helper.assertTrue(player.getFoodData().getFoodLevel() == 8 && !player.hasEffect(net.minecraft.world.effect.MobEffects.HUNGER),
+                "and he can live on rotten flesh now: " + player.getFoodData().getFoodLevel());
 
         // failing: one, two (he takes things back), three, and the fourth is the end
         java.util.function.IntConsumer failOnce = n -> {
@@ -2671,6 +2675,67 @@ public class FacelessGameTests {
         helper.assertTrue(wrong == 0, "only forest and taiga change, and only into his woods: " + wrong);
         helper.assertTrue(forest > 0 && his > 0 && his * 100 / forest >= 3 && his * 100 / forest <= 30,
                 "some of the forest is his: " + his + " of " + forest + " (of " + all + ")");
+        helper.succeed();
+    }
+
+    /**
+     * A friend's voice, used against you: each word someone says is kept on its own (when a transcript says which is
+     * which) and put together into something they never said; things that call a person over are told from things
+     * that don't. And real names: a word that could be one is spotted, and he's only sure whose it is once he's heard
+     * it enough.
+     */
+    @GameTest(template = "empty", batch = "voicelures")
+    public static void voicesAreCutUpAndNamesLearned(GameTestHelper helper) {
+        var L = com.faceless.voice.VoiceLures.class;
+        com.faceless.voice.VoiceLures.forgetAll();
+        java.util.UUID tim = java.util.UUID.randomUUID();
+        int rate = com.faceless.voice.VoiceAudio.RATE;
+        short[] said = new short[rate * 3];
+        for (int i = 0; i < said.length; i++) said[i] = (short) ((i / rate + 1) * 1000); // (which second each sample is from)
+        var words = java.util.List.of(new com.faceless.ai.AssemblyAI.Word("Come", 200, 600, 0.9f), new com.faceless.ai.AssemblyAI.Word("here,", 1100, 1500, 0.9f),
+                new com.faceless.ai.AssemblyAI.Word("Sam!", 2200, 2700, 0.9f), new com.faceless.ai.AssemblyAI.Word("mumble", 2800, 2900, 0.2f));
+        com.faceless.voice.VoiceLures.learnWords(tim, said, words);
+        helper.assertTrue(com.faceless.voice.VoiceLures.wordsKnown(tim) == 3, "each clear word is kept: " + com.faceless.voice.VoiceLures.wordsKnown(tim));
+        var r = net.minecraft.util.RandomSource.create(1);
+        short[] made = null;
+        for (int i = 0; i < 60 && made == null; i++) {
+            short[] one = com.faceless.voice.VoiceLures.stitch(tim, "Sam", r);
+            if (one != null && one.length > rate * 3 / 2) made = one; // (the three-word one)
+        }
+        helper.assertTrue(made != null, "he can make them say something they didn't");
+        // "sam ... come ... here": the third second, then the first, then the second
+        java.util.List<Integer> order = new java.util.ArrayList<>();
+        for (int i = 1000; i < made.length; i++) { // (a steady stretch: the middle of a word, not where it fades in or out)
+            if (made[i] != 0 && made[i] == made[i - 1000] && (order.isEmpty() || order.get(order.size() - 1) != made[i] / 1000)) order.add(made[i] / 1000);
+        }
+        helper.assertTrue(order.equals(java.util.List.of(3, 1, 2)), "in a new order, their name first: " + order);
+        helper.assertTrue(com.faceless.voice.VoiceLures.stitch(java.util.UUID.randomUUID(), "Sam", r) == null, "not from someone he's never heard");
+        helper.assertTrue(com.faceless.voice.VoiceLures.calling("Hey, come over here!") && !com.faceless.voice.VoiceLures.calling("I need more iron."),
+                "he knows what calls a person over");
+        short[] far = com.faceless.voice.VoiceAudio.far(said, 1);
+        helper.assertTrue(far.length == said.length, "their voice at its own speed (it has to pass for them)");
+        com.faceless.voice.VoiceLures.forgetAll();
+
+        // names
+        var users = java.util.List.of("xX_Shadow_Xx", "Blocky99");
+        helper.assertTrue("Tim".equals(com.faceless.ai.Names.candidate("Hey Tim, come look at this.", users)), "a name said to someone");
+        helper.assertTrue("Tim".equals(com.faceless.ai.Names.candidate("Tim, where are you?", users)), "or said first");
+        helper.assertTrue(com.faceless.ai.Names.candidate("Where did you put the iron? I need it.", users) == null, "no name, nothing to ask about");
+        helper.assertTrue(com.faceless.ai.Names.candidate("Go ask Blocky99 about it.", users) == null, "a username isn't a real name");
+        com.faceless.ai.Names.forgetVotes();
+        java.util.UUID a = java.util.UUID.randomUUID(), b = java.util.UUID.randomUUID();
+        helper.assertTrue(!com.faceless.ai.Names.vote(a, "Tim", 2), "once isn't enough");
+        helper.assertTrue(com.faceless.ai.Names.vote(a, "tim", 2), "twice, clearly, is");
+        helper.assertTrue(!com.faceless.ai.Names.vote(a, "Sam", 1) && !com.faceless.ai.Names.vote(b, "Sam", 1) && !com.faceless.ai.Names.vote(a, "Sam", 1)
+                && !com.faceless.ai.Names.vote(b, "Sam", 1) && !com.faceless.ai.Names.vote(a, "Sam", 1) && !com.faceless.ai.Names.vote(b, "Sam", 1),
+                "said in a crowd, it could be either of them");
+        helper.assertTrue(com.faceless.ai.Names.vote(a, "Sam", 2) && true, "until it's clearly one of them");
+        com.faceless.ai.Names.forgetVotes();
+        // and once learned, it's what he calls them
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        com.faceless.ai.Memories.keepRealName(player, "tim");
+        helper.assertTrue("tim".equals(com.faceless.ai.Memories.calledBy(player)), "he uses it");
+        player.getData(com.faceless.registry.ModAttachments.HAUNT).facts.clear();
         helper.succeed();
     }
 }

@@ -107,7 +107,7 @@ public final class Memories {
         HauntData d = player.getData(ModAttachments.HAUNT);
         String kind = fact.substring(0, fact.indexOf('|'));
         // one name, one of each favourite kind; otherwise no exact repeats
-        d.facts.removeIf(f -> f.equals(fact) || (kind.equals("name") && f.startsWith("name|"))
+        d.facts.removeIf(f -> f.equals(fact) || (kind.equals("name") && f.startsWith("name|")) || (kind.equals("real") && f.startsWith("real|"))
                 || (kind.equals("fav") && f.startsWith(fact.substring(0, fact.lastIndexOf('|') + 1))));
         d.facts.add(fact);
         while (d.facts.size() > MAX) d.facts.remove(0);
@@ -120,6 +120,25 @@ public final class Memories {
         return null;
     }
 
+    /** The name their friends call them out loud (overheard: see Names), if he's learned it. */
+    @Nullable
+    public static String realName(ServerPlayer player) {
+        for (String f : of(player)) if (f.startsWith("real|")) return f.substring(5);
+        return null;
+    }
+
+    /** What he calls them: what they asked for; or the name he overheard; or null (their username). */
+    @Nullable
+    public static String calledBy(ServerPlayer player) {
+        String asked = preferredName(player);
+        return asked != null ? asked : realName(player);
+    }
+
+    /** He overheard what their friends call them. */
+    public static void keepRealName(ServerPlayer player, String name) {
+        if (safe(name)) keep(player, "real|" + name);
+    }
+
     /** For the AI: what he knows about them, in plain words. */
     public static List<String> describe(ServerPlayer player) {
         List<String> out = new ArrayList<>();
@@ -127,6 +146,8 @@ public final class Memories {
             String[] p = f.split("\\|");
             out.add(switch (p[0]) {
                 case "name" -> "they want to be called " + p[1];
+                case "real" -> "their friends call them " + p[1] + " out loud (their real name: they never told you, you overheard it; "
+                        + "using it now and then frightens them)";
                 case "pet" -> "they have a " + (p.length > 2 ? p[2] : "pet") + " called " + p[1];
                 case "like" -> "they like " + p[1];
                 case "dislike" -> "they hate " + p[1];

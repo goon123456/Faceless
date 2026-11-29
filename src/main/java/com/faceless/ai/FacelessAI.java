@@ -161,7 +161,7 @@ public final class FacelessAI {
         for (ServerPlayer other : player.getServer().getPlayerList().getPlayers()) {
             if (other != player) friends.add(other.getGameProfile().getName());
         }
-        String called = Memories.preferredName(player);
+        String called = Memories.calledBy(player);
         return new FallbackReplies.Context(player.getUUID(), called != null ? called : player.getGameProfile().getName(),
                 Him.tier(player), channel, overworld && !level.isDay(), overworld && sky && level.isRaining(), player.getHealth() <= 6f,
                 Senses.isLight(player.getMainHandItem()) || Senses.isLight(player.getOffhandItem()),
@@ -181,6 +181,7 @@ public final class FacelessAI {
                 messages.add(msg("user", turn[0]));
                 // his past answers in full, so the AI keeps answering in the same shape (actions included)
                 JsonObject past = new JsonObject();
+                past.addProperty("heard", "");
                 past.addProperty("reply", turn[1]);
                 past.addProperty("affection", Integer.parseInt(turn[2]));
                 past.addProperty("action", turn[3]);
@@ -191,7 +192,7 @@ public final class FacelessAI {
         messages.add(msg("user", message));
         JsonObject body = new JsonObject();
         body.add("messages", messages);
-        body.addProperty("temperature", 0.9);
+        body.addProperty("temperature", 0.6); // (higher, and he drifts into nonsense)
         body.addProperty("max_tokens", 500);
         JsonObject format = new JsonObject();
         format.addProperty("type", "json_object");
@@ -228,7 +229,19 @@ public final class FacelessAI {
                 - all lowercase. no emoji, no asterisks, no stage directions, no quotation marks around your own words.
                 - short: usually one or two short sentences, sometimes only a few words.
                 - calm, quiet and eerie. never cartoonish, never a villain speech, never cheesy.
-                - answer what they actually said. you can be cryptic, but say something real.
+                - UNDERSTAND FIRST. work out what they actually mean (a question? a greeting? a threat? a joke? talking about \
+                something they're doing?) and answer THAT, directly. if they ask a question, your reply answers it. if what they \
+                said is unclear or you only caught part of it, say so in a few words ("say that again.") or answer the part you \
+                understood. never answer with something unrelated.
+                - PLAIN WORDS. every sentence must mean something literal that an ordinary person would understand at once. no \
+                riddles, no proverbs, no made-up sayings, no poetry, no metaphors about bones, stone, roots, hollow things or \
+                the like. being frightening comes from being calm, specific and true (what you saw them do, what you will do), \
+                never from sounding mysterious.
+                  bad: "stone makes good bones."  bad: "the trees remember what the river forgot."  bad: "silence is a door."
+                  good: "i watched you build that wall. it won't keep me out."  good: "no. i don't sleep."
+                  good: "you asked me that yesterday. the answer is the same."  good: "put the torch down and i'll come closer."
+                - stay on what they're talking about. if they talk about their house, their friend, their food, a mob, the game, \
+                talk about that, as something watching them would.
                 - you have been watching them: now and then (not in every reply), mention one thing you notice (where they are, \
                 what they hold, the weather, something that happened lately), the way someone who watches would. never list facts, \
                 and don't bring up the same thing twice. only mention what you really know (below); never make up what is \
@@ -275,7 +288,8 @@ public final class FacelessAI {
                     - anything else: none, unless you want them to know you are near.
                     """);
         }
-        b.append("\nAnswer with JSON only, nothing else: {\"reply\": \"<what you say, at most ").append(channel.maxChars)
+        b.append("\nAnswer with JSON only, nothing else: {\"heard\": \"<in plain words, what they meant and what they want from you; a "
+                + "short phrase, for yourself>\", \"reply\": \"<what you say, answering that, at most ").append(channel.maxChars)
                 .append(" characters>\", \"affection\": <integer -5 to 5: how this message changes your feelings toward them. kind, "
                         + "sincere words (an apology, a compliment, affection) are positive even if you stay cold; insults, threats and "
                         + "swearing are negative; small talk is 0>");

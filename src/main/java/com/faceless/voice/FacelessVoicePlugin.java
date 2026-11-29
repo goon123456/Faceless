@@ -60,7 +60,7 @@ public class FacelessVoicePlugin implements VoicechatPlugin {
             OpusDecoder decoder = decoders.remove(event.getPlayerUuid());
             if (decoder != null) decoder.close();
             VoiceHandler.LISTENER.forget(event.getPlayerUuid());
-            VoiceHandler.forgetClips(event.getPlayerUuid());
+            // (their clips are kept: a friend who's logged off is the best voice to use. They go when they're two hours old.)
         });
     }
 

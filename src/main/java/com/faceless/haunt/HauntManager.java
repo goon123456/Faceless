@@ -68,6 +68,7 @@ public final class HauntManager {
         if (player.level().dimension() != Level.OVERWORLD) return;
 
         com.faceless.voice.VoiceHandler.maybeEcho(player, data, now, stage);
+        com.faceless.voice.VoiceLures.tick(player, data, now, stage);
         Dread.tick(player, data, stage, now);
         Noise.tick(player, data, stage, now);
         Butcher.tick(player, data, stage, now);
@@ -488,6 +489,16 @@ public final class HauntManager {
                                         .executes(HauntManager::cmdBackstab))))
                 // Takes you to the nearest of his woods (the Slender Woods biome), if there are any within a few km.
                 .then(Commands.literal("woods").executes(HauntManager::cmdWoods))
+                // Calls a player away in a friend's voice, now (needs voice chat, and a clip of someone who isn't near them).
+                .then(forPlayer("voicelure", (ctx, p) -> {
+                    if (com.faceless.voice.VoiceLures.start(p, now(p))) {
+                        ctx.getSource().sendSuccess(() -> Component.literal("A friend's voice is calling " + p.getGameProfile().getName() + " away."), false);
+                        return 1;
+                    }
+                    ctx.getSource().sendFailure(Component.literal("He has no voice to use: voice chat must be running, and someone who isn't "
+                            + "within 64 blocks of them must have spoken in the last two hours."));
+                    return 0;
+                }))
                 // Plays a dead man's tape for you as if you'd found the camcorder here (the tree it ends at: where you stand).
                 .then(Commands.literal("tape").executes(ctx -> {
                     ServerPlayer p = ctx.getSource().getPlayerOrException();

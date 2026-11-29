@@ -83,18 +83,52 @@ public final class VoiceHandler {
     private static void heardSpeech(ServerPlayer player, VoiceListener.Utterance u) {
         if (!listening()) return;
         if (!u.whispered() && u.peakDb() < FacelessConfig.TALK_DB.get() - 10) return; // just background noise
-        keepClip(player, u);
+        Clip clip = keepClip(player, u);
         if (!AssemblyAI.enabled()) return;
-        AssemblyAI.transcribe(player.getServer(), player.getUUID(), u.pcm(), text -> {
+        AssemblyAI.transcribe(player.getServer(), player.getUUID(), u.pcm(), (text, words) -> {
+            // what it was, for the clip he kept; each word of it, for the things he'll make them say (see VoiceLures)
+            if (clip != null) setText(clip, text);
+            if (echoesOn() && !u.whispered()) VoiceLures.learnWords(u.player(), u.pcm(), words);
             ServerPlayer now = player.getServer().getPlayerList().getPlayer(u.player());
-            if (now != null) hear(now, text);
+            if (now == null) return;
+            com.faceless.ai.Names.overheard(now, text); // (what they call each other)
+            hear(now, text);
         });
     }
 
     // ================================================================ voice echoes (off by default)
 
     /** A short thing someone said, kept in memory only (never saved, never sent anywhere). */
-    public record Clip(UUID speaker, String name, short[] pcm, long whenMs) {}
+    public record Clip(UUID speaker, String name, short[] pcm, long whenMs, String text) {
+        public Clip(UUID speaker, String name, short[] pcm, long whenMs) {
+            this(speaker, name, pcm, whenMs, "");
+        }
+    }
+
+    /** Every clip he still has of {@code speaker} (newest last). */
+    public static List<Clip> clipsOf(UUID speaker, long nowMs) {
+        Deque<Clip> list = CLIPS.get(speaker);
+        List<Clip> out = new java.util.ArrayList<>();
+        if (list == null) return out;
+        synchronized (list) {
+            for (Clip c : list) if (nowMs - c.whenMs() <= CLIP_LIFETIME_MS) out.add(c);
+        }
+        return out;
+    }
+
+    /** Everyone he has clips of. */
+    public static java.util.Set<UUID> speakers() {
+        return CLIPS.keySet();
+    }
+
+    /** What was said in {@code clip}, now that it's known. */
+    static void setText(Clip clip, String text) {
+        Deque<Clip> list = CLIPS.get(clip.speaker());
+        if (list == null) return;
+        synchronized (list) {
+            if (list.remove(clip)) list.addLast(new Clip(clip.speaker(), clip.name(), clip.pcm(), clip.whenMs(), text));
+        }
+    }
 
     /** Plays audio at a spot in the world, heard by one player only (set by the voice chat plugin). */
     public interface EchoSink {
@@ -104,7 +138,7 @@ public final class VoiceHandler {
     public static volatile EchoSink echoSink;
     private static final Map<UUID, Deque<Clip>> CLIPS = new ConcurrentHashMap<>();
     /** Clips per player, and how long they're kept. */
-    public static final int CLIPS_PER_PLAYER = 6;
+    public static final int CLIPS_PER_PLAYER = 14;
     public static final long CLIP_LIFETIME_MS = 2 * 60 * 60 * 1000L;
 
     public static boolean echoesOn() {
@@ -112,11 +146,14 @@ public final class VoiceHandler {
     }
 
     /** Remember a short, clear sentence (1-6 seconds, spoken out loud) for an echo later. */
-    static void keepClip(ServerPlayer player, VoiceListener.Utterance u) {
-        if (!echoesOn() || u.whispered()) return;
+    @Nullable
+    static Clip keepClip(ServerPlayer player, VoiceListener.Utterance u) {
+        if (!echoesOn() || u.whispered()) return null;
         int len = u.pcm().length;
-        if (len < VoiceAudio.RATE || len > VoiceAudio.RATE * 6) return;
-        remember(new Clip(player.getUUID(), player.getGameProfile().getName(), u.pcm(), System.currentTimeMillis()));
+        if (len < VoiceAudio.RATE * 7 / 10 || len > VoiceAudio.RATE * 6) return null;
+        Clip clip = new Clip(player.getUUID(), player.getGameProfile().getName(), u.pcm(), System.currentTimeMillis());
+        remember(clip);
+        return clip;
     }
 
     public static void remember(Clip clip) {
@@ -149,6 +186,7 @@ public final class VoiceHandler {
 
     public static void forgetAllClips() {
         CLIPS.clear();
+        VoiceLures.forgetAll();
     }
 
     /**

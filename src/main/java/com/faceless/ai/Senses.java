@@ -110,7 +110,7 @@ public final class Senses {
 
         List<String> events = new ArrayList<>();
         for (Events.Event e : Events.recent(p)) events.add(e.text() + " (" + Events.ago(now - e.at()) + ")");
-        String called = Memories.preferredName(p);
+        String called = Memories.calledBy(p);
 
         return new Snapshot(p.getGameProfile().getName(), called == null ? "" : called, Him.tier(p),
                 d.proxy, order, d.stage(now), d.daysHaunted(now), d.pagesCollected,

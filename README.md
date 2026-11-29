@@ -47,7 +47,7 @@ He has no face. He stands at the edge of the trees. Look too long and the static
    | Trust | Perk |
    | --- | --- |
    | From the start | In his mask you see in the dark, and monsters leave you alone |
-   | 1 (3 jobs) | You don't take fall damage |
+   | 1 (3 jobs) | You can eat rotten flesh: it feeds you like cooked meat and never makes you ill |
    | 2 (6 jobs) | At night, in his mask, you're fast |
    | 3 (9 jobs) | In his mask, iron golems leave you alone |
    | 4 (12 jobs) | At night, in his mask, you're strong |
@@ -80,7 +80,11 @@ A proxy's mask and hood **age with the work**: cracked and torn after 3 missions
 
 **He learns your habits**: he keeps track of where you actually spend your time (your base, your mine, your farm, your usual path) and slowly forgets places you stop visiting. He doesn't come any more often for it, but when a sighting is due he waits (up to a day) until you're at one of your places. His pages turn up near them, his marks appear around them, and once in a long while he mentions it ("you always come back here.").
 
-**Voice echoes** (needs Simple Voice Chat; **off by default**, setting `voice.voiceEcho`): very rarely, at night, when you're alone near the trees, you hear a few seconds of something a friend said earlier, slowed, muffled and echoing, from somewhere behind you. Only you hear it. Clips (up to 6 per player, 1–6 seconds each) are kept **in the server's memory only**: never written to disk, never sent to any outside service, forgotten after 2 hours, when that player leaves, or when the server stops. **If you turn this on, tell your players** (for example in your server rules) that their voice may be replayed in-game.
+**Voice echoes** (needs Simple Voice Chat; on unless the server owner turns it off, setting `voice.voiceLures`): very rarely, at night, when you're alone near the trees, you hear a few seconds of something a friend said earlier, slowed, muffled and echoing, from somewhere behind you. Only you hear it. Clips (up to 6 per player, 1–6 seconds each) are kept **in the server's memory only**: never written to disk, never sent to any outside service, forgotten after 2 hours, when that player leaves, or when the server stops. **If you turn this on, tell your players** (for example in your server rules) that their voice may be replayed in-game.
+
+**A friend's voice, calling you away** (needs Simple Voice Chat; same setting): at night (or any time in his woods), when you're alone and a friend is nowhere near (or has logged off), their voice calls from the trees, only a little muffled, at its real speed. It calls three times, each from further off, leading you away from home. Walk to where it came from and it isn't them: he's there. What it says is either something they really said (he prefers the things that call a person over: "come here", "help", "hey") or, when a speech-to-text key is set, **words of theirs cut out and joined into something they never said** ("tim... come here", "i found something"), with your name in it if he has them saying it. He keeps up to fourteen short clips and four hundred single words per player, for two hours, in memory only: nothing is written to disk. There is no per-player opt-out. Ops can start one with `/faceless voicelure [player]`.
+
+**He learns your real names** (needs voice chat, a speech-to-text key and a Groq key): when someone calls a friend by their real name out loud ("Tim, come here"), he works out who was meant. Once he's heard it clearly twice (more in a crowd, where it could be anyone), that's what he calls them too, in whispers, replies and lures; a minute or two later he lets them know ("tim. that's what they call you."). A name you ask him to call you still wins.
 
 **What he does to people he hates**: if he hates you (cruelty, wrecking his things, swearing at him), then rarely, at night, he comes up behind you, preferably while a friend is nearby looking the other way. He seizes you with his tendrils, around your chest and your legs, lifts you off the ground and slowly pulls you apart while the flesh stretches and snaps between the two halves. They hear a wet tearing sound, turn around, and see it happen: torn in half, both halves of your body (in your own skin, soaked in blood) on the ground in a big, spreading pool of blood, with spray thrown across the grass. It's a real death ("[name] was torn in half"; totems don't save you, your items drop). The halves stay for about a minute; the blood dries and fades over about ten minutes. He has three ways of doing it, chosen at random: **at the waist** (the top half pulled up, the legs down), **down the middle** (the left and right halves peeled apart), or **the head** (pulled slowly off, the spine coming out with it; "[name] had their head torn off"). (`/faceless tear` to try it on yourself, or `/faceless teardemo` to watch it happen to a stand-in in front of you; add `waist`, `split` or `head` to pick one.)
 
@@ -172,7 +176,7 @@ The in-game settings screen only opens inside your own singleplayer world; anywh
 | `services.chatReplies` | Whether he answers chat |
 | `events.villagerChat` | Whether right-clicking a villager opens the dialogue window (with a Trade button) instead of trading straight away |
 | `voice.voiceInput` | Whether he listens to voice chat |
-| `voice.voiceEcho` | Voice echoes: replaying short, distorted clips of what players said (off by default; tell your players if you turn it on) |
+| `voice.voiceLures` | He keeps short clips of what players say in voice chat and plays them back to others: echoes, and a friend's voice calling them away (on by default; memory only) |
 | `voice.talkDecibels` / `shoutDecibels` | How loud counts as talking / shouting in the Dead Forest |
 | `events.finale` | Whether the fourth trip into the Dead Forest has no door (and the endings happen) |
 | `events.eventSpacing` | Rarity: 1 = original pace, 5 = default, 20 = very rare |

@@ -54,6 +54,38 @@ public final class VoiceAudio {
         return result;
     }
 
+    /**
+     * A voice from a little way off through the trees: their own voice at its own speed, a little muffled and quieter,
+     * the faintest hiss. It has to pass for them.
+     */
+    public static short[] far(short[] pcm, long seed) {
+        java.util.Random r = new java.util.Random(seed);
+        short[] out = new short[pcm.length];
+        double low = 0;
+        for (int i = 0; i < pcm.length; i++) {
+            low += (pcm[i] - low) * 0.42;
+            double v = low * 0.85 + r.nextGaussian() * 40;
+            out[i] = (short) Math.max(Short.MIN_VALUE, Math.min(Short.MAX_VALUE, Math.round(v)));
+        }
+        return out;
+    }
+
+    /** Pieces of sound one after another, {@code gapMs} of quiet between them, each eased in and out (so the joins don't click). */
+    public static short[] join(java.util.List<short[]> pieces, int gapMs) {
+        int gap = RATE * gapMs / 1000, fade = RATE / 200, total = 0;
+        for (short[] p : pieces) total += p.length + gap;
+        short[] out = new short[Math.max(0, total - gap)];
+        int at = 0;
+        for (short[] p : pieces) {
+            for (int i = 0; i < p.length; i++) {
+                double k = Math.min(1.0, Math.min(i, p.length - 1 - i) / (double) fade);
+                out[at + i] = (short) Math.round(p[i] * k);
+            }
+            at += p.length + gap;
+        }
+        return out;
+    }
+
     /** A complete .wav file (16-bit mono PCM). */
     public static byte[] wav(short[] pcm, int rate) {
         int dataLen = pcm.length * 2;

@@ -47,9 +47,10 @@ public final class FacelessConfig {
         b.comment("Simple Voice Chat integration (optional mod).").push("voice");
         LISTEN_TO_VOICE = b.comment("Use voice chat input.")
                 .define("voiceInput", true);
-        VOICE_ECHO = b.comment("Allow echo effects that reuse short recent voice clips. Clips are kept in memory only,",
-                        "never saved or sent anywhere. Off by default; if you turn it on, tell your players.")
-                .define("voiceEcho", false);
+        VOICE_ECHO = b.comment("He keeps short clips of what players say over voice chat and plays them back to other players:",
+                        "echoes from the trees, and a friend's voice calling them away. Clips are kept in memory only, never",
+                        "saved to disk. (With a speech-to-text key the audio is sent to that service, as all voice input is.)")
+                .define("voiceLures", true);
         TALK_DB = b.comment("Loudness, in decibels (-60 quiet to 0 loud), that counts as talking.")
                 .defineInRange("talkDecibels", -38, -60, 0);
         SHOUT_DB = b.comment("Loudness, in decibels, that counts as shouting.")
