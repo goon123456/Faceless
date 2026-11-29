@@ -2124,6 +2124,10 @@ public class FacelessGameTests {
         }
     }
 
+    private static ServerLevel level0(GameTestHelper helper) {
+        return helper.getLevel();
+    }
+
     private static ServerPlayer survivalPlayer(ServerLevel level, String name, BlockPos at) {
         var profile = new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), name);
         var cookie = net.minecraft.server.network.CommonListenerCookie.createInitial(profile, false);
@@ -3315,6 +3319,14 @@ public class FacelessGameTests {
         String told = com.faceless.haunt.AntiFullbright.describe(com.faceless.haunt.AntiFullbright.GAMMA | com.faceless.haunt.AntiFullbright.SHADERS);
         helper.assertTrue(told.contains("brightness") && told.contains("shader") && !told.contains("mod is installed"), "in plain words: " + told);
         helper.assertTrue(com.faceless.haunt.AntiFullbright.describe(0).isEmpty(), "nothing to say about an honest game");
+        // and he comes for whoever tries it: not for a shader pack, and not once it's turned off
+        helper.assertTrue(com.faceless.haunt.AntiFullbright.cheating(player), "brightness past the maximum is cheating");
+        com.faceless.haunt.AntiFullbright.reported(player, com.faceless.haunt.AntiFullbright.SHADERS);
+        helper.assertTrue(!com.faceless.haunt.AntiFullbright.cheating(player), "a shader pack isn't");
+        com.faceless.haunt.AntiFullbright.reported(player, com.faceless.haunt.AntiFullbright.GAMMA);
+        helper.assertTrue(com.faceless.haunt.AntiFullbright.take(player), "he's behind them");
+        helper.assertTrue(!level0(helper).getEntitiesOfClass(com.faceless.entity.FacelessEntity.class, player.getBoundingBox().inflate(8)).isEmpty(), "right behind them");
+        for (var him : level0(helper).getEntitiesOfClass(com.faceless.entity.FacelessEntity.class, player.getBoundingBox().inflate(8))) him.discard();
         helper.getLevel().getServer().getPlayerList().remove(player);
         helper.succeed();
     }

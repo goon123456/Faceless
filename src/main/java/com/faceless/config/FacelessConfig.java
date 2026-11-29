@@ -29,6 +29,7 @@ public final class FacelessConfig {
     public static final ModConfigSpec.BooleanValue SLENDER_WOODS;
     public static final ModConfigSpec.BooleanValue ATMOSPHERE;
     public static final ModConfigSpec.BooleanValue DARKNESS;
+    public static final ModConfigSpec.BooleanValue PUNISH_FULLBRIGHT;
     public static final ModConfigSpec.BooleanValue CARRIED_LIGHT;
     public static final ModConfigSpec.BooleanValue CAMPS;
     public static final ModConfigSpec.IntValue RARITY;
@@ -96,6 +97,8 @@ public final class FacelessConfig {
         DARKNESS = b.comment("The dark is truly dark: caves and unlit rooms are black, and night outside follows the moon.",
                         "A torch, lantern or flashlight in your hand lights the way.")
                 .define("darkness", true);
+        PUNISH_FULLBRIGHT = b.comment("Anyone whose game uses a brightness trick to see in the dark is torn in half by him, again and again until it's turned off.")
+                .define("punishFullbright", true);
         CARRIED_LIGHT = b.comment("Torches, lanterns and the flashlight light the world around whoever holds them.")
                 .define("carriedLight", true);
         b.comment("World generation.").push("world");
@@ -140,6 +143,10 @@ public final class FacelessConfig {
 
     public static boolean darkness() {
         return SPEC.isLoaded() && DARKNESS.get();
+    }
+
+    public static boolean punishFullbright() {
+        return !SPEC.isLoaded() || PUNISH_FULLBRIGHT.get();
     }
 
     public static boolean carriedLight() {
