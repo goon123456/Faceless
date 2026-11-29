@@ -27,7 +27,10 @@
     "sounds": [
       "faceless:whisper1",
       "faceless:whisper2",
-      "faceless:whisper3"
+      "faceless:whisper3",
+      "faceless:whisper4",
+      "faceless:whisper5",
+      "faceless:whisper6"
     ]
   },
   "breath": {

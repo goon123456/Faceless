@@ -1304,6 +1304,14 @@ def main():
     shapeless("journal", ["minecraft:book", "faceless:marking_charcoal"], "faceless:journal")
     shaped("camcorder", ["iii", "rgl", "iii"], {"i": "minecraft:iron_ingot", "r": "minecraft:redstone", "g": "minecraft:glass_pane",
                                                 "l": "minecraft:black_dye"}, "faceless:camcorder")
+    # Newer, more detailed versions of some of the above live in their own scripts: run them last
+    # so they win (the flashlight; the mask, hanging mask and knife).
+    import importlib.util
+    for script in ("gen_flashlight", "gen_mask_knife"):
+        spec = importlib.util.spec_from_file_location(script, os.path.join(os.path.dirname(os.path.abspath(__file__)), script + ".py"))
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        module.main()
     print("Assets written.")
 
 

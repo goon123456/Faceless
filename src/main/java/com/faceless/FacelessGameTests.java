@@ -933,14 +933,17 @@ public class FacelessGameTests {
         }
         helper.assertTrue(ran == 1, "the command should send him");
         // (1 means he was sent. The tearing itself is checked by tornInHalf; mock players all share one name,
-        // so which of them the name picks here isn't reliable.)
-        helper.succeed();
+        // so which of them the name picks here isn't reliable.) Wait until it's over, so it can't reach
+        // into the tests that run after this one.
+        helper.runAfterDelay(150, helper::succeed);
     }
 
     /** He gets to the chest you're about to open first: inside, a book in his hand, about you. */
     @GameTest(template = "empty")
     public static void noteInChest(GameTestHelper helper) {
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        BlockPos here = helper.absolutePos(new BlockPos(2, 1, 2)); // its own space, away from other tests' blocks
+        player.moveTo(here.getX() + 0.5, here.getY(), here.getZ() + 0.5, 0f, 0f);
         BlockPos chestPos = player.blockPosition().offset(0, 0, 2);
         helper.getLevel().setBlockAndUpdate(chestPos.below(), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
         helper.getLevel().setBlockAndUpdate(chestPos, net.minecraft.world.level.block.Blocks.CHEST.defaultBlockState());
@@ -962,6 +965,9 @@ public class FacelessGameTests {
     public static void proxyPostsNearPeople(GameTestHelper helper) {
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        // Mock players appear near the middle of the world, among other tests' villagers: bring this one here.
+        BlockPos here = helper.absolutePos(new BlockPos(2, 1, 2));
+        player.moveTo(here.getX() + 0.5, here.getY(), here.getZ() + 0.5, 0f, 0f);
         var data = player.getData(com.faceless.registry.ModAttachments.HAUNT);
         long now = helper.getLevel().getServer().overworld().getGameTime();
         com.faceless.haunt.Proxy.become(player, data, now);
@@ -1001,6 +1007,28 @@ public class FacelessGameTests {
         player.setRespawnPosition(helper.getLevel().dimension(), floor.offset(3, 1, 3), 0f, true, false);
         place.accept(net.minecraft.world.item.Items.OAK_SIGN, floor.offset(2, 0, 0));
         helper.assertTrue(data.missionProgress == 1, "a sign near your own bed counts: " + data.missionProgress);
+        helper.succeed();
+    }
+
+    /** Asked for by command, mimic and the fake friend always happen: alone, by day, with no one far away. */
+    @GameTest(template = "empty", batch = "forcedscares")
+    public static void forcedScaresAlwaysWork(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        helper.getLevel().setDayTime(6000); // noon
+        var server = helper.getLevel().getServer();
+        for (String kind : new String[] {"mimic", "friend"}) {
+            int ran;
+            try {
+                ran = server.getCommands().getDispatcher().execute("faceless scare " + kind + " " + player.getGameProfile().getName(),
+                        server.createCommandSourceStack().withSuppressedOutput());
+            } catch (com.mojang.brigadier.exceptions.CommandSyntaxException e) {
+                throw new net.minecraft.gametest.framework.GameTestAssertException(kind + ": " + e.getMessage());
+            }
+            helper.assertTrue(ran == 1, kind + " should always work when asked for: " + ran);
+        }
+        for (var level : server.getAllLevels()) { // don't leave a fake friend standing around for later tests
+            for (var e : level.getAllEntities()) if (e instanceof com.faceless.entity.DoppelgangerEntity d) d.discard();
+        }
         helper.succeed();
     }
 

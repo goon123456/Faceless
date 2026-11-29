@@ -125,7 +125,7 @@ public final class Torment {
             case GIFT -> Romance.leaveGiftByBed(player);
             case SWEET -> sweetNothing(player);
             case MARK -> leaveMark(player);
-            case MIMIC -> mimic(player);
+            case MIMIC -> mimic(player, false);
             case STARE -> Watchers.start(player);
             case FRIEND -> FakeFriend.appear(player);
             default -> false;
@@ -143,17 +143,25 @@ public final class Torment {
      * Only on servers, and only with a friend who is far away (or somewhere else entirely): a line in
      * chat in their name that only you see, or their footsteps walking up behind you.
      */
-    static boolean mimic(ServerPlayer player) {
+    static boolean mimic(ServerPlayer player, boolean forced) {
         List<ServerPlayer> far = new ArrayList<>();
         for (ServerPlayer other : player.getServer().getPlayerList().getPlayers()) {
             if (other == player || other.isSpectator()) continue;
             if (other.level() != player.level() || other.distanceTo(player) > 96) far.add(other);
         }
-        if (far.isEmpty()) return false;
         RandomSource r = player.getRandom();
-        ServerPlayer friend = far.get(r.nextInt(far.size()));
+        Component friendName;
+        if (!far.isEmpty()) {
+            friendName = far.get(r.nextInt(far.size())).getDisplayName();
+        } else if (forced) {
+            // Asked for by command: whoever there is (someone nearby, someone offline, or in the end, you).
+            String name = FakeFriend.anyone(player);
+            friendName = Component.literal(name);
+        } else {
+            return false;
+        }
         if (r.nextBoolean()) {
-            player.sendSystemMessage(Component.translatable("chat.type.text", friend.getDisplayName(),
+            player.sendSystemMessage(Component.translatable("chat.type.text", friendName,
                     Component.literal(MIMIC_LINES[r.nextInt(MIMIC_LINES.length)])));
             return true;
         }

@@ -17,12 +17,13 @@ import net.minecraft.world.item.UseAnim;
 import net.minecraft.world.level.Level;
 
 /**
- * A blank white mask that covers the whole face. Hold right-click to slowly raise it to your face and
- * put it on (about a second). Sneak and right-click with an empty hand to take it off.
+ * A blank white porcelain mask that covers the whole face. Hold right-click to lift it, turn it round,
+ * raise it to your eyes and pull it onto your face (a second and a half). Sneak and right-click with
+ * an empty hand to take it off.
  */
 public class MaskItem extends Item implements Equipable {
     /** Ticks it takes to put on. */
-    public static final int PUT_ON_TICKS = 24;
+    public static final int PUT_ON_TICKS = 30;
 
     public MaskItem(Properties properties) {
         super(properties);
@@ -51,10 +52,10 @@ public class MaskItem extends Item implements Equipable {
         return PUT_ON_TICKS;
     }
 
-    /** Held up to the face, like looking through a spyglass. */
+    /** Its own animation: both hands bring it up to the face (see client MaskView and MaskPose). */
     @Override
     public UseAnim getUseAnimation(ItemStack stack) {
-        return UseAnim.SPYGLASS;
+        return UseAnim.NONE;
     }
 
     @Override

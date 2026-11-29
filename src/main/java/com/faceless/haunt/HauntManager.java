@@ -383,6 +383,13 @@ public final class HauntManager {
     }
 
     private static int cmdScare(CommandContext<CommandSourceStack> ctx, ScareKind kind, ServerPlayer player) {
+        // These two need someone to pretend to be (and the friend, night): asked for directly, they always happen.
+        if (kind == ScareKind.MIMIC) return Torment.mimic(player, true) ? 1 : 0;
+        if (kind == ScareKind.FRIEND) {
+            if (FakeFriend.appear(player, true)) return 1;
+            ctx.getSource().sendFailure(Component.literal("Nowhere for them to stand nearby."));
+            return 0;
+        }
         int stage = Math.max(2, player.getData(ModAttachments.HAUNT).stage(player.getServer().overworld().getGameTime()));
         if (Torment.trigger(player, kind, stage)) return 1;
         ctx.getSource().sendFailure(Component.literal("Nothing nearby to use for '" + kind.name().toLowerCase()

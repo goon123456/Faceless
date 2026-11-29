@@ -66,11 +66,12 @@ public class DoppelgangerEntity extends PathfinderMob {
     }
 
     /** Out in the overworld at night (not the Dead Forest): at the edge of the trees, waving you over. */
-    private boolean outside;
+    private boolean outside, anyTime;
     private int calls, nextCall, phase, lastCall = -1;
 
-    public void setOutside() {
+    public void setOutside(boolean anyTime) {
         this.outside = true;
+        this.anyTime = anyTime; // called up by a command: stays even by day, even in the Dead Forest
     }
 
     public boolean isBeckoning() {
@@ -118,7 +119,7 @@ public class DoppelgangerEntity extends PathfinderMob {
         ServerPlayer victim = victimId == null ? null
                 : ((ServerLevel) level()).getServer().getPlayerList().getPlayer(victimId);
         if (victim == null || victim.level() != level() || (!outside && !DeadForest.isForest(level()))
-                || (outside && (level().isDay() || DeadForest.isForest(level())))) {
+                || (outside && !anyTime && (level().isDay() || DeadForest.isForest(level())))) {
             discard();
             return;
         }

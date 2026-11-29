@@ -508,16 +508,7 @@ public final class Proxy {
         Mission m = Mission.byName(data.missionType);
         Mission kind = placed.getBlock() instanceof SignBlock ? Mission.POST_SIGNS : placed.is(ModBlocks.NAILED_PAGES.get()) ? Mission.NAIL_PAGES : null;
         if (kind == null || kind != m) return;
-        if (nearPeople(player, event.getPos())) {
-            progress(player, data, kind, 1);
-            // He lets you know it counted (the last one gets his praise instead).
-            int left = data.missionGoal - data.missionProgress;
-            if (Mission.byName(data.missionType) == kind && left > 0) {
-                Romance.whisper(player, left == 1 ? "yes. one more." : "yes. " + left + " more.");
-            }
-        } else {
-            Romance.whisper(player, "not here. nobody lives here. put it by a village, or by someone's bed.");
-        }
+        if (nearPeople(player, event.getPos())) progress(player, data, kind, 1);
     }
 
     public static void onDeath(LivingDeathEvent event) {

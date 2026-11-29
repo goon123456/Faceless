@@ -1,0 +1,13 @@
+{
+  "entries": [
+    {
+      "enum": "net/minecraft/client/model/HumanoidModel$ArmPose",
+      "name": "FACELESS_PUT_ON_MASK",
+      "constructor": "(ZLnet/neoforged/neoforge/client/IArmPoseTransformer;)V",
+      "parameters": {
+        "class": "com/faceless/client/MaskPose",
+        "field": "PUT_ON_MASK"
+      }
+    }
+  ]
+}

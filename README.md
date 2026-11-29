@@ -122,6 +122,7 @@ These sounds are public domain (CC0) recordings from [OpenGameArt](https://openg
 - Footsteps: "Different steps on wood, stone, leaves, gravel and mud" by TinyWorlds; twigs: "35 wooden cracks/hits/destructions" by Independent.nu
 - Cough: "Old Man Cough" by AntumDeluge; creaky floor: "Tree Creaking" by AntumDeluge; TV static: "Frequency Static Sound Effects" by bretbernhoft
 - Tendrils: "Tree Creaking" by AntumDeluge (from Department64), "40 CC0 water / splash / slime SFX" by rubberduck, and "Squish Sounds Effects" by EZduzziteh
+- Whispers: "Voices of Madness" by eugeneloza (the menacing takes, cut into phrases); breath: "Ghost breath" by qubodup. `tools/import_oga_sounds.py` downloads and prepares them.
 
 - Music: "Ancient Caverns" by congusbongus (pitched down), "Dark Ambient Drone" by Tsorthan Grove (slowed), "Cold Silence" by Eponasoft, "Haunting Piano" by Emma_MA (slowed and warped), "Cathedral in the Forest" by congusbongus (pitched down), and in the Dead Forest "Horror Atmosphere" by SubspaceAudio. At night, and in forests, these replace the game's own music.
 

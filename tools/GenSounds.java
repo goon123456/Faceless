@@ -22,8 +22,10 @@ public class GenSounds {
         write("drone", drone(), 0.7);
         write("sighting_sting", sightingSting(), 0.9);
         write("jumpscare", jumpscare(), 0.97);
-        for (int i = 1; i <= 3; i++) write("whisper" + i, whisper(i), 0.8);
-        write("breath", breath(), 0.8);
+        // Whispers and breath are real recordings now (tools/import_oga_sounds.py). These synthesized
+        // versions are still generated (so the random sequence for the rest stays the same) but not used.
+        for (int i = 1; i <= 3; i++) write("unused_whisper" + i, whisper(i), 0.8);
+        write("unused_breath", breath(), 0.8);
         write("knock", knock(), 0.9);
         System.out.println("Sounds written to " + OUT.getPath());
     }
