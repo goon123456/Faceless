@@ -468,7 +468,13 @@ public final class HauntManager {
                 .then(tearCommand("tear", false))
                 .then(tearCommand("teardemo", true))
                 .then(forPlayer("nightmare", (ctx, p) -> {
-                    if (Nightmare.begin(p)) return 1;
+                    if (Nightmare.begin(p)) {
+                        ctx.getSource().sendSuccess(() -> Component.literal(p.getGameProfile().getName() + " is in one of his nightmares: "
+                                + "everything's black and he's behind them. He only moves while they look away; staring too long, or "
+                                + "letting him reach them, and he has them. Keep him in sight without staring (or get 40 blocks away) "
+                                + "and in half a minute or so they wake up. Nobody gets hurt."), false);
+                        return 1;
+                    }
                     ctx.getSource().sendFailure(Component.literal("Nowhere for him to stand nearby."));
                     return 0;
                 }))

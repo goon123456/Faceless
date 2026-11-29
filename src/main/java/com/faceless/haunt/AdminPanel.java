@@ -139,7 +139,8 @@ public final class AdminPanel {
                 Net.send(p, new JumpscarePayload(4));
                 return "His face, on " + who + "'s screen.";
             case "nightmare":
-                return Nightmare.begin(p) ? who + " is dreaming of him." : "No room for him near " + who + ".";
+                return Nightmare.begin(p) ? who + " is in one of his nightmares: he's behind them in the dark. Keep him in sight but "
+                        + "don't stare, and in half a minute or so they wake up." : "No room for him near " + who + ".";
             case "call":
                 // at the edge of the trees, beckoning them over: walk to him and he leads them to one of his trees
                 if (!Torment.trigger(p, ScareKind.BECKON, Math.max(2, stage), true)) {

@@ -124,6 +124,10 @@ public final class Nightmare {
             if (!level.getBlockState(feet).getCollisionShape(level, feet).isEmpty()) continue;
             if (level.getBlockState(feet.below()).getCollisionShape(level, feet.below()).isEmpty()) continue;
             him.moveTo(target.x, feet.getY(), target.z, him.getYRot(), 0f);
+            // and you hear it: a step, nearer (only you)
+            victim.connection.send(new net.minecraft.network.protocol.game.ClientboundSoundPacket(com.faceless.registry.ModSounds.FOOTSTEP,
+                    net.minecraft.sounds.SoundSource.HOSTILE, target.x, feet.getY(), target.z, 0.8f, 0.8f + him.getRandom().nextFloat() * 0.1f,
+                    him.getRandom().nextLong()));
             return;
         }
     }

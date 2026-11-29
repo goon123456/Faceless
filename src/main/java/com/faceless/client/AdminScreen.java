@@ -241,7 +241,11 @@ public final class AdminScreen extends Screen {
             }
         }
         him.button("Jumpscare", "His face fills " + who + "'s screen, with a scream.", act("jumpscare", ""));
-        him.button("Nightmare", "Puts " + who + " into one of his nightmares (they wake up after).", act("nightmare", ""));
+        him.button("Nightmare", "Puts " + who + " in one of his nightmares, right now: everything goes black around them and he's standing "
+                + "close by, behind them if he can be. He only moves while they look away (they hear him step closer); staring at him "
+                + "too long, or letting him reach them, and he has them (his face, a scream). Keep him in sight without staring "
+                + "(glance, look away, glance back), or get 40 blocks away, and after half a minute or so they wake up. "
+                + "Nobody gets hurt. (Also /faceless nightmare.)", act("nightmare", ""));
         him.button("Call to the trees", "He stands at the edge of the trees near " + who + ", beckoning them over (\"come to the trees.\"). "
                 + "If they walk to him (not run), he leads them to one of his trees.", act("call", ""));
         int stage = sel == null ? -1 : sel.getInt("stage");
