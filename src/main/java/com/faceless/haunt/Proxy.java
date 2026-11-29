@@ -659,6 +659,7 @@ public final class Proxy {
 
     /** A knife in the back does double damage. */
     public static void onDamage(LivingIncomingDamageEvent event) {
+        if (event.getSource().is(Backstab.BACKSTAB)) return; // that one's already the end of them
         if (!(event.getSource().getEntity() instanceof LivingEntity attacker) || event.getSource().getDirectEntity() != attacker) return;
         if (!attacker.getMainHandItem().is(ModItems.KNIFE.get())) return;
         LivingEntity target = event.getEntity();

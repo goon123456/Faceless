@@ -1388,16 +1388,154 @@
         }
       },
       {
-        "name": "strap_l",
+        "name": "strap_tab_l",
         "from": [
-          2.65,
+          2.0,
           9.4,
-          7.9
+          7.8
         ],
         "to": [
-          2.95,
+          3.3,
           10.6,
-          17.2
+          8.3
+        ],
+        "faces": {
+          "north": {
+            "uv": [
+              0.0,
+              6.0,
+              1.5,
+              8.0
+            ],
+            "texture": "#mask"
+          },
+          "south": {
+            "uv": [
+              0.0,
+              6.0,
+              1.5,
+              8.0
+            ],
+            "texture": "#mask"
+          },
+          "up": {
+            "uv": [
+              0.0,
+              6.0,
+              1.5,
+              8.0
+            ],
+            "texture": "#mask"
+          },
+          "down": {
+            "uv": [
+              0.0,
+              6.0,
+              1.5,
+              8.0
+            ],
+            "texture": "#mask"
+          },
+          "east": {
+            "uv": [
+              0.0,
+              6.0,
+              1.5,
+              8.0
+            ],
+            "texture": "#mask"
+          },
+          "west": {
+            "uv": [
+              0.0,
+              6.0,
+              1.5,
+              8.0
+            ],
+            "texture": "#mask"
+          }
+        }
+      },
+      {
+        "name": "strap_tab_r",
+        "from": [
+          12.7,
+          9.4,
+          7.8
+        ],
+        "to": [
+          14.0,
+          10.6,
+          8.3
+        ],
+        "faces": {
+          "north": {
+            "uv": [
+              0.0,
+              6.0,
+              1.5,
+              8.0
+            ],
+            "texture": "#mask"
+          },
+          "south": {
+            "uv": [
+              0.0,
+              6.0,
+              1.5,
+              8.0
+            ],
+            "texture": "#mask"
+          },
+          "up": {
+            "uv": [
+              0.0,
+              6.0,
+              1.5,
+              8.0
+            ],
+            "texture": "#mask"
+          },
+          "down": {
+            "uv": [
+              0.0,
+              6.0,
+              1.5,
+              8.0
+            ],
+            "texture": "#mask"
+          },
+          "east": {
+            "uv": [
+              0.0,
+              6.0,
+              1.5,
+              8.0
+            ],
+            "texture": "#mask"
+          },
+          "west": {
+            "uv": [
+              0.0,
+              6.0,
+              1.5,
+              8.0
+            ],
+            "texture": "#mask"
+          }
+        }
+      },
+      {
+        "name": "strap_l",
+        "from": [
+          1.97,
+          9.4,
+          8.3
+        ],
+        "to": [
+          2.27,
+          10.6,
+          20.2
         ],
         "faces": {
           "north": {
@@ -1459,14 +1597,14 @@
       {
         "name": "strap_r",
         "from": [
-          13.05,
+          13.73,
           9.4,
-          7.9
+          8.3
         ],
         "to": [
-          13.35,
+          14.03,
           10.6,
-          17.2
+          20.2
         ],
         "faces": {
           "north": {
@@ -1528,14 +1666,14 @@
       {
         "name": "strap_back",
         "from": [
-          2.65,
+          1.97,
           9.4,
-          17.2
+          20.2
         ],
         "to": [
-          13.35,
+          14.03,
           10.6,
-          17.5
+          20.5
         ],
         "faces": {
           "north": {
@@ -1604,12 +1742,12 @@
         ],
         "translation": [
           0,
-          -4.2,
-          -8.6
+          -1.12,
+          -7.3
         ],
         "scale": [
           1.22,
-          1.22,
+          1.08,
           1.22
         ]
       },
@@ -4548,6 +4686,26 @@
         "custom_model_data": 2
       },
       "model": "faceless:item/mask_marked"
+    },
+    {
+      "predicate": {
+        "faceless:putting_on": 1
+      },
+      "model": "faceless:item/mask_lifting"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 1,
+        "faceless:putting_on": 1
+      },
+      "model": "faceless:item/mask_worn_lifting"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 2,
+        "faceless:putting_on": 1
+      },
+      "model": "faceless:item/mask_marked_lifting"
     }
   ]
 }

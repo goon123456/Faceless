@@ -1,0 +1,47 @@
+package com.faceless;
+
+import com.faceless.registry.ModItems;
+import com.mojang.authlib.GameProfile;
+import io.netty.channel.embedded.EmbeddedChannel;
+import java.util.UUID;
+import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.phys.Vec3;
+
+/** Development only (the command isn't there in a real jar): things for trying the mod out alone. */
+public final class DevTools {
+    private DevTools() {}
+
+    private static int dummies;
+
+    /** Full health, nothing odd left over (also mends a broken, not-a-number health). */
+    public static int heal(ServerPlayer you) {
+        you.setHealth(you.getMaxHealth());
+        you.setAbsorptionAmount(0f);
+        you.getFoodData().setFoodLevel(20);
+        return 1;
+    }
+
+    /** A stand-in second player (no one behind it), just in front of you, facing away, holding the knife. */
+    public static int dummy(ServerPlayer you) {
+        ServerLevel level = you.serverLevel();
+        GameProfile profile = new GameProfile(UUID.randomUUID(), "Dummy" + (++dummies));
+        CommonListenerCookie cookie = CommonListenerCookie.createInitial(profile, false);
+        ServerPlayer dummy = new ServerPlayer(level.getServer(), level, profile, cookie.clientInformation());
+        Connection connection = new Connection(PacketFlow.SERVERBOUND);
+        new EmbeddedChannel(connection);
+        level.getServer().getPlayerList().placeNewPlayer(connection, dummy, cookie);
+        dummy.setGameMode(GameType.SURVIVAL);
+        Vec3 ahead = Vec3.directionFromRotation(0, you.getYRot()).scale(1.6);
+        dummy.connection.teleport(you.getX() + ahead.x, you.getY(), you.getZ() + ahead.z, you.getYRot(), 0f);
+        dummy.setYHeadRot(you.getYRot());
+        dummy.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(ModItems.KNIFE.get()));
+        return 1;
+    }
+}

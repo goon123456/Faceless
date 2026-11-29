@@ -35,6 +35,10 @@ public final class ClientHooks {
         FacelessPlayers.set(players);
     }
 
+    public static void backstab(int attacker, int victim, boolean start) {
+        BackstabClient.onPayload(attacker, victim, start);
+    }
+
     public static void openDialogue(String line, List<String> options) {
         Minecraft.getInstance().setScreen(new DialogueScreen(line, options));
     }

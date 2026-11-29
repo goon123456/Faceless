@@ -61,6 +61,10 @@ public final class FacelessPlayers {
     /** True while the world's entities are drawn (not the inventory figure, not other screens). */
     private static boolean worldPass;
 
+    static boolean inWorldPass() {
+        return worldPass;
+    }
+
     public static void onRenderStage(net.neoforged.neoforge.client.event.RenderLevelStageEvent event) {
         if (event.getStage() == net.neoforged.neoforge.client.event.RenderLevelStageEvent.Stage.AFTER_SKY) worldPass = true;
         else if (event.getStage() == net.neoforged.neoforge.client.event.RenderLevelStageEvent.Stage.AFTER_ENTITIES) worldPass = false;

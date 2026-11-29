@@ -253,6 +253,11 @@ public final class HauntManager {
                 }))
                 .then(endingArgs())
                 .then(proxyArgs())
+                // /faceless backstab <attacker> <victim>: the attacker (holding the knife) appears behind them and does it.
+                .then(Commands.literal("backstab")
+                        .then(Commands.argument("attacker", net.minecraft.commands.arguments.EntityArgument.player())
+                                .then(Commands.argument("victim", net.minecraft.commands.arguments.EntityArgument.entity())
+                                        .executes(HauntManager::cmdBackstab))))
                 .then(Commands.literal("undoending")
                         .executes(ctx -> undoEnding(ctx, java.util.List.of(ctx.getSource().getPlayerOrException())))
                         .then(Commands.argument("targets", net.minecraft.commands.arguments.EntityArgument.players())
@@ -284,6 +289,32 @@ public final class HauntManager {
                 .then(Commands.literal("stage")
                         .then(Commands.argument("stage", IntegerArgumentType.integer(-1, 3))
                                 .executes(HauntManager::cmdStage))));
+        if (!net.neoforged.fml.loading.FMLEnvironment.production) {
+            event.getDispatcher().register(Commands.literal("faceless").requires(src -> src.hasPermission(2))
+                    .then(Commands.literal("dev")
+                            .then(Commands.literal("dummy").executes(ctx -> com.faceless.DevTools.dummy(ctx.getSource().getPlayerOrException())))
+                            .then(Commands.literal("heal").executes(ctx -> com.faceless.DevTools.heal(ctx.getSource().getPlayerOrException())))));
+        }
+    }
+
+    private static int cmdBackstab(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        ServerPlayer attacker = net.minecraft.commands.arguments.EntityArgument.getPlayer(ctx, "attacker");
+        if (!(net.minecraft.commands.arguments.EntityArgument.getEntity(ctx, "victim") instanceof net.minecraft.world.entity.LivingEntity victim)) {
+            ctx.getSource().sendFailure(Component.literal("That can't be stabbed."));
+            return 0;
+        }
+        if (!attacker.getMainHandItem().is(com.faceless.registry.ModItems.KNIFE.get())) {
+            ctx.getSource().sendFailure(Component.literal(attacker.getGameProfile().getName() + " has to be holding the knife."));
+            return 0;
+        }
+        String no = Backstab.start(attacker, victim, true);
+        if (no != null) {
+            ctx.getSource().sendFailure(Component.literal(no));
+            return 0;
+        }
+        ctx.getSource().sendSuccess(() -> Component.literal(attacker.getGameProfile().getName() + " is behind "
+                + victim.getName().getString() + "."), true);
+        return 1;
     }
 
     private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> endingArgs() {

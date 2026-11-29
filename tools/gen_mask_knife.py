@@ -102,10 +102,12 @@ def mask_elements(strap=True):
     el('wrap_r', [12.0, 4.2, 7.15], [13.05, 13.2, 7.95], rot={'angle': -22.5, 'axis': 'y', 'origin': [12.0, 8.0, 7.5]})
     if not strap:
         return els
-    # the strap, round the back of your head
-    for name, a, b in (('strap_l', [2.65, 9.4, 7.9], [2.95, 10.6, 17.2]),
-                       ('strap_r', [13.05, 9.4, 7.9], [13.35, 10.6, 17.2]),
-                       ('strap_back', [2.65, 9.4, 17.2], [13.35, 10.6, 17.5])):
+    # the strap, round the back of your head (sized for the worn placement: just outside a skin's hat layer)
+    for name, a, b in (('strap_tab_l', [2.0, 9.4, 7.8], [3.3, 10.6, 8.3]),
+                       ('strap_tab_r', [12.7, 9.4, 7.8], [14.0, 10.6, 8.3]),
+                       ('strap_l', [1.97, 9.4, 8.3], [2.27, 10.6, 20.2]),
+                       ('strap_r', [13.73, 9.4, 8.3], [14.03, 10.6, 20.2]),
+                       ('strap_back', [1.97, 9.4, 20.2], [14.03, 10.6, 20.5])):
         el(name, a, b, front=False, back='strap', top='strap', bottom='strap', sides='strap')
     return els
 
@@ -358,8 +360,10 @@ def hanging_decal(front):
 
 def mask_models():
     display = {
-        # On your head, covering your whole face (the strap goes round the back).
-        'head': {'rotation': [0, 0, 0], 'translation': [0, -4.2, -8.6], 'scale': [1.22, 1.22, 1.22]},
+        # On your head: the eye holes right over a skin's eyes (row 4 of the face), its back just clear of
+        # the hat layer, a little under the chin; the strap goes round the back of the head.
+        # MaskLift (putting it on, seen by others) ends exactly here.
+        'head': {'rotation': [0, 0, 0], 'translation': [0, -1.12, -7.3], 'scale': [1.22, 1.08, 1.22]},
         'gui': {'rotation': [0, 180, 0], 'scale': [0.95, 0.95, 0.95]},
         'ground': {'rotation': [0, 180, 0], 'translation': [0, 2, 0], 'scale': [0.5, 0.5, 0.5]},
         'fixed': {'rotation': [0, 180, 0], 'scale': [0.95, 0.95, 0.95]},
@@ -384,10 +388,27 @@ def mask_models():
             'perspectives': {'firstperson_righthand': held_model, 'firstperson_lefthand': held_model},
         }
         if name == 'mask':
+            # (the last matching override wins)
             m['overrides'] = [{'predicate': {'custom_model_data': 1}, 'model': 'faceless:item/mask_worn'},
-                              {'predicate': {'custom_model_data': 2}, 'model': 'faceless:item/mask_marked'}]
+                              {'predicate': {'custom_model_data': 2}, 'model': 'faceless:item/mask_marked'},
+                              {'predicate': {'faceless:putting_on': 1}, 'model': 'faceless:item/mask_lifting'},
+                              {'predicate': {'custom_model_data': 1, 'faceless:putting_on': 1},
+                               'model': 'faceless:item/mask_worn_lifting'},
+                              {'predicate': {'custom_model_data': 2, 'faceless:putting_on': 1},
+                               'model': 'faceless:item/mask_marked_lifting'}]
         with open(os.path.join(MODELS, name + '.json'), 'w') as f:
             json.dump(m, f, indent=2)
+        # Being put on: in third person the hand holds nothing (client/MaskLift draws the mask on its way to
+        # the face); first person and the hotbar look as always.
+        lifting = {
+            'loader': 'neoforge:separate_transforms',
+            'textures': {'particle': f'faceless:item/{tex}'},
+            'base': {'textures': {'particle': f'faceless:item/{tex}'}, 'elements': []},
+            'perspectives': {'firstperson_righthand': held_model, 'firstperson_lefthand': held_model,
+                             'gui': {'textures': textures, 'elements': full, 'display': display}},
+        }
+        with open(os.path.join(MODELS, name + '_lifting.json'), 'w') as f:
+            json.dump(lifting, f, indent=2)
 
 
 # ============================================================================ the knife
@@ -439,6 +460,10 @@ def knife_elements():
     rot = {'angle': -45, 'axis': 'z', 'origin': [8, 8, 8]}
 
     def el(name, a, b, top='steel', bottom='steel', west='steel', east='steel'):
+        # Mirrored left-to-right (with its painting) so that, in the hand, the cutting edge faces down
+        # and the straight spine up, the way you'd hold a knife.
+        a, b = [round(16 - b[0], 3), a[1], a[2]], [round(16 - a[0], 3), b[1], b[2]]
+        west, east = east, west
         uv = side_uv(a, b)
         mirrored = [uv[2], uv[1], uv[0], uv[3]]
         f = {
@@ -535,6 +560,10 @@ def paint_knife(seed=3):
                 if inside:
                     X, Y = int(x * P), int((16 - y) * P)
                     px[X, Y] = (86, 14, 12, 255) if r.random() < 0.7 else (62, 10, 9, 255)
+    # mirrored, like the model (the edge faces down in the hand)
+    img = img.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+    px = img.load()
+
     # patches for the thin faces
     def patch(name, fn):
         u0, v0, u1, v1 = KNIFE_PATCH[name]
@@ -560,8 +589,9 @@ def knife_model():
             'firstperson_lefthand': {'rotation': [0, 90, -25], 'translation': [1.13, 3.2, 1.13], 'scale': [0.68, 0.68, 0.68]},
             'ground': {'rotation': [0, 0, 0], 'translation': [0, 2, 0], 'scale': [0.5, 0.5, 0.5]},
             'head': {'rotation': [0, 180, 0], 'translation': [0, 13, 7], 'scale': [1, 1, 1]},
-            'fixed': {'rotation': [0, 180, 0], 'scale': [1, 1, 1]},
-            'gui': {'rotation': [0, 0, 0], 'scale': [1, 1, 1]},
+            # (turned half round the blade, so the icon still shows the edge down, as before the mirroring)
+            'fixed': {'rotation': [0, 0, 90], 'scale': [1, 1, 1]},
+            'gui': {'rotation': [0, 180, 90], 'scale': [1, 1, 1]},
         },
     }
     with open(os.path.join(MODELS, 'knife.json'), 'w') as f:

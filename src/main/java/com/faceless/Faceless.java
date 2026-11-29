@@ -71,6 +71,11 @@ public class Faceless {
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Watchers::onJoin);
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Nightmare::onWake);
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Butcher::onServerTick);
+        NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Backstab::onAttack);
+        NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Backstab::onServerTick);
+        NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Backstab::onIncomingDamage);
+        NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Backstab::onLogout);
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.server.ServerStoppingEvent e) -> com.faceless.haunt.Backstab.onServerStopping());
     }
 
     public static ResourceLocation id(String path) {
@@ -132,6 +137,9 @@ public class Faceless {
                         () -> com.faceless.client.PageCounter.update(payload.count(), payload.started())));
         registrar.playToClient(com.faceless.network.ForestHudPayload.TYPE, com.faceless.network.ForestHudPayload.CODEC,
                 (payload, context) -> context.enqueueWork(() -> com.faceless.client.ForestClient.update(payload)));
+        registrar.playToClient(com.faceless.network.BackstabPayload.TYPE, com.faceless.network.BackstabPayload.CODEC,
+                (payload, context) -> context.enqueueWork(
+                        () -> com.faceless.client.ClientHooks.backstab(payload.attacker(), payload.victim(), payload.start())));
         registrar.playToClient(BlackoutPayload.TYPE, BlackoutPayload.CODEC,
                 (payload, context) -> context.enqueueWork(
                         () -> com.faceless.client.StaticEffect.blackout(payload.ticks())));

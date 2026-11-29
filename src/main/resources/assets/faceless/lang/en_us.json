@@ -100,5 +100,8 @@
   "block.faceless.blood": "Blood",
   "entity.faceless.remains": "Remains",
   "death.attack.faceless.beheaded": "%1$s had their head torn off",
-  "death.attack.faceless.beheaded.player": "%1$s had their head torn off"
+  "death.attack.faceless.beheaded.player": "%1$s had their head torn off",
+  "death.attack.faceless.backstab": "%1$s was stabbed in the back by %2$s",
+  "death.attack.faceless.backstab.item": "%1$s was stabbed in the back by %2$s with %3$s",
+  "death.attack.faceless.backstab.player": "%1$s was stabbed in the back by %2$s"
 }

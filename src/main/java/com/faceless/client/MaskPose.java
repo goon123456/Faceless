@@ -33,17 +33,13 @@ public final class MaskPose {
         return x * x * (3f - 2f * x);
     }
 
-    /** Both arms, whichever hand holds it: up from the sides, in toward the face. */
+    /**
+     * Both arms, whichever hand holds it (while you use an item the game only poses that arm, so this
+     * poses the other too): each reaches for its side of the mask as it comes up to the face ({@link MaskLift}).
+     */
     private static void pose(HumanoidModel<?> model, LivingEntity entity, HumanoidArm arm) {
         float p = progress(entity);
-        float lift = ease(p / 0.55f);                 // the arms come up...
-        float close = ease((p - 0.25f) / 0.6f);       // ...and in, until the hands meet at the face
-        float atFace = Mth.clamp(model.head.xRot, -0.9f, 0.9f) - 1.72f;
-        model.rightArm.xRot = Mth.lerp(lift, model.rightArm.xRot, atFace);
-        model.leftArm.xRot = Mth.lerp(lift, model.leftArm.xRot, atFace);
-        model.rightArm.yRot = model.head.yRot * lift - 0.62f * close;
-        model.leftArm.yRot = model.head.yRot * lift + 0.62f * close;
-        model.rightArm.zRot = Mth.lerp(lift, model.rightArm.zRot, 0f);
-        model.leftArm.zRot = Mth.lerp(lift, model.leftArm.zRot, 0f);
+        MaskLift.poseArm(model, entity, HumanoidArm.RIGHT, p);
+        MaskLift.poseArm(model, entity, HumanoidArm.LEFT, p);
     }
 }

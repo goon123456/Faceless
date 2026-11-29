@@ -21,8 +21,13 @@ public class FacelessClient {
         modBus.addListener(FacelessClient::onRegisterGuiLayers);
         modBus.addListener(FacelessClient::onRegisterDimensionEffects);
         modBus.addListener(FacelessPlayers::onRegisterKeys);
+        modBus.addListener(MaskLift::onAddLayers);
+        modBus.addListener((net.neoforged.fml.event.lifecycle.FMLClientSetupEvent e) -> e.enqueueWork(MaskLift::registerProperty));
         modBus.addListener((net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent e) ->
-                e.registerItem(MaskView.HAND, com.faceless.registry.ModItems.MASK.get()));
+                {
+                    e.registerItem(MaskView.HAND, com.faceless.registry.ModItems.MASK.get());
+                    e.registerItem(KnifeView.HAND, com.faceless.registry.ModItems.KNIFE.get());
+                });
         NeoForge.EVENT_BUS.addListener(MaskView::onClientTick);
         NeoForge.EVENT_BUS.addListener(MaskView::onRightClickEmpty);
         NeoForge.EVENT_BUS.addListener(CamcorderView::onComputeFov);
@@ -44,6 +49,20 @@ public class FacelessClient {
         NeoForge.EVENT_BUS.addListener(ScareClient::onClientTick);
         NeoForge.EVENT_BUS.addListener(StaticEffect::onCameraAngles);
         NeoForge.EVENT_BUS.addListener(StaticEffect::onComputeFov);
+
+        NeoForge.EVENT_BUS.addListener(BackstabClient::onClientTick);
+        NeoForge.EVENT_BUS.addListener(BackstabClient::onLoggingOut);
+        NeoForge.EVENT_BUS.addListener(BackstabClient::onScreenOpening);
+        NeoForge.EVENT_BUS.addListener(BackstabClient::onCameraAngles);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, BackstabClient::onComputeFov);
+        NeoForge.EVENT_BUS.addListener(BackstabClient::onRenderHand);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, BackstabClient::onNameTag);
+        NeoForge.EVENT_BUS.addListener(BackstabClient::onGuiLayer);
+        NeoForge.EVENT_BUS.addListener(BackstabClient::onMovementInput);
+        NeoForge.EVENT_BUS.addListener(BackstabClient::onInteractionKey);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, false,
+                net.neoforged.neoforge.client.event.RenderPlayerEvent.Pre.class, BackstabClient::onRenderPlayerPre);
+        NeoForge.EVENT_BUS.addListener(BackstabClient::onRenderPlayerPost);
     }
 
     private static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {
@@ -70,6 +89,7 @@ public class FacelessClient {
         event.registerBelowAll(Faceless.id("mask_view"), MaskView::render);
         event.registerBelowAll(Faceless.id("camcorder"), CamcorderView::render);
         event.registerAboveAll(Faceless.id("static"), StaticEffect::render);
+        event.registerAboveAll(BackstabClient.LETTERBOX, BackstabClient::renderLetterbox);
     }
 
     /** Mask and hood together: nobody can see your name. */
