@@ -946,11 +946,17 @@ public class FacelessGameTests {
     }
 
     /** He gets to the chest you're about to open first: inside, a book in his hand, about you. */
-    @GameTest(template = "empty")
+    // In its own space and batch, like watchingMobs: by the world spawn, signs and chests left by other tests and
+    // earlier runs can be what you're looking at instead of this chest.
+    @GameTest(template = "empty", batch = "noteplace")
     public static void noteInChest(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        for (BlockPos p : BlockPos.betweenClosed(-1, 0, 1, 1, 3, 3)) { // beside the structure block, not on it
+            level.setBlockAndUpdate(helper.absolutePos(p), (p.getY() == 0 ? Blocks.STONE : Blocks.AIR).defaultBlockState());
+        }
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
-        BlockPos here = helper.absolutePos(new BlockPos(2, 1, 2)); // its own space, away from other tests' blocks
-        player.moveTo(here.getX() + 0.5, here.getY(), here.getZ() + 0.5, 0f, 0f);
+        var at = helper.absoluteVec(new net.minecraft.world.phys.Vec3(0.5, 1, 1.5));
+        player.moveTo(at.x, at.y, at.z);
         BlockPos chestPos = player.blockPosition().offset(0, 0, 2);
         helper.getLevel().setBlockAndUpdate(chestPos.below(), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
         helper.getLevel().setBlockAndUpdate(chestPos, net.minecraft.world.level.block.Blocks.CHEST.defaultBlockState());
@@ -968,9 +974,13 @@ public class FacelessGameTests {
     }
 
     /** Proxy work: signs and nailed pages put up near a village count; the same far from anyone doesn't. */
+    // In its own space, like watchingMobs: by the world spawn, earlier runs' signs take the spots, and a villager
+    // left there by a failed run counts as people nearby in every run after.
     @GameTest(template = "empty", batch = "proxyplace")
     public static void proxyPostsNearPeople(GameTestHelper helper) {
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        var stand = helper.absoluteVec(new net.minecraft.world.phys.Vec3(0.5, 1, 4.5)); // its 7x7 floor stays clear of the structure block
+        player.moveTo(stand.x, stand.y, stand.z);
         player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
         // Mock players appear near the middle of the world, among other tests' villagers: bring this one here.
         BlockPos here = helper.absolutePos(new BlockPos(2, 1, 2));
@@ -982,6 +992,7 @@ public class FacelessGameTests {
         BlockPos floor = player.blockPosition().below();
         for (int dx = -3; dx <= 3; dx++) for (int dz = -3; dz <= 3; dz++) {
             helper.getLevel().setBlockAndUpdate(floor.offset(dx, 0, dz), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+            for (int dy = 1; dy <= 3; dy++) helper.getLevel().setBlockAndUpdate(floor.offset(dx, dy, dz), Blocks.AIR.defaultBlockState());
         }
         java.util.function.BiConsumer<net.minecraft.world.item.Item, BlockPos> place = (item, at) -> {
             player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(item));
