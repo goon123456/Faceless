@@ -178,9 +178,9 @@ public final class HauntManager {
 
     /** /faceless tear (or teardemo), optionally naming how: waist, split or head. */
     private static com.mojang.brigadier.builder.LiteralArgumentBuilder<net.minecraft.commands.CommandSourceStack> tearCommand(String name, boolean demo) {
-        var cmd = Commands.literal(name).executes(ctx -> runTear(ctx.getSource().getPlayerOrException(), demo, null));
+        var cmd = forPlayer(name, (ctx, p) -> runTear(p, demo, null)); // /faceless tear [player]
         for (Butcher.Kind kind : Butcher.Kind.values()) {
-            cmd.then(Commands.literal(kind.name().toLowerCase()).executes(ctx -> runTear(ctx.getSource().getPlayerOrException(), demo, kind)));
+            cmd.then(forPlayer(kind.name().toLowerCase(), (ctx, p) -> runTear(p, demo, kind))); // /faceless tear waist [player]
         }
         return cmd;
     }
@@ -192,7 +192,10 @@ public final class HauntManager {
     public static void onRegisterCommands(RegisterCommandsEvent event) {
         var scare = Commands.literal("scare");
         for (ScareKind kind : ScareKind.values()) {
-            scare.then(Commands.literal(kind.name().toLowerCase()).executes(ctx -> cmdScare(ctx, kind)));
+            scare.then(Commands.literal(kind.name().toLowerCase())
+                    .executes(ctx -> cmdScare(ctx, kind, ctx.getSource().getPlayerOrException()))
+                    .then(Commands.argument("player", net.minecraft.commands.arguments.EntityArgument.player())
+                            .executes(ctx -> cmdScare(ctx, kind, net.minecraft.commands.arguments.EntityArgument.getPlayer(ctx, "player")))));
         }
         // /faceless scare cheesepull <player>: he comes for them and tears them in half (they really die).
         scare.then(Commands.literal("cheesepull")
@@ -209,8 +212,8 @@ public final class HauntManager {
                         })));
         event.getDispatcher().register(Commands.literal("faceless")
                 .requires(src -> src.hasPermission(2))
-                .then(Commands.literal("summon").executes(HauntManager::cmdSummon))
-                .then(Commands.literal("note").executes(ctx -> Notes.forceNext(ctx.getSource().getPlayerOrException()) ? 1 : 0))
+                .then(forPlayer("summon", HauntManager::cmdSummon))
+                .then(forPlayer("note", (ctx, p) -> Notes.forceNext(p) ? 1 : 0))
                 .then(scare)
                 .then(Commands.literal("forest")
                         .executes(HauntManager::cmdForest)
@@ -231,16 +234,15 @@ public final class HauntManager {
                                 .executes(HauntManager::cmdPages)))
                 .then(Commands.literal("info").executes(HauntManager::cmdInfo))
                 // Endings: ask his question right now, play one directly, or undo one.
-                .then(Commands.literal("call").executes(ctx -> {
-                    ServerPlayer p = ctx.getSource().getPlayerOrException();
+                .then(forPlayer("call", (ctx, p) -> {
                     if (Trust.startCall(p, p.getData(ModAttachments.HAUNT), now(p))) return 1;
                     ctx.getSource().sendFailure(Component.literal("Nowhere for him to wait nearby."));
                     return 0;
                 }))
                 .then(tearCommand("tear", false))
                 .then(tearCommand("teardemo", true))
-                .then(Commands.literal("nightmare").executes(ctx -> {
-                    if (Nightmare.begin(ctx.getSource().getPlayerOrException())) return 1;
+                .then(forPlayer("nightmare", (ctx, p) -> {
+                    if (Nightmare.begin(p)) return 1;
                     ctx.getSource().sendFailure(Component.literal("Nowhere for him to stand nearby."));
                     return 0;
                 }))
@@ -369,8 +371,7 @@ public final class HauntManager {
         return count;
     }
 
-    private static int cmdSummon(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
-        ServerPlayer player = ctx.getSource().getPlayerOrException();
+    private static int cmdSummon(CommandContext<CommandSourceStack> ctx, ServerPlayer player) {
         HauntData data = player.getData(ModAttachments.HAUNT);
         int stage = Math.max(1, data.stage(player.getServer().overworld().getGameTime()));
         if (spawnSighting(player, stage, true)) {
@@ -381,8 +382,7 @@ public final class HauntManager {
         return 0;
     }
 
-    private static int cmdScare(CommandContext<CommandSourceStack> ctx, ScareKind kind) throws CommandSyntaxException {
-        ServerPlayer player = ctx.getSource().getPlayerOrException();
+    private static int cmdScare(CommandContext<CommandSourceStack> ctx, ScareKind kind, ServerPlayer player) {
         int stage = Math.max(2, player.getData(ModAttachments.HAUNT).stage(player.getServer().overworld().getGameTime()));
         if (Torment.trigger(player, kind, stage)) return 1;
         ctx.getSource().sendFailure(Component.literal("Nothing nearby to use for '" + kind.name().toLowerCase()

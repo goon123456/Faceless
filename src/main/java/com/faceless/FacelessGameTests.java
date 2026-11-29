@@ -114,6 +114,12 @@ public class FacelessGameTests {
             answers.add(FallbackReplies.respond(m, ctx, r).text());
         }
         helper.assertTrue(answers.size() == 4, "he shouldn't repeat himself: " + answers);
+        // His name: only a remark about the name gets an answer about the name, and it doesn't repeat.
+        String greeted = FallbackReplies.respond("hey slenderman how are you doing", ctx, r).text();
+        helper.assertTrue(!greeted.contains("stor"), "using his name isn't a remark about it: " + greeted);
+        java.util.List<String> named0 = new java.util.ArrayList<>();
+        for (int i = 0; i < 5; i++) named0.add(FallbackReplies.respond(i % 2 == 0 ? "slenderman?" : "slender man", ctx, r).text());
+        helper.assertTrue(new java.util.HashSet<>(named0).size() == 5, "five different answers to his name: " + named0);
         // Friends by name.
         boolean named = false;
         for (int i = 0; i < 12 && !named; i++) named = FallbackReplies.respond("steve is nearby " + i, ctx, r).text().contains("steve");

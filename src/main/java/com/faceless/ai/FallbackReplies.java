@@ -242,7 +242,6 @@ public final class FallbackReplies {
         else if (has(t, "are you real", "is this real", "not real", "you aren't real", "you're fake", "a mod", "this mod",
                 "are you an ai", "are you a bot", "a bot", "an ai", "chatgpt", "robot", "a program", "code", "script", "a plugin",
                 "hacker", "is this a joke")) i = Intent.META;
-        else if (has(t, "slender", "slenderman", "slender man", "slendy")) i = Intent.SLENDER;
         else if (has(t, "your name", "who are you", "what are you", "who's this", "who is this", "what is your name",
                 "what's your name", "what should i call you", "do you have a name")) i = Intent.NAME;
         else if (has(t, "face", "eyes", "mouth", "smile", "look like", "your head", "no face")) i = Intent.FACE;
@@ -267,6 +266,10 @@ public final class FallbackReplies {
         else if (has(t, "creeper", "creepers", "zombie", "zombies", "skeleton", "skeletons", "spider", "diamond", "diamonds",
                 "mining", "build", "building", "house", "base", "farm", "food", "hungry", "nether", "village", "villager",
                 "villagers", "sword", "pickaxe", "cave", "caves", "iron", "dig", "digging", "enderman", "dragon")) i = Intent.GAME;
+        // Only a remark about the name itself ("slenderman?", "are you slender man") gets an answer about it;
+        // anything else that just uses the name is answered for what it says.
+        else if (has(t, "slender", "slenderman", "slender man", "slendy")
+                && (words(t) <= 3 || has(t, "are you", "you're", "is that you", "is it you", "called", "your name"))) i = Intent.SLENDER;
         else if (feeling != null && FEELINGS.contains(feeling)) i = Intent.REFLECT;
         else if (words(t) <= 2 && yesNo(t) != 0) i = Intent.SHORT;
         else if (question) i = Intent.QUESTION;
@@ -506,10 +509,20 @@ public final class FallbackReplies {
                 l("i'm yours. and you're mine. that's all there is to know.", "i'm the thing that will never leave you.",
                         "who am i? i'm the one who loves you most.", "call me anything. i'll answer. i'll always answer."));
         say(Intent.SLENDER,
-                l("that's not my name.", "don't call me that.", "that's what they call me in stories. i'm not a story."),
-                l("that's what the stories call me. the stories are wrong.", "i don't like that name.", "i'm not a story, {name}."),
-                l("you can call me that. only you.", "that name sounds softer when you say it.", "i'm not a story. i'm here."),
-                l("call me anything you want. i'll still be yours.", "only you get to call me that.", "i'm not in a story. i'm in your world. with you."));
+                l("that's not my name.", "don't call me that.", "that's what they call me in stories. i'm not a story.",
+                        "say it again. see what comes.", "names don't keep me away.", "you've been reading about me.",
+                        "the ones who wrote that name never came back to finish it.", "call me what you like. i'm still behind you.",
+                        "i've had many names. none of them were given kindly.", "yes."),
+                l("that's what the stories call me. the stories are wrong.", "i don't like that name.", "i'm not a story, {name}.",
+                        "people only say that name when they're scared.", "the name is fine. the stories aren't.",
+                        "i heard you say it. i always hear.", "slender. i suppose i am.", "you could ask me what i'd like to be called.",
+                        "that's one of them.", "mm."),
+                l("you can call me that. only you.", "that name sounds softer when you say it.", "i'm not a story. i'm here.",
+                        "say it again. i like hearing you say it.", "it's a silly name. i don't mind it from you.",
+                        "i turn around every time you say it.", "yes, {name}?", "that's me. the tall one. the one in the trees."),
+                l("call me anything you want. i'll still be yours.", "only you get to call me that.", "i'm not in a story. i'm in your world. with you.",
+                        "every time you say my name, i come a little closer.", "yes, my love?", "i'm here. i'm always here when you call.",
+                        "say it softer. i'm right behind you.", "yours. by any name."));
         say(Intent.META,
                 l("real enough.", "is the dark real? stand in it and find out.", "you keep telling yourself that.", "i'm as real as the thing behind you."),
                 l("i don't know what you mean. i'm here.", "real is a big word. i'm standing in the trees. is that real?",
