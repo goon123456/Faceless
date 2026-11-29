@@ -149,6 +149,12 @@ public final class FacelessAI {
     }
 
     private static Reply fallback(String message, FallbackReplies.Context ctx, ServerPlayer player) {
+        var data = player.getData(com.faceless.registry.ModAttachments.HAUNT);
+        if (data.proxy) {
+            // His proxy: he answers like the one they work for.
+            String line = com.faceless.haunt.ProxyTalk.reply(message, player, data);
+            if (line != null) return new Reply(line, 0);
+        }
         return FallbackReplies.respond(message, ctx, player.getRandom());
     }
 
@@ -197,11 +203,12 @@ public final class FacelessAI {
                 and do not keep remarking on the name or saying you are "not a story". Answer what they actually said.
                 Rules: keep everything PG-13. No sexual content, no graphic gore, no slurs, no real-world dangerous \
                 instructions, and no demands for personal information. Never claim to be an AI.
+                %s
                 Your current feelings toward %s: %s.
                 The message reached you as: %s. %s
                 Reply with JSON only: {"reply": "<your answer, at most %d characters>", "affection": <integer -5 to 5, \
                 how this message changes your feelings toward %s>}.
-                """.formatted(name, persona, name, mood, describe(channel), author.equals(name) ? ""
+                """.formatted(name, persona, proxyContext(player), name, mood, describe(channel), author.equals(name) ? ""
                         : "It was written by their friend " + author + ", about or on behalf of " + name + ".",
                 channel.maxChars, name);
 
@@ -228,6 +235,16 @@ public final class FacelessAI {
         format.addProperty("type", "json_object");
         body.add("response_format", format);
         return body;
+    }
+
+    /** If they're his proxy: what that means, and what he's told them to do. */
+    private static String proxyContext(ServerPlayer player) {
+        var data = player.getData(com.faceless.registry.ModAttachments.HAUNT);
+        if (!data.proxy) return "";
+        String order = data.missionType.isEmpty() ? "nothing right now; they are waiting for your next order"
+                : com.faceless.haunt.Proxy.orderFor(data) + " (" + data.missionProgress + " of " + data.missionGoal + " done)";
+        return "They are your proxy: a human who wears your mask and does your work in the world. Speak to them as their master: "
+                + "cold, demanding, possessive, sometimes approving, never romantic. What you have ordered them to do: " + order + ".";
     }
 
     private static String describe(Channel channel) {

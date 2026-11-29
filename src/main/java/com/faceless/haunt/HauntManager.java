@@ -341,6 +341,13 @@ public final class HauntManager {
                     ctx.getSource().sendSuccess(() -> Component.literal("Put up " + n + " missing posters."), false);
                     return n;
                 }))
+                // The impossible one (admins only): sixty-four diamonds in a circle of his totems, in a day. Fail: the woods.
+                .then(forPlayer("impossible", (ctx, p) -> {
+                    HauntData d = p.getData(ModAttachments.HAUNT);
+                    if (!d.proxy) Proxy.become(p, d, now(p));
+                    Proxy.assign(p, d, now(p), Proxy.Mission.SACRIFICE);
+                    return 1;
+                }))
                 .then(forPlayer("offer", (ctx, p) -> {
                     Proxy.offerMask(p, p.getData(ModAttachments.HAUNT));
                     return 1;

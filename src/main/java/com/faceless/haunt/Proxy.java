@@ -65,14 +65,23 @@ public final class Proxy {
     private Proxy() {}
 
     public enum Mission {
-        KILL_VILLAGERS(false), KILL_PLAYER(true), MARK_TREES(false), POST_SIGNS(false), NAIL_PAGES(false),
-        BUILD_ALTAR(false), BUILD_TOTEMS(false), LURE(true), STEAL(false);
+        KILL_VILLAGERS(false, 0), KILL_PLAYER(true, 1), MARK_TREES(false, 0), POST_SIGNS(false, 0), NAIL_PAGES(false, 0),
+        BUILD_ALTAR(false, 0), BUILD_TOTEMS(false, 0), LURE(true, 1), STEAL(false, 0),
+        /** Only ever given by an admin (a command): sixty-four diamonds in a circle of his totems, in one day. */
+        SACRIFICE(false, Integer.MAX_VALUE);
 
         /** Needs another player on the server. */
         public final boolean multiplayer;
+        /** He only trusts you with this from this level on (see {@link #level}). */
+        public final int minLevel;
 
-        Mission(boolean multiplayer) {
+        Mission(boolean multiplayer, int minLevel) {
             this.multiplayer = multiplayer;
+            this.minLevel = minLevel;
+        }
+
+        public boolean adminOnly() {
+            return this == SACRIFICE;
         }
 
         @Nullable
@@ -85,8 +94,20 @@ public final class Proxy {
         }
     }
 
-    /** How long each mission may take: two in-game days. */
-    public static final long DEADLINE = HauntData.DAY * 2;
+    /** How far he trusts you, from 0 (new) to 6 (his hardest work): one step every three jobs done. */
+    public static int level(HauntData data) {
+        return Math.min(6, data.missionsDone / 3);
+    }
+
+    /** How long a mission may take: a week at first, a single day for the hardest work. */
+    public static long deadline(int level) {
+        return HauntData.DAY * (7 - Math.min(6, level));
+    }
+
+    /** How long a lure target must stand in the trees with you: longer the more he trusts you. */
+    static int lureSecondsNeeded(HauntData data) {
+        return 10 + 5 * level(data);
+    }
     /** Things worth stealing that turn up in village chests. */
     private static final Item[] STEALABLE = {Items.BREAD, Items.EMERALD, Items.IRON_INGOT, Items.WHEAT, Items.APPLE};
 
@@ -106,6 +127,7 @@ public final class Proxy {
         sickness(player, data, now);
         hunted(player, data, now);
         missionTick(player, data, now);
+        ProxyTalk.tick(player, data, now);
         maybeLoseTime(player, data, now);
         return true;
     }
@@ -149,9 +171,10 @@ public final class Proxy {
         Romance.whisper(player, "good. you belong to me now. not like that. you work for me.");
         player.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 160, 0, false, false));
         Net.send(player, new JumpscarePayload(1));
-        give(player, new ItemStack(ModItems.JOURNAL.get()));
-        give(player, new ItemStack(ModItems.CHARCOAL.get()));
+        if (!player.getInventory().hasAnyMatching(st -> st.is(ModItems.JOURNAL.get()))) give(player, new ItemStack(ModItems.JOURNAL.get()));
+        if (!player.getInventory().hasAnyMatching(st -> st.is(ModItems.CHARCOAL.get()))) give(player, new ItemStack(ModItems.CHARCOAL.get()));
         data.nextMission = now + 200;
+        data.nextProxyTalk = now + 20 * 90;
     }
 
     /** No longer his (an op can do this). */
@@ -168,10 +191,12 @@ public final class Proxy {
 
     // ================================================================ missions
 
-    /** Which missions he can give right now. Some need another player online. */
-    public static List<Mission> available(boolean othersOnline) {
+    /** Which missions he can give right now. Some need another player online; some only come once he trusts you. */
+    public static List<Mission> available(boolean othersOnline, int level) {
         List<Mission> list = new ArrayList<>();
-        for (Mission m : Mission.values()) if (!m.multiplayer || othersOnline) list.add(m);
+        for (Mission m : Mission.values()) {
+            if (!m.adminOnly() && m.minLevel <= level && (!m.multiplayer || othersOnline)) list.add(m);
+        }
         return list;
     }
 
@@ -189,32 +214,49 @@ public final class Proxy {
         RandomSource r = player.getRandom();
         ServerPlayer other = randomOther(player);
         Mission m = forced;
+        int lvl = level(data);
         if (m == null || (m.multiplayer && other == null)) {
-            List<Mission> options = available(other != null);
+            List<Mission> options = available(other != null, lvl);
             m = options.get(r.nextInt(options.size()));
         }
         data.missionType = m.name();
         data.missionProgress = 0;
         data.missionTarget = "";
-        data.missionDeadline = now + DEADLINE;
+        data.missionStart = now;
+        data.missionNotes = 0;
+        data.missionDeadline = now + (m == Mission.SACRIFICE ? HauntData.DAY : deadline(lvl));
         data.lureSeconds = 0;
+        // The longer you've been his, the more he asks.
         switch (m) {
-            case KILL_VILLAGERS -> data.missionGoal = 2 + r.nextInt(3);
-            case MARK_TREES -> data.missionGoal = 5 + r.nextInt(4);
-            case POST_SIGNS, NAIL_PAGES -> data.missionGoal = 3;
-            case BUILD_TOTEMS -> data.missionGoal = 4;
+            case KILL_VILLAGERS -> data.missionGoal = 2 + lvl + r.nextInt(2);
+            case MARK_TREES -> data.missionGoal = 5 + 2 * lvl + r.nextInt(3);
+            case POST_SIGNS, NAIL_PAGES -> data.missionGoal = 3 + lvl;
+            case BUILD_TOTEMS -> data.missionGoal = 4 + lvl;
             case KILL_PLAYER, LURE -> {
                 data.missionGoal = 1;
                 data.missionTarget = other.getGameProfile().getName();
             }
             case STEAL -> {
-                data.missionGoal = 1;
+                data.missionGoal = 1 + 2 * lvl;
                 data.missionTarget = BuiltInRegistries.ITEM.getKey(STEALABLE[r.nextInt(STEALABLE.length)]).toString();
+            }
+            case SACRIFICE -> {
+                data.missionGoal = SACRIFICE_DIAMONDS;
+                data.missionTarget = BuiltInRegistries.ITEM.getKey(Items.DIAMOND).toString();
             }
             default -> data.missionGoal = 1;
         }
         Romance.whisper(player, shortOrder(data));
+        ProxyTalk.onAssign(player, data);
         com.faceless.config.FacelessConfig.hint(player, Component.literal("(your journal has the details)").withStyle(ChatFormatting.DARK_GRAY));
+    }
+
+    /** The impossible one: how many diamonds, and how many of his totems around them. */
+    public static final int SACRIFICE_DIAMONDS = 64, SACRIFICE_TOTEMS = 6;
+
+    /** The order in his words (for the AI and anyone outside this package). */
+    public static String orderFor(HauntData data) {
+        return shortOrder(data);
     }
 
     /** What he whispers when he gives the order. */
@@ -230,7 +272,9 @@ public final class Proxy {
             case BUILD_ALTAR -> "build me an altar. i drew it for you.";
             case BUILD_TOTEMS -> "make a circle of " + data.missionGoal + " totems.";
             case LURE -> "bring " + data.missionTarget + " to the trees at night. i'll do the rest.";
-            case STEAL -> "take " + itemName(data.missionTarget) + " from someone else's chest.";
+            case STEAL -> data.missionGoal > 1 ? "take " + data.missionGoal + " " + itemName(data.missionTarget) + " from other people's chests."
+                    : "take " + itemName(data.missionTarget) + " from someone else's chest.";
+            case SACRIFICE -> "bring me sixty-four diamonds. lay them inside a circle of my totems. you have one day.";
         };
     }
 
@@ -261,10 +305,15 @@ public final class Proxy {
 
                         Stand next to it when it's done. Built: """);
                 case BUILD_TOTEMS -> sb.append("Place stick totems close together (within 7 blocks of you), then stand among them. Totems: ");
-                case LURE -> sb.append("Stay within 6 blocks of them, outside, near trees, at night, for 10 seconds. Done: ");
-                case STEAL -> sb.append("Open a chest near villagers or near someone else's bed and take it. Taken: ");
+                case LURE -> sb.append("Stay within 6 blocks of them, outside, near trees, at night, for ").append(lureSecondsNeeded(data))
+                        .append(" seconds. Done: ");
+                case STEAL -> sb.append("Open chests near villagers or near someone else's bed and take it. Taken: ");
+                case SACRIFICE -> sb.append("Stand among at least ").append(SACRIFICE_TOTEMS).append(" of his stick totems ")
+                        .append("(within 7 blocks of you) and drop the diamonds on the ground there. When ").append(SACRIFICE_DIAMONDS)
+                        .append(" lie there, he takes them. If you can't, he takes you to the woods. Laid: ");
             }
             sb.append(data.missionProgress).append(" / ").append(data.missionGoal);
+            sb.append("\n\nWear his mask").append(needsHood(data) ? " and the hood" : "").append(" while you work, or it doesn't count.");
             long left = Math.max(0, data.missionDeadline - now);
             sb.append("\n\nTime left: about ").append(String.format(Locale.ROOT, "%.1f", left / (double) HauntData.DAY)).append(" days.");
         }
@@ -293,10 +342,16 @@ public final class Proxy {
             if (m == Mission.BUILD_TOTEMS) {
                 int totems = countTotems(player.serverLevel(), player.blockPosition(), 7);
                 if (totems > data.missionProgress) {
-                    data.missionProgress = Math.min(totems, data.missionGoal);
-                    if (totems >= data.missionGoal) complete(player, data, now);
+                    if (!geared(player, data)) {
+                        scold(player, data, now);
+                    } else {
+                        data.missionProgress = Math.min(totems, data.missionGoal);
+                        if (totems >= data.missionGoal) complete(player, data, now);
+                        else ProxyTalk.onProgress(player, data);
+                    }
                 }
             }
+            if (m == Mission.SACRIFICE) sacrifice(player, data, now);
         }
         if (m == Mission.LURE) lure(player, data, now);
     }
@@ -304,24 +359,91 @@ public final class Proxy {
     /** Some of the mission got done. */
     public static void progress(ServerPlayer player, HauntData data, Mission m, int amount) {
         if (!data.proxy || Mission.byName(data.missionType) != m) return;
-        data.missionProgress = Math.min(data.missionGoal, data.missionProgress + amount);
         long now = player.getServer().overworld().getGameTime();
+        if (!geared(player, data)) {
+            scold(player, data, now); // they saw your face: it doesn't count
+            return;
+        }
+        if (data.proxyAnger > 0 && now - data.lastScold > 20 * 60) data.proxyAnger--; // doing it properly calms him
+        data.missionProgress = Math.min(data.missionGoal, data.missionProgress + amount);
         if (data.missionProgress >= data.missionGoal) {
             complete(player, data, now);
         } else {
             com.faceless.config.FacelessConfig.hint(player, Component.literal(data.missionProgress + " / " + data.missionGoal)
                     .withStyle(ChatFormatting.DARK_RED, ChatFormatting.ITALIC));
+            ProxyTalk.onProgress(player, data);
+        }
+    }
+
+    // ================================================================ his face, and the hood
+
+    /** The hood is part of it once he's given you one (after your second job), or once you own one. */
+    static boolean needsHood(HauntData data) {
+        return data.missionsDone >= 2;
+    }
+
+    public static boolean wearingHood(ServerPlayer player) {
+        return player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).getItem() instanceof com.faceless.item.HoodItem;
+    }
+
+    /** Masked (and hooded, once he's given you the hood): dressed for his work. */
+    public static boolean geared(ServerPlayer player, HauntData data) {
+        return MaskItem.wearing(player) && (!needsHood(data) || wearingHood(player));
+    }
+
+    /**
+     * Working for him with your face showing. It doesn't count, and he gets angrier each time: a warning,
+     * then the dark and his face, then the sickness, then a night of him hunting you. (One bad moment is
+     * one offence: further ones within 20 seconds don't add to it.) Doing the work properly calms him.
+     */
+    static void scold(ServerPlayer player, HauntData data, long now) {
+        boolean noMask = !MaskItem.wearing(player);
+        if (data.lastScold != 0 && now - data.lastScold < 20 * 20) return;
+        data.lastScold = now;
+        data.proxyAnger = Math.min(4, data.proxyAnger + 1);
+        String what = noMask && needsHood(data) && !wearingHood(player) ? "your mask. your hood." : noMask ? "your mask." : "your hood.";
+        switch (data.proxyAnger) {
+            case 1 -> Romance.whisper(player, "not like that. they saw you. " + what + " it doesn't count.");
+            case 2 -> {
+                Romance.whisper(player, "i told you. " + what + " wear them when you work for me.");
+                player.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 140, 0, false, false));
+                Net.send(player, new com.faceless.network.ScarePayload(ScareKind.BREATH.ordinal()));
+            }
+            case 3 -> {
+                Romance.whisper(player, "you shame me. everyone saw your face.");
+                Net.send(player, new JumpscarePayload(2));
+                data.sickUntil = Math.max(data.sickUntil, now + HauntData.DAY / 3);
+            }
+            default -> {
+                Romance.whisper(player, "enough. tonight you'll remember whose you are.");
+                Net.send(player, new JumpscarePayload(3));
+                data.sickUntil = Math.max(data.sickUntil, now + HauntData.DAY / 2);
+                data.huntedUntil = Math.max(data.huntedUntil, now + HauntData.DAY / 2);
+                data.proxyAnger = 3; // stays furious: the next time is this again
+            }
         }
     }
 
     private static void complete(ServerPlayer player, HauntData data, long now) {
+        Mission done = Mission.byName(data.missionType);
         data.missionType = "";
+        data.proxyAnger = 0;
+        int before = level(data);
         data.missionsDone++;
         data.nextMission = now + 6000 + player.getRandom().nextInt(6000);
-        String[] praise = {"good.", "you did well. i was watching.", "yes. like that.", "you're learning."};
-        Romance.whisper(player, praise[player.getRandom().nextInt(praise.length)]);
         player.level().playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.8f, 0.5f);
-        give(player, reward(player, data));
+        if (done == Mission.SACRIFICE) {
+            // The impossible, done. He is, for once, pleased; and he lets you rest.
+            Romance.whisper(player, "...you did it. no one has ever done it. rest now. i won't need you for a while.");
+            give(player, new ItemStack(Items.TOTEM_OF_UNDYING));
+            give(player, new ItemStack(Items.ENCHANTED_GOLDEN_APPLE, 2));
+            data.nextMission = now + HauntData.DAY * 3;
+        } else {
+            String[] praise = {"good.", "you did well. i was watching.", "yes. like that.", "you're learning."};
+            Romance.whisper(player, praise[player.getRandom().nextInt(praise.length)]);
+            give(player, reward(player, data));
+        }
+        if (level(data) > before) ProxyTalk.onLevelUp(player, data);
         ageGear(player, data);
     }
 
@@ -346,24 +468,38 @@ public final class Proxy {
         if (changed && wear == 2) Romance.whisper(player, "i put my mark on your things. so everyone knows whose you are.");
     }
 
-    /** What he gives for a job done. The knife first; after that, useful things for the work. */
+    /**
+     * What he gives for a job done: the knife after the first (only ever once), the hood after the second,
+     * then useful things for the work, better the more he trusts you. Charcoal only if you've none left.
+     */
     static ItemStack reward(ServerPlayer player, HauntData data) {
-        if (data.missionsDone == 1 || !player.getInventory().hasAnyMatching(s -> s.is(ModItems.KNIFE.get()))) {
-            return named(new ItemStack(ModItems.KNIFE.get()), "for the work");
-        }
+        if (data.missionsDone == 1) return named(new ItemStack(ModItems.KNIFE.get()), "for the work");
         if (data.missionsDone == 2) return new ItemStack(ModItems.HOOD.get());
-        return switch (player.getRandom().nextInt(6)) {
-            case 0 -> new ItemStack(Items.ENDER_PEARL, 4);
-            case 1 -> new ItemStack(ModItems.CHARCOAL.get());
-            case 2 -> new ItemStack(ModBlocks.DARK_STONE_BRICKS.get(), 32);
-            case 3 -> new ItemStack(ModBlocks.STICK_TOTEM.get(), 4);
-            case 4 -> new ItemStack(Items.DIAMOND, 2);
-            default -> new ItemStack(Items.GOLDEN_APPLE);
+        int lvl = level(data);
+        if (!player.getInventory().hasAnyMatching(s -> s.is(ModItems.CHARCOAL.get())) && player.getRandom().nextInt(3) == 0) {
+            return new ItemStack(ModItems.CHARCOAL.get());
+        }
+        return switch (player.getRandom().nextInt(5)) {
+            case 0 -> new ItemStack(Items.ENDER_PEARL, 4 + lvl);
+            case 1 -> new ItemStack(ModBlocks.DARK_STONE_BRICKS.get(), 32);
+            case 2 -> new ItemStack(ModBlocks.STICK_TOTEM.get(), 4 + lvl);
+            case 3 -> new ItemStack(Items.DIAMOND, 2 + lvl);
+            default -> new ItemStack(Items.GOLDEN_APPLE, 1 + lvl / 2);
         };
     }
 
     /** Too slow. He's disappointed, and that makes you ill; and for a night, he hunts you. */
     private static void fail(ServerPlayer player, HauntData data, long now) {
+        if (Mission.byName(data.missionType) == Mission.SACRIFICE) {
+            // The impossible one: you couldn't, so he takes you to where he lives.
+            data.missionType = "";
+            data.proxyAnger = 0;
+            data.nextMission = now + HauntData.DAY;
+            Romance.whisper(player, "you couldn't. i knew you couldn't. come and see where i live.");
+            Net.send(player, new JumpscarePayload(4));
+            DeadForest.enter(player, data);
+            return;
+        }
         data.missionType = "";
         data.sickUntil = now + HauntData.DAY;
         data.huntedUntil = now + HauntData.DAY / 2;
@@ -566,15 +702,59 @@ public final class Proxy {
         if (!(event.getEntity() instanceof ServerPlayer p)) return;
         Opened opened = OPENED.remove(p.getUUID());
         HauntData data = p.getData(ModAttachments.HAUNT);
-        if (opened != null && opened.someoneElses() && count(p, data.missionTarget) > opened.count()) {
-            progress(p, data, Mission.STEAL, 1);
-        }
+        int taken = opened == null ? 0 : count(p, data.missionTarget) - opened.count();
+        if (opened != null && opened.someoneElses() && taken > 0) progress(p, data, Mission.STEAL, taken);
     }
 
     private static int count(ServerPlayer p, String itemId) {
         ResourceLocation id = ResourceLocation.tryParse(itemId);
         Item item = id == null ? Items.AIR : BuiltInRegistries.ITEM.get(id);
         return p.getInventory().countItem(item);
+    }
+
+    // ---- the impossible one
+
+    /**
+     * Diamonds lying on the ground among enough of his totems. When there are sixty-four, he takes them
+     * (exactly sixty-four). Checked every five seconds.
+     */
+    private static void sacrifice(ServerPlayer player, HauntData data, long now) {
+        ServerLevel level = player.serverLevel();
+        if (countTotems(level, player.blockPosition(), 7) < SACRIFICE_TOTEMS) {
+            data.missionProgress = 0; // only what lies inside his circle counts
+            return;
+        }
+        List<ItemEntity> laid = level.getEntitiesOfClass(ItemEntity.class, player.getBoundingBox().inflate(6, 3, 6),
+                e -> e.isAlive() && e.getItem().is(Items.DIAMOND));
+        int diamonds = 0;
+        for (ItemEntity e : laid) diamonds += e.getItem().getCount();
+        data.missionProgress = Math.min(diamonds, data.missionGoal);
+        if (diamonds < data.missionGoal) return;
+        if (!geared(player, data)) {
+            scold(player, data, now);
+            return;
+        }
+        int need = data.missionGoal;
+        for (ItemEntity e : laid) {
+            if (need <= 0) break;
+            ItemStack stack = e.getItem().copy();
+            int take = Math.min(need, stack.getCount());
+            need -= take;
+            stack.shrink(take);
+            level.sendParticles(net.minecraft.core.particles.ParticleTypes.LARGE_SMOKE, e.getX(), e.getY() + 0.2, e.getZ(), 6, 0.1, 0.1, 0.1, 0.01);
+            if (stack.isEmpty()) e.discard();
+            else e.setItem(stack);
+        }
+        level.playSound(null, player.blockPosition(), ModSounds.TELEPORT.get(), SoundSource.HOSTILE, 1.2f, 0.6f);
+        Net.send(player, new JumpscarePayload(1));
+        complete(player, data, now);
+    }
+
+    /** Diamonds a proxy throws down during the sacrifice stay where they fall for a minute (long enough for him). */
+    public static void onToss(net.neoforged.neoforge.event.entity.item.ItemTossEvent event) {
+        if (!(event.getPlayer() instanceof ServerPlayer p) || !event.getEntity().getItem().is(Items.DIAMOND)) return;
+        HauntData data = p.getData(ModAttachments.HAUNT);
+        if (data.proxy && Mission.byName(data.missionType) == Mission.SACRIFICE) event.getEntity().setPickUpDelay(20 * 60);
     }
 
     // ---- luring
@@ -586,7 +766,7 @@ public final class Proxy {
                 && level.canSeeSky(target.blockPosition().above()) && nearTrees(level, target.blockPosition());
         data.lureSeconds = ok ? data.lureSeconds + 1 : 0;
         if (ok && data.lureSeconds == 5) Romance.whisper(player, "keep them there.");
-        if (data.lureSeconds < 10) return;
+        if (data.lureSeconds < lureSecondsNeeded(data)) return;
         HauntData td = target.getData(ModAttachments.HAUNT);
         if (td.forest.active || td.ending != Ending.NONE) {
             data.lureSeconds = 0;

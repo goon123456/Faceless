@@ -496,12 +496,29 @@ public class FacelessGameTests {
         helper.assertTrue(data.proxy, "his mask, worn, makes you his proxy");
         helper.assertTrue(player.getInventory().countItem(com.faceless.registry.ModItems.JOURNAL.get()) == 1, "you get his journal");
 
-        helper.assertTrue(!com.faceless.haunt.Proxy.available(false).contains(com.faceless.haunt.Proxy.Mission.KILL_PLAYER),
+        var P = com.faceless.haunt.Proxy.Mission.class;
+        helper.assertTrue(!com.faceless.haunt.Proxy.available(false, 6).contains(com.faceless.haunt.Proxy.Mission.KILL_PLAYER),
                 "alone, he never asks you to kill a player");
-        helper.assertTrue(com.faceless.haunt.Proxy.available(true).contains(com.faceless.haunt.Proxy.Mission.LURE), "with others, he might");
+        helper.assertTrue(com.faceless.haunt.Proxy.available(true, 6).contains(com.faceless.haunt.Proxy.Mission.LURE), "with others, he might");
+        helper.assertTrue(!com.faceless.haunt.Proxy.available(true, 0).contains(com.faceless.haunt.Proxy.Mission.LURE)
+                && !com.faceless.haunt.Proxy.available(true, 0).contains(com.faceless.haunt.Proxy.Mission.KILL_PLAYER),
+                "not on your first jobs: he doesn't trust you with that yet");
+        for (int lvl = 0; lvl <= 6; lvl++) {
+            helper.assertTrue(!com.faceless.haunt.Proxy.available(true, lvl).contains(com.faceless.haunt.Proxy.Mission.SACRIFICE),
+                    "the impossible one is only ever given by an admin");
+        }
 
         com.faceless.haunt.Proxy.assign(player, data, now, com.faceless.haunt.Proxy.Mission.KILL_VILLAGERS);
         helper.assertTrue(data.missionGoal >= 2, "a kill mission needs a few");
+        helper.assertTrue(data.missionDeadline - now == 7 * com.faceless.haunt.HauntData.DAY, "new proxies get a week");
+
+        // Working with your face showing doesn't count, and he gets angry.
+        ItemStack worn = player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD).copy();
+        player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, ItemStack.EMPTY);
+        com.faceless.haunt.Proxy.progress(player, data, com.faceless.haunt.Proxy.Mission.KILL_VILLAGERS, 1);
+        helper.assertTrue(data.missionProgress == 0 && data.proxyAnger == 1, "unmasked work doesn't count, and angers him: "
+                + data.missionProgress + "/" + data.proxyAnger);
+        player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, worn);
         String journal = com.faceless.haunt.Proxy.journalText(data, now);
         helper.assertTrue(journal.contains("0 / " + data.missionGoal), "journal should show progress: " + journal);
         com.faceless.haunt.Proxy.progress(player, data, com.faceless.haunt.Proxy.Mission.MARK_TREES, 5);
@@ -509,6 +526,29 @@ public class FacelessGameTests {
         com.faceless.haunt.Proxy.progress(player, data, com.faceless.haunt.Proxy.Mission.KILL_VILLAGERS, data.missionGoal);
         helper.assertTrue(data.missionsDone == 1 && data.missionType.isEmpty(), "mission should be complete");
         helper.assertTrue(player.getInventory().countItem(com.faceless.registry.ModItems.KNIFE.get()) == 1, "first reward is the knife");
+        helper.assertTrue(data.proxyAnger == 0, "a job done properly calms him");
+
+        // The knife only ever comes once: lose it, and it's gone.
+        player.getInventory().clearOrCountMatchingItems(st -> st.is(com.faceless.registry.ModItems.KNIFE.get()), -1, player.inventoryMenu.getCraftSlots());
+        for (int job = 0; job < 2; job++) {
+            com.faceless.haunt.Proxy.assign(player, data, now, com.faceless.haunt.Proxy.Mission.KILL_VILLAGERS);
+            if (job == 1) player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST,
+                    new ItemStack(com.faceless.registry.ModItems.HOOD.get())); // from the third job on, the hood too
+            com.faceless.haunt.Proxy.progress(player, data, com.faceless.haunt.Proxy.Mission.KILL_VILLAGERS, data.missionGoal);
+        }
+        helper.assertTrue(data.missionsDone == 3, "three jobs done: " + data.missionsDone);
+        helper.assertTrue(player.getInventory().countItem(com.faceless.registry.ModItems.KNIFE.get()) == 0, "no second knife");
+
+        // The longer you're his, the more he asks, and the less time you get: a single day at the end.
+        data.missionsDone = 18;
+        com.faceless.haunt.Proxy.assign(player, data, now, com.faceless.haunt.Proxy.Mission.MARK_TREES);
+        helper.assertTrue(data.missionDeadline - now == com.faceless.haunt.HauntData.DAY && data.missionGoal >= 17,
+                "his hardest work: one day, many trees: " + data.missionGoal);
+        data.missionsDone = 1;
+
+        // The admin's impossible mission: sixty-four diamonds, one day.
+        com.faceless.haunt.Proxy.assign(player, data, now, com.faceless.haunt.Proxy.Mission.SACRIFICE);
+        helper.assertTrue(data.missionGoal == 64 && data.missionDeadline - now == com.faceless.haunt.HauntData.DAY, "64 diamonds in a day");
 
         // A mission that runs out of time makes you sick.
         com.faceless.haunt.Proxy.assign(player, data, now, com.faceless.haunt.Proxy.Mission.MARK_TREES);
@@ -520,6 +560,44 @@ public class FacelessGameTests {
         var loaded = new com.faceless.haunt.HauntData();
         loaded.deserializeNBT(reg, data.serializeNBT(reg));
         helper.assertTrue(loaded.proxy && loaded.missionsDone == 1 && loaded.sickUntil == data.sickUntil, "proxy state should be saved");
+        helper.succeed();
+    }
+
+    /** The impossible mission: done (64 diamonds among his totems), he takes them; failed, he takes you to the woods. */
+    @GameTest(template = "empty", batch = "sacrifice", timeoutTicks = 60)
+    public static void impossibleMission(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        BlockPos here = helper.absolutePos(new BlockPos(2, 1, 2));
+        player.moveTo(here.getX() + 0.5, here.getY(), here.getZ() + 0.5, 0f, 0f);
+        var level = helper.getLevel();
+        for (int dx = -4; dx <= 4; dx++) for (int dz = -4; dz <= 4; dz++) level.setBlockAndUpdate(here.offset(dx, -1, dz), Blocks.STONE.defaultBlockState());
+        var data = player.getData(com.faceless.registry.ModAttachments.HAUNT);
+        long now = level.getServer().overworld().getGameTime();
+        com.faceless.haunt.Proxy.become(player, data, now);
+        player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(com.faceless.registry.ModItems.MASK.get()));
+        com.faceless.haunt.Proxy.assign(player, data, now, com.faceless.haunt.Proxy.Mission.SACRIFICE);
+        int[][] ring = {{3, 0}, {-3, 0}, {0, 3}, {0, -3}, {2, 2}, {-2, -2}};
+        for (int[] o : ring) level.setBlockAndUpdate(here.offset(o[0], 0, o[1]), com.faceless.registry.ModBlocks.STICK_TOTEM.get().defaultBlockState());
+        for (int k = 0; k < 2; k++) {
+            var item = new net.minecraft.world.entity.item.ItemEntity(level, here.getX() + 1.5, here.getY() + 0.2, here.getZ() + 0.5,
+                    new ItemStack(Items.DIAMOND, k == 0 ? 40 : 30));
+            item.setPickUpDelay(32767);
+            level.addFreshEntity(item);
+        }
+        player.tickCount = 100;
+        com.faceless.haunt.Proxy.tick(player, data, now);
+        helper.assertTrue(data.missionsDone == 1 && data.missionType.isEmpty(), "sixty-four laid in his circle: done");
+        int left = 0;
+        for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, player.getBoundingBox().inflate(8))) left += e.getItem().getCount();
+        helper.assertTrue(left == 6, "he took exactly sixty-four: " + left + " left");
+
+        com.faceless.haunt.Proxy.assign(player, data, now, com.faceless.haunt.Proxy.Mission.SACRIFICE);
+        data.missionDeadline = now - 1;
+        player.tickCount = 101;
+        com.faceless.haunt.Proxy.tick(player, data, now);
+        helper.assertTrue(data.forest.active, "failed: he takes you to the woods");
+        // and straight back out again (nobody's here to play it, and a forest with no one in it never ends)
+        com.faceless.haunt.DeadForest.finish(player, data, true);
         helper.succeed();
     }
 

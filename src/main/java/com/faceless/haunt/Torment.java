@@ -433,6 +433,8 @@ public final class Torment {
     static boolean isInView(ServerPlayer player, Vec3 point) {
         Vec3 eye = player.getEyePosition();
         Vec3 to = point.subtract(eye);
+        // Far beyond what anyone can make out (and never trace a line across thousands of blocks of world).
+        if (to.lengthSqr() > 128 * 128) return false;
         if (to.normalize().dot(player.getViewVector(1f).normalize()) < 0.45) return false;
         HitResult hit = player.level().clip(new ClipContext(eye, point, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
         return hit.getType() == HitResult.Type.MISS || hit.getLocation().distanceToSqr(point) < 1.0;
