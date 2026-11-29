@@ -1,0 +1,117 @@
+{
+  "textures": {
+    "bark": "faceless:block/spindly_twig",
+    "particle": "faceless:block/spindly_twig"
+  },
+  "elements": [
+    {
+      "from": [
+        7.05,
+        7.05,
+        0
+      ],
+      "to": [
+        8.95,
+        8.95,
+        7.0
+      ],
+      "faces": {
+        "east": {
+          "uv": [
+            0,
+            0,
+            7.0,
+            1.9
+          ],
+          "texture": "#bark"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            7.0,
+            1.9
+          ],
+          "texture": "#bark"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            1.9,
+            7.0
+          ],
+          "texture": "#bark"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            1.9,
+            7.0
+          ],
+          "texture": "#bark"
+        }
+      }
+    },
+    {
+      "from": [
+        7.1,
+        7.1,
+        -2
+      ],
+      "to": [
+        8.9,
+        8.9,
+        0
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            1.8,
+            1.8
+          ],
+          "texture": "#bark"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            2,
+            1.8
+          ],
+          "texture": "#bark"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            2,
+            1.8
+          ],
+          "texture": "#bark"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            1.8,
+            2
+          ],
+          "texture": "#bark"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            1.8,
+            2
+          ],
+          "texture": "#bark"
+        }
+      }
+    }
+  ]
+}

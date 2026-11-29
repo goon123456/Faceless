@@ -22,9 +22,8 @@ public final class Anchors {
         };
     }
 
-    /** His spindly tree's trunk or branches. */
+    /** His spindly tree's trunk, branches or twigs. */
     public static boolean spindly(net.minecraft.world.level.block.state.BlockState state) {
-        String id = BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath();
-        return id.equals("spindly_branch") || id.equals("spindly_trunk");
+        return com.faceless.block.SpindlyBranchBlock.joins(state);
     }
 }

@@ -39,6 +39,7 @@ public class Faceless {
         com.faceless.registry.ModItems.ARMOR_MATERIALS.register(modBus);
         com.faceless.registry.ModTabs.TABS.register(modBus);
         com.faceless.registry.ModEffects.EFFECTS.register(modBus);
+        com.faceless.registry.ModFeatures.FEATURES.register(modBus);
         modBus.addListener((net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent e) -> e.enqueueWork(com.faceless.death.BloodWork::setup));
 
         modBus.addListener(Faceless::onAttributes);

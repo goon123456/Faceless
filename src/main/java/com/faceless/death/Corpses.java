@@ -215,6 +215,16 @@ public final class Corpses {
                 body.letFall();
                 return;
             }
+            // run through on a branch: what ran off the point lies under it
+            if (body.lie() == CorpseEntity.Lie.IMPALED && !body.pooled()) {
+                body.setPooled();
+                // (and the tree it's on is one he can lead someone to)
+                var foot = com.faceless.world.SpindlyTree.footOf(level, anchor);
+                if (foot != null) com.faceless.world.SpindlyTrees.remember(level, foot);
+                var tip = body.spikeTip();
+                if (tip != null) for (int i = 0; i < 3; i++) Bleeding.drip(level, tip.add((body.getRandom().nextDouble() - 0.5) * 0.3, 0,
+                        (body.getRandom().nextDouble() - 0.5) * 0.3), body.getRandom());
+            }
         }
         // cut open, it bleeds out: into a cauldron under its hook, or onto the ground
         if (body.cut()) BloodWork.drip(body, level);

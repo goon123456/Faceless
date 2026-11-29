@@ -1,0 +1,124 @@
+package com.faceless.world;
+
+import com.faceless.death.BodyLooks;
+import com.faceless.entity.CorpseEntity;
+import com.faceless.registry.ModItems;
+import javax.annotation.Nullable;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.decoration.ItemFrame;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.level.LevelAccessor;
+
+/**
+ * Who's on his tree: someone in one of the game's skins, the mod's, or one from the server's skins folder; or a
+ * villager; very rarely one of his own, still masked. Run through on the low branch, been there days. And at the foot
+ * of the tree, lying where it fell, their camcorder: the last thing it saw is still on the tape.
+ */
+public final class SpindlyVictim {
+    private SpindlyVictim() {}
+
+    /** The camcorder's tape: what's on it (see the client's footage player), cleared once it's been watched. */
+    public static final String FOOTAGE = "faceless_footage";
+
+    /**
+     * A body for {@code tree}, on its branch (not yet in the world), looking like {@code looks} (see BodyLooks), or
+     * anyone (null). {@code server}: the level it'll be in.
+     */
+    public static CorpseEntity body(ServerLevel server, SpindlyTree.Grown tree, RandomSource r, @Nullable CompoundTag looks) {
+        if (looks == null) {
+            float roll = r.nextFloat();
+            looks = roll < 0.03f ? BodyLooks.person(BodyLooks.randomSkin(r), true, "")
+                    : roll < 0.33f ? BodyLooks.villager(r, false) : BodyLooks.person(BodyLooks.randomSkin(r), false, "");
+        }
+        boolean his = looks.getBoolean("masked");
+        CorpseEntity body = CorpseEntity.create(server);
+        body.setLooks(looks);
+        body.setLie(CorpseEntity.Lie.IMPALED);
+        body.setPreserved(true);
+        body.setAnchor(tree.impale());
+        BlockPos at = tree.impale();
+        body.moveTo(at.getX() + 0.5, at.getY() - 0.7, at.getZ() + 0.5, tree.out().toYRot(), 0f);
+        body.setDied(server.getGameTime() - (2 + r.nextInt(20)) * 24000L);
+        // a few things still on them
+        ItemStack[] things = his
+                ? new ItemStack[] {new ItemStack(ModItems.KNIFE.get()), new ItemStack(ModItems.CHARCOAL.get())}
+                : looks.getString("kind").equals("minecraft:villager")
+                ? new ItemStack[] {new ItemStack(Items.BREAD, 1 + r.nextInt(3)), new ItemStack(Items.WHEAT, 2 + r.nextInt(6)),
+                new ItemStack(Items.EMERALD, r.nextInt(3))}
+                : new ItemStack[] {new ItemStack(Items.TORCH, 2 + r.nextInt(6)), new ItemStack(Items.BREAD, r.nextInt(3)),
+                new ItemStack(Items.PAPER, r.nextInt(4)), r.nextInt(4) == 0 ? new ItemStack(Items.COMPASS) : ItemStack.EMPTY};
+        int slot = 0;
+        for (ItemStack st : things) if (!st.isEmpty() && r.nextFloat() < 0.75f) body.items.setItem(slot++, st);
+        return body;
+    }
+
+    /** Their camcorder, the tape still in it. */
+    public static ItemStack camcorder() {
+        ItemStack st = new ItemStack(ModItems.CAMCORDER.get());
+        CompoundTag tag = new CompoundTag();
+        tag.putString(FOOTAGE, "woods");
+        st.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+        return st;
+    }
+
+    /** Is there anything on this camcorder's tape? Which clip. */
+    @Nullable
+    public static String footage(ItemStack st) {
+        CustomData data = st.get(DataComponents.CUSTOM_DATA);
+        if (data == null) return null;
+        String clip = data.copyTag().getString(FOOTAGE);
+        return clip.isEmpty() ? null : clip;
+    }
+
+    /** Wipes the tape (it's been watched): it's just a camcorder now. */
+    public static void wipe(ItemStack st) {
+        CustomData data = st.get(DataComponents.CUSTOM_DATA);
+        if (data == null) return;
+        CompoundTag tag = data.copyTag();
+        tag.remove(FOOTAGE);
+        if (tag.isEmpty()) st.remove(DataComponents.CUSTOM_DATA);
+        else st.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+    }
+
+    /**
+     * Their camcorder on the ground by the tree, in a frame nobody can see (so it lies there and stays): somewhere
+     * open near the foot of it, on solid ground, in empty air. Null if there's nowhere.
+     */
+    @Nullable
+    public static ItemFrame dropped(ServerLevel server, LevelAccessor level, SpindlyTree.Grown tree, RandomSource r) {
+        BlockPos base = tree.base();
+        for (int attempt = 0; attempt < 16; attempt++) {
+            int dx = r.nextInt(5) - 2, dz = r.nextInt(5) - 2;
+            if (dx == 0 && dz == 0) continue;
+            BlockPos.MutableBlockPos p = base.offset(dx, 2, dz).mutable();
+            for (int i = 0; i < 5 && level.getBlockState(p).isAir() && level.getBlockState(p.below()).isAir(); i++) p.move(Direction.DOWN);
+            BlockPos at = p.immutable();
+            if (!level.getBlockState(at).isAir() || !level.getBlockState(at.below()).isFaceSturdy(level, at.below(), Direction.UP)) continue;
+            if (at.getX() == tree.impale().getX() && at.getZ() == tree.impale().getZ()) continue; // (not right under the body)
+            ItemFrame frame = new ItemFrame(server, at, Direction.UP);
+            frame.setInvisible(true);
+            frame.setSilent(true); // (no clunk of it going in, out here)
+            frame.setItem(camcorder(), false);
+            frame.setSilent(false);
+            frame.setRotation(r.nextInt(8));
+            return frame;
+        }
+        return null;
+    }
+
+    /** The body on {@code tree} (anyone, or looking like {@code looks}) and its camcorder by it, into the world {@code level}. */
+    public static CorpseEntity dress(ServerLevel server, LevelAccessor level, SpindlyTree.Grown tree, RandomSource r, @Nullable CompoundTag looks) {
+        CorpseEntity body = body(server, tree, r, looks);
+        level.addFreshEntity(body);
+        ItemFrame frame = dropped(server, level, tree, r);
+        if (frame != null) level.addFreshEntity(frame);
+        return body;
+    }
+}

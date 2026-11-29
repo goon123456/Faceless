@@ -19,6 +19,7 @@ public final class FacelessConfig {
     public static final ModConfigSpec.BooleanValue VILLAGER_TALK;
     public static final ModConfigSpec.BooleanValue CORPSES;
     public static final ModConfigSpec.BooleanValue BLOOD;
+    public static final ModConfigSpec.BooleanValue PALE_TREES;
     public static final ModConfigSpec.IntValue RARITY;
     public static final ModConfigSpec.IntValue QUIET_DAYS;
     public static final ModConfigSpec.BooleanValue SUBTLE;
@@ -67,6 +68,10 @@ public final class FacelessConfig {
         BLOOD = b.comment("Hits draw blood, which stains the ground for a while.")
                 .define("blood", true);
         b.pop();
+        b.comment("World generation.").push("world");
+        PALE_TREES = b.comment("Rare pale, leafless trees grow in forests and taiga (new chunks only).")
+                .define("paleTrees", true);
+        b.pop();
         SPEC = b.build();
     }
 
@@ -83,6 +88,14 @@ public final class FacelessConfig {
     public static boolean blood() {
         try {
             return !SPEC.isLoaded() || BLOOD.get();
+        } catch (IllegalStateException e) {
+            return true;
+        }
+    }
+
+    public static boolean paleTrees() {
+        try {
+            return !SPEC.isLoaded() || PALE_TREES.get();
         } catch (IllegalStateException e) {
             return true;
         }

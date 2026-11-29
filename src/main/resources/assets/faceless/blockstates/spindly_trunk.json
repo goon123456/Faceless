@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "axis=y": {
+      "model": "faceless:block/spindly_trunk"
+    },
+    "axis=z": {
+      "model": "faceless:block/spindly_trunk",
+      "x": 90
+    },
+    "axis=x": {
+      "model": "faceless:block/spindly_trunk",
+      "x": 90,
+      "y": 90
+    }
+  }
+}

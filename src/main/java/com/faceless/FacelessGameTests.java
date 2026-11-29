@@ -1553,4 +1553,92 @@ public class FacelessGameTests {
         helper.assertTrue(com.faceless.haunt.Thirst.stage(data, later + 9 * day) == com.faceless.haunt.Thirst.Stage.FINE, "set free: it's over");
         helper.succeed();
     }
+
+    /**
+     * His spindly tree: grows tall out of open ground, only ever into empty air (the flower beside it and the stone in
+     * its way are just as they were), every branch joined to what it grew from; a body run through its low branch stays
+     * there, the tree's remembered, and when the branch is broken, the body falls.
+     */
+    @GameTest(template = "empty", timeoutTicks = 260)
+    public static void spindlyTree(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos c = helper.absolutePos(new BlockPos(0, 0, 0)).above(40);
+        var chunks = new java.util.HashSet<net.minecraft.world.level.ChunkPos>();
+        for (BlockPos p : BlockPos.betweenClosed(c.offset(-12, 0, -12), c.offset(12, 0, 12))) chunks.add(new net.minecraft.world.level.ChunkPos(p));
+        for (var ch : chunks) level.setChunkForced(ch.x, ch.z, true);
+        java.util.function.Consumer<Boolean> ground = clearAll -> {
+            for (BlockPos p : BlockPos.betweenClosed(c.offset(-11, -1, -11), c.offset(11, 24, 11))) {
+                level.setBlock(p, p.getY() == c.getY() - 1 ? Blocks.GRASS_BLOCK.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
+            }
+        };
+        BlockPos flower = c.offset(2, 0, -1), stone = c.offset(0, 9, -2);
+        int grew = 0;
+        for (int seed = 0; seed < 24; seed++) {
+            ground.accept(true);
+            level.setBlock(flower, Blocks.POPPY.defaultBlockState(), 2);
+            level.setBlock(stone, Blocks.STONE.defaultBlockState(), 2);
+            var tree = com.faceless.world.SpindlyTree.grow(level, c, net.minecraft.util.RandomSource.create(seed), false, net.minecraft.core.Direction.SOUTH);
+            if (tree == null) continue;
+            grew++;
+            helper.assertTrue(level.getBlockState(flower).is(Blocks.POPPY) && level.getBlockState(stone).is(Blocks.STONE),
+                    "it never grows into anything (seed " + seed + ")");
+            helper.assertTrue(tree.height() >= 11 && tree.height() <= 19, "tall and thin: " + tree.height());
+            helper.assertTrue(tree.out() == net.minecraft.core.Direction.SOUTH && tree.impale().getY() - c.getY() >= 2
+                    && tree.impale().getY() - c.getY() <= 3, "the low branch, where asked: " + tree.impale());
+            helper.assertTrue(level.getBlockState(tree.impale()).is(com.faceless.registry.ModBlocks.SPINDLY_BRANCH.get())
+                    && level.getBlockState(tree.impale()).getValue(net.minecraft.world.level.block.PipeBlock.NORTH)
+                    && !level.getBlockState(tree.impale()).getValue(net.minecraft.world.level.block.PipeBlock.SOUTH), "a branch, out from the trunk");
+            int trunk = 0;
+            while (level.getBlockState(c.above(trunk)).is(com.faceless.registry.ModBlocks.SPINDLY_TRUNK.get())) trunk++;
+            helper.assertTrue(trunk >= 8, "a trunk: " + trunk);
+            for (BlockPos p : tree.blocks()) {
+                var st = level.getBlockState(p);
+                helper.assertTrue(com.faceless.world.SpindlyTree.part(st), "all of it his tree's wood: " + st);
+                if (!(st.getBlock() instanceof com.faceless.block.SpindlyBranchBlock)) continue;
+                int joins = 0;
+                for (var d : net.minecraft.core.Direction.values()) {
+                    if (!st.getValue(net.minecraft.world.level.block.PipeBlock.PROPERTY_BY_DIRECTION.get(d))) continue;
+                    joins++;
+                    helper.assertTrue(com.faceless.world.SpindlyTree.part(level.getBlockState(p.relative(d))), "joined to wood only, at " + p + " " + d);
+                }
+                helper.assertTrue(joins >= 1, "every branch grows from something: " + p);
+            }
+            helper.assertTrue(c.equals(com.faceless.world.SpindlyTree.footOf(level, tree.impale())), "back along the branch to its foot");
+        }
+        helper.assertTrue(grew >= 16, "it grows wherever there's room: " + grew + " of 24");
+
+        // someone on it
+        ground.accept(true);
+        var tree = com.faceless.world.SpindlyTree.grow(level, c, net.minecraft.util.RandomSource.create(7), false, net.minecraft.core.Direction.SOUTH);
+        helper.assertTrue(tree != null, "a tree to put them on");
+        var body = com.faceless.world.SpindlyVictim.body(level, tree, level.getRandom(),
+                com.faceless.death.BodyLooks.person("builtin:wide/steve", false, ""));
+        level.addFreshEntity(body);
+        var frame = com.faceless.world.SpindlyVictim.dropped(level, level, tree, level.getRandom());
+        helper.assertTrue(frame != null && frame.isInvisible() && com.faceless.world.SpindlyVictim.footage(frame.getItem()) != null,
+                "their camcorder at the foot of it, the tape still in it");
+        level.addFreshEntity(frame);
+        BlockPos impale = tree.impale();
+        helper.runAfterDelay(60, () -> {
+            helper.assertTrue(body.isAlive() && body.lie() == com.faceless.entity.CorpseEntity.Lie.IMPALED, "still on the branch");
+            var tip = body.spikeTip();
+            helper.assertTrue(tip != null && tip.z > impale.getZ() + 0.5 && Math.abs(tip.x - (impale.getX() + 0.5)) < 0.05,
+                    "the point comes out of them, out along the branch: " + tip);
+            helper.assertTrue(Math.abs(body.getX() - (impale.getX() + 0.5)) < 0.3 && Math.abs(body.getZ() - (impale.getZ() + 0.5)) < 0.3
+                    && body.getY() < impale.getY() && body.getY() > impale.getY() - 1.6, "hanging there, off the ground: " + body.position());
+            helper.assertTrue(body.pooled(), "it's bled under them");
+            helper.assertTrue(c.equals(com.faceless.world.SpindlyTrees.nearest(level, c.offset(5, 0, 5), 40)), "and the tree's remembered");
+            level.setBlock(impale, Blocks.AIR.defaultBlockState(), 3);
+        });
+        helper.runAfterDelay(130, () -> {
+            helper.assertTrue(body.lie() != com.faceless.entity.CorpseEntity.Lie.IMPALED && body.anchor() == null, "the branch gone, they fall");
+            helper.assertTrue(body.getY() < c.getY() + 0.6, "down to the ground: " + body.position());
+            com.faceless.world.SpindlyTrees.forget(level, c);
+            body.discard();
+            frame.discard();
+            ground.accept(true);
+            for (var ch : chunks) level.setChunkForced(ch.x, ch.z, false);
+            helper.succeed();
+        });
+    }
 }

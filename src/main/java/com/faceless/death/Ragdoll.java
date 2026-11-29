@@ -92,6 +92,8 @@ public final class Ragdoll {
     final double[] x, y, z, px, py, pz;
     private final double[] rad;
     private final boolean[] touching;
+    /** Pinned fast (a body run through on a branch): the world doesn't push these about, whatever they're inside. */
+    private final boolean[] pinned;
 
     private int nc;
     private int[] ca = new int[48], cb = new int[48];
@@ -119,6 +121,7 @@ public final class Ragdoll {
         px = new double[n]; py = new double[n]; pz = new double[n];
         rad = new double[n];
         touching = new boolean[n];
+        pinned = new boolean[n];
     }
 
     // ================================================================ building one
@@ -297,6 +300,7 @@ public final class Ragdoll {
         if (nh == hi.length) return;
         hi[nh] = i; hx[nh] = wx; hy[nh] = wy; hz[nh] = wz; hlen[nh] = len;
         nh++;
+        if (len == 0) pinned[i] = true;
         asleep = false;
     }
 
@@ -313,6 +317,7 @@ public final class Ragdoll {
     /** Lets go of everything holding it up (the rope's cut, the branch is gone). */
     public void letGo() {
         nh = 0;
+        java.util.Arrays.fill(pinned, false);
         asleep = false;
         still = 0;
     }
@@ -324,6 +329,17 @@ public final class Ragdoll {
     /** Where it's held from (the first rope, or pin), or null. */
     public double[] holdPoint() {
         return nh == 0 ? null : new double[] {hx[0], hy[0], hz[0]};
+    }
+
+    /** Where its points are now, in the world: {x[], y[], z[]}. */
+    public double[][] points() {
+        double[][] p = new double[3][n];
+        for (int i = 0; i < n; i++) {
+            p[0][i] = ox + x[i];
+            p[1][i] = oy + y[i];
+            p[2][i] = oz + z[i];
+        }
+        return p;
     }
 
     /**
@@ -423,7 +439,7 @@ public final class Ragdoll {
         for (int it = 0; it < ITERATIONS; it++) {
             for (int c = 0; c < nc; c++) solve(c);
             for (int h = 0; h < nh; h++) holdOne(h);
-            for (int i = 0; i < n; i++) collide(level, i);
+            for (int i = 0; i < n; i++) if (!pinned[i]) collide(level, i);
         }
         // what's lying on the ground drags along it
         int down = 0;

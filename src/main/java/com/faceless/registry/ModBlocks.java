@@ -58,6 +58,14 @@ public final class ModBlocks {
     public static final DeferredBlock<DoorBlock> DEAD_DOOR = block("dead_door",
             () -> new DoorBlock(BlockSetType.DARK_OAK, wood().strength(3f).noOcclusion().pushReaction(PushReaction.DESTROY)));
 
+    // ---------------------------------------------------------------- his spindly tree: pale as bone, no leaves
+    public static final DeferredBlock<com.faceless.block.SpindlyTrunkBlock> SPINDLY_TRUNK = block("spindly_trunk",
+            () -> new com.faceless.block.SpindlyTrunkBlock(wood().mapColor(MapColor.SNOW).noOcclusion()));
+    public static final DeferredBlock<com.faceless.block.SpindlyBranchBlock> SPINDLY_BRANCH = block("spindly_branch",
+            () -> new com.faceless.block.SpindlyBranchBlock(0.125f, wood().mapColor(MapColor.SNOW).strength(1f, 2f).noOcclusion()));
+    public static final DeferredBlock<com.faceless.block.SpindlyBranchBlock> SPINDLY_TWIG = block("spindly_twig",
+            () -> new com.faceless.block.SpindlyBranchBlock(0.0625f, wood().mapColor(MapColor.SNOW).strength(0.4f, 1f).noOcclusion()));
+
     // ---------------------------------------------------------------- abandoned house
     public static final DeferredBlock<Block> ROTTEN_PLANKS = block("rotten_planks", () -> new Block(wood().strength(1.5f, 2f)));
     public static final DeferredBlock<StairBlock> ROTTEN_STAIRS = block("rotten_stairs",

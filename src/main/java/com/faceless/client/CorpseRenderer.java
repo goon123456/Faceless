@@ -119,9 +119,11 @@ public class CorpseRenderer extends EntityRenderer<CorpseEntity> {
             p[1][i] -= ey;
             p[2][i] -= ez;
         }
-        if (!holds.isEmpty() && body.lie() != CorpseEntity.Lie.IMPALED) {
+        boolean impaled = !holds.isEmpty() && body.lie() == CorpseEntity.Lie.IMPALED;
+        if (!holds.isEmpty()) {
             double[] top = holds.get(0);
-            sway(p, top[1] - ex, top[2] - ey, top[3] - ez, new Vec3(top[1], top[2], top[3]), body, partial);
+            if (impaled) skewered(p, shape, top[1] - ex, top[2] - ey, top[3] - ez, new Vec3(top[1], top[2], top[3]), body, partial);
+            else sway(p, top[1] - ex, top[2] - ey, top[3] - ez, new Vec3(top[1], top[2], top[3]), body, partial);
         }
         double scale = info.getDouble("scale");
         Ragdoll.Frame f = Ragdoll.frame(shape, p);
@@ -141,6 +143,11 @@ public class CorpseRenderer extends EntityRenderer<CorpseEntity> {
         if (body.person()) person(body, shape, scale, p, f, hanged, ps, buffers, light, tint);
         else creature(body, shape, scale, info, p, f, hanged, partial, ps, tint == -1 ? buffers : new Tinted(buffers, tint), light);
         ropes(body, shape, scale, f, holds, p, ex, ey, ez, ps, buffers, light);
+        if (impaled) {
+            double[] at = {holds.get(0)[1] - ex, holds.get(0)[2] - ey, holds.get(0)[3] - ez};
+            spike(body, shape, scale, info, at, ps, buffers, light);
+            wound(body, shape, scale, f, at, ps, buffers, light);
+        }
     }
 
     /** Over the shoulder of {@code by}: where its points are this frame (in the world), swinging as they walk. */
@@ -176,6 +183,140 @@ public class CorpseRenderer extends EntityRenderer<CorpseEntity> {
         double gust = 0.6 + 0.4 * Math.sin(t * 0.19 + phase) * Math.sin(t * 0.047 + phase2);
         double lean = Math.min(0.75, s * 0.38 * gust) + s * s * 0.05 * Math.sin(t * (0.35 + 0.4 * s) + phase * 5);
         turnAbout(p, ax, ay, az, -wind.z(), 0, wind.x(), lean);
+    }
+
+    /**
+     * Run through on a branch, a body can only turn on it, as on an axle: out in the wind the gusts turn it, and its
+     * arms and legs swing downwind, each in its own time. On a still day, or under cover, it hardly moves at all.
+     */
+    private static void skewered(double[][] p, Ragdoll.Shape shape, double ax, double ay, double az, Vec3 pivot, CorpseEntity body, float partial) {
+        long seed = body.getUUID().getLeastSignificantBits();
+        double t = body.level().getGameTime() + partial;
+        double phase = (seed & 1023) / 1023.0 * Math.PI * 2, phase2 = ((seed >> 20) & 1023) / 1023.0 * Math.PI * 2;
+        Wind.Now wind = Wind.now(body.level());
+        double s = Wind.strengthAt(body.level(), wind, pivot);
+        double a = Math.toRadians(body.getYRot());
+        double kx = -Math.sin(a), kz = Math.cos(a); // along the branch
+        double gust = 0.6 + 0.4 * Math.sin(t * 0.19 + phase) * Math.sin(t * 0.047 + phase2);
+        // turned on the branch by the wind across it (its legs blown downwind), and a slow settling either way
+        double across = wind.x() * kz - wind.z() * kx;
+        double roll = 0.02 * Math.sin(t * 0.031 + phase) + across * Math.min(0.32, s * 0.2 * gust) + s * s * 0.025 * Math.sin(t * (0.3 + 0.3 * s) + phase * 3);
+        turnAbout(p, ax, ay, az, kx, 0, kz, roll);
+        if (!shape.person()) return;
+        // arms and legs swing downwind from the shoulder and the hip (or, still, just barely stir)
+        double wx = s > 0.01 ? wind.x() : kz, wz = s > 0.01 ? wind.z() : -kx;
+        int[][] limbs = {{Ragdoll.FOOT_L, Ragdoll.HIP_L}, {Ragdoll.FOOT_R, Ragdoll.HIP_R}, {Ragdoll.HAND_L, Ragdoll.SH_L}, {Ragdoll.HAND_R, Ragdoll.SH_R}};
+        for (int i = 0; i < limbs.length; i++) {
+            if (i >= 2 && !shape.arms) break; // (folded arms stay folded)
+            int end = limbs[i][0], joint = limbs[i][1];
+            double ph = phase + i * 1.7;
+            double swing = 0.025 * Math.sin(t * (0.043 + i * 0.006) + ph) + Math.min(0.5, s * (i < 2 ? 0.3 : 0.38) * gust)
+                    + s * 0.07 * Math.sin(t * (0.37 + 0.11 * i) + ph * 2);
+            turnOne(p, end, p[0][joint], p[1][joint], p[2][joint], -wz, 0, wx, swing);
+        }
+        // and the head nods on the chest
+        double nod = 0.03 * Math.sin(t * 0.027 + phase2) + Math.min(0.2, s * 0.12 * gust);
+        turnOne(p, Ragdoll.HEAD, (p[0][Ragdoll.SH_L] + p[0][Ragdoll.SH_R]) / 2, (p[1][Ragdoll.SH_L] + p[1][Ragdoll.SH_R]) / 2,
+                (p[2][Ragdoll.SH_L] + p[2][Ragdoll.SH_R]) / 2, -wz, 0, wx, nod);
+    }
+
+    /** Turns point {@code i} {@code angle} radians about the line through {@code (ax, ay, az)} along unit {@code (kx, ky, kz)}. */
+    private static void turnOne(double[][] p, int i, double ax, double ay, double az, double kx, double ky, double kz, double angle) {
+        double l = Math.sqrt(kx * kx + ky * ky + kz * kz);
+        if (l < 1e-6) return;
+        kx /= l; ky /= l; kz /= l;
+        double c = Math.cos(angle), s = Math.sin(angle);
+        double vx = p[0][i] - ax, vy = p[1][i] - ay, vz = p[2][i] - az;
+        double cx = ky * vz - kz * vy, cy = kz * vx - kx * vz, cz = kx * vy - ky * vx;
+        double dot = kx * vx + ky * vy + kz * vz;
+        p[0][i] = ax + vx * c + cx * s + kx * dot * (1 - c);
+        p[1][i] = ay + vy * c + cy * s + ky * dot * (1 - c);
+        p[2][i] = az + vz * c + cz * s + kz * dot * (1 - c);
+    }
+
+    private static final ResourceLocation BARK = com.faceless.Faceless.id("textures/block/spindly_bark.png");
+
+    /** Blood: wet and red while it's fresh, going dark and dry over a couple of days. On the wood of a branch, or on clothes. */
+    private static int[] blood(CorpseEntity body, boolean wood) {
+        double dry = Mth.clamp((body.level().getGameTime() - body.died() - 4000) / 44000.0, 0, 1);
+        int[] fresh = wood ? new int[] {176, 18, 12} : new int[] {122, 9, 8};
+        int[] old = wood ? new int[] {124, 32, 22} : new int[] {78, 21, 15};
+        return new int[] {(int) Mth.lerp(dry, fresh[0], old[0]), (int) Mth.lerp(dry, fresh[1], old[1]), (int) Mth.lerp(dry, fresh[2], old[2])};
+    }
+
+    /**
+     * The branch's point, out through them: out of a person's chest (a creature's side), a hand's breadth and more,
+     * tapering sharp, and red with their blood. {@code at}: where it goes through them (relative to the body).
+     */
+    private static void spike(CorpseEntity body, Ragdoll.Shape shape, double scale, CompoundTag info, double[] at, PoseStack ps,
+                              MultiBufferSource buffers, int light) {
+        double a = Math.toRadians(body.getYRot());
+        double[] k = {-Math.sin(a), 0, Math.cos(a)};
+        double surface = shape.person() ? shape.torsoR * scale : info.getFloat("w") / 2.0;
+        double from = Math.max(0.04, surface - 0.03), to = surface + 0.42, half = 0.118;
+        double[] up = {0, 1, 0}, across = {k[2], 0, -k[0]};
+        double[][] sides = {up, across, {0, -1, 0}, {-across[0], 0, -across[2]}};
+        double[] base = {at[0] + k[0] * from, at[1], at[2] + k[2] * from};
+        double[] tip = {at[0] + k[0] * to, at[1] - 0.012, at[2] + k[2] * to};
+        double[][] corner = new double[4][];
+        for (int i = 0; i < 4; i++) {
+            double[] d1 = sides[i], d2 = sides[(i + 1) % 4];
+            corner[i] = new double[] {base[0] + (d1[0] + d2[0]) * half, base[1] + (d1[1] + d2[1]) * half, base[2] + (d1[2] + d2[2]) * half};
+        }
+        int[] c = blood(body, true);
+        VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(BARK));
+        PoseStack.Pose pose = ps.last();
+        for (int i = 0; i < 4; i++) {
+            double[] p0 = corner[i], p1 = corner[(i + 1) % 4], n = sides[(i + 1) % 4];
+            float u0 = 0.375f + i * 0.125f, u1 = u0 + 0.125f;
+            vert(vc, pose, p0[0], p0[1], p0[2], c[0], c[1], c[2], u0, 0f, light, (float) n[0], (float) n[1], (float) n[2]);
+            vert(vc, pose, p1[0], p1[1], p1[2], c[0], c[1], c[2], u1, 0f, light, (float) n[0], (float) n[1], (float) n[2]);
+            vert(vc, pose, tip[0], tip[1], tip[2], c[0], c[1], c[2], (u0 + u1) / 2, 0.45f, light, (float) n[0], (float) n[1], (float) n[2]);
+            vert(vc, pose, tip[0], tip[1], tip[2], c[0], c[1], c[2], (u0 + u1) / 2, 0.45f, light, (float) n[0], (float) n[1], (float) n[2]);
+        }
+    }
+
+    /**
+     * Blood from where the branch went through a person: soaked round the wound front and back, and run down the
+     * front of their shirt.
+     */
+    private static void wound(CorpseEntity body, Ragdoll.Shape shape, double scale, Ragdoll.Frame f, double[] at, PoseStack ps,
+                              MultiBufferSource buffers, int light) {
+        if (shape != Ragdoll.Shape.PERSON && shape != Ragdoll.Shape.HUMANOID) return;
+        double[] r = f.right(), u = f.up(), b = f.back();
+        double out = (shape.torsoR + 0.25) * scale + 0.004;
+        java.util.Random rr = new java.util.Random(body.getUUID().getMostSignificantBits());
+        int[] c = blood(body, false);
+        VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(WHITE));
+        PoseStack.Pose pose = ps.last();
+        for (int side = 0; side < 2; side++) {
+            double[] n = side == 0 ? new double[] {-b[0], -b[1], -b[2]} : b;
+            double[] o = {at[0] + n[0] * out, at[1] + n[1] * out, at[2] + n[2] * out};
+            double[] rs = side == 0 ? r : new double[] {-r[0], -r[1], -r[2]}; // (seen from behind, its right is on the left)
+            double big = side == 0 ? 1 : 0.7;
+            decal(vc, pose, o, rs, u, n, -0.075 * big, 0.065 * big, 0.075 * big, -0.07 * big, c, light);
+            for (int i = 0; i < 6; i++) {
+                double x = (rr.nextDouble() - 0.5) * 0.17 * big, y = (rr.nextDouble() - 0.5) * 0.13 * big, h = (0.018 + rr.nextDouble() * 0.028) * big;
+                decal(vc, pose, o, rs, u, n, x - h, y + h, x + h, y - h, c, light);
+            }
+            // runs down from it, each ending in a drop
+            int runs = side == 0 ? 3 + rr.nextInt(3) : 1 + rr.nextInt(2);
+            for (int i = 0; i < runs; i++) {
+                double x = (rr.nextDouble() - 0.5) * 0.13 * big, w = 0.011 + rr.nextDouble() * 0.017, len = (0.12 + rr.nextDouble() * 0.27) * big;
+                decal(vc, pose, o, rs, u, n, x - w, -0.03, x + w, -len, c, light);
+                decal(vc, pose, o, rs, u, n, x - w * 1.5, -len + w * 1.2, x + w * 1.5, -len - w * 1.6, c, light);
+            }
+        }
+    }
+
+    /** A flat patch of colour {@code c} on the plane through {@code o} facing {@code n}: from {@code (x0, y0)} to {@code (x1, y1)} along {@code r}, {@code u}. */
+    private static void decal(VertexConsumer vc, PoseStack.Pose pose, double[] o, double[] r, double[] u, double[] n, double x0, double y0,
+                              double x1, double y1, int[] c, int light) {
+        double[][] q = {{x0, y0}, {x1, y0}, {x1, y1}, {x0, y1}};
+        for (double[] xy : q) {
+            vert(vc, pose, o[0] + r[0] * xy[0] + u[0] * xy[1], o[1] + r[1] * xy[0] + u[1] * xy[1], o[2] + r[2] * xy[0] + u[2] * xy[1],
+                    c[0], c[1], c[2], 0, 0, light, (float) n[0], (float) n[1], (float) n[2]);
+        }
     }
 
     /** Turns every point {@code angle} radians about the line through {@code (ax, ay, az)} along unit {@code (kx, ky, kz)} (Rodrigues). */
@@ -443,7 +584,7 @@ public class CorpseRenderer extends EntityRenderer<CorpseEntity> {
             if (hanged) limbs = hangedHead(body, limbs);
         } else {
             ps.translate(0, -info.getFloat("h") / 2f, 0); // its middle where the box's is
-            if (body.lie() == CorpseEntity.Lie.HOOKED || body.carried()) down = limp(body, f, partial);
+            if (body.lie() == CorpseEntity.Lie.HOOKED || body.lie() == CorpseEntity.Lie.IMPALED || body.carried()) down = limp(body, f, partial);
         }
         RagdollPose.drawing(puppet, limbs, down);
         try {
@@ -467,6 +608,15 @@ public class CorpseRenderer extends EntityRenderer<CorpseEntity> {
             double swingF = Mth.lerp(partial, body.swingFo, body.swingF), swingS = Mth.lerp(partial, body.swingSo, body.swingS);
             dx = -Math.sin(a) * swingF * 0.9 - Math.cos(a) * swingS * 0.9;
             dz = Math.cos(a) * swingF * 0.9 - Math.sin(a) * swingS * 0.9;
+        } else if (!body.carried()) {
+            // hung up out in the wind, they swing downwind
+            Wind.Now wind = Wind.now(body.level());
+            double s = Wind.strengthAt(body.level(), wind, body.position().add(0, 1, 0));
+            long seed = body.getUUID().getLeastSignificantBits();
+            double t = body.level().getGameTime() + partial, phase = (seed & 1023) / 1023.0 * Math.PI * 2;
+            double lean = Math.min(0.45, s * 0.28 * (0.6 + 0.4 * Math.sin(t * 0.19 + phase))) + s * 0.05 * Math.sin(t * 0.41 + phase * 2);
+            dx = wind.x() * lean;
+            dz = wind.z() * lean;
         }
         return f.toModel(dx, dy, dz);
     }

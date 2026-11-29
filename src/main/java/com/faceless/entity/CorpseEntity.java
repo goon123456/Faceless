@@ -87,6 +87,8 @@ public class CorpseEntity extends Entity {
     private long countedFor = -1;
     /** Server: seconds in a row nobody's had it in sight (he only takes what nobody's watching). */
     public int unseen;
+    /** Run through on a branch, it's bled onto the ground under it (once). */
+    private boolean pooled;
 
     /** Client: where it was last drawn (in the world), when, and whether over someone's shoulder. */
     @Nullable public double[][] lastDrawn;
@@ -220,6 +222,32 @@ public class CorpseEntity extends Entity {
         return new Vec3(p[0][best], p[1][best] - 0.05, p[2][best]);
     }
 
+    /**
+     * Run through on a branch: where the point of it comes out of them (out of a person's chest, a creature's side),
+     * and where blood drips off it. Null if it isn't.
+     */
+    @Nullable
+    public Vec3 spikeTip() {
+        if (lie() != Lie.IMPALED || carried()) return null;
+        CompoundTag pose = entityData.get(POSE);
+        var holds = Ragdoll.holds(pose);
+        if (holds.isEmpty()) return null;
+        double[] at = holds.get(0);
+        Ragdoll.Shape shape = Ragdoll.Shape.values()[Mth.clamp(pose.getByte("shape"), 0, Ragdoll.Shape.values().length - 1)];
+        double surface = shape.person() ? shape.torsoR * pose.getDouble("scale") : pose.getFloat("w") / 2.0;
+        double a = Math.toRadians(getYRot()), out = surface + 0.3;
+        return new Vec3(at[1] - Math.sin(a) * out, at[2] - 0.03, at[3] + Math.cos(a) * out);
+    }
+
+    /** Bled onto the ground under it yet (run through on a branch)? */
+    public boolean pooled() {
+        return pooled;
+    }
+
+    public void setPooled() {
+        pooled = true;
+    }
+
     /** How much blood is in them to start with (cauldron levels: a chicken one, a person three). */
     public void setBlood(int levels) {
         blood = Math.max(0, levels);
@@ -275,7 +303,7 @@ public class CorpseEntity extends Entity {
     public EntityDimensions getDimensions(Pose pose) {
         return switch (lie()) {
             case HANGING, HOOKED -> EntityDimensions.fixed(0.6f, 1.8f);
-            case IMPALED -> EntityDimensions.fixed(1.0f, 1.2f);
+            case IMPALED -> EntityDimensions.fixed(0.7f, 1.8f);
             default -> EntityDimensions.fixed(1.2f, 0.5f);
         };
     }
@@ -450,22 +478,9 @@ public class CorpseEntity extends Entity {
                 if (anchor != null) {
                     ax = anchor.getX() + 0.5; ay = anchor.getY() + 0.5; az = anchor.getZ() + 0.5;
                 } else {
-                    ax = getX(); ay = getY() + 1.0; az = getZ();
+                    ax = getX(); ay = getY() + 1.2; az = getZ();
                 }
-                if (shape.person()) {
-                    double hipY = shape == Ragdoll.Shape.PERSON ? shape.hipY * 0.9375 / 16 : shape.hipY * h / shape.height;
-                    rd = Ragdoll.standing(shape, w, h, yaw, ax, ay - hipY, az, false);
-                    rd.pin(Ragdoll.HIP_L);
-                    rd.pin(Ragdoll.HIP_R);
-                    // folded over the branch: head and arms down in front, legs down behind
-                    double a = Math.toRadians(yaw);
-                    double fx = -Math.sin(a), fz = Math.cos(a);
-                    for (int i : new int[] {Ragdoll.SH_L, Ragdoll.SH_R, Ragdoll.HEAD, Ragdoll.HAND_L, Ragdoll.HAND_R}) rd.push(i, fx * 0.12, -0.05, fz * 0.12);
-                    for (int i : new int[] {Ragdoll.FOOT_L, Ragdoll.FOOT_R}) rd.push(i, -fx * 0.12, 0.02, -fz * 0.12);
-                } else {
-                    rd = Ragdoll.standing(shape, w, h, yaw, ax, ay - 0.35 - h, az, true);
-                    for (int i = 0; i < 8; i++) if ((i & 2) == 0) rd.rope(i, ax, ay, az);
-                }
+                rd = runThrough(shape, w, h, yaw, ax, ay, az, r);
             }
             default -> {
                 rd = Ragdoll.standing(shape, w, h, yaw, getX(), getY(), getZ(), false);
@@ -512,6 +527,74 @@ public class CorpseEntity extends Entity {
         // slumping forward on it
         rd.push(Ragdoll.HEAD, -back[0] * 0.06, -0.02, -back[2] * 0.06);
         return rd;
+    }
+
+    /**
+     * Run through on a branch, its point at {@code (ax, ay, az)}: in at a person's back and out of their chest (they
+     * face {@code yaw}, along the branch, away from the trunk), or through a creature's side. Held fast on it, slumped
+     * a little; the head drops, arms and legs hang.
+     */
+    private static Ragdoll runThrough(Ragdoll.Shape shape, double w, double h, double yaw, double ax, double ay, double az,
+                                      net.minecraft.util.RandomSource r) {
+        if (shape == Ragdoll.Shape.BOX) {
+            // broadside on it, its right side away from the trunk, its head end sagging
+            double a = Math.toRadians(yaw - 90);
+            double[] f0 = {-Math.sin(a), 0, Math.cos(a)};
+            double[] right = {-Math.cos(a), 0, -Math.sin(a)};
+            double sag = Math.toRadians(16 + r.nextInt(14));
+            double[] front = {f0[0] * Math.cos(sag), -Math.sin(sag), f0[2] * Math.cos(sag)};
+            double[] up = {f0[0] * Math.sin(sag), Math.cos(sag), f0[2] * Math.sin(sag)};
+            double[] back = {-front[0], -front[1], -front[2]};
+            double[] b = {ax - up[0] * h / 2, ay - up[1] * h / 2, az - up[2] * h / 2};
+            Ragdoll rd = Ragdoll.standing(shape, w, h, yaw - 90, b[0], b[1], b[2], false);
+            double[][] p = Ragdoll.boxPoints(w, h, b, right, up, back);
+            rd.place(p);
+            // the first hold is where it's held (everything's drawn moving about it); then it's held fast
+            rd.hold(0, ax, ay, az, Math.sqrt(sq(p[0][0] - ax) + sq(p[1][0] - ay) + sq(p[2][0] - az)));
+            for (int i : new int[] {0, 3, 5, 6}) rd.pin(i);
+            return rd;
+        }
+        double k = shape == Ragdoll.Shape.PERSON ? 0.9375 / 16 : h / shape.height;
+        Ragdoll rd = Ragdoll.standing(shape, w, h, yaw, ax, ay - (shape.shY - 3) * k, az, false);
+        double a = Math.toRadians(yaw);
+        double fx = -Math.sin(a), fz = Math.cos(a);
+        // slumped forward on it a little (turned about its left, through the wound)
+        double[][] p = rd.points();
+        turn(p, ax, ay, az, fz, 0, -fx, Math.toRadians(5 + r.nextInt(7)));
+        rd.place(p);
+        rd.hold(Ragdoll.SH_L, ax, ay, az, Math.sqrt(sq(p[0][Ragdoll.SH_L] - ax) + sq(p[1][Ragdoll.SH_L] - ay) + sq(p[2][Ragdoll.SH_L] - az)));
+        for (int i : new int[] {Ragdoll.HIP_L, Ragdoll.HIP_R, Ragdoll.SH_L, Ragdoll.SH_R}) rd.pin(i);
+        // the head drops forward onto the chest, but only so far (it hangs, chin down, it doesn't fold right over): held
+        // within reach of a point well above the neck, as far as a head dropped about forty degrees is
+        double hn = (shape.headY - shape.neckY) * k;
+        double ux = (p[0][Ragdoll.SH_L] + p[0][Ragdoll.SH_R]) / 2 - (p[0][Ragdoll.HIP_L] + p[0][Ragdoll.HIP_R]) / 2;
+        double uy = (p[1][Ragdoll.SH_L] + p[1][Ragdoll.SH_R]) / 2 - (p[1][Ragdoll.HIP_L] + p[1][Ragdoll.HIP_R]) / 2;
+        double uz = (p[2][Ragdoll.SH_L] + p[2][Ragdoll.SH_R]) / 2 - (p[2][Ragdoll.HIP_L] + p[2][Ragdoll.HIP_R]) / 2;
+        double ul = Math.sqrt(ux * ux + uy * uy + uz * uz);
+        ux /= ul; uy /= ul; uz /= ul;
+        double rise = (shape.neckY - shape.shY) * k + 4 * hn;
+        double nx = (p[0][Ragdoll.SH_L] + p[0][Ragdoll.SH_R]) / 2, ny = (p[1][Ragdoll.SH_L] + p[1][Ragdoll.SH_R]) / 2;
+        double nz = (p[2][Ragdoll.SH_L] + p[2][Ragdoll.SH_R]) / 2;
+        rd.hold(Ragdoll.HEAD, nx + ux * rise, ny + uy * rise, nz + uz * rise, 3.27 * hn);
+        rd.push(Ragdoll.HEAD, fx * 0.05 + (r.nextDouble() - 0.5) * 0.03, -0.02, fz * 0.05 + (r.nextDouble() - 0.5) * 0.03);
+        // arms and legs just hang
+        for (int i : new int[] {Ragdoll.HAND_L, Ragdoll.HAND_R, Ragdoll.FOOT_L, Ragdoll.FOOT_R}) {
+            rd.push(i, fx * 0.02 + (r.nextDouble() - 0.5) * 0.03, 0, fz * 0.02 + (r.nextDouble() - 0.5) * 0.03);
+        }
+        return rd;
+    }
+
+    /** Turns points {@code p} {@code angle} radians about the line through {@code (cx, cy, cz)} along unit {@code (kx, ky, kz)}. */
+    private static void turn(double[][] p, double cx, double cy, double cz, double kx, double ky, double kz, double angle) {
+        double c = Math.cos(angle), s = Math.sin(angle);
+        for (int i = 0; i < p[0].length; i++) {
+            double vx = p[0][i] - cx, vy = p[1][i] - cy, vz = p[2][i] - cz;
+            double dot = kx * vx + ky * vy + kz * vz;
+            double ox = ky * vz - kz * vy, oy = kz * vx - kx * vz, oz = kx * vy - ky * vx;
+            p[0][i] = cx + vx * c + ox * s + kx * dot * (1 - c);
+            p[1][i] = cy + vy * c + oy * s + ky * dot * (1 - c);
+            p[2][i] = cz + vz * c + oz * s + kz * dot * (1 - c);
+        }
     }
 
     private static double sq(double v) {
@@ -758,6 +841,7 @@ public class CorpseEntity extends Entity {
         forHim = tag.hasUUID("ForHim") ? tag.getUUID("ForHim") : null;
         countedFor = tag.contains("CountedFor") ? tag.getLong("CountedFor") : -1;
         entityData.set(CUT, tag.getBoolean("Cut"));
+        pooled = tag.getBoolean("Pooled");
         NonNullList<ItemStack> list = NonNullList.withSize(items.getContainerSize(), ItemStack.EMPTY);
         net.minecraft.world.ContainerHelper.loadAllItems(tag, list, registryAccess());
         for (int i = 0; i < list.size(); i++) items.setItem(i, list.get(i));
@@ -781,6 +865,7 @@ public class CorpseEntity extends Entity {
         if (forHim != null) tag.putUUID("ForHim", forHim);
         if (countedFor >= 0) tag.putLong("CountedFor", countedFor);
         if (cut()) tag.putBoolean("Cut", true);
+        if (pooled) tag.putBoolean("Pooled", true);
         NonNullList<ItemStack> list = NonNullList.withSize(items.getContainerSize(), ItemStack.EMPTY);
         for (int i = 0; i < list.size(); i++) list.set(i, items.getItem(i));
         net.minecraft.world.ContainerHelper.saveAllItems(tag, list, registryAccess());

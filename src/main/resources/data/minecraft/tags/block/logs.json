@@ -1,6 +1,7 @@
 {
   "replace": false,
   "values": [
-    "faceless:dead_log"
+    "faceless:dead_log",
+    "faceless:spindly_trunk"
   ]
 }

@@ -120,5 +120,8 @@
   "effect.faceless.sickness": "Sickness",
   "effect.faceless.craving": "Craving",
   "death.attack.faceless.sickness": "%1$s coughed up the last of their blood",
-  "death.attack.faceless.sickness.player": "%1$s coughed up the last of their blood"
+  "death.attack.faceless.sickness.player": "%1$s coughed up the last of their blood",
+  "block.faceless.spindly_trunk": "Spindly Trunk",
+  "block.faceless.spindly_branch": "Spindly Branch",
+  "block.faceless.spindly_twig": "Spindly Twig"
 }

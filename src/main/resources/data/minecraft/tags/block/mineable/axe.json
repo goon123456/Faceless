@@ -13,6 +13,9 @@
     "faceless:rotten_slab",
     "faceless:creaky_floor",
     "faceless:peeling_wallpaper",
-    "faceless:boarded_window"
+    "faceless:boarded_window",
+    "faceless:spindly_trunk",
+    "faceless:spindly_branch",
+    "faceless:spindly_twig"
   ]
 }

@@ -110,9 +110,9 @@ public final class Endings {
                 data.treeBody = body == null ? null : body.getUUID();
                 player.setGameMode(GameType.SPECTATOR);
                 if (body != null) {
-                    // where they can see themselves
-                    Vec3 at = body.position().add(2.5, 1.2, 2.5);
-                    player.teleportTo(player.getServer().overworld(), at.x, at.y, at.z, 135f, 15f);
+                    // where they can see themselves: in front of their body, looking back at it
+                    double[] v = HisTree.viewOf(body);
+                    player.teleportTo(player.getServer().overworld(), v[0], v[1], v[2], (float) v[3], (float) v[4]);
                 }
                 Posters.postMissing(player);
                 player.getServer().getPlayerList().broadcastSystemMessage(Component.literal(name + " was put on his tree.")

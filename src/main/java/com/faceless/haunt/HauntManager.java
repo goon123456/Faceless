@@ -10,6 +10,7 @@ import com.faceless.config.FacelessConfig;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
@@ -231,6 +232,47 @@ public final class HauntManager {
         return 1;
     }
 
+    /**
+     * Grows one of his spindly trees where you're looking (or as near as there's room), with someone on it (see
+     * {@code /faceless spindly}), facing {@code facing} (or any way).
+     */
+    private static int growSpindly(CommandContext<CommandSourceStack> ctx, String who, @javax.annotation.Nullable String facing)
+            throws CommandSyntaxException {
+        ServerPlayer p = ctx.getSource().getPlayerOrException();
+        net.minecraft.core.Direction face = facing == null ? null : net.minecraft.core.Direction.byName(facing.toLowerCase(java.util.Locale.ROOT));
+        if (facing != null && (face == null || !face.getAxis().isHorizontal())) {
+            ctx.getSource().sendFailure(Component.literal("Facing: north, east, south or west."));
+            return 0;
+        }
+        boolean dressed = !who.equals("bare");
+        boolean masked = who.endsWith("+mask");
+        String key = masked ? who.substring(0, who.length() - 5) : who;
+        net.minecraft.nbt.CompoundTag looks = !dressed || key.equals("random") && !masked ? null
+                : key.equals("villager") ? com.faceless.death.BodyLooks.villager(p.getRandom(), false)
+                : com.faceless.death.BodyLooks.person(key.equals("random") ? com.faceless.death.BodyLooks.randomSkin(p.getRandom()) : key, masked, "");
+        ServerLevel level = p.serverLevel();
+        // where you're looking; or, run somewhere else (execute positioned ...), right there
+        var src = ctx.getSource().getPosition();
+        var hit = p.pick(64, 1f, false);
+        BlockPos aim = src.distanceToSqr(p.position()) > 0.25 ? BlockPos.containing(src)
+                : hit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK ? ((net.minecraft.world.phys.BlockHitResult) hit).getBlockPos()
+                : BlockPos.containing(p.position().add(p.getLookAngle().multiply(1, 0, 1).normalize().scale(6)));
+        var r = p.getRandom();
+        for (int attempt = 0; attempt < 30; attempt++) {
+            int x = aim.getX() + (attempt == 0 ? 0 : r.nextInt(9) - 4), z = aim.getZ() + (attempt == 0 ? 0 : r.nextInt(9) - 4);
+            BlockPos base = new BlockPos(x, level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
+            var tree = com.faceless.world.SpindlyTree.grow(level, base, r, true, face);
+            if (tree == null) continue;
+            com.faceless.world.SpindlyTrees.remember(level, tree.base());
+            if (dressed) com.faceless.world.SpindlyVictim.dress(level, level, tree, r, looks);
+            ctx.getSource().sendSuccess(() -> Component.literal("A spindly tree at " + tree.base().toShortString() + ", " + tree.height()
+                    + " tall" + (dressed ? ", someone on it." : ".")), true);
+            return 1;
+        }
+        ctx.getSource().sendFailure(Component.literal("No room for one there: it needs open ground and clear sky, 17 blocks up."));
+        return 0;
+    }
+
     private static int runTear(ServerPlayer player, boolean demo, Butcher.Kind kind) {
         return (demo ? Butcher.demo(player, kind) : Butcher.tear(player, kind)) ? 1 : 0;
     }
@@ -267,6 +309,16 @@ public final class HauntManager {
                                 .then(Commands.argument("lie", com.mojang.brigadier.arguments.StringArgumentType.word())
                                         .executes(ctx -> layBody(ctx, com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "skin"),
                                                 com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "lie"))))))
+                // One of his spindly trees where you're looking (or where it's run: execute positioned), someone on it and their camcorder:
+                // /faceless spindly [who] [facing] (who: random, bare (nobody), villager, mod:hiker, builtin:wide/steve...,
+                // +mask on the end for one of his; facing: north, east, south or west, the way the body faces).
+                .then(Commands.literal("spindly")
+                        .executes(ctx -> growSpindly(ctx, "random", null))
+                        .then(Commands.argument("who", com.mojang.brigadier.arguments.StringArgumentType.string())
+                                .executes(ctx -> growSpindly(ctx, com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "who"), null))
+                                .then(Commands.argument("facing", com.mojang.brigadier.arguments.StringArgumentType.word())
+                                        .executes(ctx -> growSpindly(ctx, com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "who"),
+                                                com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "facing"))))))
                 // Villagers: make the one you're looking at his (or not), have him take one, set how much they suspect you.
                 .then(Commands.literal("villager")
                         .then(Commands.literal("his").executes(ctx -> {

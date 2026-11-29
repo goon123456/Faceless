@@ -1,0 +1,20 @@
+package com.faceless.registry;
+
+import com.faceless.Faceless;
+import com.faceless.world.SpindlyTreeFeature;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.world.level.levelgen.feature.Feature;
+import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConfiguration;
+import net.neoforged.neoforge.registries.DeferredHolder;
+import net.neoforged.neoforge.registries.DeferredRegister;
+
+/** What grows out in the world (placed by data/faceless/worldgen and the biome modifier in data/faceless/neoforge). */
+public final class ModFeatures {
+    private ModFeatures() {}
+
+    public static final DeferredRegister<Feature<?>> FEATURES = DeferredRegister.create(Registries.FEATURE, Faceless.MODID);
+
+    /** His spindly tree, with someone on it. */
+    public static final DeferredHolder<Feature<?>, SpindlyTreeFeature> SPINDLY_TREE = FEATURES.register("spindly_tree",
+            () -> new SpindlyTreeFeature(NoneFeatureConfiguration.CODEC));
+}
