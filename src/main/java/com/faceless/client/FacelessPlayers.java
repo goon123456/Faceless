@@ -57,6 +57,15 @@ public final class FacelessPlayers {
         }
     }
 
+    private static final boolean FIRST_PERSON_MOD = net.neoforged.fml.ModList.get().isLoaded("firstperson");
+    /** True while the world's entities are drawn (not the inventory figure, not other screens). */
+    private static boolean worldPass;
+
+    public static void onRenderStage(net.neoforged.neoforge.client.event.RenderLevelStageEvent event) {
+        if (event.getStage() == net.neoforged.neoforge.client.event.RenderLevelStageEvent.Stage.AFTER_SKY) worldPass = true;
+        else if (event.getStage() == net.neoforged.neoforge.client.event.RenderLevelStageEvent.Stage.AFTER_ENTITIES) worldPass = false;
+    }
+
     /** Instead of a normal player, draw him (a little smaller than the real one). */
     public static void onRenderPlayer(RenderPlayerEvent.Pre event) {
         Player p = event.getEntity();
@@ -65,7 +74,8 @@ public final class FacelessPlayers {
         // like show your own body and what's in your hands), let it: his body is taller than your eyes,
         // so from inside you'd see nothing of it, not even what you're holding. Everyone else sees him.
         Minecraft mc = Minecraft.getInstance();
-        if (p == mc.player && mc.options.getCameraType().isFirstPerson() && mc.getCameraEntity() == p) return;
+        if (worldPass && FIRST_PERSON_MOD && p == mc.player && !p.isSleeping()
+                && mc.options.getCameraType().isFirstPerson() && mc.getCameraEntity() == p) return;
         event.setCanceled(true);
         if (model == null) model = new FacelessModel(Minecraft.getInstance().getEntityModels().bakeLayer(FacelessModel.LAYER));
 

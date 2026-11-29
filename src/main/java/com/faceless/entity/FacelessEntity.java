@@ -449,6 +449,11 @@ public class FacelessEntity extends PathfinderMob {
             discard();
             return false;
         }
+        if (!level().isClientSide && nightmare && source.getEntity() instanceof ServerPlayer attacker && isVictim(attacker)) {
+            com.faceless.haunt.Nightmare.end(attacker, true); // you reached for him: you wake up
+            discard();
+            return false;
+        }
         if (!level().isClientSide && source.getEntity() instanceof ServerPlayer attacker && isVictim(attacker)) {
             Romance.add(attacker, -15, "you hurt him.");
             // You should not have touched him.

@@ -33,6 +33,7 @@ public class FacelessClient {
         NeoForge.EVENT_BUS.addListener(TendrilSounds::onClientTick);
         NeoForge.EVENT_BUS.addListener(FacelessClient::onNameTag);
         NeoForge.EVENT_BUS.addListener(FacelessPlayers::onRenderPlayer);
+        NeoForge.EVENT_BUS.addListener(FacelessPlayers::onRenderStage);
         NeoForge.EVENT_BUS.addListener(ForestClient::onRenderFog);
         NeoForge.EVENT_BUS.addListener(ForestClient::onFogColor);
         NeoForge.EVENT_BUS.addListener(NightmareClient::onRenderFog);
