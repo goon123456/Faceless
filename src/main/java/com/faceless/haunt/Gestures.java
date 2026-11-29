@@ -98,16 +98,22 @@ public final class Gestures {
 
     /** ...and with {@code demo}, he just keeps at it there for a minute, however close you come. */
     public static boolean showAt(ServerPlayer player, int stage, Gesture gesture, Vec3 pos, boolean demo) {
+        return placeAt(player, stage, gesture, pos, demo) != null;
+    }
+
+    /** As {@link #showAt}: him, there (or null if he couldn't be). */
+    @Nullable
+    public static FacelessEntity placeAt(ServerPlayer player, int stage, Gesture gesture, Vec3 pos, boolean demo) {
         ServerLevel level = player.serverLevel();
         RandomSource r = player.getRandom();
         FacelessEntity him = ModEntities.FACELESS.get().create(level);
-        if (him == null || gesture == Gesture.NONE) return false;
+        if (him == null || gesture == Gesture.NONE) return null;
         him.moveTo(pos.x, pos.y, pos.z, 0f, 0f);
         him.init(player, Math.max(1, stage));
         him.startGesture(gesture, gesture == Gesture.CHILD ? child(r) : null,
                 gesture == Gesture.BECKON && !demo ? treeFor(player, r) : null);
         him.setGestureDemo(demo);
-        return level.addFreshEntity(him);
+        return level.addFreshEntity(him) ? him : null;
     }
 
     /**

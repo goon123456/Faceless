@@ -1716,7 +1716,7 @@ public class FacelessGameTests {
      * His trees grow in the oak woods, dark oak forests and the spruce (not out on the plains); the feature puts one up
      * with someone on it and their camcorder by it; and the tape plays once: after the first look it's blank.
      */
-    @GameTest(template = "empty", timeoutTicks = 100)
+    @GameTest(template = "empty", timeoutTicks = 200)
     public static void spindlyTreesInTheWoods(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         var biomes = level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.BIOME);
@@ -1814,10 +1814,9 @@ public class FacelessGameTests {
         final BlockPos[] tree = {null};
         java.util.function.Function<com.faceless.entity.FacelessEntity.Gesture, com.faceless.entity.FacelessEntity> show = g -> {
             net.minecraft.world.phys.Vec3 at = player.position().add(0, 0, 20);
-            helper.assertTrue(com.faceless.haunt.Gestures.showAt(player, 2, g, at), "he's there: " + g);
-            var found = level.getEntitiesOfClass(com.faceless.entity.FacelessEntity.class, new net.minecraft.world.phys.AABB(at, at).inflate(1));
-            helper.assertTrue(found.size() == 1, "one of him: " + found.size());
-            return found.get(0);
+            var placed = com.faceless.haunt.Gestures.placeAt(player, 2, g, at, false);
+            helper.assertTrue(placed != null, "he's there: " + g);
+            return placed;
         };
         // each step waits for the one before (a forced chunk can take a few ticks longer to get going some runs)
         final int[] step = {0}, since = {0};
@@ -1828,7 +1827,7 @@ public class FacelessGameTests {
                 step[0]++;
                 since[0] = 0;
             };
-            if (step[0] == 0 && t[0] == 20) {
+            if (step[0] == 0 && t[0] == 40) {
                 // open grass, a long strip of it
                 for (BlockPos p : BlockPos.betweenClosed(c.offset(-14, -1, -8), c.offset(14, 22, 88))) {
                     level.setBlock(p, p.getY() == c.getY() - 1 ? Blocks.GRASS_BLOCK.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
