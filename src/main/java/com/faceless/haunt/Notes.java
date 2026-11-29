@@ -76,6 +76,31 @@ public final class Notes {
         return true;
     }
 
+    /**
+     * An admin's words, in a book in a chest or barrel near them (the one they're looking at if any).
+     * False if there's none within a few blocks with room in it.
+     */
+    public static boolean slipCustom(ServerPlayer player, String text) {
+        BlockPos target = eyedContainer(player);
+        if (target == null) {
+            double best = Double.MAX_VALUE;
+            BlockPos at = player.blockPosition();
+            for (BlockPos p : BlockPos.betweenClosed(at.offset(-6, -3, -6), at.offset(6, 3, 6))) {
+                BlockEntity be = player.level().getBlockEntity(p);
+                if ((be instanceof ChestBlockEntity || be instanceof BarrelBlockEntity) && p.distSqr(at) < best) {
+                    best = p.distSqr(at);
+                    target = p.immutable();
+                }
+            }
+        }
+        if (target == null || !(player.level().getBlockEntity(target) instanceof Container box)) return false;
+        boolean room = false;
+        for (int i = 0; i < box.getContainerSize() && !room; i++) room = box.getItem(i).isEmpty();
+        if (!room) return false;
+        place(player, target, text, false);
+        return true;
+    }
+
     /** A chest or barrel within a few steps, right under the crosshair. */
     private static BlockPos eyedContainer(ServerPlayer player) {
         Vec3 eye = player.getEyePosition();

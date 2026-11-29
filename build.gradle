@@ -68,6 +68,8 @@ neoForge {
             client()
             // gradlew runClient -PquickPlay=<world> jumps straight into a saved world (used to preview his model).
             if (project.hasProperty('quickPlay')) programArguments.addAll('--quickPlaySingleplayer', project.property('quickPlay').toString())
+            // -PwinSize=1280x720: a bigger window (for previews)
+            if (project.hasProperty('winSize')) programArguments.addAll('--width', project.property('winSize').toString().split('x')[0], '--height', project.property('winSize').toString().split('x')[1])
             // Comma-separated list of namespaces to load gametests from. Empty = all namespaces.
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
         }

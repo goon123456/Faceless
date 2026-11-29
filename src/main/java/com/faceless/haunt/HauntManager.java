@@ -45,6 +45,9 @@ public final class HauntManager {
         if (data.firstTick < 0) data.firstTick = now;
         Habits.tick(player, data, now); // he's always learning where you go
         Adapt.tick(player, data, now);  // and how you keep yourself safe
+        // (all eight taken, even someone else's: the woods, whatever else is going on)
+        if (data.takenAt >= 0) PageManager.handleTaken(player, data, now);
+        if (player.level().dimension() == Level.OVERWORLD) PageManager.show(player, data, now);
         if (data.ending.stopsHaunting()) return;
         // Newcomers get a few days of complete quiet.
         if (data.stageOverride < 0 && !data.proxy && now - data.firstTick < FacelessConfig.quietDays() * HauntData.DAY) return;
@@ -212,6 +215,8 @@ public final class HauntManager {
                         })));
         event.getDispatcher().register(Commands.literal("faceless")
                 .requires(src -> src.hasPermission(2))
+                // Everything below, and more, from one panel.
+                .then(Commands.literal("admin").executes(ctx -> AdminPanel.open(ctx.getSource().getPlayerOrException())))
                 .then(forPlayer("summon", HauntManager::cmdSummon))
                 .then(forPlayer("note", (ctx, p) -> Notes.forceNext(p) ? 1 : 0))
                 .then(scare)
@@ -346,6 +351,7 @@ public final class HauntManager {
     private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> proxyArgs() {
         var mission = Commands.literal("mission");
         for (Proxy.Mission m : Proxy.Mission.values()) {
+            if (m == Proxy.Mission.CUSTOM) continue; // (the admin panel, where you can write it)
             mission.then(forPlayer(m.name().toLowerCase(), (ctx, p) -> {
                 HauntData d = p.getData(ModAttachments.HAUNT);
                 if (!d.proxy) Proxy.become(p, d, now(p));

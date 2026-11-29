@@ -72,6 +72,16 @@ public class PageEntity extends Entity {
         return ownerId != null && ownerId.equals(player.getUUID());
     }
 
+    @Nullable
+    public UUID ownerId() {
+        return ownerId;
+    }
+
+    /** A story page: everyone sees it and anyone can take it. (His notes, and the woods' pages, are only for one.) */
+    private boolean shared() {
+        return note == null && forestIndex < 0;
+    }
+
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         builder.define(FACE, Direction.SOUTH.get3DDataValue());
@@ -81,25 +91,30 @@ public class PageEntity extends Entity {
     public void tick() {
         super.tick();
         if (level().isClientSide || ownerId == null) return;
+        if (shared()) {
+            // stays while anyone is around to see it (PageManager puts it back when someone comes near)
+            if (tickCount % 20 == 0 && level().getNearestPlayer(this, 128) == null) discard();
+            return;
+        }
         ServerPlayer owner = ((ServerLevel) level()).getServer().getPlayerList().getPlayer(ownerId);
         if (owner == null || owner.level() != level() || owner.distanceToSqr(this) > 128 * 128) discard();
     }
 
     @Override
     public boolean broadcastToPlayer(ServerPlayer player) {
-        return isOwner(player);
+        return shared() || isOwner(player);
     }
 
     @Override
     public InteractionResult interact(Player player, InteractionHand hand) {
         if (level().isClientSide) return InteractionResult.SUCCESS;
-        if (player instanceof ServerPlayer sp && isOwner(sp)) take(sp);
+        if (player instanceof ServerPlayer sp && (shared() || isOwner(sp))) take(sp);
         return InteractionResult.CONSUME;
     }
 
     @Override
     public boolean hurt(DamageSource source, float amount) {
-        if (!level().isClientSide && source.getEntity() instanceof ServerPlayer sp && isOwner(sp)) {
+        if (!level().isClientSide && source.getEntity() instanceof ServerPlayer sp && (shared() || isOwner(sp))) {
             take(sp);
         }
         return false;

@@ -35,6 +35,10 @@ public final class ClientHooks {
         FacelessPlayers.set(players);
     }
 
+    public static void adminPanel(net.minecraft.nbt.CompoundTag state) {
+        AdminScreen.show(state);
+    }
+
     public static void backstab(int attacker, int victim, boolean start) {
         BackstabClient.onPayload(attacker, victim, start);
     }

@@ -19,6 +19,13 @@ public final class DevTools {
     private DevTools() {}
 
     private static int dummies;
+    private static final java.util.List<ServerPlayer> LIVE = new java.util.ArrayList<>();
+
+    /** Stand-ins have no game behind them to tick them: the server does it (like it does for real players). */
+    public static void onServerTick(net.neoforged.neoforge.event.tick.ServerTickEvent.Post event) {
+        LIVE.removeIf(p -> p.isRemoved() || p.hasDisconnected());
+        for (ServerPlayer p : LIVE) p.doTick();
+    }
 
     /** Full health, nothing odd left over (also mends a broken, not-a-number health). */
     public static int heal(ServerPlayer you) {
@@ -42,6 +49,7 @@ public final class DevTools {
         dummy.connection.teleport(you.getX() + ahead.x, you.getY(), you.getZ() + ahead.z, you.getYRot(), 0f);
         dummy.setYHeadRot(you.getYRot());
         dummy.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(ModItems.KNIFE.get()));
+        LIVE.add(dummy);
         return 1;
     }
 }

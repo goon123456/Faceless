@@ -272,7 +272,6 @@ public final class DeadForest {
     // ================================================================ the door
 
     private static void openExit(ServerPlayer player, ForestState f) {
-        ServerLevel level = player.serverLevel();
         RandomSource rand = player.getRandom();
         BlockPos door = null;
         for (int attempt = 0; attempt < 40 && door == null; attempt++) {
@@ -281,6 +280,33 @@ public final class DeadForest {
             if (Math.abs(x) < HALF - 8 && Math.abs(z) < HALF - 8) door = new BlockPos(x, FLOOR, z);
         }
         if (door == null) door = new BlockPos(0, FLOOR, 0);
+        openExitAt(player, f, door);
+    }
+
+    /** An admin lets them out the easy way: the door stands just in front of them. */
+    public static boolean openExitNear(ServerPlayer player, ForestState f) {
+        if (!f.active) return false;
+        if (f.exitOpen) {
+            // the old doorway goes dark (only one way out)
+            BlockPos old = new BlockPos(f.exitX, f.exitY, f.exitZ);
+            for (int y = 0; y < 3; y++) {
+                if (player.serverLevel().getBlockState(old.above(y)).is(Blocks.LIGHT)) {
+                    player.serverLevel().setBlock(old.above(y), Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+                }
+            }
+        }
+        net.minecraft.world.phys.Vec3 ahead = player.getViewVector(1f).multiply(1, 0, 1);
+        if (ahead.lengthSqr() < 1e-4) ahead = new net.minecraft.world.phys.Vec3(0, 0, 1);
+        ahead = ahead.normalize().scale(6);
+        int x = Mth.clamp((int) Math.floor(player.getX() + ahead.x), -HALF + 8, HALF - 8);
+        int z = Mth.clamp((int) Math.floor(player.getZ() + ahead.z), -HALF + 8, HALF - 8);
+        openExitAt(player, f, new BlockPos(x, FLOOR, z));
+        syncHud(player, f);
+        return true;
+    }
+
+    private static void openExitAt(ServerPlayer player, ForestState f, BlockPos door) {
+        ServerLevel level = player.serverLevel();
 
         // Clear a little space and stand a lone door frame in the trees, light pouring out of it.
         for (BlockPos p : BlockPos.betweenClosed(door.offset(-2, 0, -2), door.offset(2, 5, 2))) {

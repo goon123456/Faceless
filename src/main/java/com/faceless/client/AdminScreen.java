@@ -1,0 +1,594 @@
+package com.faceless.client;
+
+import com.faceless.network.AdminActionPayload;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.util.Mth;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+/**
+ * /faceless admin: dark see-through panels, one per kind of thing you can do, that you can drag around
+ * (by the title) and fold up (click the title). Hover anything to see what it does. Pick a player
+ * on the left; every button acts on them. The server does the work (haunt/AdminPanel) and only for
+ * operators.
+ */
+public final class AdminScreen extends Screen {
+    private static final int W = 134, ROW = 12, FIELD = 16, HEAD = 14, GAP = 6;
+    private static final int BG = 0xEC101014, HEAD_BG = 0xF0181820, TEXT = 0xFFE6E6E6, DIM = 0xFF8C8C96, HOVER = 0x38FFFFFF;
+    private static final long DAY = 24000;
+    private static final long[] DEADLINES = {DAY / 4, DAY / 2, DAY, 2 * DAY, 3 * DAY, 5 * DAY, 7 * DAY};
+    private static final String[] DEADLINE_NAMES = {"1/4 day (5 min)", "1/2 day (10 min)", "1 day (20 min)", "2 days", "3 days", "5 days", "7 days"};
+
+    // remembered while the game runs: where you left the panels, what's folded, who's picked, drafts
+    private static final Map<String, int[]> POS = new HashMap<>();
+    private static final Set<String> FOLDED = new HashSet<>();
+    private static final List<String> ORDER = new ArrayList<>();
+    private static String selected = "";
+    private static int deadline = 2;
+    private static String messageDraft = "", questDraft = "";
+
+    private CompoundTag state;
+    private final List<Panel> panels = new ArrayList<>();
+    private final Set<String> expanded = new HashSet<>();
+    private EditBox message, quest;
+    private Panel dragging;
+    private int dragDx, dragDy, pressX, pressY, ticks;
+    private static boolean firstLayout = true;
+    private String status = "Pick a player, then a button. Hover anything to see what it does.";
+
+    private AdminScreen(CompoundTag state) {
+        super(Component.literal("Faceless admin"));
+        this.state = state;
+    }
+
+    /** From the server: open the panel (after /faceless admin) or refresh it if it's up. */
+    public static void show(CompoundTag state) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.screen instanceof AdminScreen open) open.update(state);
+        else if (state.getBoolean("open")) mc.setScreen(new AdminScreen(state));
+    }
+
+    private void update(CompoundTag s) {
+        state = s;
+        String st = s.getString("status");
+        if (!st.isEmpty()) status = st;
+        build();
+    }
+
+    @Override
+    protected void init() {
+        message = new EditBox(font, 0, 0, W - 8, FIELD - 4, Component.literal("What he says"));
+        message.setMaxLength(1000);
+        message.setHint(Component.literal("what he says...").withStyle(s -> s.withColor(0x707078)));
+        message.setValue(messageDraft);
+        quest = new EditBox(font, 0, 0, W - 8, FIELD - 4, Component.literal("Custom quest"));
+        quest.setMaxLength(200);
+        quest.setHint(Component.literal("your quest, in his words...").withStyle(s -> s.withColor(0x707078)));
+        quest.setValue(questDraft);
+        addRenderableWidget(message);
+        addRenderableWidget(quest);
+        build();
+    }
+
+    @Override
+    public void removed() {
+        if (message != null) messageDraft = message.getValue();
+        if (quest != null) questDraft = quest.getValue();
+    }
+
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+
+    @Override
+    public void tick() {
+        if (++ticks % 40 == 0) send("refresh", ""); // keep the player cards current
+    }
+
+    // ================================================================ what's on the panels
+
+    private static final class Row {
+        final String text, tip;
+        final Runnable click, left, right;
+        final int color, height;
+        final String field; // a text box sits here
+        String text2, tip2; // a second item in the right half (two to a row)
+
+        Row(String text, String tip, Runnable click, Runnable left, Runnable right, int color, int height, String field) {
+            this.text = text;
+            this.tip = tip;
+            this.click = click;
+            this.left = left;
+            this.right = right;
+            this.color = color;
+            this.height = height;
+            this.field = field;
+        }
+    }
+
+    private final class Panel {
+        final String id, title;
+        final int accent;
+        int x, y;
+        final List<Row> rows = new ArrayList<>();
+
+        Panel(String id, String title, int accent) {
+            this.id = id;
+            this.title = title;
+            this.accent = accent;
+        }
+
+        int height() {
+            if (FOLDED.contains(id)) return HEAD;
+            int h = HEAD + 3;
+            for (Row r : rows) h += r.height;
+            return h;
+        }
+
+        void button(String text, String tip, Runnable click) {
+            rows.add(new Row(text, tip, click, null, null, TEXT, ROW, null));
+        }
+
+        void danger(String text, String tip, Runnable click) {
+            rows.add(new Row(text, tip, click, null, null, 0xFFFF6A6A, ROW, null));
+        }
+
+        void info(String text, int color) {
+            rows.add(new Row(text, null, null, null, null, color, ROW, null));
+        }
+
+        void spinner(String text, String tip, Runnable left, Runnable right) {
+            rows.add(new Row(text, tip, null, left, right, TEXT, ROW, null));
+        }
+
+        void expand(String key, String text, String tip) {
+            boolean open = expanded.contains(key);
+            rows.add(new Row((open ? "▾ " : "▸ ") + text, tip, () -> {
+                if (!expanded.remove(key)) expanded.add(key);
+                build();
+            }, null, null, TEXT, ROW, null));
+        }
+
+        /** Two buttons side by side (long lists take half the room). */
+        void pair(String a, String tipA, Runnable clickA, String b, String tipB, Runnable clickB) {
+            Row r = new Row(a, tipA, null, clickA, clickB == null ? () -> {} : clickB, TEXT, ROW, null);
+            r.text2 = b;
+            r.tip2 = b == null ? tipA : tipB;
+            rows.add(r);
+        }
+
+        void field(String which, String tip) {
+            rows.add(new Row("", tip, null, null, null, TEXT, FIELD, which));
+        }
+    }
+
+    private Panel panel(String id, String title, int accent) {
+        Panel p = new Panel(id, title, accent);
+        panels.add(p);
+        return p;
+    }
+
+    private void build() {
+        panels.clear();
+        ListTag players = state.getList("players", Tag.TAG_COMPOUND);
+        CompoundTag sel = null;
+        for (int i = 0; i < players.size(); i++) if (players.getCompound(i).getString("id").equals(selected)) sel = players.getCompound(i);
+        if (sel == null && !players.isEmpty()) {
+            sel = players.getCompound(0);
+            selected = sel.getString("id");
+        }
+        String who = sel == null ? "them" : sel.getString("name");
+
+        Panel ps = panel("players", "PLAYERS", 0xFFE6E6E6);
+        for (int i = 0; i < players.size(); i++) {
+            CompoundTag c = players.getCompound(i);
+            boolean on = c.getString("id").equals(selected);
+            String id = c.getString("id"), name = c.getString("name");
+            ps.rows.add(new Row((on ? "▶ " : "   ") + name, "Pick " + name + ". Every button acts on whoever is picked.",
+                    () -> {
+                        selected = id;
+                        build();
+                    }, null, null, on ? 0xFFFFD27A : TEXT, ROW, null));
+        }
+        if (sel != null) {
+            ps.info("", DIM);
+            for (Tag t : sel.getList("info", Tag.TAG_STRING)) {
+                for (FormattedCharSequence line : font.split(Component.literal(t.getAsString()), W - 10)) {
+                    ps.rows.add(new Row(plain(line), null, null, null, null, 0xFFB4B4BE, 10, null));
+                }
+            }
+        }
+
+        Panel him = panel("him", "SLENDER MAN", 0xFFC81E1E);
+        him.button("Stalk them", "He appears near " + who + ", watching from the treeline.", act("stalk", ""));
+        him.expand("scares", "Scares", "Open the list of his scares. Click one to play it on " + who + " right now.");
+        if (expanded.contains("scares")) {
+            ListTag kinds = state.getList("scares", Tag.TAG_STRING);
+            for (int i = 0; i < kinds.size(); i += 2) {
+                String a = kinds.getString(i), b = i + 1 < kinds.size() ? kinds.getString(i + 1) : null;
+                him.pair("  " + nice(a), scareTip(a, who), act("scare", a),
+                        b == null ? null : nice(b), b == null ? null : scareTip(b, who), b == null ? null : act("scare", b));
+            }
+        }
+        him.button("Jumpscare", "His face fills " + who + "'s screen, with a scream.", act("jumpscare", ""));
+        him.button("Nightmare", "Puts " + who + " into one of his nightmares (they wake up after).", act("nightmare", ""));
+        him.button("Call to the trees", "He waits in the trees near " + who + " and calls them over.", act("call", ""));
+        int stage = sel == null ? -1 : sel.getInt("stage");
+        him.spinner("Stage  ◀ " + (stage < 0 ? "auto" : String.valueOf(stage)) + " ▶",
+                "How bold he is with " + who + ": 0 only signs, 1 far off in the trees, 2 closer, 3 punishes staring. "
+                        + "Auto follows the days. Click the left or right side.",
+                act("stage", String.valueOf(Math.max(-1, stage - 1))), act("stage", String.valueOf(Math.min(3, stage + 1))));
+        him.button("Leave them alone", "He backs off from " + who + " for a day: no sightings, no scares, tension reset.", act("calm", ""));
+        him.danger("Cheese pull", "He comes up behind " + who + " and tears them in half. They really die.", act("cheesepull", ""));
+        him.expand("tears", "Tear apart", "Pick how he tears " + who + " apart. They really die.");
+        if (expanded.contains("tears")) {
+            him.danger("    at the waist", "Torn in two at the waist. They really die.", act("tear", "WAIST"));
+            him.danger("    split down the middle", "Split in two, head to toe. They really die.", act("tear", "SPLIT"));
+            him.danger("    head off", "Their head comes off. They really die.", act("tear", "HEAD"));
+        }
+
+        Panel woods = panel("woods", "THE WOODS", 0xFF3CB371);
+        woods.button("Send into the woods", "Takes " + who + " to the Dead Forest right now (as if they'd found all eight pages).", act("forest_in", ""));
+        woods.button("Let them out", "Brings " + who + " home from the woods straight away, with all their things.", act("forest_out", ""));
+        woods.button("Door in front of them", "Opens the way out of the woods a few steps in front of " + who + ". They walk through it to leave.", act("forest_door", ""));
+        woods.button("Refill their flashlight", "Gives " + who + "'s flashlight in the woods a full battery.", act("forest_light", ""));
+
+        Panel pages = panel("pages", "PAGES", 0xFFE8D9A8);
+        pages.button("Page near them now", "Nails one of his pages to a tree (or wall) near " + who + ", somewhere they aren't looking.", act("page_near", ""));
+        pages.button("Page where I look", "Nails " + who + "'s page to the block you're looking at (the side facing you). Anyone can still take it.", act("page_here", ""));
+        pages.button("Take their page down", "Removes the page waiting for " + who + ". The next one comes in about a day.", act("page_remove", ""));
+        int count = sel == null ? 0 : sel.getInt("pages");
+        pages.spinner("Taken  ◀ " + count + "/8 ▶", "How many pages " + who + " has. Eight takes them to the woods, so this goes up to seven. Click the left or right side.",
+                act("page_count", String.valueOf(Math.max(0, count - 1))), act("page_count", String.valueOf(Math.min(7, count + 1))));
+        boolean paused = sel != null && sel.getBoolean("paused");
+        pages.button(paused ? "Resume their pages" : "Pause their pages", paused
+                ? "Pages start coming for " + who + " again (the first in a few seconds)."
+                : "No more pages are left for " + who + " until you resume. They can still take other people's pages.",
+                act(paused ? "page_resume" : "page_pause", ""));
+        pages.button("Take me to their page", "Teleports you right in front of the page waiting for " + who + ".", act("page_goto", ""));
+
+        Panel quests = panel("quests", "QUESTS", 0xFF9B6BFF);
+        boolean proxy = sel != null && sel.getBoolean("proxy");
+        quests.button(proxy ? "Release them" : "Make them his proxy", proxy
+                ? who + " stops working for him (and he starts haunting them again)."
+                : who + " becomes his proxy: he stops haunting them and gives them work instead. Any quest you give does this too.",
+                act(proxy ? "proxy_off" : "proxy_on", ""));
+        quests.spinner("Time ◀ " + DEADLINE_NAMES[deadline] + " ▶", "How long they get for the next quest you give (an in-game day is 20 minutes). Click the left or right side.",
+                () -> {
+                    deadline = Math.max(0, deadline - 1);
+                    build();
+                }, () -> {
+                    deadline = Math.min(DEADLINES.length - 1, deadline + 1);
+                    build();
+                });
+        quests.expand("missions", "His missions", "Open his missions. Click one to give it to " + who + ", with the time above.");
+        if (expanded.contains("missions")) {
+            for (Tag t : state.getList("missions", Tag.TAG_STRING)) {
+                String m = t.getAsString();
+                quests.button("    " + nice(m), missionTip(m), act("mission", m + "|" + DEADLINES[deadline]));
+            }
+        }
+        quests.field("quest", "Type what he wants from them, in his words. They'll hear it from him, and it goes in their journal.");
+        quests.button("Give this quest", "Gives " + who + " the quest you typed above, with the time above. You decide when it's done: use the buttons below.",
+                () -> send("custom", DEADLINES[deadline] + "|" + quest.getValue()));
+        quests.button("Mark done", "Says " + who + " did it: he praises them and gives them a reward.", act("quest_done", ""));
+        quests.danger("Mark failed", "Says " + who + " failed: they get sick for a day and he hunts them for a night.", act("quest_fail", ""));
+        quests.button("Take it back", "Cancels " + who + "'s quest. No reward, no punishment.", act("quest_cancel", ""));
+
+        Panel words = panel("words", "SPEAK AS HIM", 0xFFA8A8B4);
+        words.field("message", "Type what he says. Then pick how they get it below.");
+        words.button("Whisper to them", "Shows up in " + who + "'s chat as his whisper, with his hum behind them.", () -> send("say", message.getValue()));
+        words.button("Whisper to everyone", "Every player gets it as his whisper.", () -> send("say_all", message.getValue()));
+        words.button("Note on a tree", "Nails it to a tree near " + who + " as a page only they can see and read.", () -> send("note", message.getValue()));
+        words.button("Book in a chest", "Slips it into a chest or barrel near " + who + " (the one they're looking at, if any) as a book.", () -> send("book", message.getValue()));
+        words.button("On their screen", "Shows it in big red letters across " + who + "'s screen.", () -> send("title", message.getValue()));
+
+        Panel settings = panel("settings", "SETTINGS", 0xFF4A9BE8);
+        int rarity = state.getInt("rarity"), quiet = state.getInt("quiet");
+        settings.spinner("Spacing ◀ " + rarity + " ▶", "How far apart everything he does is, for everyone: 1 often, 5 normal, 20 rarely. Pages come about "
+                        + "a day apart at 5. Saved to the config.", () -> send("set_rarity", String.valueOf(rarity - 1)), () -> send("set_rarity", String.valueOf(rarity + 1)));
+        settings.spinner("Quiet days ◀ " + quiet + " ▶", "How many in-game days a new player gets before he starts (no pages either). Saved to the config.",
+                () -> send("set_quiet", String.valueOf(quiet - 1)), () -> send("set_quiet", String.valueOf(quiet + 1)));
+        boolean subtle = state.getBoolean("subtle");
+        settings.button("Hints: " + (subtle ? "minimal" : "shown"), "Whether players see small hints on screen (like \"a door has opened\" and the page counter).",
+                () -> send("set_subtle", String.valueOf(!subtle)));
+
+        layout();
+    }
+
+    /** Panels keep where you put them; new ones go in rows across the screen. */
+    private void layout() {
+        for (Panel p : panels) if (!ORDER.contains(p.id)) ORDER.add(p.id);
+        panels.sort((a, b) -> Integer.compare(ORDER.indexOf(a.id), ORDER.indexOf(b.id)));
+        int x = GAP, y = 24, rowH = 0;
+        for (Panel p : panels) {
+            int[] at = POS.get(p.id);
+            if (at == null) {
+                if (x + W > width - GAP && x > GAP) {
+                    x = GAP;
+                    y += rowH + GAP + 24; // (room for the panels above to grow a little)
+                    rowH = 0;
+                }
+                at = new int[]{x, y};
+                POS.put(p.id, at);
+                x += W + GAP;
+                rowH = Math.max(rowH, p.height());
+            }
+            p.x = Mth.clamp(at[0], 0, Math.max(0, width - W));
+            p.y = Mth.clamp(at[1], -(p.height() - HEAD - 20), Math.max(0, height - HEAD - 16));
+        }
+        // The first time, on a small screen: fold what doesn't fit (from the last one back; never the players).
+        if (firstLayout) {
+            firstLayout = false;
+            for (int i = panels.size() - 1; i > 0; i--) {
+                boolean overflow = false;
+                for (Panel p : panels) overflow |= p.y + p.height() > height - 16;
+                if (!overflow) break;
+                FOLDED.add(panels.get(i).id);
+            }
+        }
+    }
+
+    // ================================================================ drawing
+
+    @Override
+    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        g.fill(0, 0, width, height, 0x58000000);
+    }
+
+    @Override
+    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        renderBackground(g, mouseX, mouseY, partialTick);
+        g.drawString(font, "FACELESS", GAP, 8, 0xFFC81E1E);
+        g.drawString(font, "// admin   click a title to fold it, drag it to move it, scroll over it to slide it", GAP + font.width("FACELESS") + 4, 8, DIM);
+        placeFields();
+        Row hover = null;
+        Panel hoverPanel = null;
+        int z = 0;
+        for (Panel p : panels) {
+            // each panel a layer above the last (text and boxes are drawn in batches: without this, words
+            // from a panel underneath would show through the one on top)
+            g.pose().pushPose();
+            g.pose().translate(0, 0, z += 30);
+            drawPanel(g, p, mouseX, mouseY);
+            g.pose().popPose();
+            g.flush();
+            Row r = rowAt(p, mouseX, mouseY);
+            if (r != null) {
+                hover = r;
+                hoverPanel = p;
+            }
+        }
+        g.fill(0, height - 14, width, height, 0xC0000000);
+        g.drawString(font, status, GAP, height - 11, 0xFFE6E6E6);
+        if (hover != null) {
+            String tip = hover.text2 != null && hoverPanel != null && mouseX >= hoverPanel.x + W / 2 ? hover.tip2 : hover.tip;
+            if (tip != null) g.renderTooltip(font, font.split(Component.literal(tip), 200), mouseX, mouseY);
+        }
+    }
+
+    private void drawPanel(GuiGraphics g, Panel p, int mx, int my) {
+        int h = p.height();
+        g.fill(p.x, p.y, p.x + W, p.y + h, BG);
+        g.fill(p.x, p.y, p.x + W, p.y + HEAD, HEAD_BG);
+        g.fill(p.x, p.y + HEAD - 1, p.x + W, p.y + HEAD, p.accent);
+        g.drawString(font, p.title, p.x + 5, p.y + 3, p.accent);
+        g.drawString(font, FOLDED.contains(p.id) ? "+" : "-", p.x + W - 9, p.y + 3, DIM);
+        if (FOLDED.contains(p.id)) return;
+        int y = p.y + HEAD + 2;
+        for (Row r : p.rows) {
+            boolean active = r.click != null || r.left != null;
+            boolean over = active && mx >= p.x && mx < p.x + W && my >= y && my < y + r.height;
+            if (over) {
+                if (r.text2 != null) {
+                    boolean right = mx >= p.x + W / 2;
+                    int x0 = right ? p.x + W / 2 : p.x + 1, x1 = right ? p.x + W - 1 : p.x + W / 2;
+                    g.fill(x0, y, x1, y + r.height, HOVER);
+                    g.fill(x0, y, x0 + 2, y + r.height, p.accent);
+                } else {
+                    g.fill(p.x + 1, y, p.x + W - 1, y + r.height, HOVER);
+                    g.fill(p.x + 1, y, p.x + 3, y + r.height, p.accent);
+                }
+            }
+            if (r.field != null) {
+                EditBox box = r.field.equals("message") ? message : quest;
+                box.render(g, mx, my, 0f);
+            } else {
+                g.drawString(font, r.text, p.x + 6, y + (r.height - 8) / 2, r.color, false);
+                if (r.text2 != null) g.drawString(font, r.text2, p.x + W / 2 + 4, y + (r.height - 8) / 2, r.color, false);
+            }
+            y += r.height;
+        }
+    }
+
+    /** The text boxes sit in their rows (and hide with a folded panel). */
+    private void placeFields() {
+        message.visible = false;
+        quest.visible = false;
+        for (Panel p : panels) {
+            if (FOLDED.contains(p.id)) continue;
+            int y = p.y + HEAD + 2;
+            for (Row r : p.rows) {
+                if (r.field != null) {
+                    EditBox box = r.field.equals("message") ? message : quest;
+                    box.visible = true;
+                    box.setX(p.x + 4);
+                    box.setY(y + 2);
+                    box.setWidth(W - 8);
+                }
+                y += r.height;
+            }
+        }
+    }
+
+    // ================================================================ mouse
+
+    private Panel panelAt(double mx, double my) {
+        for (int i = panels.size() - 1; i >= 0; i--) {
+            Panel p = panels.get(i);
+            if (mx >= p.x && mx < p.x + W && my >= p.y && my < p.y + p.height()) return p;
+        }
+        return null;
+    }
+
+    private Row rowAt(Panel p, double mx, double my) {
+        if (FOLDED.contains(p.id) || mx < p.x || mx >= p.x + W || panelAt(mx, my) != p) return null;
+        int y = p.y + HEAD + 2;
+        for (Row r : p.rows) {
+            if (my >= y && my < y + r.height) return r;
+            y += r.height;
+        }
+        return null;
+    }
+
+    @Override
+    public boolean mouseClicked(double mx, double my, int button) {
+        Panel p = panelAt(mx, my);
+        if (p == null) {
+            setFocused(null);
+            return super.mouseClicked(mx, my, button);
+        }
+        ORDER.remove(p.id); // to the front
+        ORDER.add(p.id);
+        panels.remove(p);
+        panels.add(p);
+        if (my < p.y + HEAD) {
+            if (button == 1) {
+                if (!FOLDED.remove(p.id)) FOLDED.add(p.id);
+            } else {
+                dragging = p;
+                dragDx = (int) mx - p.x;
+                dragDy = (int) my - p.y;
+                pressX = (int) mx;
+                pressY = (int) my;
+            }
+            return true;
+        }
+        Row r = rowAt(p, mx, my);
+        if (r == null) return true;
+        if (r.field != null) {
+            EditBox box = r.field.equals("message") ? message : quest;
+            setFocused(box);
+            return box.mouseClicked(mx, my, button);
+        }
+        setFocused(null);
+        if (r.left != null) {
+            (mx < p.x + W / 2.0 ? r.left : r.right).run();
+        } else if (r.click != null) {
+            r.click.run();
+        }
+        return true;
+    }
+
+    @Override
+    public boolean mouseDragged(double mx, double my, int button, double dx, double dy) {
+        if (dragging != null) {
+            int x = Mth.clamp((int) mx - dragDx, 0, Math.max(0, width - W));
+            int y = Mth.clamp((int) my - dragDy, 0, Math.max(0, height - HEAD - 16));
+            POS.put(dragging.id, new int[]{x, y});
+            dragging.x = x;
+            dragging.y = y;
+            return true;
+        }
+        return super.mouseDragged(mx, my, button, dx, dy);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mx, double my, double scrollX, double scrollY) {
+        Panel p = panelAt(mx, my);
+        if (p == null) return super.mouseScrolled(mx, my, scrollX, scrollY);
+        int y = Mth.clamp(p.y + (int) Math.round(scrollY * 18), -(p.height() - HEAD - 20), height - HEAD - 16);
+        POS.put(p.id, new int[]{p.x, y});
+        p.y = y;
+        return true;
+    }
+
+    @Override
+    public boolean mouseReleased(double mx, double my, int button) {
+        // a click on the title (not a drag) folds or unfolds it
+        if (dragging != null && Math.abs(mx - pressX) < 3 && Math.abs(my - pressY) < 3 && !FOLDED.remove(dragging.id)) FOLDED.add(dragging.id);
+        dragging = null;
+        return super.mouseReleased(mx, my, button);
+    }
+
+    // ================================================================ talking to the server
+
+    private Runnable act(String action, String arg) {
+        return () -> send(action, arg);
+    }
+
+    private void send(String action, String arg) {
+        PacketDistributor.sendToServer(new AdminActionPayload(action, selected, arg == null ? "" : arg));
+    }
+
+    // ================================================================ words
+
+    private static String nice(String constant) {
+        String s = constant.toLowerCase(Locale.ROOT).replace('_', ' ');
+        return Character.toUpperCase(s.charAt(0)) + s.substring(1);
+    }
+
+    private static String plain(FormattedCharSequence seq) {
+        StringBuilder sb = new StringBuilder();
+        seq.accept((index, style, cp) -> {
+            sb.appendCodePoint(cp);
+            return true;
+        });
+        return sb.toString();
+    }
+
+    private static String scareTip(String kind, String who) {
+        return switch (kind) {
+            case "FOOTSTEPS" -> "Footsteps right behind " + who + ".";
+            case "CAVE" -> "A cave noise around " + who + ".";
+            case "MUSIC_CUT" -> "The music stops dead for " + who + ".";
+            case "KNOCK" -> "Knocking, close to " + who + ".";
+            case "DRONE" -> "A low drone only " + who + " hears.";
+            case "WHISPER" -> "His whispers around " + who + ".";
+            case "BREATH" -> "Breathing right behind " + who + ".";
+            case "FAKE_CHAT" -> "A fake chat message for " + who + ".";
+            case "DOOR" -> "A door near " + who + " opens by itself.";
+            case "STICKS" -> "Sticks arranged near " + who + ".";
+            case "TORCHES" -> "Torches around " + who + " go out.";
+            case "CHEST" -> "A chest near " + who + " gets rearranged.";
+            case "GIFT" -> "He leaves " + who + " a gift by their bed.";
+            case "SWEET" -> "Something sweet whispered to " + who + ".";
+            case "MARK" -> "His mark appears on a tree or wall near " + who + ".";
+            case "MIMIC" -> "Something mimics " + who + "'s friend's voice or steps.";
+            case "STARE" -> "He stares at " + who + " until they look away.";
+            case "FRIEND" -> "A fake friend beckons " + who + " from the edge of the trees.";
+            default -> "Plays the " + nice(kind).toLowerCase(Locale.ROOT) + " scare on " + who + ".";
+        };
+    }
+
+    private static String missionTip(String m) {
+        return switch (m) {
+            case "KILL_VILLAGERS" -> "Silence some villagers.";
+            case "KILL_PLAYER" -> "Kill another player (needs someone else online).";
+            case "MARK_TREES" -> "Mark trees with his sign (the charcoal).";
+            case "POST_SIGNS" -> "Post warning signs where people live.";
+            case "NAIL_PAGES" -> "Nail his pages up where people live.";
+            case "BUILD_ALTAR" -> "Build him an altar (the journal has the drawing).";
+            case "BUILD_TOTEMS" -> "Build a circle of stick totems.";
+            case "LURE" -> "Lure another player into the trees at night (needs someone else online).";
+            case "STEAL" -> "Steal something from someone else's chest.";
+            case "SACRIFICE" -> "The impossible one: 64 diamonds inside a circle of six totems. Fail and he takes them to the woods.";
+            default -> "Gives this mission.";
+        };
+    }
+}

@@ -68,7 +68,9 @@ public final class Proxy {
         KILL_VILLAGERS(false, 0), KILL_PLAYER(true, 1), MARK_TREES(false, 0), POST_SIGNS(false, 0), NAIL_PAGES(false, 0),
         BUILD_ALTAR(false, 0), BUILD_TOTEMS(false, 0), LURE(true, 1), STEAL(false, 0),
         /** Only ever given by an admin (a command): sixty-four diamonds in a circle of his totems, in one day. */
-        SACRIFICE(false, Integer.MAX_VALUE);
+        SACRIFICE(false, Integer.MAX_VALUE),
+        /** Only from an admin (the admin panel): whatever they wrote, in his name. They decide when it's done. */
+        CUSTOM(false, Integer.MAX_VALUE);
 
         /** Needs another player on the server. */
         public final boolean multiplayer;
@@ -81,7 +83,7 @@ public final class Proxy {
         }
 
         public boolean adminOnly() {
-            return this == SACRIFICE;
+            return this == SACRIFICE || this == CUSTOM;
         }
 
         @Nullable
@@ -189,6 +191,58 @@ public final class Proxy {
         data.firstTick = now;
     }
 
+    // ================================================================ from the admin panel
+
+    /**
+     * An admin gives this player work in his name: one of his missions, or (CUSTOM) whatever they wrote.
+     * Not his proxy yet? Then they are now. A deadline of 0 keeps the mission's own.
+     */
+    public static void adminAssign(ServerPlayer player, HauntData data, long now, Mission m, long deadline, String text) {
+        if (!data.proxy) become(player, data, now);
+        if (m != Mission.CUSTOM) {
+            assign(player, data, now, m);
+            if (deadline > 0) data.missionDeadline = now + deadline;
+            return;
+        }
+        data.missionType = m.name();
+        data.missionTarget = text.length() > 200 ? text.substring(0, 200) : text;
+        data.missionGoal = 1;
+        data.missionProgress = 0;
+        data.missionStart = now;
+        data.missionNotes = 0;
+        data.lureSeconds = 0;
+        data.missionDeadline = now + (deadline > 0 ? deadline : HauntData.DAY);
+        Romance.whisper(player, data.missionTarget);
+        ProxyTalk.onAssign(player, data);
+        com.faceless.config.FacelessConfig.hint(player, Component.literal("(your journal has the details)").withStyle(ChatFormatting.DARK_GRAY));
+    }
+
+    /** The admin says it's done: praise and a reward, as if they'd finished it themselves. */
+    public static boolean adminComplete(ServerPlayer player, HauntData data, long now) {
+        if (!data.proxy || Mission.byName(data.missionType) == null) return false;
+        complete(player, data, now);
+        return true;
+    }
+
+    /** The admin says they failed: his usual punishment. */
+    public static boolean adminFail(ServerPlayer player, HauntData data, long now) {
+        if (!data.proxy || Mission.byName(data.missionType) == null) return false;
+        fail(player, data, now);
+        return true;
+    }
+
+    /** Taken back, no reward and no punishment; the next one comes in half a day. */
+    public static boolean adminCancel(ServerPlayer player, HauntData data, long now) {
+        if (Mission.byName(data.missionType) == null) return false;
+        data.missionType = "";
+        data.missionTarget = "";
+        data.missionProgress = 0;
+        data.missionGoal = 0;
+        data.nextMission = now + HauntData.DAY / 2;
+        Romance.whisper(player, "never mind. i'll find something else for you.");
+        return true;
+    }
+
     // ================================================================ missions
 
     /** Which missions he can give right now. Some need another player online; some only come once he trusts you. */
@@ -275,6 +329,7 @@ public final class Proxy {
             case STEAL -> data.missionGoal > 1 ? "take " + data.missionGoal + " " + itemName(data.missionTarget) + " from other people's chests."
                     : "take " + itemName(data.missionTarget) + " from someone else's chest.";
             case SACRIFICE -> "bring me sixty-four diamonds. lay them inside a circle of my totems. you have one day.";
+            case CUSTOM -> data.missionTarget.isEmpty() ? "..." : data.missionTarget;
         };
     }
 
@@ -311,9 +366,12 @@ public final class Proxy {
                 case SACRIFICE -> sb.append("Stand among at least ").append(SACRIFICE_TOTEMS).append(" of his stick totems ")
                         .append("(within 7 blocks of you) and drop the diamonds on the ground there. When ").append(SACRIFICE_DIAMONDS)
                         .append(" lie there, he takes them. If you can't, he takes you to the woods. Laid: ");
+                case CUSTOM -> sb.append("He'll know when it's done.");
             }
-            sb.append(data.missionProgress).append(" / ").append(data.missionGoal);
-            sb.append("\n\nWear his mask").append(needsHood(data) ? " and the hood" : "").append(" while you work, or it doesn't count.");
+            if (m != Mission.CUSTOM) {
+                sb.append(data.missionProgress).append(" / ").append(data.missionGoal);
+                sb.append("\n\nWear his mask").append(needsHood(data) ? " and the hood" : "").append(" while you work, or it doesn't count.");
+            }
             long left = Math.max(0, data.missionDeadline - now);
             sb.append("\n\nTime left: about ").append(String.format(Locale.ROOT, "%.1f", left / (double) HauntData.DAY)).append(" days.");
         }

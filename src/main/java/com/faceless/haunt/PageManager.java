@@ -48,6 +48,19 @@ public final class PageManager {
 
     record Spot(BlockPos block, Direction face) {}
 
+    /**
+     * How far apart pages come: 1 at the default event spacing (5), so about a day between pages;
+     * quicker at 1, slower at 20. (Pages used to be slowed down five times as much.)
+     */
+    static double pace() {
+        return Math.max(1, com.faceless.config.FacelessConfig.rarity()) / 5.0;
+    }
+
+    /** The next page after one is taken: about a day (at the default spacing). */
+    static long nextInterval(RandomSource r) {
+        return (long) (((long) (DAY * 0.85) + r.nextInt((int) (DAY * 0.3))) * pace());
+    }
+
     public static void tick(ServerPlayer player, HauntData data, long now) {
         handleTaken(player, data, now);
         syncCounter(player, data);
@@ -55,15 +68,22 @@ public final class PageManager {
 
         RandomSource rand = player.getRandom();
         if (!data.hasPage) {
-            // New pages only start turning up from day 2 (or a forced stage).
-            if (data.storyDays(now) < 2 && data.stageOverride < 1) return;
-            if (data.nextPage < 0) data.nextPage = now + (600 + rand.nextInt(1800)) * (long) com.faceless.config.FacelessConfig.rarity();
+            // The first one a minute or two after his haunting starts (once the quiet days are over).
+            if (data.nextPage < 0) data.nextPage = now + (long) ((600 + rand.nextInt(1800)) * pace());
             if (now >= data.nextPage && !placeNear(player, data, now)) data.nextPage = now + 600;
             return;
         }
 
-        // A page that exists always exists, whatever the day.
+        // A page that exists always exists, whatever the day (it's kept in view by show()).
         if (now - data.pagePlaced > DAY) creepHome(player, data, now);
+    }
+
+    /**
+     * A waiting page is there for everyone to see, and calls out, whatever else is going on (even
+     * during someone's quiet days, if an admin put it there).
+     */
+    public static void show(ServerPlayer player, HauntData data, long now) {
+        if (!data.hasPage) return;
         ensureEntity(player, data);
         beckon(player, data, now);
     }
@@ -78,16 +98,20 @@ public final class PageManager {
                         Direction.from3DDataValue(data.pageFace).getStepZ() * 0.6);
         double dist = player.position().distanceTo(page);
         if (player.isCreative()) drawGuideLine(player, page, dist);
-        if (dist > 48) return;
-
-        player.serverLevel().sendParticles(player, ParticleTypes.WHITE_ASH, false,
-                page.x, page.y, page.z, 6, 0.4, 0.6, 0.4, 0.01);
-
+        // It calls to whoever is near it (everybody can see it, and anyone can take it).
+        List<ServerPlayer> near = new ArrayList<>();
+        for (ServerPlayer p : player.serverLevel().players()) if (p.position().distanceTo(page) <= 48) near.add(p);
+        if (near.isEmpty()) return;
+        for (ServerPlayer p : near) {
+            p.serverLevel().sendParticles(p, ParticleTypes.WHITE_ASH, false, page.x, page.y, page.z, 6, 0.4, 0.6, 0.4, 0.01);
+        }
         if (now >= data.nextPageWhisper) {
             data.nextPageWhisper = now + 240 + player.getRandom().nextInt(200); // every 12-22 s
-            player.connection.send(new ClientboundSoundPacket(ModSounds.WHISPER, SoundSource.HOSTILE,
-                    page.x, page.y, page.z, 2.5f, 0.85f + player.getRandom().nextFloat() * 0.2f,
-                    player.getRandom().nextLong()));
+            float pitch = 0.85f + player.getRandom().nextFloat() * 0.2f;
+            long seed = player.getRandom().nextLong();
+            for (ServerPlayer p : near) {
+                p.connection.send(new ClientboundSoundPacket(ModSounds.WHISPER, SoundSource.HOSTILE, page.x, page.y, page.z, 2.5f, pitch, seed));
+            }
         }
     }
 
@@ -121,12 +145,28 @@ public final class PageManager {
         BlockPos place = player.getRandom().nextFloat() < 0.7f ? Habits.favouriteNear(data, player.blockPosition(), 80) : null;
         Spot spot = place != null ? find(player.serverLevel(), place, 6, 24, true, player) : null;
         if (spot == null) spot = find(player.serverLevel(), player.blockPosition(), 16, 40, true, player);
+        // no trees around here: then any wall
+        if (spot == null) spot = find(player.serverLevel(), player.blockPosition(), 8, 32, false, player);
         if (spot == null) return false;
         setPage(player, data, spot, now);
         return true;
     }
 
-    private static void setPage(ServerPlayer player, HauntData data, Spot spot, long now) {
+    /** An admin chose exactly where: this block face (it has to face open air). */
+    public static boolean placeAt(ServerPlayer player, HauntData data, BlockPos block, Direction face, long now) {
+        if (face.getAxis().isVertical() || !player.serverLevel().getBlockState(block.relative(face)).isAir()) return false;
+        setPage(player, data, new Spot(block.immutable(), face), now);
+        return true;
+    }
+
+    /** An admin took it down (no page for them until the next one is due). */
+    public static void removePage(ServerPlayer player, HauntData data, long now) {
+        removeEntity(player);
+        data.hasPage = false;
+        data.nextPage = now + nextInterval(player.getRandom());
+    }
+
+    static void setPage(ServerPlayer player, HauntData data, Spot spot, long now) {
         removeEntity(player);
         data.hasPage = true;
         data.pageX = spot.block().getX();
@@ -229,7 +269,9 @@ public final class PageManager {
     private static void ensureEntity(ServerPlayer player, HauntData data) {
         ServerLevel level = player.serverLevel();
         BlockPos block = new BlockPos(data.pageX, data.pageY, data.pageZ);
-        if (!level.isLoaded(block) || player.blockPosition().distSqr(block) > 96 * 96) return;
+        if (!level.isLoaded(block)) return;
+        // (everybody sees pages: anyone close enough, not just the one it's for)
+        if (level.getNearestPlayer(block.getX() + 0.5, block.getY() + 0.5, block.getZ() + 0.5, 96, false) == null) return;
         if (!pagesFor(player, new AABB(block).inflate(2)).isEmpty()) return;
 
         Direction face = Direction.from3DDataValue(data.pageFace);
@@ -283,18 +325,36 @@ public final class PageManager {
 
     // ---------------------------------------------------------------- collecting
 
+    /**
+     * Anyone can take a page (everybody sees them), and it counts for whoever takes it: first come, first
+     * served. The one it was left for loses it, and gets another in time.
+     */
     public static void collect(ServerPlayer player, PageEntity entity) {
-        entity.discard();
         HauntData data = player.getData(ModAttachments.HAUNT);
-        if (!data.hasPage || data.pagesCollected >= TOTAL) return;
         long now = player.getServer().overworld().getGameTime();
+        if (!canTake(data)) {
+            com.faceless.config.FacelessConfig.hint(player, Component.literal("It won't come loose. It isn't meant for you.")
+                    .withStyle(ChatFormatting.DARK_GRAY));
+            return;
+        }
+        entity.discard();
+        ServerPlayer owner = entity.ownerId() == null ? null : player.getServer().getPlayerList().getPlayer(entity.ownerId());
+        if (owner != null) {
+            HauntData od = owner.getData(ModAttachments.HAUNT);
+            if (od.hasPage) {
+                od.hasPage = false;
+                od.nextPage = now + nextInterval(owner.getRandom());
+            }
+        }
+        if (data.pagesCollected >= TOTAL) return;
 
         int index = data.pagesCollected;
         data.pagesCollected++;
-        data.hasPage = false;
         // Every page you take brings him a day closer.
         if (data.firstTick >= 0) data.firstTick -= DAY;
-        data.nextPage = now + ((long) (DAY * 0.85) + player.getRandom().nextInt((int) (DAY * 0.3))) * com.faceless.config.FacelessConfig.rarity();
+        if (!data.hasPage && data.nextPage >= 0 && data.nextPage != Long.MAX_VALUE) {
+            data.nextPage = Math.max(data.nextPage, now + nextInterval(player.getRandom()));
+        }
 
         boolean love = Romance.tier(player).ordinal() >= Romance.Tier.FOND.ordinal();
         com.faceless.network.Net.send(player, new OpenPagePayload(index, love));
@@ -307,10 +367,15 @@ public final class PageManager {
         }
     }
 
+    /** Pages aren't for his proxies, anyone he's done with (or given up on), or anyone already in the woods. */
+    static boolean canTake(HauntData data) {
+        return !data.proxy && !data.ending.stopsHaunting() && !data.forest.active && data.nextPage != Long.MAX_VALUE;
+    }
+
     // ---------------------------------------------------------------- all eight
 
     /** All eight taken: his face, then darkness, then the Dead Forest. */
-    private static void handleTaken(ServerPlayer player, HauntData data, long now) {
+    static void handleTaken(ServerPlayer player, HauntData data, long now) {
         if (data.takenAt < 0 || now < data.takenAt) return;
         if (data.takenStep == 0) {
             com.faceless.network.Net.send(player, new JumpscarePayload(4));

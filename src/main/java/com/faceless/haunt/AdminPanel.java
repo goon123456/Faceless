@@ -1,0 +1,334 @@
+package com.faceless.haunt;
+
+import com.faceless.Faceless;
+import com.faceless.config.FacelessConfig;
+import com.faceless.network.AdminStatePayload;
+import com.faceless.network.JumpscarePayload;
+import com.faceless.network.Net;
+import com.faceless.registry.ModAttachments;
+import java.util.Locale;
+import java.util.UUID;
+import javax.annotation.Nullable;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+
+/**
+ * /faceless admin: everything an admin can do to (and for) the players, from one panel (the screen is
+ * client/AdminScreen). Every button arrives here as an action; nothing happens unless the one who
+ * pressed it is an operator. After each one, the panel gets everyone's state back.
+ */
+public final class AdminPanel {
+    private AdminPanel() {}
+
+    /** Pages switched off for someone by an admin (they can still take anyone's page). */
+    public static final long PAGES_PAUSED = Long.MAX_VALUE - 1;
+    private static final long DAY = HauntData.DAY;
+
+    public static int open(ServerPlayer admin) {
+        CompoundTag state = state(admin.getServer(), "");
+        state.putBoolean("open", true); // (only this one opens the screen; the rest just refresh it)
+        Net.send(admin, new AdminStatePayload(state));
+        return 1;
+    }
+
+    /** A button was pressed. */
+    public static void handle(ServerPlayer admin, String action, String target, String arg) {
+        if (!admin.hasPermissions(2)) {
+            // (no one's details for someone who isn't an operator: just why nothing happens)
+            CompoundTag denied = new CompoundTag();
+            denied.putString("status", "Only server operators can use this panel.");
+            Net.send(admin, new AdminStatePayload(denied));
+            return;
+        }
+        String status;
+        try {
+            status = run(admin, action, target, arg == null ? "" : arg);
+        } catch (RuntimeException e) {
+            Faceless.LOGGER.warn("Admin panel: {} failed", action, e);
+            status = "That didn't work (" + e.getClass().getSimpleName() + ").";
+        }
+        Net.send(admin, new AdminStatePayload(state(admin.getServer(), status == null ? "" : status)));
+    }
+
+    @Nullable
+    private static String run(ServerPlayer admin, String action, String target, String arg) {
+        MinecraftServer server = admin.getServer();
+        long now = server.overworld().getGameTime();
+        switch (action) {
+            case "refresh":
+                return null;
+            case "set_rarity":
+                FacelessConfig.setRarity(Integer.parseInt(arg));
+                return "Event spacing: " + FacelessConfig.rarity() + " (1 = often, 5 = normal, 20 = rarely).";
+            case "set_quiet":
+                FacelessConfig.setQuietDays(Integer.parseInt(arg));
+                return "New players get " + FacelessConfig.quietDays() + " quiet days.";
+            case "set_subtle":
+                FacelessConfig.setSubtle(Boolean.parseBoolean(arg));
+                return FacelessConfig.subtle() ? "Hints: minimal." : "Hints: shown.";
+            case "say_all":
+                if (arg.isBlank()) return "Write something first.";
+                for (ServerPlayer p : server.getPlayerList().getPlayers()) Romance.whisper(p, arg);
+                return "He whispered it to everyone.";
+            default:
+                break;
+        }
+
+        ServerPlayer p = player(server, target);
+        if (p == null) return "Pick a player first (they may have left).";
+        HauntData d = p.getData(ModAttachments.HAUNT);
+        String who = p.getGameProfile().getName();
+        int stage = d.stage(now);
+
+        switch (action) {
+            // ------------------------------------------------ him
+            case "stalk":
+                return HauntManager.spawnSighting(p, Math.max(1, stage), true) ? "He's watching " + who + " from the trees."
+                        : "He couldn't find anywhere to stand near " + who + ". Somewhere more open?";
+            case "scare": {
+                ScareKind kind = ScareKind.valueOf(arg);
+                return Torment.trigger(p, kind, Math.max(2, stage), true) ? "Scared " + who + " (" + name(arg) + ")."
+                        : "That scare couldn't happen where " + who + " is.";
+            }
+            case "cheesepull":
+                return Butcher.tear(p, p.getRandom().nextBoolean() ? Butcher.Kind.WAIST : Butcher.Kind.SPLIT)
+                        ? "He's behind " + who + "." : "He's already busy with " + who + ".";
+            case "tear":
+                return Butcher.tear(p, Butcher.Kind.valueOf(arg)) ? "He's behind " + who + "." : "He's already busy with " + who + ".";
+            case "jumpscare":
+                Net.send(p, new JumpscarePayload(4));
+                return "His face, on " + who + "'s screen.";
+            case "nightmare":
+                return Nightmare.begin(p) ? who + " is dreaming of him." : "No room for him near " + who + ".";
+            case "call":
+                return Trust.startCall(p, d, now) ? "He's calling " + who + " to the trees." : "Nowhere for him to wait near " + who + ".";
+            case "calm":
+                d.nextSighting = now + DAY;
+                d.nextScare = now + DAY;
+                d.tension = 0;
+                return "He'll leave " + who + " alone for a day.";
+            case "stage":
+                d.stageOverride = Math.max(-1, Math.min(3, Integer.parseInt(arg)));
+                d.nextSighting = now + 100;
+                d.nextScare = now + 600;
+                return d.stageOverride < 0 ? who + "'s stage follows the days again." : who + " is at stage " + d.stageOverride + " now.";
+
+            // ------------------------------------------------ the woods
+            case "forest_in":
+                if (d.forest.active) return who + " is already in the woods.";
+                return DeadForest.enter(p, d) ? who + " is in the woods now." : "The woods didn't load (see the server log).";
+            case "forest_out":
+                if (!d.forest.active) return who + " isn't in the woods.";
+                DeadForest.finish(p, d, true);
+                return who + " is home, with their things.";
+            case "forest_door":
+                return DeadForest.openExitNear(p, d.forest) ? "The way out is right in front of " + who + "." : who + " isn't in the woods.";
+            case "forest_light":
+                if (!d.forest.active) return who + " isn't in the woods.";
+                d.forest.battery = DeadForest.MAX_BATTERY;
+                DeadForest.syncHud(p, d.forest);
+                return who + "'s flashlight is full.";
+
+            // ------------------------------------------------ pages
+            case "page_near":
+                if (p.level().dimension() != Level.OVERWORLD) return who + " has to be in the overworld.";
+                if (!PageManager.placeNear(p, d, now)) return "No tree or wall near " + who + " for a page.";
+                return "A page is waiting near " + who + "." + (PageManager.canTake(d) ? "" : " (They can't take pages, but anyone else can.)");
+            case "page_here": {
+                if (admin.level() != p.level() || p.level().dimension() != Level.OVERWORLD) return "You both have to be in the overworld.";
+                HitResult hit = admin.pick(64, 1f, false);
+                if (!(hit instanceof BlockHitResult bhr) || hit.getType() != HitResult.Type.BLOCK) return "Look at a tree or a wall first.";
+                return PageManager.placeAt(p, d, bhr.getBlockPos(), bhr.getDirection(), now)
+                        ? "Page nailed where you're looking (for " + who + ")." : "Look at the side of a block, with air in front of it.";
+            }
+            case "page_remove":
+                if (!d.hasPage) return who + " has no page waiting.";
+                PageManager.removePage(p, d, now);
+                return "Took " + who + "'s page down.";
+            case "page_count":
+                d.pagesCollected = Math.max(0, Math.min(PageManager.TOTAL - 1, Integer.parseInt(arg)));
+                PageManager.syncCounter(p, d);
+                return who + " has " + d.pagesCollected + " of " + PageManager.TOTAL + " pages.";
+            case "page_pause":
+                PageManager.removePage(p, d, now);
+                d.nextPage = PAGES_PAUSED;
+                return "No more pages for " + who + " until you resume them.";
+            case "page_resume":
+                if (d.nextPage == Long.MAX_VALUE && !d.proxy) return "He gave up on " + who + " (no pages after that ending).";
+                d.nextPage = now + 100;
+                return "Pages resumed for " + who + ": one in a few seconds.";
+            case "page_goto": {
+                if (!d.hasPage) return who + " has no page waiting.";
+                ServerLevel overworld = server.overworld();
+                Direction face = Direction.from3DDataValue(d.pageFace);
+                BlockPos front = new BlockPos(d.pageX, d.pageY, d.pageZ).relative(face, 2);
+                admin.teleportTo(overworld, front.getX() + 0.5, front.getY(), front.getZ() + 0.5, face.getOpposite().toYRot(), 0f);
+                return "This is " + who + "'s page.";
+            }
+
+            // ------------------------------------------------ quests
+            case "proxy_on":
+                if (d.proxy) return who + " is already his.";
+                Proxy.become(p, d, now);
+                return who + " is his proxy now.";
+            case "proxy_off":
+                if (!d.proxy) return who + " isn't his proxy.";
+                Proxy.release(p, d, now);
+                return who + " is free of him (and haunted again).";
+            case "mission": {
+                String[] a = arg.split("\\|", 2);
+                Proxy.Mission m = Proxy.Mission.valueOf(a[0]);
+                Proxy.adminAssign(p, d, now, m, Long.parseLong(a[1]), "");
+                return who + ": \"" + Proxy.orderFor(d) + "\"";
+            }
+            case "custom": {
+                String[] a = arg.split("\\|", 2);
+                if (a.length < 2 || a[1].isBlank()) return "Write the quest first.";
+                Proxy.adminAssign(p, d, now, Proxy.Mission.CUSTOM, Long.parseLong(a[0]), a[1].trim());
+                return "Quest given to " + who + ".";
+            }
+            case "quest_done":
+                return Proxy.adminComplete(p, d, now) ? who + " did well (rewarded)." : who + " has no quest right now.";
+            case "quest_fail":
+                return Proxy.adminFail(p, d, now) ? who + " failed him (punished)." : who + " has no quest right now.";
+            case "quest_cancel":
+                return Proxy.adminCancel(p, d, now) ? "Quest taken back from " + who + "." : who + " has no quest right now.";
+
+            // ------------------------------------------------ his words
+            case "say":
+                if (arg.isBlank()) return "Write something first.";
+                Romance.whisper(p, arg);
+                return "Whispered to " + who + ".";
+            case "note":
+                if (arg.isBlank()) return "Write something first.";
+                return PageManager.leaveNote(p, arg) ? "A note is nailed to a tree near " + who + "." : "No tree or wall near " + who + " for a note.";
+            case "book":
+                if (arg.isBlank()) return "Write something first.";
+                return Notes.slipCustom(p, arg) ? "A book is in a chest near " + who + "." : "No chest or barrel (with room) near " + who + ".";
+            case "title": {
+                if (arg.isBlank()) return "Write something first.";
+                boolean big = arg.length() <= 22;
+                p.connection.send(new ClientboundSetTitlesAnimationPacket(10, 70, 25));
+                p.connection.send(new ClientboundSetTitleTextPacket(big ? Component.literal(arg).withStyle(ChatFormatting.DARK_RED) : Component.literal(" ")));
+                if (!big) p.connection.send(new ClientboundSetSubtitleTextPacket(Component.literal(arg).withStyle(ChatFormatting.DARK_RED)));
+                return "On " + who + "'s screen.";
+            }
+            default:
+                return "Unknown button: " + action;
+        }
+    }
+
+    @Nullable
+    private static ServerPlayer player(MinecraftServer server, String id) {
+        try {
+            return id == null || id.isEmpty() ? null : server.getPlayerList().getPlayer(UUID.fromString(id));
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
+    private static String name(String constant) {
+        return constant.toLowerCase(Locale.ROOT).replace('_', ' ');
+    }
+
+    // ================================================================ what the panel shows
+
+    static CompoundTag state(MinecraftServer server, String status) {
+        long now = server.overworld().getGameTime();
+        CompoundTag t = new CompoundTag();
+        ListTag players = new ListTag();
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+            HauntData d = p.getData(ModAttachments.HAUNT);
+            CompoundTag c = new CompoundTag();
+            c.putString("name", p.getGameProfile().getName());
+            c.putString("id", p.getUUID().toString());
+            c.putInt("stage", d.stageOverride);
+            c.putInt("pages", d.pagesCollected);
+            c.putBoolean("proxy", d.proxy);
+            c.putBoolean("paused", d.nextPage == PAGES_PAUSED);
+            c.putBoolean("forest", d.forest.active);
+            c.putBoolean("quest", Proxy.Mission.byName(d.missionType) != null);
+            ListTag info = new ListTag();
+            for (String line : info(p, d, now)) info.add(StringTag.valueOf(line));
+            c.put("info", info);
+            players.add(c);
+        }
+        t.put("players", players);
+        ListTag scares = new ListTag();
+        for (ScareKind k : ScareKind.values()) scares.add(StringTag.valueOf(k.name()));
+        t.put("scares", scares);
+        ListTag missions = new ListTag();
+        for (Proxy.Mission m : Proxy.Mission.values()) if (m != Proxy.Mission.CUSTOM) missions.add(StringTag.valueOf(m.name()));
+        t.put("missions", missions);
+        t.putInt("rarity", FacelessConfig.rarity());
+        t.putInt("quiet", FacelessConfig.quietDays());
+        t.putBoolean("subtle", FacelessConfig.subtle());
+        t.putString("status", status);
+        return t;
+    }
+
+    /** The selected player's card, in plain words. */
+    private static java.util.List<String> info(ServerPlayer p, HauntData d, long now) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        int stage = d.stage(now);
+        out.add("Haunted for " + d.daysHaunted(now) + " days, stage " + stage + (d.stageOverride >= 0 ? " (set)" : ""));
+        String pages;
+        long quiet = d.firstTick < 0 ? FacelessConfig.quietDays() * DAY : d.firstTick + FacelessConfig.quietDays() * DAY - now;
+        if (!PageManager.canTake(d)) {
+            pages = d.proxy ? "none while they serve him" : d.forest.active ? "in the woods"
+                    : d.ending.stopsHaunting() ? "his story with them is over" : "he gave up on them";
+        } else if (d.hasPage) {
+            double dist = Math.sqrt(p.blockPosition().distSqr(new BlockPos(d.pageX, d.pageY, d.pageZ)));
+            pages = "one waiting " + (int) dist + " blocks away";
+        } else if (d.nextPage == PAGES_PAUSED) {
+            pages = "paused";
+        } else if (d.stageOverride < 0 && quiet > 0) {
+            pages = "quiet days: none for " + time(quiet);
+        } else if (d.nextPage < 0) {
+            pages = "the first one soon";
+        } else {
+            pages = "next in " + time(d.nextPage - now);
+        }
+        out.add("Pages " + d.pagesCollected + "/" + PageManager.TOTAL + ": " + pages);
+        if (d.proxy) {
+            Proxy.Mission m = Proxy.Mission.byName(d.missionType);
+            if (m == null) {
+                out.add("His proxy (" + d.missionsDone + " done); next job in " + time(d.nextMission - now));
+            } else {
+                out.add("Quest: \"" + Proxy.orderFor(d) + "\"");
+                out.add((m == Proxy.Mission.CUSTOM ? "Yours to judge" : "Done " + d.missionProgress + "/" + d.missionGoal)
+                        + ", " + time(d.missionDeadline - now) + " left");
+            }
+        } else {
+            out.add("Not his proxy");
+        }
+        if (d.forest.active) {
+            out.add("In the woods: " + d.forest.pages + "/" + ForestState.PAGES + " pages" + (d.forest.exitOpen ? ", door open" : ""));
+        }
+        out.add("Affection " + d.affection + ", tension " + (int) d.tension);
+        if (d.ending != Ending.NONE) out.add("Ending: " + name(d.ending.name()));
+        return out;
+    }
+
+    /** Ticks as real time: "4 min", "1 h 5 min". */
+    private static String time(long ticks) {
+        long min = Math.max(0, ticks) / 1200;
+        if (min < 1) return "under a minute";
+        if (min < 60) return min + " min";
+        return min / 60 + " h " + min % 60 + " min";
+    }
+}

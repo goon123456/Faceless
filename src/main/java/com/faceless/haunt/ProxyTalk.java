@@ -140,6 +140,7 @@ public final class ProxyTalk {
                 case LURE -> { lines.add("bring " + data.missionTarget + " to the trees. smile at them."); lines.add("tell " + data.missionTarget + " you found something in the woods."); }
                 case STEAL -> { lines.add("they won't notice. and if they do, they'll blame each other."); lines.add("take it while they sleep."); }
                 case SACRIFICE -> { lines.add("sixty-four. not sixty-three."); lines.add("dig. i know you can find them."); lines.add("the circle is waiting."); }
+                case CUSTOM -> { lines.add("do what i asked."); lines.add("i'll know when it's done."); lines.add("i haven't forgotten what i asked of you."); }
             }
             lines.add("i'm watching you work.");
             lines.add("you work well when you're afraid.");

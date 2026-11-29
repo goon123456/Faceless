@@ -78,6 +78,22 @@ public final class FacelessConfig {
         }
     }
 
+    /** From the admin panel: changed on the spot, and written to the config file. */
+    public static void setRarity(int v) {
+        RARITY.set(Math.max(1, Math.min(20, v)));
+        SPEC.save();
+    }
+
+    public static void setQuietDays(int v) {
+        QUIET_DAYS.set(Math.max(0, Math.min(30, v)));
+        SPEC.save();
+    }
+
+    public static void setSubtle(boolean v) {
+        SUBTLE.set(v);
+        SPEC.save();
+    }
+
     public static int rarity() {
         return SPEC.isLoaded() ? RARITY.get() : 5;
     }
