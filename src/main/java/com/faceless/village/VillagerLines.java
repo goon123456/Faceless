@@ -201,6 +201,19 @@ final class VillagerLines {
             "Bring me {count} {item}. Don't ask what for. Three nights.");
     static final String[] OFFER_LIGHTS = l("The village is too bright. Put out {count} of their lights before dawn.",
             "He can't come close while the lamps burn. Put out {count} of them tonight.");
+    static final String[] OFFER_TOTEMS = l("Take these. Stand {count} of his figures up among their houses. Three nights.",
+            "He wants them to find his figures in the morning. {count} of them, in the village. Here.");
+    static final String[] OFFER_MARKS = l("Draw his mark on {count} of their walls. They should see it when they wake. Three nights.",
+            "{count} marks, on their houses. You'll need the charcoal. Three nights.");
+    static final String[] OFFER_PAGES = l("Nail these up where they walk. {count} pages. Three nights.",
+            "He wrote to them. {count} pages. Put them where they'll have to read them.");
+    static final String[] OFFER_BELL = l("Ring their bell tonight. {count} times. Let them lie awake.",
+            "Wake them. The bell, {count} times, before dawn. He likes them tired.");
+    static final String[] OFFER_ANIMALS = l("Their animals. {count} of them. Leave them where they fall. Three nights.",
+            "Kill {count} of their animals. They'll count them in the morning. Three nights.");
+    static final String[] OFFER_GOLEM = l("Their iron guard. It sees too much. Bring it down. Three nights.",
+            "The golem stands between him and them. Break it. Three nights.");
+    static final String[] WORK_DONE = l("It's done. He saw. Something's waiting in your bag.", "Good. They'll talk about it in the morning. He left you something.");
     static final String[] ALREADY = l("You already have work. Finish it first.", "One task at a time. He's patient. I'm not.");
     static final String[] ACCEPT = l("Good. He'll know if you don't.", "Then go. Quietly.");
     static final String[] DECLINE = l("Then go home. Lock your door. Not that it helps.", "He'll remember you said no.");

@@ -30,7 +30,8 @@ import net.neoforged.neoforge.event.level.BlockEvent;
 public final class VillagerQuests {
     private VillagerQuests() {}
 
-    public static final String FETCH = "fetch", LIGHTS = "lights";
+    public static final String FETCH = "fetch", LIGHTS = "lights", TOTEMS = "totems", MARKS = "marks", PAGES = "pages", BELL = "bell",
+            ANIMALS = "animals", GOLEM = "golem";
 
     /** Something he wants: the item, how many (min..max), and how to say it. */
     private record Want(Item item, int min, int max, String plural) {}
@@ -40,7 +41,10 @@ public final class VillagerQuests {
             new Want(Items.BONE, 6, 10, "bones"), new Want(Items.SPIDER_EYE, 2, 4, "spider eyes"),
             new Want(Items.STRING, 5, 8, "pieces of string"), new Want(Items.POPPY, 4, 6, "poppies"),
             new Want(Items.RED_MUSHROOM, 3, 5, "red mushrooms"), new Want(Items.ROTTEN_FLESH, 8, 12, "pieces of rotten flesh"),
-            new Want(Items.CANDLE, 2, 4, "candles"), new Want(Items.FEATHER, 5, 8, "feathers")};
+            new Want(Items.CANDLE, 2, 4, "candles"), new Want(Items.FEATHER, 5, 8, "feathers"),
+            new Want(Items.CHARCOAL, 6, 10, "lumps of charcoal"), new Want(Items.STICK, 16, 24, "sticks"),
+            new Want(Items.WHITE_WOOL, 3, 5, "blocks of white wool"), new Want(Items.COBWEB, 2, 3, "cobwebs"),
+            new Want(Items.SWEET_BERRIES, 6, 10, "sweet berries"), new Want(Items.LEATHER, 3, 5, "pieces of leather")};
 
     /** An offer made, waiting for "I'll do it" or "No". */
     private record Offer(String type, String item, int count, UUID from, String fromName, BlockPos center) {}
@@ -60,19 +64,33 @@ public final class VillagerQuests {
     @Nullable
     static String offer(ServerPlayer p, Villager v, VillagerSoul s) {
         HauntData d = p.getData(ModAttachments.HAUNT);
-        if (busy(d)) return null;
+        if (busy(d)) return remind(d);
         RandomSource r = p.getRandom();
         Offer o;
         String line;
-        if (r.nextBoolean()) {
+        BlockPos center = Villagers.center(v);
+        // what he might want done: things to bring, and things to do in the village (its golem only if it has one)
+        java.util.List<String> kinds = new java.util.ArrayList<>(java.util.List.of(FETCH, FETCH, LIGHTS, TOTEMS, MARKS, PAGES, BELL, ANIMALS));
+        if (!p.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.animal.IronGolem.class,
+                new net.minecraft.world.phys.AABB(center).inflate(64), g -> !g.isPlayerCreated()).isEmpty()) kinds.add(GOLEM);
+        String kind = kinds.get(r.nextInt(kinds.size()));
+        if (FETCH.equals(kind)) {
             Want w = WANTS[r.nextInt(WANTS.length)];
             int count = w.min() + r.nextInt(w.max() - w.min() + 1);
-            o = new Offer(FETCH, BuiltInRegistries.ITEM.getKey(w.item()).toString(), count, v.getUUID(), s.name, Villagers.center(v));
+            o = new Offer(FETCH, BuiltInRegistries.ITEM.getKey(w.item()).toString(), count, v.getUUID(), s.name, center);
             line = pick(VillagerLines.OFFER_FETCH, r).replace("{count}", Integer.toString(count)).replace("{item}", w.plural());
         } else {
-            int count = 4 + r.nextInt(4);
-            o = new Offer(LIGHTS, "", count, v.getUUID(), s.name, Villagers.center(v));
-            line = pick(VillagerLines.OFFER_LIGHTS, r).replace("{count}", Integer.toString(count));
+            int count = switch (kind) {
+                case LIGHTS -> 4 + r.nextInt(4);
+                case TOTEMS -> 3 + r.nextInt(3);
+                case MARKS -> 4 + r.nextInt(3);
+                case PAGES -> 3 + r.nextInt(3);
+                case BELL -> 3 + r.nextInt(3);
+                case ANIMALS -> 2 + r.nextInt(3);
+                default -> 1;
+            };
+            o = new Offer(kind, "", count, v.getUUID(), s.name, center);
+            line = pick(offerLines(kind), r).replace("{count}", Integer.toString(count));
         }
         OFFERS.put(p.getUUID(), o);
         return line;
@@ -95,11 +113,22 @@ public final class VillagerQuests {
         d.vqFrom = o.from();
         d.vqFromName = o.fromName();
         d.vqCenter = o.center();
-        if (LIGHTS.equals(o.type())) {
+        if (LIGHTS.equals(o.type()) || BELL.equals(o.type())) {
             long t = p.serverLevel().getDayTime() % 24000;
             d.vqDeadline = now + Math.floorMod(23000 - t, 24000); // dawn
         } else {
             d.vqDeadline = now + HauntData.DAY * 3;
+        }
+        // what they'll need for it, from under the villager's robe
+        switch (o.type()) {
+            case TOTEMS -> give(p, new ItemStack(com.faceless.registry.ModBlocks.STICK_TOTEM.get().asItem(), o.count()));
+            case PAGES -> give(p, new ItemStack(com.faceless.registry.ModBlocks.NAILED_PAGES.get().asItem(), o.count()));
+            case MARKS -> {
+                if (!p.getInventory().hasAnyMatching(st -> st.is(com.faceless.registry.ModItems.CHARCOAL.get()))) {
+                    give(p, new ItemStack(com.faceless.registry.ModItems.CHARCOAL.get()));
+                }
+            }
+            default -> { }
         }
         return pick(VillagerLines.ACCEPT, r);
     }
@@ -193,15 +222,85 @@ public final class VillagerQuests {
         if (d.proxy && inVillage && !level.getEntitiesOfClass(Villager.class, p.getBoundingBox().inflate(16), v -> v.hasLineOfSight(p)).isEmpty()) {
             d.suspicion = Math.min(100, d.suspicion + 4);
         }
-        if (!LIGHTS.equals(d.vqType) || d.vqCenter == null || !Villagers.night(level)) return;
-        if (d.vqCenter.distSqr(event.getPos()) > 96 * 96) return;
+        did(p, LIGHTS, event.getPos(), true);
+    }
+
+    // ================================================================ things done in the village
+
+    private static String[] offerLines(String kind) {
+        return switch (kind) {
+            case LIGHTS -> VillagerLines.OFFER_LIGHTS;
+            case TOTEMS -> VillagerLines.OFFER_TOTEMS;
+            case MARKS -> VillagerLines.OFFER_MARKS;
+            case PAGES -> VillagerLines.OFFER_PAGES;
+            case BELL -> VillagerLines.OFFER_BELL;
+            case ANIMALS -> VillagerLines.OFFER_ANIMALS;
+            default -> VillagerLines.OFFER_GOLEM;
+        };
+    }
+
+    /** Asked again while there's still work: what it was, and how far along. */
+    private static String remind(HauntData d) {
+        String left = Integer.toString(Math.max(1, d.vqCount - d.vqProgress));
+        return switch (d.vqType) {
+            case FETCH -> "You still owe him " + d.vqCount + " " + (item(d) == null ? "things" : plural(item(d))) + ". Bring them to "
+                    + (d.vqFromName.isEmpty() ? "the one who asked" : d.vqFromName) + ".";
+            case LIGHTS -> left + " more of their lights. Before dawn.";
+            case TOTEMS -> left + " more of his figures, stood up among their houses.";
+            case MARKS -> left + " more of his marks, on their walls.";
+            case PAGES -> left + " more of his pages, nailed up where they'll see.";
+            case BELL -> "Ring their bell. " + left + " more. Tonight.";
+            case ANIMALS -> left + " more of their animals.";
+            case GOLEM -> "Their iron guard still stands.";
+            default -> "You already have work. Finish it first.";
+        };
+    }
+
+    /** One more of what {@code kind} asks for, done at {@code at}: counted if that's their work and it's in that village. */
+    private static void did(ServerPlayer p, String kind, BlockPos at, boolean nightOnly) {
+        HauntData d = p.getData(ModAttachments.HAUNT);
+        if (!kind.equals(d.vqType) || d.vqCenter == null || p.level().dimension() != Level.OVERWORLD) return;
+        if (nightOnly && !Villagers.night(p.serverLevel())) return;
+        if (d.vqCenter.distSqr(at) > 96 * 96) return;
         d.vqProgress++;
-        if (d.vqProgress >= d.vqCount) {
-            String who = d.vqFromName.isEmpty() ? "someone" : d.vqFromName;
-            reward(p, d);
-            p.sendSystemMessage(Component.literal("<" + who + "> ").withStyle(ChatFormatting.GRAY)
-                    .append(Component.literal(pick(VillagerLines.LIGHTS_DONE, p.getRandom())).withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC)));
+        if (d.vqProgress < d.vqCount) {
+            com.faceless.config.FacelessConfig.hint(p, Component.literal("(" + d.vqProgress + " of " + d.vqCount + ")").withStyle(ChatFormatting.DARK_GRAY));
+            return;
         }
+        String who = d.vqFromName.isEmpty() ? "someone" : d.vqFromName;
+        String[] lines = LIGHTS.equals(kind) ? VillagerLines.LIGHTS_DONE : VillagerLines.WORK_DONE;
+        reward(p, d);
+        p.sendSystemMessage(Component.literal("<" + who + "> ").withStyle(ChatFormatting.GRAY)
+                .append(Component.literal(pick(lines, p.getRandom())).withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC)));
+    }
+
+    /** His stick figures stood up, or his pages nailed up, in the village. */
+    public static void onPlace(BlockEvent.EntityPlaceEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer p)) return;
+        BlockState placed = event.getPlacedBlock();
+        if (placed.is(com.faceless.registry.ModBlocks.STICK_TOTEM.get())) did(p, TOTEMS, event.getPos(), false);
+        else if (placed.is(com.faceless.registry.ModBlocks.NAILED_PAGES.get())) did(p, PAGES, event.getPos(), false);
+    }
+
+    /** His mark, drawn with charcoal. */
+    public static void onMark(ServerPlayer p, BlockPos at) {
+        did(p, MARKS, at, false);
+    }
+
+    /** The village bell, rung in the night. */
+    public static void onUseBlock(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock event) {
+        if (!(event.getEntity() instanceof ServerPlayer p) || event.getHand() != net.minecraft.world.InteractionHand.MAIN_HAND) return;
+        if (event.getLevel().getBlockState(event.getPos()).getBlock() instanceof net.minecraft.world.level.block.BellBlock) {
+            did(p, BELL, event.getPos(), true);
+        }
+    }
+
+    /** One of the village's animals killed, or its iron guard. */
+    public static void onDeath(net.neoforged.neoforge.event.entity.living.LivingDeathEvent event) {
+        if (!(event.getSource().getEntity() instanceof ServerPlayer p)) return;
+        var dead = event.getEntity();
+        if (dead instanceof net.minecraft.world.entity.animal.IronGolem) did(p, GOLEM, dead.blockPosition(), false);
+        else if (dead instanceof net.minecraft.world.entity.animal.Animal) did(p, ANIMALS, dead.blockPosition(), false);
     }
 
     static String pick(String[] lines, RandomSource r) {

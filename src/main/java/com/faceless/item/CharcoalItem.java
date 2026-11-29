@@ -86,6 +86,7 @@ public class CharcoalItem extends Item {
             if (player instanceof ServerPlayer sp) {
                 stack.hurtAndBreak(1, sp, EquipmentSlot.MAINHAND);
                 Proxy.onMark(sp, at, onTree);
+                com.faceless.village.VillagerQuests.onMark(sp, at);
             }
         }
         return InteractionResult.sidedSuccess(level.isClientSide);

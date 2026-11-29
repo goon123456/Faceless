@@ -1716,7 +1716,7 @@ public class FacelessGameTests {
      * His trees grow in the oak woods, dark oak forests and the spruce (not out on the plains); the feature puts one up
      * with someone on it and their camcorder by it; and the tape plays once: after the first look it's blank.
      */
-    @GameTest(template = "empty", timeoutTicks = 200)
+    @GameTest(template = "empty", timeoutTicks = 400)
     public static void spindlyTreesInTheWoods(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         var biomes = level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.BIOME);
@@ -1737,11 +1737,8 @@ public class FacelessGameTests {
 
         // the feature itself, on a patch of open ground
         BlockPos c = helper.absolutePos(new BlockPos(0, 0, 0)).offset(400, 30, -400); // (well away from every other test)
-        var chunks = new java.util.HashSet<net.minecraft.world.level.ChunkPos>();
-        for (BlockPos p : BlockPos.betweenClosed(c.offset(-12, 0, -12), c.offset(12, 0, 12))) chunks.add(new net.minecraft.world.level.ChunkPos(p));
-        for (var ch : chunks) level.setChunkForced(ch.x, ch.z, true);
         // (once its chunks are loaded and what's put there can be found)
-        helper.runAfterDelay(20, () -> {
+        whenReady(helper, c, 12, () -> {
             Runnable clear = () -> {
                 for (BlockPos p : BlockPos.betweenClosed(c.offset(-11, -1, -11), c.offset(11, 24, 11))) {
                     level.setBlock(p, p.getY() == c.getY() - 1 ? Blocks.GRASS_BLOCK.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
@@ -1758,14 +1755,13 @@ public class FacelessGameTests {
             // (a moment later: what was put there settles into the world; in a chunk only just loaded that can take a while)
             var box = new net.minecraft.world.phys.AABB(c).inflate(8, 20, 8);
             final int[] waited = {0};
-            Runnable[] look = {null};
-            look[0] = () -> {
+            final boolean[] looked = {false};
+            helper.onEachTick(() -> {
+                if (looked[0]) return;
                 var bodies = level.getEntitiesOfClass(com.faceless.entity.CorpseEntity.class, box);
                 var frames = level.getEntitiesOfClass(net.minecraft.world.entity.decoration.ItemFrame.class, box);
-                if ((bodies.isEmpty() || frames.isEmpty()) && (waited[0] += 5) < 60) {
-                    helper.runAfterDelay(5, look[0]);
-                    return;
-                }
+                if ((bodies.isEmpty() || frames.isEmpty()) && ++waited[0] < 60) return;
+                looked[0] = true;
                 helper.assertTrue(bodies.size() == 1 && bodies.get(0).lie() == com.faceless.entity.CorpseEntity.Lie.IMPALED, "someone on it: " + bodies.size());
                 helper.assertTrue(frames.size() == 1 && c.equals(com.faceless.world.SpindlyVictim.footageAt(frames.get(0).getItem())),
                         "and their camcorder by it, the tape ending at this tree");
@@ -1787,8 +1783,7 @@ public class FacelessGameTests {
                 com.faceless.world.SpindlyTrees.forget(level, c);
                 clear.run();
                 helper.succeed(); // (its chunks stay loaded: tests alongside may be using them too)
-            };
-            helper.runAfterDelay(5, look[0]);
+            });
         });
     }
 
@@ -1997,6 +1992,32 @@ public class FacelessGameTests {
     }
 
     /**
+     * Runs {@code then} once every chunk round {@code c} (out to {@code reach} blocks) is loaded and what's in it can be
+     * found: a chunk only just forced takes a few ticks, some runs more than others, before its creatures are there to
+     * look up. (Forces them; they stay forced: tests alongside may be using them too.)
+     */
+    private static void whenReady(GameTestHelper helper, BlockPos c, int reach, Runnable then) {
+        ServerLevel level = helper.getLevel();
+        var chunks = net.minecraft.world.level.ChunkPos.rangeClosed(new net.minecraft.world.level.ChunkPos(c.offset(-reach, 0, -reach)),
+                new net.minecraft.world.level.ChunkPos(c.offset(reach, 0, reach))).toList();
+        for (var ch : chunks) level.setChunkForced(ch.x, ch.z, true);
+        int[] waited = {0}, readyFor = {0};
+        boolean[] went = {false};
+        helper.onEachTick(() -> {
+            if (went[0]) return;
+            waited[0]++;
+            boolean ready = true;
+            for (var ch : chunks) if (!level.areEntitiesLoaded(ch.toLong())) ready = false;
+            readyFor[0] = ready ? readyFor[0] + 1 : 0;
+            // (ready, and has been for a second; or it's waited long enough: on with it)
+            if (readyFor[0] >= 20 || waited[0] >= 120) {
+                went[0] = true;
+                then.run();
+            }
+        });
+    }
+
+    /**
      * An ordinary player in survival (a test's mock player always counts as creative), someone of their own, standing
      * at {@code at}. Take them out of the player list when done.
      */
@@ -2107,13 +2128,11 @@ public class FacelessGameTests {
      * for them): killing villagers, marking trees, signs, nailed pages, totems, an altar, stealing, killing someone,
      * luring someone. (Bodies, hanging and blood are in bodyMissions; the impossible one in impossibleMission.)
      */
-    @GameTest(template = "empty", batch = "everymission", timeoutTicks = 200)
+    @GameTest(template = "empty", batch = "everymission", timeoutTicks = 400)
     public static void everyMissionCanBeDone(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos c = helper.absolutePos(new BlockPos(0, 0, 0)).offset(800, 30, 0); // (well away from every other test)
-        for (var ch : net.minecraft.world.level.ChunkPos.rangeClosed(new net.minecraft.world.level.ChunkPos(c.offset(-14, 0, -14)),
-                new net.minecraft.world.level.ChunkPos(c.offset(14, 0, 14))).toList()) level.setChunkForced(ch.x, ch.z, true);
-        helper.runAfterDelay(30, () -> {
+        whenReady(helper, c, 14, () -> {
             var M = com.faceless.haunt.Proxy.Mission.values();
             for (BlockPos q : BlockPos.betweenClosed(c.offset(-12, -1, -12), c.offset(12, 8, 12))) {
                 level.setBlock(q, q.getY() == c.getY() - 1 ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
@@ -2253,6 +2272,112 @@ public class FacelessGameTests {
             data.proxy = false;
             helper.succeed(); // (its chunks stay loaded: tests alongside may be using them too)
             });
+        });
+    }
+
+    /**
+     * The work his villagers give, done in their village: his figures stood up, his marks drawn, his pages nailed up,
+     * their bell rung in the night, their lights put out, their animals killed, their iron guard brought down. Each is
+     * paid when it's done; none of it counts far from that village.
+     */
+    @GameTest(template = "empty", batch = "villagerwork", timeoutTicks = 400)
+    public static void villagerWorkCanBeDone(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos c = helper.absolutePos(new BlockPos(0, 0, 0)).offset(-800, 30, 0); // (well away from every other test)
+        whenReady(helper, c, 14, () -> {
+            for (BlockPos q : BlockPos.betweenClosed(c.offset(-12, -1, -12), c.offset(12, 8, 12))) {
+                level.setBlock(q, q.getY() == c.getY() - 1 ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
+            }
+            ServerPlayer player = helper.makeMockServerPlayerInLevel();
+            player.moveTo(c.getX() + 0.5, c.getY(), c.getZ() + 0.5, 0f, 0f);
+            var d = player.getData(com.faceless.registry.ModAttachments.HAUNT);
+            var hand = net.minecraft.world.InteractionHand.MAIN_HAND;
+            long was = level.getDayTime();
+            level.setDayTime(18000);
+            final int[] done = {d.vqDone};
+            java.util.function.BiConsumer<String, Integer> given = (kind, count) -> {
+                d.vqType = kind;
+                d.vqCount = count;
+                d.vqProgress = 0;
+                d.vqCenter = c;
+                d.vqFromName = "Hollis";
+                d.vqDeadline = level.getGameTime() + 24000;
+            };
+            java.util.function.Consumer<String> paid = what -> {
+                helper.assertTrue(d.vqType.isEmpty() && d.vqDone == done[0] + 1, what + " should be done and paid: " + d.vqProgress + "/" + d.vqCount);
+                done[0] = d.vqDone;
+            };
+            java.util.function.BiConsumer<BlockPos, net.minecraft.core.Direction> click = (at, face) -> {
+                var hit = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(at), face, at, false);
+                player.getMainHandItem().useOn(new net.minecraft.world.item.context.UseOnContext(player, hand, hit));
+            };
+
+            given.accept(com.faceless.village.VillagerQuests.TOTEMS, 3);
+            for (int k = 0; k < 3; k++) {
+                player.setItemInHand(hand, new ItemStack(com.faceless.registry.ModBlocks.STICK_TOTEM.get().asItem()));
+                click.accept(c.offset(-4 + k * 2, -1, 4), net.minecraft.core.Direction.UP);
+            }
+            paid.accept("his figures");
+
+            given.accept(com.faceless.village.VillagerQuests.MARKS, 3);
+            player.setItemInHand(hand, new ItemStack(com.faceless.registry.ModItems.CHARCOAL.get()));
+            for (int k = 0; k < 3; k++) {
+                BlockPos wall = c.offset(-6 + k * 2, 1, -8);
+                level.setBlock(wall, Blocks.OAK_PLANKS.defaultBlockState(), 3);
+                click.accept(wall, net.minecraft.core.Direction.SOUTH);
+            }
+            paid.accept("his marks");
+
+            given.accept(com.faceless.village.VillagerQuests.PAGES, 2);
+            for (int k = 0; k < 2; k++) {
+                BlockPos wall = c.offset(2 + k * 2, 1, -8);
+                level.setBlock(wall, Blocks.OAK_PLANKS.defaultBlockState(), 3);
+                player.setItemInHand(hand, new ItemStack(com.faceless.registry.ModBlocks.NAILED_PAGES.get().asItem()));
+                click.accept(wall, net.minecraft.core.Direction.SOUTH);
+            }
+            paid.accept("his pages");
+
+            given.accept(com.faceless.village.VillagerQuests.BELL, 2);
+            BlockPos bell = c.offset(6, 0, 6);
+            level.setBlock(bell, Blocks.BELL.defaultBlockState(), 3);
+            var ring = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(bell), net.minecraft.core.Direction.NORTH, bell, false);
+            for (int k = 0; k < 2; k++) {
+                com.faceless.village.VillagerQuests.onUseBlock(new net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock(player, hand, bell, ring));
+            }
+            paid.accept("ringing the bell");
+
+            given.accept(com.faceless.village.VillagerQuests.ANIMALS, 2);
+            for (int k = 0; k < 2; k++) {
+                var cow = net.minecraft.world.entity.EntityType.COW.create(level);
+                cow.moveTo(c.getX() - 6.5, c.getY(), c.getZ() + 8.5, 0f, 0f);
+                level.addFreshEntity(cow);
+                cow.hurt(level.damageSources().playerAttack(player), 1000f);
+            }
+            paid.accept("their animals");
+
+            given.accept(com.faceless.village.VillagerQuests.GOLEM, 1);
+            var golem = net.minecraft.world.entity.EntityType.IRON_GOLEM.create(level);
+            golem.moveTo(c.getX() + 8.5, c.getY(), c.getZ() - 4.5, 0f, 0f);
+            level.addFreshEntity(golem);
+            golem.hurt(level.damageSources().playerAttack(player), 1000f);
+            paid.accept("their iron guard");
+
+            // a long way from that village, it doesn't count
+            given.accept(com.faceless.village.VillagerQuests.MARKS, 1);
+            d.vqCenter = c.offset(500, 0, 0);
+            player.setItemInHand(hand, new ItemStack(com.faceless.registry.ModItems.CHARCOAL.get()));
+            BlockPos far = c.offset(0, 1, -8);
+            level.setBlock(far, Blocks.OAK_PLANKS.defaultBlockState(), 3);
+            click.accept(far, net.minecraft.core.Direction.SOUTH);
+            helper.assertTrue(d.vqProgress == 0 && !d.vqType.isEmpty(), "not in their village: it doesn't count");
+
+            d.vqType = "";
+            d.vqCenter = null;
+            level.setDayTime(was);
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(c).inflate(14),
+                    e -> !(e instanceof net.minecraft.world.entity.player.Player))) e.discard();
+            for (BlockPos q : BlockPos.betweenClosed(c.offset(-12, -1, -12), c.offset(12, 8, 12))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
+            helper.succeed(); // (its chunks stay loaded: tests alongside may be using them too)
         });
     }
 }

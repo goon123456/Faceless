@@ -130,6 +130,7 @@ public final class VillagerTalk {
             case "want" -> {
                 String offer = VillagerQuests.offer(p, v, s);
                 if (offer == null) say(p, v, s, VillagerQuests.pick(VillagerLines.ALREADY, r));
+                else if (!VillagerQuests.offered(p)) say(p, v, s, offer); // (there's work already: what it was, and what's left)
                 else send(p, v, s, offer, List.of("accept|I'll do it", "decline|No"));
             }
             case "accept" -> say(p, v, s, VillagerQuests.accept(p));

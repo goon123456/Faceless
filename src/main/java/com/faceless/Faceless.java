@@ -85,6 +85,9 @@ public class Faceless {
         NeoForge.EVENT_BUS.addListener(com.faceless.village.VillagerTalk::onLogout);
         NeoForge.EVENT_BUS.addListener(com.faceless.village.VillagerTalk::onServerStopped);
         NeoForge.EVENT_BUS.addListener(com.faceless.village.VillageLife::onServerTick);
+        NeoForge.EVENT_BUS.addListener(com.faceless.village.VillagerQuests::onPlace);
+        NeoForge.EVENT_BUS.addListener(com.faceless.village.VillagerQuests::onUseBlock);
+        NeoForge.EVENT_BUS.addListener(com.faceless.village.VillagerQuests::onDeath);
         NeoForge.EVENT_BUS.addListener(com.faceless.village.VillagerHunt::onServerTick);
         NeoForge.EVENT_BUS.addListener(com.faceless.village.VillageLife::onDeath);
         NeoForge.EVENT_BUS.addListener(com.faceless.village.VillageLife::onIncomingDamage);
