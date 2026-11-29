@@ -29,7 +29,7 @@ public final class FacelessAI {
 
     /** Where his answer will appear; decides how long it may be. */
     public enum Channel {
-        SIGN(56), CHAT(140), BOOK(400), PAGE(260), VOICE(140);
+        SIGN(56), CHAT(140), BOOK(400), PAGE(260), VOICE(140), NOTE(360);
 
         public final int maxChars;
 
@@ -111,6 +111,40 @@ public final class FacelessAI {
                 remember(player.getUUID(), text, r.text());
                 onReply.accept(r);
             });
+        });
+    }
+
+    /**
+     * Something he writes unprompted (a note slipped into a chest): {@code brief} tells him what he knows.
+     * Without the AI (or if it fails) {@code fallback} writes it. {@code onText} runs on the server thread.
+     */
+    public static void compose(ServerPlayer player, Channel channel, String brief,
+                               java.util.function.Supplier<String> fallback, Consumer<String> onText) {
+        MinecraftServer server = player.getServer();
+        long now = System.currentTimeMillis();
+        Long last = LAST_CALL.get(player.getUUID());
+        if (!enabled() || (last != null && now - last < 6000)) {
+            onText.accept(fallback.get());
+            return;
+        }
+        LAST_CALL.put(player.getUUID(), now);
+        String name = player.getGameProfile().getName();
+        JsonObject body = buildRequest(player, name, name, Romance.tier(player), channel, brief);
+        HttpRequest request = HttpRequest.newBuilder(URI.create("https://api.groq.com/openai/v1/chat/completions"))
+                .timeout(Duration.ofSeconds(20))
+                .header("Authorization", "Bearer " + FacelessConfig.groqKey())
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(body.toString()))
+                .build();
+        HTTP.sendAsync(request, HttpResponse.BodyHandlers.ofString()).whenComplete((response, error) -> {
+            String text = null;
+            try {
+                if (error == null && response.statusCode() == 200) text = parse(response.body(), channel).text();
+            } catch (RuntimeException ignored) {
+                // his own words instead
+            }
+            final String result = text;
+            server.execute(() -> onText.accept(result != null ? result : fallback.get()));
         });
     }
 
@@ -201,6 +235,8 @@ public final class FacelessAI {
             case CHAT -> "something they said out loud (chat)";
             case VOICE -> "something they said out loud, which you overheard";
             case PAGE -> "a note; you will answer on a torn page nailed to a tree";
+            case NOTE -> "nothing; they did not write to you. You are secretly writing a book to slip into a chest they are "
+                    + "about to open, so they find it inside. The message below is your own notes on what you have seen";
         };
     }
 

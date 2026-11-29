@@ -58,6 +58,12 @@ A proxy's mask and hood **age with the work**: cracked and torn after 3 missions
 
 **He mimics your friends** (servers only): with a friend far away or in another dimension, you might see a chat line in their name that only you can see ("come outside", "i'm at your base"), or hear their footsteps walk up behind you and stop.
 
+**Fake friends**: at night, once the haunting has gone on a while, you might see a friend standing at the edge of the trees: someone who is far away right now, or not even online. They face you and slowly wave you over, and their name appears in chat saying "come here", "over here", "why are you just standing there"... (only you see it). Now and then they turn and walk a few steps further into the dark, and wait. Walk up to them, or keep staring, and they turn their face to you. There isn't one.
+
+**Notes in chests**: walk up to a chest or barrel and, sometimes, he gets there first: inside is a written book about you. What's in that chest ("you keep 23 diamonds in here. i counted them."), where your bed is, how many times you've died, who you've been with. Cold or threatening if he dislikes you, a love letter if he's fond of you; written fresh by the AI if you've set a key.
+
+**Hidden and unkillable**: nothing kills him (not weapons, `/kill`, the void or explosions); touching him only sends him away. He, his fake friends, the torn bodies and his pages never show up in Jade, WTHIT or The One Probe tooltips or on minimaps (Xaero's, JourneyMap, FTB Chunks, VoxelMap...).
+
 **Watching mobs**: now and then every animal and villager around you stops, turns, and stares at you in silence for a few seconds, then carries on as if nothing happened. (`/faceless scare stare`, `/faceless scare mimic`.)
 
 **Romance off-switch**: server owners can set `bonding = false` under `[events]` in `config/ambientwoods-common.toml`. He then never warms up to anyone (anyone he already liked goes cold again): no shrine, gifts, letters or calls, and only the cold endings. He still answers when you talk to him, coldly. Swearing at him still makes things worse.
@@ -138,5 +144,5 @@ All other sounds are synthesized by `tools/GenSounds.java`.
 | `powershell -File tools/convert-sounds.ps1` | Re-synthesize all sounds (needs FFmpeg) |
 | `java tools/ImportPage.java <image> <1-8>` | Import a page illustration |
 
-Testing commands (cheats on): `/faceless call` (he calls you to the trees), `/faceless proxy on|off|offer|done|losttime|missing`, `/faceless proxy mission <type>`, `/faceless confess` (he asks his question now), `/faceless ending <name>` (play an ending), `/faceless undoending [players]`, `/faceless hear <words>` (pretend you said it over voice chat), `/faceless noise <-60..0>` (pretend you made that much noise in the Dead Forest), `/faceless stage <0-3>`, `/faceless summon`, `/faceless scare <kind>`, `/faceless page`, `/faceless pages <n>`, `/faceless forest [leave|exit]`, `/faceless info`.
+Testing commands (cheats on): `/faceless call` (he calls you to the trees), `/faceless proxy on|off|offer|done|losttime|missing [player]`, `/faceless proxy mission <type> [player]`, `/faceless scare cheesepull <player>` (he tears that player in half, for real), `/faceless scare friend` (a fake friend at the edge of the trees, at night), `/faceless note` (he slips a book into the chest you're looking at), `/faceless confess` (he asks his question now), `/faceless ending <name>` (play an ending), `/faceless undoending [players]`, `/faceless hear <words>` (pretend you said it over voice chat), `/faceless noise <-60..0>` (pretend you made that much noise in the Dead Forest), `/faceless stage <0-3>`, `/faceless summon`, `/faceless scare <kind>`, `/faceless page`, `/faceless pages <n>`, `/faceless forest [leave|exit]`, `/faceless info`.
 Creative mode shows a red guide line to the current page or door.

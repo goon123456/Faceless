@@ -931,6 +931,26 @@ public class FacelessGameTests {
         helper.succeed();
     }
 
+    /** He gets to the chest you're about to open first: inside, a book in his hand, about you. */
+    @GameTest(template = "empty")
+    public static void noteInChest(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        BlockPos chestPos = player.blockPosition().offset(0, 0, 2);
+        helper.getLevel().setBlockAndUpdate(chestPos.below(), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+        helper.getLevel().setBlockAndUpdate(chestPos, net.minecraft.world.level.block.Blocks.CHEST.defaultBlockState());
+        var chest = (net.minecraft.world.level.block.entity.ChestBlockEntity) helper.getLevel().getBlockEntity(chestPos);
+        chest.setItem(0, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND, 23));
+        player.moveTo(player.getX(), player.getY(), player.getZ(), 0f, 30f); // facing it, looking down at it
+        helper.assertTrue(com.faceless.haunt.Notes.forceNext(player), "he should find the chest you're looking at");
+        net.minecraft.world.item.ItemStack book = net.minecraft.world.item.ItemStack.EMPTY;
+        for (int i = 0; i < chest.getContainerSize(); i++) if (chest.getItem(i).is(net.minecraft.world.item.Items.WRITTEN_BOOK)) book = chest.getItem(i);
+        helper.assertTrue(!book.isEmpty(), "a book waiting inside");
+        var content = book.get(net.minecraft.core.component.DataComponents.WRITTEN_BOOK_CONTENT);
+        helper.assertTrue(content != null && !content.pages().isEmpty(), "with his writing in it");
+        helper.assertTrue(chest.getItem(0).getCount() == 23, "your things left alone");
+        helper.succeed();
+    }
+
     /** He tears someone in half: they die, two halves are left, and blood stains the ground, then dries. */
     @GameTest(template = "empty", timeoutTicks = 200)
     public static void tornInHalf(GameTestHelper helper) {

@@ -64,6 +64,7 @@ public final class HauntManager {
         Noise.tick(player, data, stage, now);
         Trust.tick(player, data, now);
         Butcher.tick(player, data, stage, now);
+        Notes.tick(player, data, stage, now);
 
         // Sounds, messages and tampering start on day one. He himself waits.
         Torment.tick(player, data, stage, now);
@@ -209,6 +210,7 @@ public final class HauntManager {
         event.getDispatcher().register(Commands.literal("faceless")
                 .requires(src -> src.hasPermission(2))
                 .then(Commands.literal("summon").executes(HauntManager::cmdSummon))
+                .then(Commands.literal("note").executes(ctx -> Notes.forceNext(ctx.getSource().getPlayerOrException()) ? 1 : 0))
                 .then(scare)
                 .then(Commands.literal("forest")
                         .executes(HauntManager::cmdForest)
@@ -295,11 +297,23 @@ public final class HauntManager {
     }
 
     /** /faceless proxy on|off|offer|done|mission <type>: testing the proxy path. */
+    /** A proxy command acting on one player: who ran it, or whoever is named after it. */
+    private interface ProxyAction {
+        int run(CommandContext<CommandSourceStack> ctx, ServerPlayer p) throws CommandSyntaxException;
+    }
+
+    /** {@code name}, then optionally a player: /faceless proxy offer [player]. */
+    private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> forPlayer(String name, ProxyAction action) {
+        return Commands.literal(name)
+                .executes(ctx -> action.run(ctx, ctx.getSource().getPlayerOrException()))
+                .then(Commands.argument("player", net.minecraft.commands.arguments.EntityArgument.player())
+                        .executes(ctx -> action.run(ctx, net.minecraft.commands.arguments.EntityArgument.getPlayer(ctx, "player"))));
+    }
+
     private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> proxyArgs() {
         var mission = Commands.literal("mission");
         for (Proxy.Mission m : Proxy.Mission.values()) {
-            mission.then(Commands.literal(m.name().toLowerCase()).executes(ctx -> {
-                ServerPlayer p = ctx.getSource().getPlayerOrException();
+            mission.then(forPlayer(m.name().toLowerCase(), (ctx, p) -> {
                 HauntData d = p.getData(ModAttachments.HAUNT);
                 if (!d.proxy) Proxy.become(p, d, now(p));
                 Proxy.assign(p, d, now(p), m);
@@ -307,38 +321,33 @@ public final class HauntManager {
             }));
         }
         return Commands.literal("proxy")
-                .then(Commands.literal("on").executes(ctx -> {
-                    ServerPlayer p = ctx.getSource().getPlayerOrException();
+                .then(forPlayer("on", (ctx, p) -> {
                     Proxy.become(p, p.getData(ModAttachments.HAUNT), now(p));
                     return 1;
                 }))
-                .then(Commands.literal("off").executes(ctx -> {
-                    ServerPlayer p = ctx.getSource().getPlayerOrException();
+                .then(forPlayer("off", (ctx, p) -> {
                     Proxy.release(p, p.getData(ModAttachments.HAUNT), now(p));
-                    ctx.getSource().sendSuccess(() -> Component.literal("You're no longer his proxy."), false);
+                    ctx.getSource().sendSuccess(() -> Component.literal(p.getGameProfile().getName() + " is no longer his proxy."), false);
                     return 1;
                 }))
-                .then(Commands.literal("losttime").executes(ctx -> {
-                    ServerPlayer p = ctx.getSource().getPlayerOrException();
+                .then(forPlayer("losttime", (ctx, p) -> {
                     Proxy.loseTime(p, p.getData(ModAttachments.HAUNT));
                     return 1;
                 }))
-                .then(Commands.literal("missing").executes(ctx -> {
-                    int n = Posters.postMissing(ctx.getSource().getPlayerOrException());
+                .then(forPlayer("missing", (ctx, p) -> {
+                    int n = Posters.postMissing(p);
                     ctx.getSource().sendSuccess(() -> Component.literal("Put up " + n + " missing posters."), false);
                     return n;
                 }))
-                .then(Commands.literal("offer").executes(ctx -> {
-                    ServerPlayer p = ctx.getSource().getPlayerOrException();
+                .then(forPlayer("offer", (ctx, p) -> {
                     Proxy.offerMask(p, p.getData(ModAttachments.HAUNT));
                     return 1;
                 }))
-                .then(Commands.literal("done").executes(ctx -> {
-                    ServerPlayer p = ctx.getSource().getPlayerOrException();
+                .then(forPlayer("done", (ctx, p) -> {
                     HauntData d = p.getData(ModAttachments.HAUNT);
                     Proxy.Mission m = Proxy.Mission.byName(d.missionType);
                     if (m == null) {
-                        ctx.getSource().sendFailure(Component.literal("No mission right now."));
+                        ctx.getSource().sendFailure(Component.literal(p.getGameProfile().getName() + " has no mission right now."));
                         return 0;
                     }
                     Proxy.progress(p, d, m, d.missionGoal);
