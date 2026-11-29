@@ -24,7 +24,9 @@ public enum ScareKind {
     // On servers: a friend who isn't there (their words in chat, or their footsteps behind you).
     MIMIC(false, 1),
     // Every animal and villager nearby stops, turns, and stares at you.
-    STARE(false, 2);
+    STARE(false, 2),
+    // At night, at the edge of the trees: a friend waving you over (someone far away, or not even online).
+    FRIEND(false, 2);
 
     /** True if the client performs it; false if the server does. */
     public final boolean clientSide;

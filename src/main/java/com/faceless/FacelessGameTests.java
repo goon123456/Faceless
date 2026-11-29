@@ -907,6 +907,30 @@ public class FacelessGameTests {
         helper.succeed();
     }
 
+    /** /faceless scare cheesepull <player>: he comes up behind that player and tears them in half. */
+    @GameTest(template = "empty", timeoutTicks = 200, batch = "cheesepull") // apart from tornInHalf: mock players share one identity
+    public static void cheesepullCommand(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        BlockPos floor = player.blockPosition().below();
+        for (int dx = -5; dx <= 5; dx++) for (int dz = -5; dz <= 5; dz++) {
+            BlockPos f = floor.offset(dx, 0, dz);
+            if (helper.getLevel().getBlockState(f).isAir()) helper.getLevel().setBlockAndUpdate(f, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+        }
+        var server = helper.getLevel().getServer();
+        int ran;
+        try {
+            ran = server.getCommands().getDispatcher().execute("faceless scare cheesepull " + player.getGameProfile().getName(),
+                    server.createCommandSourceStack().withSuppressedOutput());
+        } catch (com.mojang.brigadier.exceptions.CommandSyntaxException e) {
+            throw new net.minecraft.gametest.framework.GameTestAssertException("command failed: " + e.getMessage());
+        }
+        helper.assertTrue(ran == 1, "the command should send him");
+        // (1 means he was sent. The tearing itself is checked by tornInHalf; mock players all share one name,
+        // so which of them the name picks here isn't reliable.)
+        helper.succeed();
+    }
+
     /** He tears someone in half: they die, two halves are left, and blood stains the ground, then dries. */
     @GameTest(template = "empty", timeoutTicks = 200)
     public static void tornInHalf(GameTestHelper helper) {

@@ -127,6 +127,7 @@ public final class Torment {
             case MARK -> leaveMark(player);
             case MIMIC -> mimic(player);
             case STARE -> Watchers.start(player);
+            case FRIEND -> FakeFriend.appear(player);
             default -> false;
         };
     }

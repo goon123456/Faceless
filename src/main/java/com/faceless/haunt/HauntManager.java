@@ -193,6 +193,19 @@ public final class HauntManager {
         for (ScareKind kind : ScareKind.values()) {
             scare.then(Commands.literal(kind.name().toLowerCase()).executes(ctx -> cmdScare(ctx, kind)));
         }
+        // /faceless scare cheesepull <player>: he comes for them and tears them in half (they really die).
+        scare.then(Commands.literal("cheesepull")
+                .then(Commands.argument("player", net.minecraft.commands.arguments.EntityArgument.player())
+                        .executes(ctx -> {
+                            ServerPlayer target = net.minecraft.commands.arguments.EntityArgument.getPlayer(ctx, "player");
+                            Butcher.Kind kind = target.getRandom().nextBoolean() ? Butcher.Kind.WAIST : Butcher.Kind.SPLIT;
+                            if (Butcher.tear(target, kind)) {
+                                ctx.getSource().sendSuccess(() -> Component.literal("He is behind " + target.getGameProfile().getName() + "."), true);
+                                return 1;
+                            }
+                            ctx.getSource().sendFailure(Component.literal("He's already busy with them."));
+                            return 0;
+                        })));
         event.getDispatcher().register(Commands.literal("faceless")
                 .requires(src -> src.hasPermission(2))
                 .then(Commands.literal("summon").executes(HauntManager::cmdSummon))

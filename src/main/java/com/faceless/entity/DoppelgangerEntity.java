@@ -32,6 +32,11 @@ import net.neoforged.neoforge.network.PacketDistributor;
 public class DoppelgangerEntity extends PathfinderMob {
     private static final EntityDataAccessor<Optional<UUID>> IMITATED =
             SynchedEntityData.defineId(DoppelgangerEntity.class, EntityDataSerializers.OPTIONAL_UUID);
+    /** Client: waving you over. */
+    private static final EntityDataAccessor<Boolean> BECKONING =
+            SynchedEntityData.defineId(DoppelgangerEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final String[] CALLS = {"come here", "over here", "why are you just standing there", "this way",
+            "come on", "hurry", "i found something", "follow me", "come look", "it's ok, come here"};
 
     @Nullable private UUID victimId;
     private int life;
@@ -50,10 +55,26 @@ public class DoppelgangerEntity extends PathfinderMob {
     }
 
     public void init(ServerPlayer victim, ServerPlayer imitate) {
+        init(victim, imitate.getUUID(), imitate.getGameProfile().getName());
+    }
+
+    public void init(ServerPlayer victim, UUID imitate, String name) {
         this.victimId = victim.getUUID();
-        this.entityData.set(IMITATED, Optional.of(imitate.getUUID()));
-        setCustomName(Component.literal(imitate.getGameProfile().getName()));
+        this.entityData.set(IMITATED, Optional.of(imitate));
+        setCustomName(Component.literal(name));
         setCustomNameVisible(true);
+    }
+
+    /** Out in the overworld at night (not the Dead Forest): at the edge of the trees, waving you over. */
+    private boolean outside;
+    private int calls, nextCall, phase, lastCall = -1;
+
+    public void setOutside() {
+        this.outside = true;
+    }
+
+    public boolean isBeckoning() {
+        return entityData.get(BECKONING);
     }
 
     private boolean demo;
@@ -77,6 +98,7 @@ public class DoppelgangerEntity extends PathfinderMob {
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
         builder.define(IMITATED, Optional.empty());
+        builder.define(BECKONING, false);
     }
 
     @Override
@@ -95,7 +117,8 @@ public class DoppelgangerEntity extends PathfinderMob {
         }
         ServerPlayer victim = victimId == null ? null
                 : ((ServerLevel) level()).getServer().getPlayerList().getPlayer(victimId);
-        if (victim == null || victim.level() != level() || !DeadForest.isForest(level())) {
+        if (victim == null || victim.level() != level() || (!outside && !DeadForest.isForest(level()))
+                || (outside && (level().isDay() || DeadForest.isForest(level())))) {
             discard();
             return;
         }
@@ -103,12 +126,17 @@ public class DoppelgangerEntity extends PathfinderMob {
         if (reveal >= 0) {
             // It turns. Too fast. There is nothing where the face should be.
             getNavigation().stop();
+            entityData.set(BECKONING, false);
             faceTowards(victim);
             if (++reveal > 6) {
                 com.faceless.network.Net.send(victim, new JumpscarePayload(2));
-                DeadForest.lunge(victim);
+                if (!outside) DeadForest.lunge(victim);
                 discard();
             }
+            return;
+        }
+        if (outside) {
+            beckon(victim);
             return;
         }
 
@@ -131,6 +159,49 @@ public class DoppelgangerEntity extends PathfinderMob {
         }
     }
 
+    /**
+     * Facing you at the edge of the trees, waving you over; now and then it turns and walks a few steps
+     * into the woods, then waits for you again. It calls to you in chat, in their name (only you see it).
+     * Come close, or watch it too long, and it turns its face to you: there isn't one.
+     */
+    private void beckon(ServerPlayer victim) {
+        if (++life > 1200) {
+            discard();
+            return;
+        }
+        double dist = distanceTo(victim);
+        Vec3 to = new Vec3(getX(), getY() + 1.6, getZ()).subtract(victim.getEyePosition());
+        boolean looked = to.normalize().dot(victim.getViewVector(1f)) > 0.96 && victim.hasLineOfSight(this);
+        if (looked) stare++;
+        if (dist < 6 || stare > 140) {
+            reveal = 0;
+            return;
+        }
+        boolean seen = stare > 0;
+        if (seen && calls < 3 && life >= nextCall) {
+            calls++;
+            nextCall = life + 120 + random.nextInt(80);
+            Component name = getCustomName() != null ? getCustomName() : Component.literal("?");
+            int line;
+            do line = random.nextInt(CALLS.length); while (line == lastCall);
+            lastCall = line;
+            victim.sendSystemMessage(Component.translatable("chat.type.text", name, Component.literal(CALLS[line])));
+        }
+        // 120 ticks waving at you, 40 walking a few steps further into the trees.
+        phase = (phase + 1) % 160;
+        if (!seen || phase < 120) {
+            getNavigation().stop();
+            faceTowards(victim);
+            entityData.set(BECKONING, true);
+        } else {
+            entityData.set(BECKONING, false);
+            if (phase == 120) {
+                Vec3 away = position().subtract(victim.position()).multiply(1, 0, 1).normalize().scale(4);
+                getNavigation().moveTo(getX() + away.x, getY(), getZ() + away.z, 0.5);
+            }
+        }
+    }
+
     private void faceTowards(Entity target) {
         double dx = target.getX() - getX(), dz = target.getZ() - getZ();
         float yaw = (float) (Mth.atan2(dz, dx) * (180.0 / Math.PI)) - 90.0f;
@@ -141,7 +212,8 @@ public class DoppelgangerEntity extends PathfinderMob {
 
     @Override
     public boolean hurt(DamageSource source, float amount) {
-        if (!level().isClientSide && reveal < 0) reveal = 0;
+        // Only a hand raised against it gives it away (not a fall, a cactus, or the place it appeared).
+        if (!level().isClientSide && reveal < 0 && source.getEntity() instanceof net.minecraft.world.entity.player.Player) reveal = 0;
         return false;
     }
 
