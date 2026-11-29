@@ -35,15 +35,17 @@ import net.neoforged.neoforge.client.event.ViewportEvent;
 import net.neoforged.fml.util.ObfuscationReflectionHelper;
 
 /**
- * A dead man's tape. The first time anyone looks through the camcorder found under his tree, it plays what it saw last:
- * your view leaves your eyes and runs, through these same woods, toward that tree. The picture jolts with every stride,
- * there's panting, and now and then a look back over the shoulder (once, far back between the trees, he's standing
- * there). At the tree they stop, and turn round, and he's right there. The camera hits the ground and lies there on its
- * side. The tape runs out to blue. After that, it's just a camcorder.
+ * A dead man's tape. The first time anyone looks through the camcorder found under his tree, it plays what's on it: your
+ * view leaves your eyes and goes back through these same woods. Dusk: someone lost, walking, filming; they stop and
+ * zoom in on a pale tree a long way off, and for a moment someone's standing by it. A cut, to hours later, in the dark:
+ * they stand listening, something's behind them, they turn the camera round, and he's there. They run, look back once
+ * (he's nearer), reach the tree, turn round: he's right there. The camera hits the ground and lies on its side; he
+ * comes and stands over it. The tape runs out to blue. After that, it's just a camcorder.
  *
- * <p>All of it worked out here from where the tree is (and a number the server sends, so it's the same run however many
- * times it's told): a path in from thirty-odd blocks out, around the trunks in the way; where the camera is each tick,
- * which way it looks. He's only a stand-in drawn for you; nothing in the world moves.
+ * <p>All of it worked out here from where the tree is (and a number the server sends, so it's the same tape however
+ * many times it's told): a way in from forty-odd blocks out, around the trunks; where the camera is each tick, which
+ * way it looks, how far it's zoomed, what's said, when he's in the picture. He's only a stand-in drawn for you; nothing
+ * in the world moves.
  */
 public final class FootageReplay {
     private FootageReplay() {}
@@ -54,18 +56,30 @@ public final class FootageReplay {
     private static final RandomSource RAND = RandomSource.create();
 
     private static boolean playing;
+    /** We lit the picture ourselves (see start), and put it out again after. */
+    private static boolean lit;
     private static int tick;
     /** Each tick: where the camera is, where it looks, how far it's tipped over. */
     private static final List<Vec3> EYE = new ArrayList<>();
     private static final List<float[]> LOOK = new ArrayList<>();
-    /** When they stop running (and turn), and when the camera drops, and when the tape runs out. */
-    private static int runEnd, drop, blue, length;
-    /** Where he stands at the end, and which way he faces; and where he's glimpsed, far back, and when. */
-    private static Vec3 him = Vec3.ZERO, glimpse;
-    private static float himYaw, glimpseYaw;
-    private static int glimpseFrom = -1, glimpseTo = -1;
-    /** The ground they ran on (for the sound of each step), every tick. */
+    /** Each tick: how far the lens is zoomed (1: not), how they're moving (0 still, 1 walking, 2 running), how badly the
+     * picture's breaking up (0..1), how dark it is (0 dusk .. 1 night), and the time of day on the tape (seconds). */
+    private static final List<Float> ZOOM = new ArrayList<>(), BAD = new ArrayList<>(), DARK = new ArrayList<>();
+    private static final List<Integer> GAIT = new ArrayList<>(), CLOCK = new ArrayList<>();
+    /** The ground under them (for the sound of each step), every tick. */
     private static final List<BlockPos> GROUND = new ArrayList<>();
+
+    /** When he's in the picture, and where. */
+    private record Seen(int from, int to, Vec3 at, float yaw) {}
+    /** What whoever's holding the camera says, and when. */
+    private record Line(int from, int to, String text) {}
+    private static final List<Seen> SEEN = new ArrayList<>();
+    private static final List<Line> LINES = new ArrayList<>();
+    /** Sounds on the tape, by the tick they come at. */
+    private static final java.util.Map<Integer, Integer> CUES = new java.util.HashMap<>();
+    private static final int TWIG = 1, STING = 2, ARRIVES = 3, CUT = 4, FALL = 5, GASP = 6, STATIC = 7;
+    /** When the camera drops, and when the tape runs out. */
+    private static int drop, blue, length;
     @Nullable private static FacelessEntity puppet;
     private static CameraType savedCamera;
     private static Vec3 camPos = Vec3.ZERO;
@@ -84,11 +98,8 @@ public final class FootageReplay {
 
     /** 0..1: how badly the picture's breaking up (he's in it: a little at first, so you see him; worse after the drop). */
     public static float breakup() {
-        if (!playing) return 0f;
-        if (tick >= drop + 10 && tick < blue) return Mth.clamp(0.45f + (tick - drop - 10) / 60f, 0f, 1f);
-        if (tick >= runEnd + 8 && tick < blue) return Mth.clamp(0.12f + (tick - runEnd - 8) / 70f, 0f, 0.4f);
-        if (glimpse != null && tick >= glimpseFrom && tick <= glimpseTo) return 0.18f;
-        return 0f;
+        if (!playing || BAD.isEmpty() || tick >= blue) return 0f;
+        return BAD.get(Math.min(tick, BAD.size() - 1));
     }
 
     /** The tape plays from here: the tree it ends at is at {@code tree} (or wherever we are, if that's too far off). */
@@ -102,33 +113,76 @@ public final class FootageReplay {
         }
         playing = true;
         tick = 0;
+        // The tape was taped with its own light: what's on it shows whatever the hour is now. (Only for you, only while
+        // it plays.)
+        lit = !mc.player.hasEffect(net.minecraft.world.effect.MobEffects.NIGHT_VISION);
+        if (lit) mc.player.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.NIGHT_VISION, 20 * 300, 0, false, false, false));
         savedCamera = mc.options.getCameraType();
         mc.options.setCameraType(CameraType.FIRST_PERSON);
         if (mc.screen != null) mc.setScreen(null);
         // the date it was taped, as an old camcorder stamps it
         String[] months = {"JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"};
         stamp = months[r.nextInt(12)] + " " + (1 + r.nextInt(28)) + " " + (2007 + r.nextInt(6));
-        Faceless.LOGGER.debug("Footage: {} ticks, {} running", length, runEnd);
+        Faceless.LOGGER.debug("Footage: {} ticks", length);
     }
 
     private static void stop() {
         Minecraft mc = Minecraft.getInstance();
         playing = false;
-        EYE.clear();
-        LOOK.clear();
-        GROUND.clear();
+        clear();
         hidePuppet(mc);
+        if (lit && mc.player != null) mc.player.removeEffect(net.minecraft.world.effect.MobEffects.NIGHT_VISION);
+        lit = false;
         if (savedCamera != null) mc.options.setCameraType(savedCamera);
         savedCamera = null;
     }
 
-    // ================================================================ working out the run
+    // ================================================================ working out the tape
 
-    private static boolean plan(ClientLevel level, BlockPos tree, RandomSource r) {
-        treeAt = Vec3.atBottomCenterOf(tree);
+    private static void clear() {
         EYE.clear();
         LOOK.clear();
         GROUND.clear();
+        ZOOM.clear();
+        BAD.clear();
+        DARK.clear();
+        GAIT.clear();
+        CLOCK.clear();
+        SEEN.clear();
+        LINES.clear();
+        CUES.clear();
+    }
+
+    /** One more tick of tape. */
+    private static void frame(Vec3 eye, float yaw, float pitch, float roll, float zoom, Vec3 feet, int gait, float bad, float dark, int clock) {
+        EYE.add(eye);
+        LOOK.add(new float[] {yaw, pitch, roll});
+        ZOOM.add(zoom);
+        GROUND.add(BlockPos.containing(feet.x, feet.y - 0.2, feet.z));
+        GAIT.add(gait);
+        BAD.add(bad);
+        DARK.add(dark);
+        CLOCK.add(clock + EYE.size() / 20);
+    }
+
+    private static void say(int at, int ticks, String text) {
+        LINES.add(new Line(at, at + ticks, text));
+    }
+
+    /** The way to turn to face {@code to} from {@code from}. */
+    private static float yawTo(Vec3 from, Vec3 to) {
+        return (float) Math.toDegrees(Math.atan2(-(to.x - from.x), to.z - from.z));
+    }
+
+    /**
+     * The whole tape, in three parts. Dusk: someone lost in the woods, walking, filming; they stop, and zoom in on a
+     * pale tree a long way off, and for a moment someone's standing by it. Cut. Night, hours later: they stand listening;
+     * something behind them; they turn the camera round, and after a while he's there. They run (for the tree; they
+     * don't know what it is), look back once, reach it, turn round. The camera's dropped.
+     */
+    private static boolean plan(ClientLevel level, BlockPos tree, RandomSource r) {
+        treeAt = Vec3.atBottomCenterOf(tree);
+        clear();
         // where it ends: a couple of steps out from the foot of the tree
         double ang = r.nextDouble() * Math.PI * 2;
         Vec3 end = null;
@@ -138,22 +192,22 @@ public final class FootageReplay {
             if (!Double.isNaN(y)) end = new Vec3(x, y, z);
         }
         if (end == null) return false;
-        // where it starts: thirty-odd blocks out, somewhere to run in from
+        // where it starts: forty-odd blocks out
         Vec3 start = null;
         for (int i = 0; i < 40 && start == null; i++) {
-            double a = r.nextDouble() * Math.PI * 2, d = (i < 20 ? 34 : 16) + r.nextDouble() * 10;
+            double a = r.nextDouble() * Math.PI * 2, d = (i < 20 ? 40 : 18) + r.nextDouble() * 10;
             double x = end.x + Math.cos(a) * d, z = end.z + Math.sin(a) * d;
             if (!level.hasChunkAt(BlockPos.containing(x, end.y, z))) continue;
             double y = groundAt(level, x, z, end.y);
             if (!Double.isNaN(y) && Math.abs(y - end.y) < 9) start = new Vec3(x, y, z);
         }
         if (start == null) return false;
-        // run it: toward the tree, weaving a little, around whatever's in the way
+        // the way from there to the tree, a quarter of a block at a time, weaving a little, around whatever's in the way
         List<Vec3> feet = new ArrayList<>();
         List<Float> heading = new ArrayList<>();
         Vec3 p = start, dir = end.subtract(start).multiply(1, 0, 1).normalize();
         double weave = r.nextDouble() * 10, speed = 0.25;
-        for (int t = 0; t < 360 && p.distanceTo(end) > 1.0; t++) {
+        for (int t = 0; t < 420 && p.distanceTo(end) > 1.0; t++) {
             Vec3 want = end.subtract(p).multiply(1, 0, 1).normalize().yRot((float) (0.3 * Math.sin(t * 0.11 + weave)));
             dir = dir.add(want.subtract(dir).scale(0.3)).normalize();
             if (blocked(level, p, dir)) {
@@ -178,109 +232,181 @@ public final class FootageReplay {
             heading.add((float) Math.toDegrees(Math.atan2(-dir.x, dir.z)));
         }
         if (feet.size() < 60) return false;
-        runEnd = feet.size();
+        int n = feet.size(), mid = (int) (n * 0.45);
+        String[] openers = {"\"day three. still can't find the trail.\"", "\"okay. i think i'm lost.\"", "\"if anyone finds this, i came in from the north road.\"",
+                "\"filming so i can find my way back.\"", "\"nobody's answered in two days.\""};
+
+        // ---------------- part one, dusk: walking, looking about; the tree, far off; someone by it
+        int dusk = 18 * 3600 + 40 * 60 + r.nextInt(900);
+        int walk = Math.min(120, (int) (mid * 0.6 / 0.44));
+        float look0 = r.nextFloat() * 6f;
+        Vec3 at = feet.get(0);
+        float yawNow = heading.get(0);
+        say(12, 60, openers[r.nextInt(openers.length)]);
+        for (int t = 0; t < walk; t++) {
+            double along = t * 0.44;
+            int i = Math.min((int) along, n - 2);
+            at = feet.get(i).lerp(feet.get(i + 1), along - (int) along);
+            yawNow += Mth.wrapDegrees(heading.get(i) - yawNow) * 0.2f;
+            double stride = t * 0.11 / 0.7 * Math.PI;
+            // an easy look to one side and the other, and once up into the branches
+            float up = t > walk * 0.45f && t < walk * 0.75f ? (float) Math.sin((t - walk * 0.45f) / (walk * 0.3f) * Math.PI) : 0f;
+            float yaw = yawNow + 42f * (float) Math.sin(t * 0.05 + look0) + (float) (Math.sin(stride * 0.5) * 1.2);
+            float pitch = 6f - 34f * up + (float) (Math.abs(Math.sin(stride)) * 1.2);
+            frame(at.add(0, 1.5 + 0.03 * Math.abs(Math.sin(stride)), 0), yaw, pitch, (float) (Math.sin(stride * 0.5) * 1.2), 1f, at, 1, 0f, 0f, dusk);
+        }
+        // they stop: something pale between the trees, a long way off. the lens goes in on it
+        Vec3 eyeA = at.add(0, 1.5, 0);
+        Vec3 crown = treeAt.add(0, 5.5, 0);
+        float toTree = yawTo(eyeA, crown);
+        float pitchTree = (float) -Math.toDegrees(Math.atan2(crown.y - eyeA.y, crown.subtract(eyeA).horizontalDistance()));
+        float from = LOOK.get(LOOK.size() - 1)[0];
+        Vec3 side = Vec3.directionFromRotation(0, toTree + 90f);
+        double by = groundAt(level, treeAt.x + side.x * 2.2, treeAt.z + side.z * 2.2, treeAt.y);
+        Vec3 beside = new Vec3(treeAt.x + side.x * 2.2, Double.isNaN(by) ? treeAt.y : by, treeAt.z + side.z * 2.2);
+        int stopA = EYE.size();
+        say(stopA + 14, 46, "\"...what is that?\"");
+        for (int t = 0; t < 150; t++) {
+            float turn = ease(Mth.clamp(t / 22f, 0f, 1f));
+            float in = ease(Mth.clamp((t - 26) / 24f, 0f, 1f)) * (1f - ease(Mth.clamp((t - 128) / 12f, 0f, 1f)));
+            boolean there = t >= 78 && t < 96; // (a second or so; then nobody)
+            float shake = (r.nextFloat() - 0.5f) * (0.5f + 1.1f * in);
+            float low = ease(Mth.clamp((t - 128) / 14f, 0f, 1f)); // the camera comes down, after
+            frame(eyeA.add(0, 0.015 * Math.sin(t * 0.35), 0), from + Mth.wrapDegrees(toTree - from) * turn + shake,
+                    6f + (pitchTree - 6f) * turn + 22f * low + shake * 0.6f, shake * 0.4f,
+                    1f - 0.6f * in, at, 0, there ? 0.22f : 0f, 0f, dusk);
+        }
+        SEEN.add(new Seen(stopA + 78, stopA + 96, beside, yawTo(beside, eyeA)));
+        CUES.put(stopA + 78, STATIC);
+        say(stopA + 100, 44, "\"there's someone standing by it.\"");
+
+        // ---------------- cut: hours later, dark
+        int cut = EYE.size();
+        Vec3 here = feet.get(mid);
+        float ahead = heading.get(mid);
+        Vec3 eyeB = here.add(0, 1.5, 0);
+        int night = 23 * 3600 + 20 * 60 + r.nextInt(1500);
+        for (int t = 0; t < 9; t++) frame(t < 4 ? eyeA : eyeB, t < 4 ? toTree : ahead, 20f, 0f, 1f, here, 0, 1f, t < 4 ? 0f : 1f, t < 4 ? dusk : night - (cut + 9) / 20);
+        CUES.put(cut, CUT);
+        night -= (cut + 9) / 20; // (the clock starts again from here)
+
+        // ---------------- part two, night: listening; something behind; the camera goes round; he's there
+        int b0 = EYE.size();
+        Vec3 behind = feet.get(Math.max(0, mid - 52)); // back the way they came
+        double hy = groundAt(level, behind.x, behind.z, behind.y);
+        Vec3 himB = new Vec3(behind.x, Double.isNaN(hy) ? behind.y : hy, behind.z);
+        float back = yawTo(eyeB, himB.add(0, 2.2, 0));
+        float pitchHim = (float) -Math.toDegrees(Math.atan2(himB.y + 2.6 - eyeB.y, himB.subtract(eyeB).horizontalDistance()));
+        say(b0 + 10, 56, "\"it's been behind me since it got dark.\"");
+        say(b0 + 78, 34, "\"who's there?\"");
+        say(b0 + 150, 30, "\"no. no no no.\"");
+        CUES.put(b0 + 62, TWIG);
+        CUES.put(b0 + 128, STING);
+        CUES.put(b0 + 126, STATIC);
+        for (int t = 0; t < 196; t++) {
+            float round = ease(Mth.clamp((t - 64) / 7f, 0f, 1f)) * (1f - ease(Mth.clamp((t - 182) / 8f, 0f, 1f)));
+            boolean there = t >= 126;
+            float in = ease(Mth.clamp((t - 134) / 14f, 0f, 1f)) * (1f - ease(Mth.clamp((t - 176) / 6f, 0f, 1f)));
+            float breath = (float) Math.sin(t * 0.22);
+            float shake = (r.nextFloat() - 0.5f) * (0.6f + (there ? 2.4f : t > 62 ? 1.2f : 0f));
+            float pan = t < 64 ? 30f * (float) Math.sin(t * 0.06) : 0f;
+            float search = t > 72 && t < 126 ? 14f * (float) Math.sin((t - 72) * 0.09) : 0f; // the lamp goes over the trees, looking
+            frame(eyeB.add(0, 0.02 * breath, 0), ahead + pan + Mth.wrapDegrees(back - ahead) * round + search * (1f - in) + shake,
+                    4f + breath * 0.8f + (pitchHim - 4f) * round * (there ? 1f : 0.3f) + shake * 0.6f, shake * 0.5f, 1f - 0.42f * in,
+                    here, 0, there ? Mth.clamp(0.16f + (t - 126) / 160f, 0f, 0.45f) : 0f, 1f, night);
+        }
+        SEEN.add(new Seen(b0 + 126, b0 + 196, himB, yawTo(himB, eyeB)));
+        CUES.put(b0 + 184, GASP);
+
+        // ---------------- part three: they run. one look back (he's nearer). the tree. he's already there
+        List<Vec3> run = feet.subList(mid, n);
+        List<Float> runHeading = heading.subList(mid, n);
+        int c0 = EYE.size(), glance = (int) (run.size() * 0.5);
+        Vec3 nearer = feet.get(Math.max(0, mid + glance - 34));
+        SEEN.add(new Seen(c0 + glance + 3, c0 + glance + 18, nearer, yawTo(nearer, run.get(glance))));
+        double travelled = 0;
+        Vec3 prev = run.get(0);
+        yawNow = ahead;
+        for (int t = 0; t < run.size(); t++) {
+            Vec3 f = run.get(t);
+            travelled += f.distanceTo(prev);
+            prev = f;
+            double stride = travelled / 0.95 * Math.PI;
+            yawNow += Mth.wrapDegrees(runHeading.get(t) - yawNow) * 0.35f;
+            float over = glanceAt(t, glance);
+            float yaw = yawNow + Mth.wrapDegrees(yawTo(f, nearer) - yawNow) * over + (float) (Math.sin(stride * 0.5) * 2.5);
+            float pitch = 5f - 5f * over + (float) (Math.abs(Math.sin(stride)) * 3.0) + (r.nextFloat() - 0.5f) * 1.5f;
+            float roll = (float) (Math.sin(stride * 0.5) * 3.0) + (r.nextFloat() - 0.5f);
+            Vec3 sideways = Vec3.directionFromRotation(0, yawNow + 90f);
+            boolean seen = t >= glance + 3 && t <= glance + 18;
+            frame(f.add(0, 1.5 + 0.07 * Math.abs(Math.sin(stride)), 0).add(sideways.scale(0.05 * Math.sin(stride * 0.5))), yaw, pitch, roll, 1f,
+                    f, 2, seen ? 0.2f : 0f, 1f, night);
+        }
+        Vec3 last = run.get(run.size() - 1);
         // where he's waiting: right behind them when they turn round (between them and the way they came)
-        Vec3 last = feet.get(runEnd - 1);
-        Vec3 back = feet.get(Math.max(0, runEnd - 12)).subtract(last).multiply(1, 0, 1).normalize();
-        double hy = groundAt(level, last.x + back.x * 3.2, last.z + back.z * 3.2, last.y);
-        him = new Vec3(last.x + back.x * 3.2, Double.isNaN(hy) ? last.y : hy, last.z + back.z * 3.2);
-        himYaw = (float) Math.toDegrees(Math.atan2(back.x, -back.z));
-        // and once, far back, as they look over their shoulder
-        int g2 = (int) (runEnd * 0.62);
-        int behind = Math.max(0, g2 - 55);
-        glimpse = feet.get(behind);
-        Vec3 toward = feet.get(g2).subtract(glimpse).multiply(1, 0, 1);
-        glimpseYaw = (float) Math.toDegrees(Math.atan2(-toward.x, toward.z));
-        glimpseFrom = g2 + 3;
-        glimpseTo = g2 + 17;
-        film(level, feet, heading, r, (int) (runEnd * 0.28), g2);
+        Vec3 way = run.get(Math.max(0, run.size() - 12)).subtract(last).multiply(1, 0, 1).normalize();
+        double wy = groundAt(level, last.x + way.x * 3.2, last.z + way.z * 3.2, last.y);
+        Vec3 him = new Vec3(last.x + way.x * 3.2, Double.isNaN(wy) ? last.y : wy, last.z + way.z * 3.2);
+        finale(last, yawNow, him, r, night);
         return true;
     }
 
-    /** Nowhere to run: they're found right here, turn, and he's there. */
+    /** Nowhere to run (a cave, under water): just the end of it, right here. They turn, and he's there. */
     private static boolean planHere(ClientLevel level, Vec3 at, RandomSource r) {
         treeAt = at;
-        EYE.clear();
-        LOOK.clear();
-        GROUND.clear();
+        clear();
         double y = groundAt(level, at.x, at.z, at.y);
         Vec3 p = new Vec3(at.x, Double.isNaN(y) ? at.y : y, at.z);
         float yaw = r.nextFloat() * 360f;
-        List<Vec3> feet = new ArrayList<>();
-        List<Float> heading = new ArrayList<>();
-        for (int i = 0; i < 20; i++) {
-            feet.add(p);
-            heading.add(yaw);
+        int night = 23 * 3600 + 20 * 60 + r.nextInt(1500);
+        say(4, 40, "\"it's been behind me since it got dark.\"");
+        for (int i = 0; i < 50; i++) {
+            float breath = (float) Math.sin(i * 0.22);
+            frame(p.add(0, 1.5 + 0.02 * breath, 0), yaw + 20f * (float) Math.sin(i * 0.07), 4f + breath, 0f, 1f, p, 0, 0f, 1f, night);
         }
-        runEnd = feet.size();
-        Vec3 back = Vec3.directionFromRotation(0, yaw + 180f);
-        him = p.add(back.scale(3.2));
-        himYaw = yaw;
-        glimpse = null;
-        glimpseFrom = glimpseTo = -1;
-        film(level, feet, heading, r, -100, -100);
+        finale(p, yaw, p.add(Vec3.directionFromRotation(0, yaw + 180f).scale(3.2)), r, night);
         return true;
     }
 
     /**
-     * Where the camera is and looks each tick: held in a running hand (jolting with each stride, swinging a little),
-     * looking ahead and down at the ground; two looks back over the shoulder; then the stop, the turn, him, the drop.
+     * How it ends, standing at {@code last} facing {@code face}: they stop, out of breath; turn round; he's there, right
+     * in front of them; the camera comes up, slowly, to where his face should be; it shakes; it drops, and lies on its
+     * side in the leaves. He comes and stands over it. The tape runs out.
      */
-    private static void film(ClientLevel level, List<Vec3> feet, List<Float> heading, RandomSource r, int glance1, int glance2) {
-        double travelled = 0;
-        Vec3 prev = feet.get(0);
-        float yawNow = heading.get(0);
-        for (int t = 0; t < feet.size(); t++) {
-            Vec3 f = feet.get(t);
-            travelled += f.distanceTo(prev);
-            prev = f;
-            double stride = travelled / 0.95 * Math.PI;
-            float target = heading.get(t);
-            yawNow += Mth.wrapDegrees(target - yawNow) * 0.35f;
-            // a look back over the shoulder: round, a moment, back again (the first at nothing; the second, at him)
-            float back1 = glanceAt(t, glance1), back2 = glanceAt(t, glance2), back = Math.max(back1, back2);
-            float atHim = glimpse == null ? yawNow - 150f
-                    : (float) Math.toDegrees(Math.atan2(-(glimpse.x - f.x), glimpse.z - f.z));
-            float yaw = yawNow + 150f * back1 + Mth.wrapDegrees(atHim - yawNow) * back2 + (float) (Math.sin(stride * 0.5) * 2.5);
-            float pitch = 5f - 5f * back + (float) (Math.abs(Math.sin(stride)) * 3.0) + (r.nextFloat() - 0.5f) * 1.5f;
-            float roll = (float) (Math.sin(stride * 0.5) * 3.0) + (r.nextFloat() - 0.5f);
-            Vec3 sideways = Vec3.directionFromRotation(0, yawNow + 90f);
-            Vec3 eye = f.add(0, 1.5 + 0.07 * Math.abs(Math.sin(stride)), 0).add(sideways.scale(0.05 * Math.sin(stride * 0.5)));
-            EYE.add(eye);
-            LOOK.add(new float[] {yaw, pitch, roll});
-            GROUND.add(BlockPos.containing(f.x, f.y - 0.2, f.z));
-        }
-        // they stop; turn round; he's there, right in front of them; the camera comes up, slowly, to his face; it shakes;
-        // it drops
-        Vec3 last = feet.get(feet.size() - 1);
-        float face = yawNow, turnTo = (float) Math.toDegrees(Math.atan2(-(him.x - last.x), him.z - last.z));
+    private static void finale(Vec3 last, float face, Vec3 him, RandomSource r, int clock) {
+        int e0 = EYE.size();
+        float turnTo = yawTo(last, him), himYaw = yawTo(him, last);
         float turn = Mth.wrapDegrees(turnTo - face);
         double up = Math.toDegrees(Math.atan2(him.y + 3.05 - (last.y + 1.5), him.subtract(last).horizontalDistance()));
-        BlockPos ground = BlockPos.containing(last.x, last.y - 0.2, last.z);
-        for (int t = 0; t < 40; t++) {
-            float k = ease(Mth.clamp((t - 4) / 9f, 0f, 1f)), lift = ease(Mth.clamp((t - 17) / 12f, 0f, 1f));
+        CUES.put(e0 + 2, GASP);
+        CUES.put(e0 + 24, ARRIVES);
+        CUES.put(e0 + 38, STING);
+        say(e0 + 4, 18, "\"okay. okay. i think i lost—\"");
+        for (int t = 0; t < 54; t++) {
+            float k = ease(Mth.clamp((t - 18) / 9f, 0f, 1f)), lift = ease(Mth.clamp((t - 31) / 12f, 0f, 1f));
             double heave = 0.05 * Math.sin(t * 0.5) * (1 - k * 0.5);
             float tremble = (r.nextFloat() - 0.5f) * (1.5f + 2.5f * lift) * k;
-            EYE.add(last.add(0, 1.5 + heave, 0));
-            LOOK.add(new float[] {face + turn * k + tremble, 6f - 4f * k - (float) up * lift + tremble * 0.7f, (r.nextFloat() - 0.5f) * 3f * k});
-            GROUND.add(ground);
+            frame(last.add(0, 1.5 + heave, 0), face + turn * k + tremble, 14f - 12f * k - (float) up * lift + tremble * 0.7f,
+                    (r.nextFloat() - 0.5f) * 3f * k, 1f - 0.16f * lift, last, 0, t >= 22 ? Mth.clamp(0.12f + (t - 22) / 70f, 0f, 0.4f) : 0f, 1f, clock);
         }
+        SEEN.add(new Seen(e0 + 20, e0 + 54 + 34, him, himYaw));
         drop = EYE.size();
+        CUES.put(drop + 7, FALL);
+        CUES.put(drop + 30, STATIC);
         // it falls from their hand: tumbling down onto its side in the leaves, still pointed (more or less) at him
         float lieYaw = turnTo + 18f;
-        for (int t = 0; t < 70; t++) {
+        Vec3 lying = last.add(0, 0.14, 0).add(Vec3.directionFromRotation(0, lieYaw).scale(0.3));
+        for (int t = 0; t < 84; t++) {
             float k = ease(Mth.clamp(t / 7f, 0f, 1f));
             float bounce = t >= 7 && t < 12 ? (float) Math.sin((t - 7) / 5f * Math.PI) * 0.06f : 0f;
-            EYE.add(last.add(0, 1.5 - 1.36 * k + bounce, 0).add(Vec3.directionFromRotation(0, lieYaw).scale(0.3 * k)));
-            LOOK.add(new float[] {turnTo + 18f * k, -4f + 16f * k - 20f * (1 - k) * k, 84f * k});
-            GROUND.add(ground);
+            frame(last.add(0, 1.5 - 1.36 * k + bounce, 0).add(Vec3.directionFromRotation(0, lieYaw).scale(0.3 * k)), turnTo + 18f * k,
+                    -4f + 16f * k - 20f * (1 - k) * k, 84f * k, 1f, last, 0, t >= 10 ? Mth.clamp(0.45f + (t - 10) / 60f, 0f, 1f) : 0.4f, 1f, clock);
         }
+        // and he comes to stand over it
+        Vec3 over = lying.add(him.subtract(lying).multiply(1, 0, 1).normalize().scale(1.1));
+        SEEN.add(new Seen(drop + 34, drop + 84, new Vec3(over.x, him.y, over.z), himYaw));
         blue = EYE.size();
-        for (int t = 0; t < 34; t++) {
-            EYE.add(EYE.get(blue - 1));
-            LOOK.add(LOOK.get(blue - 1));
-            GROUND.add(ground);
-        }
+        for (int t = 0; t < 34; t++) frame(EYE.get(blue - 1), LOOK.get(blue - 1)[0], LOOK.get(blue - 1)[1], LOOK.get(blue - 1)[2], 1f, last, 0, 0f, 1f, clock);
         length = EYE.size();
     }
 
@@ -336,31 +462,40 @@ public final class FootageReplay {
             stop();
             return;
         }
-        // what the tape hears: panting, feet in the leaves
-        if (tick < runEnd) {
-            if (tick % 3 == 0) {
-                BlockState under = mc.level.getBlockState(GROUND.get(tick));
-                SoundEvent step = under.isAir() ? SoundEvents.GRASS_STEP : under.getSoundType().getStepSound();
-                mc.getSoundManager().play(SimpleSoundInstance.forUI(step, 0.85f + RAND.nextFloat() * 0.3f, 0.32f));
-            }
-            if (tick % 22 == 1) mc.getSoundManager().play(SimpleSoundInstance.forUI(ModSounds.BREATH.get(), 1.15f + RAND.nextFloat() * 0.15f, 0.8f));
-        } else if (tick == runEnd + 2) {
-            mc.getSoundManager().play(SimpleSoundInstance.forUI(ModSounds.BREATH.get(), 1.25f, 0.9f));
-        } else if (tick == runEnd + 10) {
-            mc.getSoundManager().play(SimpleSoundInstance.forUI(ModSounds.TELEPORT.get(), 0.8f, 1.0f));
-            mc.getSoundManager().play(SimpleSoundInstance.forUI(ModSounds.TV_STATIC.get(), 1.0f, 0.7f));
-        } else if (tick == runEnd + 24) {
-            mc.getSoundManager().play(SimpleSoundInstance.forUI(ModSounds.SIGHTING_STING.get(), 1.0f, 0.9f));
-        } else if (tick == drop + 7) {
-            BlockState under = mc.level.getBlockState(GROUND.get(Math.min(tick, GROUND.size() - 1)));
-            mc.getSoundManager().play(SimpleSoundInstance.forUI(under.isAir() ? SoundEvents.GRASS_FALL : under.getSoundType().getFallSound(), 0.6f, 1.0f));
-        } else if (tick == drop + 30) {
-            mc.getSoundManager().play(SimpleSoundInstance.forUI(ModSounds.TV_STATIC.get(), 0.8f, 0.9f));
+        // what the tape hears: feet in the leaves, breath
+        int gait = GAIT.get(tick);
+        if (gait > 0 && tick % (gait == 2 ? 3 : 7) == 0) {
+            BlockState under = mc.level.getBlockState(GROUND.get(tick));
+            SoundEvent step = under.isAir() ? SoundEvents.GRASS_STEP : under.getSoundType().getStepSound();
+            mc.getSoundManager().play(SimpleSoundInstance.forUI(step, 0.85f + RAND.nextFloat() * 0.3f, gait == 2 ? 0.32f : 0.16f));
         }
-        // him: once far back between the trees, and at the end right there (until the tape runs out)
-        boolean glimpsed = glimpse != null && tick >= glimpseFrom && tick <= glimpseTo;
-        if (glimpsed) showPuppet(mc, glimpse, glimpseYaw);
-        else if (tick >= runEnd + 6 && tick < blue) showPuppet(mc, him, himYaw);
+        if (tick < drop && (gait == 2 ? tick % 22 == 1 : DARK.get(tick) > 0.5f && tick % 46 == 5)) {
+            mc.getSoundManager().play(SimpleSoundInstance.forUI(ModSounds.BREATH.get(), 1.15f + RAND.nextFloat() * 0.15f, gait == 2 ? 0.8f : 0.4f));
+        }
+        Integer cue = CUES.get(tick);
+        if (cue != null) {
+            var sounds = mc.getSoundManager();
+            switch (cue) {
+                case TWIG -> sounds.play(SimpleSoundInstance.forUI(ModSounds.TWIG.get(), 0.9f, 1.0f));
+                case STING -> sounds.play(SimpleSoundInstance.forUI(ModSounds.SIGHTING_STING.get(), 1.0f, 0.9f));
+                case ARRIVES -> {
+                    sounds.play(SimpleSoundInstance.forUI(ModSounds.TELEPORT.get(), 0.8f, 1.0f));
+                    sounds.play(SimpleSoundInstance.forUI(ModSounds.TV_STATIC.get(), 1.0f, 0.7f));
+                }
+                case CUT -> sounds.play(SimpleSoundInstance.forUI(ModSounds.TV_STATIC.get(), 1.3f, 0.8f));
+                case STATIC -> sounds.play(SimpleSoundInstance.forUI(ModSounds.TV_STATIC.get(), 0.8f, 0.6f));
+                case GASP -> sounds.play(SimpleSoundInstance.forUI(ModSounds.BREATH.get(), 1.3f, 0.9f));
+                case FALL -> {
+                    BlockState under = mc.level.getBlockState(GROUND.get(tick));
+                    sounds.play(SimpleSoundInstance.forUI(under.isAir() ? SoundEvents.GRASS_FALL : under.getSoundType().getFallSound(), 0.6f, 1.0f));
+                }
+                default -> { }
+            }
+        }
+        // him, whenever he's in the picture
+        Seen now = null;
+        for (Seen seen : SEEN) if (tick >= seen.from() && tick < seen.to() && tick < blue) now = seen;
+        if (now != null) showPuppet(mc, now.at(), now.yaw());
         else hidePuppet(mc);
     }
 
@@ -422,24 +557,31 @@ public final class FootageReplay {
             stop();
             return;
         }
-        // a cheap lens, zooming in a little on him as it comes up to his face
-        float zoom = tick > runEnd + 17 && tick < drop ? 1f - 0.16f * ease(Mth.clamp((tick - runEnd - 17) / 12f, 0f, 1f)) : 1f;
+        // a cheap lens: how far it's zoomed in just now
+        int i = Math.min(tick, ZOOM.size() - 1), j = Math.min(tick + 1, ZOOM.size() - 1);
+        float zoom = ZOOM.isEmpty() ? 1f : Mth.lerp((float) event.getPartialTick(), ZOOM.get(i), ZOOM.get(j));
         event.setFOV(Math.min(event.getFOV(), 64.0) * zoom);
     }
 
-    /** It's night on the tape (whenever you watch it), and the woods close in. */
+    /** How dark it is on the tape just now: 0 at dusk, 1 at night. */
+    private static float dark() {
+        return DARK.isEmpty() ? 1f : DARK.get(Math.min(tick, DARK.size() - 1));
+    }
+
+    /** It's dusk and then night on the tape (whenever you watch it), and the woods close in. */
     public static void onRenderFog(ViewportEvent.RenderFog event) {
         if (!playing) return;
         event.setNearPlaneDistance(0f);
-        event.setFarPlaneDistance(42f);
+        event.setFarPlaneDistance(Mth.lerp(dark(), 96f, 42f));
         event.setCanceled(true);
     }
 
     public static void onFogColor(ViewportEvent.ComputeFogColor event) {
         if (!playing) return;
-        event.setRed(0.01f);
-        event.setGreen(0.03f);
-        event.setBlue(0.015f);
+        float d = dark();
+        event.setRed(Mth.lerp(d, 0.30f, 0.01f));
+        event.setGreen(Mth.lerp(d, 0.33f, 0.03f));
+        event.setBlue(Mth.lerp(d, 0.34f, 0.015f));
     }
 
     public static void onRenderHand(RenderHandEvent event) {
@@ -500,9 +642,10 @@ public final class FootageReplay {
         }
         float bad = breakup();
         // night, through a cheap lens with its little lamp: green, bright in the middle, dark round the edges
-        g.fill(0, 0, w, h, 0x26000000);
-        g.fill(0, 0, w, h, 0x3416581E);
-        vignette(g, w, h, 0.82f);
+        float d = dark();
+        g.fill(0, 0, w, h, (int) Mth.lerp(d, 0x40, 0x58) << 24);          // dim at dusk; at night only what the lamp reaches
+        g.fill(0, 0, w, h, ((int) Mth.lerp(d, 0x14, 0x34) << 24) | 0x16581E); // the lamp's green, once it's on
+        vignette(g, w, h, Mth.lerp(d, 0.45f, 0.82f));
         for (int y = 0; y < h; y += 3) g.fill(0, y, w, y + 1, 0x22000000);
         StaticEffect.drawNoise(g, 0.07f + 0.55f * bad * bad);
         int b = Math.max(12, w / 30);
@@ -520,9 +663,17 @@ public final class FootageReplay {
         g.drawString(font, "PLAY ▶", b + 8 + jx, b + 7, 0xFFE8F0E8, false);
         g.drawString(font, "SP", w - b - 8 - font.width("SP"), b + 7, 0xFFE8F0E8, false);
         // the date and time it was taped (counting on)
-        int secs = 23 * 3600 + 41 * 60 + 7 + tick / 20;
-        String time = String.format("%s  %d:%02d:%02d PM", stamp, (secs / 3600) % 12, (secs / 60) % 60, secs % 60);
+        int secs = CLOCK.isEmpty() ? 0 : CLOCK.get(Math.min(tick, CLOCK.size() - 1));
+        int hour = (secs / 3600) % 24;
+        String time = String.format("%s  %d:%02d:%02d %s", stamp, hour % 12 == 0 ? 12 : hour % 12, (secs / 60) % 60, secs % 60, hour >= 12 ? "PM" : "AM");
         g.drawString(font, time, w - b - 8 - font.width(time) + jx, h - b - 14, 0xFFE8F0E8, false);
+        // what they said (the tape's sound is poor: it's written under the picture)
+        for (Line line : LINES) {
+            if (tick < line.from() || tick >= line.to()) continue;
+            int lw = font.width(line.text());
+            g.fill(w / 2 - lw / 2 - 4, h - b - 34, w / 2 + lw / 2 + 4, h - b - 21, 0x70000000);
+            g.drawString(font, line.text(), w / 2 - lw / 2 + jx, h - b - 31, 0xFFF4F4E8, false);
+        }
         String counter = String.format("%d:%02d:%02d", 0, (tick / 20) / 60, (tick / 20) % 60);
         g.drawString(font, counter, b + 8 + jx, h - b - 14, 0xFFE8F0E8, false);
     }

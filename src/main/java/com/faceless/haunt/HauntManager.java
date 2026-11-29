@@ -488,6 +488,12 @@ public final class HauntManager {
                                         .executes(HauntManager::cmdBackstab))))
                 // Takes you to the nearest of his woods (the Slender Woods biome), if there are any within a few km.
                 .then(Commands.literal("woods").executes(HauntManager::cmdWoods))
+                // Plays a dead man's tape for you as if you'd found the camcorder here (the tree it ends at: where you stand).
+                .then(Commands.literal("tape").executes(ctx -> {
+                    ServerPlayer p = ctx.getSource().getPlayerOrException();
+                    com.faceless.network.Net.send(p, new com.faceless.network.FootagePayload(p.blockPosition().asLong(), p.getRandom().nextLong()));
+                    return 1;
+                }))
                 .then(Commands.literal("undoending")
                         .executes(ctx -> undoEnding(ctx, java.util.List.of(ctx.getSource().getPlayerOrException())))
                         .then(Commands.argument("targets", net.minecraft.commands.arguments.EntityArgument.players())
