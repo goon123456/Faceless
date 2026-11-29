@@ -2101,4 +2101,158 @@ public class FacelessGameTests {
         data.proxy = false;
         helper.succeed();
     }
+
+    /**
+     * Every job he gives can be finished the way its journal page says, by doing the thing itself (not by counting it
+     * for them): killing villagers, marking trees, signs, nailed pages, totems, an altar, stealing, killing someone,
+     * luring someone. (Bodies, hanging and blood are in bodyMissions; the impossible one in impossibleMission.)
+     */
+    @GameTest(template = "empty", batch = "everymission", timeoutTicks = 200)
+    public static void everyMissionCanBeDone(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos c = helper.absolutePos(new BlockPos(0, 0, 0)).offset(800, 30, 0); // (well away from every other test)
+        for (var ch : net.minecraft.world.level.ChunkPos.rangeClosed(new net.minecraft.world.level.ChunkPos(c.offset(-14, 0, -14)),
+                new net.minecraft.world.level.ChunkPos(c.offset(14, 0, 14))).toList()) level.setChunkForced(ch.x, ch.z, true);
+        helper.runAfterDelay(30, () -> {
+            var M = com.faceless.haunt.Proxy.Mission.values();
+            for (BlockPos q : BlockPos.betweenClosed(c.offset(-12, -1, -12), c.offset(12, 8, 12))) {
+                level.setBlock(q, q.getY() == c.getY() - 1 ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
+            }
+            ServerPlayer player = helper.makeMockServerPlayerInLevel();
+            player.moveTo(c.getX() + 0.5, c.getY(), c.getZ() + 0.5, 0f, 0f);
+            var data = player.getData(com.faceless.registry.ModAttachments.HAUNT);
+            long now = level.getServer().overworld().getGameTime();
+            com.faceless.haunt.Proxy.become(player, data, now);
+            player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(com.faceless.registry.ModItems.MASK.get()));
+            player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(com.faceless.registry.ModItems.HOOD.get()));
+            var hand = net.minecraft.world.InteractionHand.MAIN_HAND;
+            // someone living near by (signs, pages and stealing only count near people)
+            var neighbour = net.minecraft.world.entity.EntityType.VILLAGER.create(level);
+            neighbour.moveTo(c.getX() + 10.5, c.getY(), c.getZ() + 10.5, 0f, 0f);
+            neighbour.setNoAi(true);
+            level.addFreshEntity(neighbour);
+            final int[] done = {data.missionsDone};
+            java.util.function.Consumer<com.faceless.haunt.Proxy.Mission> start = m -> {
+                com.faceless.haunt.Proxy.assign(player, data, now, m);
+                helper.assertTrue(m.name().equals(data.missionType) && data.missionGoal >= 1, "given: " + m);
+            };
+            java.util.function.Consumer<String> finished = what -> {
+                helper.assertTrue(data.missionType.isEmpty() && data.missionsDone == done[0] + 1,
+                        what + " should be done: " + data.missionProgress + "/" + data.missionGoal + " (" + data.missionType + ")");
+                done[0] = data.missionsDone;
+            };
+            // (what a click with what's in their hand on that face of that block does)
+            java.util.function.BiConsumer<BlockPos, net.minecraft.core.Direction> click = (at, face) -> {
+                var hit = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(at), face, at, false);
+                player.getMainHandItem().useOn(new net.minecraft.world.item.context.UseOnContext(player, hand, hit));
+            };
+            Runnable fiveSeconds = () -> {
+                player.tickCount = 100; // (building is looked at every five seconds)
+                com.faceless.haunt.Proxy.tick(player, data, now);
+            };
+
+            // ---- kill villagers: with his knife
+            start.accept(com.faceless.haunt.Proxy.Mission.KILL_VILLAGERS);
+            for (int i = data.missionGoal; i > 0; i--) {
+                var v = net.minecraft.world.entity.EntityType.VILLAGER.create(level);
+                v.moveTo(c.getX() + 2.5, c.getY(), c.getZ() - 6.5, 0f, 0f);
+                level.addFreshEntity(v);
+                v.hurt(level.damageSources().playerAttack(player), 1000f);
+            }
+            finished.accept("killing villagers");
+
+            // ---- mark trees: his charcoal on the side of a log
+            start.accept(com.faceless.haunt.Proxy.Mission.MARK_TREES);
+            player.setItemInHand(hand, new ItemStack(com.faceless.registry.ModItems.CHARCOAL.get()));
+            int marks = data.missionGoal;
+            for (int i = 0; i < marks; i++) {
+                BlockPos log = c.offset(-10 + (i % 10) * 2, 2 + i / 10 * 2, -10); // (up off the floor: the blood down there is in the way)
+                level.setBlock(log, Blocks.OAK_LOG.defaultBlockState(), 3);
+                click.accept(log, net.minecraft.core.Direction.SOUTH);
+            }
+            finished.accept("marking trees");
+
+            // ---- signs, and nailed pages, near where people live
+            start.accept(com.faceless.haunt.Proxy.Mission.POST_SIGNS);
+            for (int i = data.missionGoal, k = 0; i > 0; i--, k++) {
+                player.setItemInHand(hand, new ItemStack(Items.OAK_SIGN));
+                click.accept(c.offset(-10 + k * 2, -1, 8), net.minecraft.core.Direction.UP);
+            }
+            helper.assertTrue(data.missionType.isEmpty(), "signs: neighbour alive " + neighbour.isAlive() + " at " + neighbour.blockPosition().subtract(c)
+                    + ", near people " + com.faceless.haunt.Proxy.nearPeople(player, c.offset(-10, 0, 8)) + ", there: " + level.getBlockState(c.offset(-10, 0, 8))
+                    + ", geared " + com.faceless.haunt.Proxy.geared(player, data) + ", anger " + data.proxyAnger);
+            finished.accept("putting up signs");
+            start.accept(com.faceless.haunt.Proxy.Mission.NAIL_PAGES);
+            for (int i = data.missionGoal, k = 0; i > 0; i--, k++) {
+                BlockPos wall = c.offset(-10 + k * 2, 0, 10);
+                level.setBlock(wall, Blocks.OAK_PLANKS.defaultBlockState(), 3);
+                player.setItemInHand(hand, new ItemStack(com.faceless.registry.ModBlocks.NAILED_PAGES.get().asItem()));
+                click.accept(wall, net.minecraft.core.Direction.NORTH);
+            }
+            finished.accept("nailing pages up");
+
+            // ---- stick totems, close together
+            start.accept(com.faceless.haunt.Proxy.Mission.BUILD_TOTEMS);
+            for (int i = data.missionGoal, k = 0; i > 0; i--, k++) {
+                player.setItemInHand(hand, new ItemStack(com.faceless.registry.ModBlocks.STICK_TOTEM.get().asItem()));
+                click.accept(c.offset(-3 + k, -1, 3), net.minecraft.core.Direction.UP);
+            }
+            fiveSeconds.run();
+            finished.accept("building totems");
+
+            // ---- an altar: three dead logs, his mark on the top one, dark stone bricks round its foot
+            start.accept(com.faceless.haunt.Proxy.Mission.BUILD_ALTAR);
+            BlockPos foot = c.offset(4, 0, -3);
+            for (int h = 0; h < 3; h++) level.setBlock(foot.above(h), com.faceless.registry.ModBlocks.DEAD_LOG.get().defaultBlockState(), 3);
+            for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+                level.setBlock(foot.relative(d), com.faceless.registry.ModBlocks.DARK_STONE_BRICKS.get().defaultBlockState(), 3);
+            }
+            player.setItemInHand(hand, new ItemStack(com.faceless.registry.ModItems.CHARCOAL.get()));
+            click.accept(foot.above(2), net.minecraft.core.Direction.SOUTH);
+            fiveSeconds.run();
+            finished.accept("building his altar");
+
+            // ---- stealing: out of a chest near people
+            start.accept(com.faceless.haunt.Proxy.Mission.STEAL);
+            var wanted = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(data.missionTarget));
+            var chest = new net.minecraft.world.SimpleContainer(27);
+            chest.setItem(0, new ItemStack(wanted, data.missionGoal));
+            player.getInventory().items.replaceAll(st -> ItemStack.EMPTY); // (not what they're wearing)
+            var menu = net.minecraft.world.inventory.ChestMenu.threeRows(1, player.getInventory(), chest);
+            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(new net.neoforged.neoforge.event.entity.player.PlayerContainerEvent.Open(player, menu));
+            player.getInventory().add(chest.removeItemNoUpdate(0));
+            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(new net.neoforged.neoforge.event.entity.player.PlayerContainerEvent.Close(player, menu));
+            finished.accept("stealing");
+
+            // ---- someone else: killed; and another, lured (kept by the trees, outside, at night)
+            ServerPlayer victim = survivalPlayer(level, "Marked", c.offset(3, 0, 3));
+            start.accept(com.faceless.haunt.Proxy.Mission.KILL_PLAYER);
+            data.missionTarget = "Marked";
+            victim.setHealth(0f); // (someone who's only just arrived can't be hurt for a few seconds: this is the blow landing)
+            victim.die(level.damageSources().playerAttack(player));
+            finished.accept("killing them");
+            level.getServer().getPlayerList().remove(victim);
+
+            ServerPlayer lured = survivalPlayer(level, "Lured", c.offset(2, 0, 0));
+            start.accept(com.faceless.haunt.Proxy.Mission.LURE);
+            data.missionTarget = "Lured";
+            level.setBlock(c.offset(4, 0, 2), Blocks.OAK_LOG.defaultBlockState(), 3);
+            long was = level.getDayTime();
+            level.setDayTime(18000);
+            helper.runAfterDelay(5, () -> { // (once it's dark)
+            player.tickCount = 1;
+            for (int sec = 0; sec < 600 && !data.missionType.isEmpty(); sec++) com.faceless.haunt.Proxy.tick(player, data, now);
+            level.setDayTime(was);
+            finished.accept("luring them");
+            level.getServer().getPlayerList().remove(lured);
+
+            neighbour.discard();
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(c).inflate(14),
+                    e -> !(e instanceof net.minecraft.world.entity.player.Player))) e.discard();
+            for (BlockPos q : BlockPos.betweenClosed(c.offset(-12, -1, -12), c.offset(12, 8, 12))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
+            data.proxy = false;
+            helper.succeed(); // (its chunks stay loaded: tests alongside may be using them too)
+            });
+        });
+    }
 }
