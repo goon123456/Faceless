@@ -851,13 +851,20 @@ public class FacelessGameTests {
 
 
     /** The animals stop, turn and stare, then go back to normal. */
-    @GameTest(template = "empty", timeoutTicks = 220)
+    // Staged in its own space, on its own floor, in a batch of its own. Mock players appear by the world spawn,
+    // where other tests (and earlier runs: the test world is kept) leave floors, chests and logs that can block
+    // an animal's view of the player, or even surround its head.
+    @GameTest(template = "empty", timeoutTicks = 220, batch = "watchers")
     public static void watchingMobs(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        for (BlockPos p : BlockPos.betweenClosed(-3, 0, 1, 3, 3, 3)) { // beside the structure block, not on it
+            level.setBlockAndUpdate(helper.absolutePos(p), (p.getY() == 0 ? Blocks.STONE : Blocks.AIR).defaultBlockState());
+        }
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
-        var a = helper.spawn(net.minecraft.world.entity.EntityType.COW, new BlockPos(1, 1, 1));
-        var b = helper.spawn(net.minecraft.world.entity.EntityType.SHEEP, new BlockPos(3, 1, 1));
-        a.moveTo(player.getX() + 3, player.getY(), player.getZ());
-        b.moveTo(player.getX() - 3, player.getY(), player.getZ() + 1);
+        var at = helper.absoluteVec(new net.minecraft.world.phys.Vec3(0.5, 1, 2.5));
+        player.moveTo(at.x, at.y, at.z, 0f, 0f);
+        var a = helper.spawn(net.minecraft.world.entity.EntityType.COW, new net.minecraft.world.phys.Vec3(3.5, 1, 2.5));
+        var b = helper.spawn(net.minecraft.world.entity.EntityType.SHEEP, new net.minecraft.world.phys.Vec3(-2.5, 1, 3.5));
         helper.assertTrue(com.faceless.haunt.Watchers.start(player), "two animals should be enough to stare");
         helper.assertTrue(a.isNoAi() && b.isNoAi(), "they freeze");
         helper.runAfterDelay(150, () -> {
