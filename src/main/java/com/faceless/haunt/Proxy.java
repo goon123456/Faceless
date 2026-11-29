@@ -247,8 +247,8 @@ public final class Proxy {
                 case KILL_VILLAGERS -> sb.append("Villagers silenced: ");
                 case KILL_PLAYER -> sb.append("Done: ");
                 case MARK_TREES -> sb.append("Use the charcoal on tree trunks. Marked: ");
-                case POST_SIGNS -> sb.append("Place signs within 40 blocks of villagers or someone's bed. Posted: ");
-                case NAIL_PAGES -> sb.append("Place nailed pages within 40 blocks of villagers or someone's bed. Nailed: ");
+                case POST_SIGNS -> sb.append("Place signs in or near a village, or within 40 blocks of a bed (yours counts). Posted: ");
+                case NAIL_PAGES -> sb.append("Place nailed pages in or near a village, or within 40 blocks of a bed (yours counts). Nailed: ");
                 case BUILD_ALTAR -> sb.append("""
                         Three dead logs stacked up.
                         His mark or a mask on the top one.
@@ -477,13 +477,19 @@ public final class Proxy {
 
     // ================================================================ the world: what counts
 
-    /** Close to where people live: a villager, or someone else's bed. */
+    /** Close to where people live: in or near a village (its houses, even with nobody about), a villager, or a bed. */
     public static boolean nearPeople(ServerPlayer proxy, BlockPos pos) {
+        return nearPeople(proxy, pos, true);
+    }
+
+    /** {@code ownBed}: whether the proxy's own bed counts (it does for signs and pages, not for stealing). */
+    public static boolean nearPeople(ServerPlayer proxy, BlockPos pos, boolean ownBed) {
         ServerLevel level = proxy.serverLevel();
+        if (level.isCloseToVillage(pos, 3)) return true; // within about 48 blocks of a village's beds and workstations
         if (!level.getEntitiesOfClass(AbstractVillager.class, new net.minecraft.world.phys.AABB(pos).inflate(40)).isEmpty()) return true;
         for (ServerPlayer other : proxy.getServer().getPlayerList().getPlayers()) {
-            if (other == proxy) continue;
-            BlockPos bed = other.getRespawnPosition();
+            if (other == proxy && !ownBed) continue;
+            BlockPos bed = other.getRespawnPosition(); // anyone's (yours too, for signs and pages): where people sleep
             if (bed != null && other.getRespawnDimension() == level.dimension() && bed.distSqr(pos) < 40 * 40) return true;
         }
         return false;
@@ -499,10 +505,18 @@ public final class Proxy {
         HauntData data = player.getData(ModAttachments.HAUNT);
         if (!data.proxy) return;
         BlockState placed = event.getPlacedBlock();
-        if (placed.getBlock() instanceof SignBlock && nearPeople(player, event.getPos())) {
-            progress(player, data, Mission.POST_SIGNS, 1);
-        } else if (placed.is(ModBlocks.NAILED_PAGES.get()) && nearPeople(player, event.getPos())) {
-            progress(player, data, Mission.NAIL_PAGES, 1);
+        Mission m = Mission.byName(data.missionType);
+        Mission kind = placed.getBlock() instanceof SignBlock ? Mission.POST_SIGNS : placed.is(ModBlocks.NAILED_PAGES.get()) ? Mission.NAIL_PAGES : null;
+        if (kind == null || kind != m) return;
+        if (nearPeople(player, event.getPos())) {
+            progress(player, data, kind, 1);
+            // He lets you know it counted (the last one gets his praise instead).
+            int left = data.missionGoal - data.missionProgress;
+            if (Mission.byName(data.missionType) == kind && left > 0) {
+                Romance.whisper(player, left == 1 ? "yes. one more." : "yes. " + left + " more.");
+            }
+        } else {
+            Romance.whisper(player, "not here. nobody lives here. put it by a village, or by someone's bed.");
         }
     }
 
@@ -554,7 +568,7 @@ public final class Proxy {
         if (!(event.getEntity() instanceof ServerPlayer p) || !(event.getContainer() instanceof ChestMenu)) return;
         HauntData data = p.getData(ModAttachments.HAUNT);
         if (!data.proxy || Mission.byName(data.missionType) != Mission.STEAL) return;
-        OPENED.put(p.getUUID(), new Opened(count(p, data.missionTarget), nearPeople(p, p.blockPosition())));
+        OPENED.put(p.getUUID(), new Opened(count(p, data.missionTarget), nearPeople(p, p.blockPosition(), false)));
     }
 
     public static void onClose(PlayerContainerEvent.Close event) {

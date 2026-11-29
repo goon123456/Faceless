@@ -957,6 +957,53 @@ public class FacelessGameTests {
         helper.succeed();
     }
 
+    /** Proxy work: signs and nailed pages put up near a village count; the same far from anyone doesn't. */
+    @GameTest(template = "empty", batch = "proxyplace")
+    public static void proxyPostsNearPeople(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        var data = player.getData(com.faceless.registry.ModAttachments.HAUNT);
+        long now = helper.getLevel().getServer().overworld().getGameTime();
+        com.faceless.haunt.Proxy.become(player, data, now);
+        BlockPos floor = player.blockPosition().below();
+        for (int dx = -3; dx <= 3; dx++) for (int dz = -3; dz <= 3; dz++) {
+            helper.getLevel().setBlockAndUpdate(floor.offset(dx, 0, dz), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+        }
+        java.util.function.BiConsumer<net.minecraft.world.item.Item, BlockPos> place = (item, at) -> {
+            player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(item));
+            var hit = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(at).add(0, 0.5, 0),
+                    net.minecraft.core.Direction.UP, at, false);
+            player.getMainHandItem().useOn(new net.minecraft.world.item.context.UseOnContext(player, net.minecraft.world.InteractionHand.MAIN_HAND, hit));
+        };
+        // Nobody around: doesn't count.
+        com.faceless.haunt.Proxy.assign(player, data, now, com.faceless.haunt.Proxy.Mission.POST_SIGNS);
+        place.accept(net.minecraft.world.item.Items.OAK_SIGN, floor.offset(1, 0, 0));
+        helper.assertTrue(data.missionProgress == 0, "a sign in the middle of nowhere doesn't count: " + data.missionProgress);
+        // A villager nearby: counts.
+        var villager = net.minecraft.world.entity.EntityType.VILLAGER.create(helper.getLevel());
+        villager.moveTo(player.getX() + 10, player.getY(), player.getZ());
+        villager.setNoAi(true);
+        helper.getLevel().addFreshEntity(villager);
+        place.accept(net.minecraft.world.item.Items.OAK_SIGN, floor.offset(-1, 0, 0));
+        helper.assertTrue(data.missionProgress == 1, "a sign near a villager counts: " + data.missionProgress);
+        // Nailed pages, the same.
+        com.faceless.haunt.Proxy.assign(player, data, now, com.faceless.haunt.Proxy.Mission.NAIL_PAGES);
+        BlockPos wall = floor.offset(0, 1, 2);
+        helper.getLevel().setBlockAndUpdate(wall, net.minecraft.world.level.block.Blocks.OAK_LOG.defaultBlockState());
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(com.faceless.registry.ModBlocks.NAILED_PAGES.get().asItem()));
+        var side = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(wall).add(0, 0, -0.5),
+                net.minecraft.core.Direction.NORTH, wall, false);
+        player.getMainHandItem().useOn(new net.minecraft.world.item.context.UseOnContext(player, net.minecraft.world.InteractionHand.MAIN_HAND, side));
+        helper.assertTrue(data.missionProgress == 1, "nailed pages near a villager count: " + data.missionProgress);
+        villager.discard();
+        // Your own bed counts too.
+        com.faceless.haunt.Proxy.assign(player, data, now, com.faceless.haunt.Proxy.Mission.POST_SIGNS);
+        player.setRespawnPosition(helper.getLevel().dimension(), floor.offset(3, 1, 3), 0f, true, false);
+        place.accept(net.minecraft.world.item.Items.OAK_SIGN, floor.offset(2, 0, 0));
+        helper.assertTrue(data.missionProgress == 1, "a sign near your own bed counts: " + data.missionProgress);
+        helper.succeed();
+    }
+
     /** He tears someone in half: they die, two halves are left, and blood stains the ground, then dries. */
     @GameTest(template = "empty", timeoutTicks = 200)
     public static void tornInHalf(GameTestHelper helper) {
