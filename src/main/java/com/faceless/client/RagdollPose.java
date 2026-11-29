@@ -23,6 +23,8 @@ public final class RagdollPose {
 
     @Nullable private static LivingEntity drawing;
     @Nullable private static Limbs limbs;
+    /** Parts hidden for the one being drawn (a villager's robe, folded at the hips), shown again after. */
+    private static final java.util.List<ModelPart> HIDDEN = new java.util.ArrayList<>();
 
     /** How a person-shaped body's limbs lie, from its points {@code p} and frame {@code f}. */
     public static Limbs limbs(Ragdoll.Shape shape, double scale, double[][] p, Ragdoll.Frame f) {
@@ -44,6 +46,10 @@ public final class RagdollPose {
     public static void drawing(@Nullable LivingEntity puppet, @Nullable Limbs how) {
         drawing = puppet;
         limbs = how;
+        if (puppet == null) {
+            for (ModelPart part : HIDDEN) part.visible = true;
+            HIDDEN.clear();
+        }
     }
 
     /** From the renderer, right after it animated {@code entity}'s model. */
@@ -76,6 +82,13 @@ public final class RagdollPose {
             set(child(root, "body"), null);
             set(child(root, "right_leg"), l.rightLeg());
             set(child(root, "left_leg"), l.leftLeg());
+            // a villager's robe doesn't bend: folded at the hips (over someone's shoulder), it would stick straight out
+            ModelPart body = child(root, "body");
+            ModelPart robe = body != null ? child(body, "jacket") : null;
+            if (robe != null && folded(l.rightLeg()) && drawing != null) {
+                robe.visible = false;
+                HIDDEN.add(robe);
+            }
             ModelPart right = child(root, "right_arm"), left = child(root, "left_arm"), folded = child(root, "arms");
             if (right != null && left != null) {
                 // (an illager: its own arms, not folded)
@@ -86,6 +99,11 @@ public final class RagdollPose {
                 if (folded != null) folded.visible = false;
             }
         }
+    }
+
+    /** A leg turned well up from hanging straight down (more than about seventy degrees). */
+    private static boolean folded(float[] rot) {
+        return Math.cos(rot[0]) * Math.cos(rot[1]) < 0.35;
     }
 
     @Nullable

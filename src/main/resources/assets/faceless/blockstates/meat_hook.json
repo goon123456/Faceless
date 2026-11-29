@@ -1,0 +1,22 @@
+{
+  "variants": {
+    "facing=up": {
+      "model": "faceless:block/meat_hook"
+    },
+    "facing=north": {
+      "model": "faceless:block/meat_hook_wall"
+    },
+    "facing=east": {
+      "model": "faceless:block/meat_hook_wall",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "faceless:block/meat_hook_wall",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "faceless:block/meat_hook_wall",
+      "y": 270
+    }
+  }
+}

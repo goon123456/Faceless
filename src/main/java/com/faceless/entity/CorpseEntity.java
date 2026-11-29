@@ -2,6 +2,7 @@ package com.faceless.entity;
 
 import com.faceless.death.Ragdoll;
 import com.faceless.registry.ModEntities;
+import java.util.UUID;
 import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.NonNullList;
@@ -11,6 +12,7 @@ import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Mth;
 import net.minecraft.world.Containers;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -31,8 +33,8 @@ import net.minecraft.world.phys.Vec3;
 /**
  * A body. Whatever died (a cow, a villager, a player) lies where it fell, holding what it had; you
  * search it to take its things. It rots: darker after a day, gone after three (its things spill out).
- * Bodies can also hang from a tree, from a meat hook, or be impaled on a branch, and his proxies can
- * carry them (see death/Corpses).
+ * Bodies can also hang from a tree, from a meat hook, or be impaled on a branch, and they can be carried
+ * over someone's shoulder (see death/Carrying): still a body in the world, riding along with them.
  *
  * {@link #looks()} describes it for the client: "kind" (an entity type id, or "faceless:person"),
  * "data" (a mob's appearance), "skin" and "profile" (a person's skin), "slim", "masked", "name".
@@ -60,6 +62,8 @@ public class CorpseEntity extends Entity {
     private static final EntityDataAccessor<Long> DIED = SynchedEntityData.defineId(CorpseEntity.class, EntityDataSerializers.LONG);
     /** Where its ragdoll's points are (see {@link Ragdoll}): sent to everyone as it falls, so they all see the same body. */
     private static final EntityDataAccessor<CompoundTag> POSE = SynchedEntityData.defineId(CorpseEntity.class, EntityDataSerializers.COMPOUND_TAG);
+    /** Whoever has it over their shoulder (an entity id), or -1. */
+    private static final EntityDataAccessor<Integer> CARRIER = SynchedEntityData.defineId(CorpseEntity.class, EntityDataSerializers.INT);
 
     public final Inside items = new Inside(this);
     private int age;
@@ -73,6 +77,14 @@ public class CorpseEntity extends Entity {
     /** Client: the ragdoll's points as last sent, and before that (drawn in between). */
     @Nullable private double[][] poseNow, posePrev;
     private boolean poseFresh;
+    /** Who killed them (a player), if anyone: his proxies' work is checked against it. */
+    @Nullable private UUID killer;
+    /** Left for him by one of his proxies: he takes it the moment nobody's looking. */
+    @Nullable private UUID forHim;
+    /** The job of his it was counted for (when that job was given), so it's never counted twice. */
+    private long countedFor = -1;
+    /** Server: seconds in a row nobody's had it in sight (he only takes what nobody's watching). */
+    public int unseen;
 
     public CorpseEntity(EntityType<? extends CorpseEntity> type, Level level) {
         super(type, level);
@@ -90,6 +102,7 @@ public class CorpseEntity extends Entity {
         builder.define(DRAINED, false);
         builder.define(DIED, 0L);
         builder.define(POSE, new CompoundTag());
+        builder.define(CARRIER, -1);
     }
 
     // ================================================================ what it is
@@ -169,6 +182,47 @@ public class CorpseEntity extends Entity {
         return blood;
     }
 
+    /** How much blood is in them to start with (cauldron levels: a chicken one, a person three). */
+    public void setBlood(int levels) {
+        blood = Math.max(0, levels);
+        entityData.set(DRAINED, blood == 0);
+    }
+
+    @Nullable
+    public UUID killer() {
+        return killer;
+    }
+
+    public void setKiller(@Nullable UUID killer) {
+        this.killer = killer;
+    }
+
+    @Nullable
+    public UUID forHim() {
+        return forHim;
+    }
+
+    /** Left for him (by {@code proxy}): gone the moment nobody's looking. */
+    public void leaveForHim(@Nullable UUID proxy) {
+        forHim = proxy;
+    }
+
+    public long countedFor() {
+        return countedFor;
+    }
+
+    public void countFor(long jobStart) {
+        countedFor = jobStart;
+    }
+
+    /** How wide and tall it was, standing (a person: like a player). */
+    public double[] size() {
+        if (person()) return new double[] {0.6, 1.8};
+        shape(); // (measured now, if it never was)
+        double w = looks().getFloat("w"), h = looks().getFloat("h");
+        return new double[] {w > 0 ? w : 0.6, h > 0 ? h : 1.8};
+    }
+
     /** One level of blood out of them (into a cauldron). Pale once there's none left. */
     public boolean bleedOne() {
         if (blood <= 0) return false;
@@ -198,6 +252,10 @@ public class CorpseEntity extends Entity {
                 posePrev = poseNow == null ? p : poseNow;
                 poseNow = p;
                 poseFresh = true;
+            } else {
+                // (picked up: drawn over someone's shoulder now, and set down later somewhere else entirely)
+                poseNow = null;
+                posePrev = null;
             }
         }
     }
@@ -266,10 +324,8 @@ public class CorpseEntity extends Entity {
     /** A ragdoll for a body that hasn't one: lying (already fallen), hanging, hooked or impaled, as it is. */
     private Ragdoll makeRagdoll() {
         Ragdoll.Shape shape = shape();
-        CompoundTag l = looks();
-        double w = person() ? 0.6 : l.getFloat("w"), h = person() ? 1.8 : l.getFloat("h");
-        if (w <= 0) w = 0.6;
-        if (h <= 0) h = 1.8;
+        double[] size = size();
+        double w = size[0], h = size[1];
         double yaw = getYRot();
         var r = getRandom();
         Lie lie = lie();
@@ -283,15 +339,16 @@ public class CorpseEntity extends Entity {
                 } else {
                     ax = getX(); ay = getY() + (hook ? 1.75 : h + 0.9); az = getZ();
                 }
-                if (shape.person()) {
-                    double feet = hook ? ay - 1.75 * h / 1.8 : ay - h - 0.75;
-                    rd = Ragdoll.standing(shape, w, h, yaw, ax, feet, az, false);
-                    if (hook) {
-                        rd.rope(Ragdoll.SH_L, ax, ay, az);
-                        rd.rope(Ragdoll.SH_R, ax, ay, az);
-                    } else {
-                        rd.rope(Ragdoll.HEAD, ax, ay, az);
-                    }
+                if (shape.person() && hook) {
+                    // on the hook through the top of the back
+                    rd = Ragdoll.standing(shape, w, h, yaw, ax, ay - 1.75 * h / 1.8, az, false);
+                    rd.rope(Ragdoll.SH_L, ax, ay, az);
+                    rd.rope(Ragdoll.SH_R, ax, ay, az);
+                } else if (shape.person()) {
+                    // strung up from the branch by the ankles, head down
+                    rd = Ragdoll.standing(shape, w, h, yaw, ax, ay - 0.3, az, true);
+                    rd.rope(Ragdoll.FOOT_L, ax, ay, az);
+                    rd.rope(Ragdoll.FOOT_R, ax, ay, az);
                 } else {
                     // a creature hangs by its feet
                     rd = Ragdoll.standing(shape, w, h, yaw, ax, ay - 0.35 - h, az, true);
@@ -363,6 +420,74 @@ public class CorpseEntity extends Entity {
         if (Math.abs(f[0] - getX()) + Math.abs(f[1] - getY()) + Math.abs(f[2] - getZ()) > 0.01) setPos(f[0], f[1], f[2]);
     }
 
+    // ================================================================ carried
+
+    /** Whoever has it over their shoulder, or null. */
+    @Nullable
+    public Entity carrier() {
+        int id = entityData.get(CARRIER);
+        return id < 0 ? null : level().getEntity(id);
+    }
+
+    public boolean carried() {
+        return entityData.get(CARRIER) >= 0;
+    }
+
+    /** Server: lifted over {@code by}'s shoulder (off the ground, a hook or a branch). */
+    public void pickUp(Player by) {
+        entityData.set(CARRIER, by.getId());
+        setLie(Lie.BACK);
+        anchor = null;
+        ragdoll = null;
+        savedRagdoll = null;
+        double[] size = size();
+        entityData.set(POSE, Ragdoll.info(shape(), size[0], size[1]));
+        ride(by);
+    }
+
+    private void ride(Entity by) {
+        setPos(by.getX(), by.getY() + 0.9, by.getZ());
+        setYRot(by instanceof net.minecraft.world.entity.LivingEntity l ? l.yBodyRot : by.getYRot());
+    }
+
+    /**
+     * Server: off the shoulder of whoever had it, falling from just where it lay over it ({@code by}: who set it down,
+     * nudging it forward; or null, dropped where it was).
+     */
+    public void setDown(@Nullable Player by) {
+        double x = getX(), y = getY() - 0.9, z = getZ(), yaw = getYRot();
+        boolean crouching = false;
+        Vec3 moving = Vec3.ZERO;
+        if (by != null) {
+            x = by.getX(); y = by.getY(); z = by.getZ();
+            yaw = by.yBodyRot;
+            crouching = by.isCrouching();
+            moving = by.getDeltaMovement();
+        }
+        entityData.set(CARRIER, -1);
+        setLie(getRandom().nextInt(3) == 0 ? Lie.FACE : Lie.BACK);
+        anchor = null;
+        Ragdoll.Shape shape = shape();
+        double[] size = size();
+        Ragdoll rd = Ragdoll.standing(shape, size[0], size[1], yaw, x, y, z, false);
+        rd.place(com.faceless.death.Carrying.drape(shape, rd.scale, size[0], size[1], x, y, z, yaw, 0, 0, crouching, true));
+        double a = Math.toRadians(yaw);
+        double nudge = by != null ? 0.06 : 0;
+        rd.pushAll(-Math.sin(a) * nudge + Mth.clamp(moving.x, -0.3, 0.3), 0.02, Math.cos(a) * nudge + Mth.clamp(moving.z, -0.3, 0.3));
+        startRagdoll(rd);
+        follow();
+    }
+
+    /** Server: off someone's shoulder and onto a hook, or hung from a branch ({@code lie} HOOKED or HANGING). */
+    public void hangFrom(Lie lie, BlockPos at, float yaw) {
+        entityData.set(CARRIER, -1);
+        setYRot(yaw);
+        setLie(lie);
+        anchor = at.immutable();
+        startRagdoll(makeRagdoll());
+        follow();
+    }
+
     // ================================================================ every tick
 
     @Override
@@ -376,6 +501,15 @@ public class CorpseEntity extends Entity {
             return;
         }
         age++;
+        if (carried()) {
+            Entity by = carrier();
+            if (by instanceof Player p && p.isAlive() && !p.isSpectator() && !p.isRemoved()) {
+                ride(p); // over their shoulder: nothing to work out (each player's game draws it there)
+                rot();
+                return;
+            }
+            setDown(null); // they're gone (dead, or left): it drops where they were
+        }
         if (ragdoll == null) {
             // (a body from before: as it was saved; or made now, already fallen)
             ragdoll = savedRagdoll == null ? null : Ragdoll.load(savedRagdoll, getYRot());
@@ -391,15 +525,23 @@ public class CorpseEntity extends Entity {
             follow();
         }
         if (age % 20 == 0) com.faceless.death.Corpses.everySecond(this, (ServerLevel) level());
-        if (!preserved) {
-            if (age >= ROTS && stage() == FRESH) entityData.set(STAGE, ROTTING);
-            if (age >= GONE) rotAway();
-        }
+        rot();
+    }
+
+    private void rot() {
+        if (preserved || isRemoved()) return;
+        if (age >= ROTS && stage() == FRESH) entityData.set(STAGE, ROTTING);
+        if (age >= GONE) rotAway();
     }
 
     /** Gone: whatever they still held spills onto the ground. */
     public void rotAway() {
         spill();
+        discard();
+    }
+
+    /** His now: gone, and everything they had with them. */
+    public void taken() {
         discard();
     }
 
@@ -423,7 +565,7 @@ public class CorpseEntity extends Entity {
 
     @Override
     public boolean isPickable() {
-        return !isRemoved();
+        return !isRemoved() && !carried();
     }
 
     @Override
@@ -433,7 +575,7 @@ public class CorpseEntity extends Entity {
 
     @Override
     public boolean hurt(DamageSource source, float amount) {
-        if (level().isClientSide || isRemoved()) return false;
+        if (level().isClientSide || isRemoved() || carried()) return false;
         // only someone in creative can get rid of a body by hitting it
         if (source.getEntity() instanceof Player p && p.isCreative()) {
             spill();
@@ -451,7 +593,7 @@ public class CorpseEntity extends Entity {
 
     @Override
     public InteractionResult interact(Player player, InteractionHand hand) {
-        if (hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
+        if (hand != InteractionHand.MAIN_HAND || carried()) return InteractionResult.PASS;
         if (level().isClientSide) return InteractionResult.SUCCESS;
         if (com.faceless.death.Corpses.interact((net.minecraft.server.level.ServerPlayer) player, this)) return InteractionResult.CONSUME;
         player.openMenu(new SimpleMenuProvider((id, inv, p) -> ChestMenu.sixRows(id, inv, items),
@@ -474,6 +616,9 @@ public class CorpseEntity extends Entity {
         anchor = tag.contains("Anchor") ? BlockPos.of(tag.getLong("Anchor")) : null;
         savedRagdoll = tag.contains("Ragdoll") ? tag.getCompound("Ragdoll") : null;
         ragdoll = null;
+        killer = tag.hasUUID("Killer") ? tag.getUUID("Killer") : null;
+        forHim = tag.hasUUID("ForHim") ? tag.getUUID("ForHim") : null;
+        countedFor = tag.contains("CountedFor") ? tag.getLong("CountedFor") : -1;
         NonNullList<ItemStack> list = NonNullList.withSize(items.getContainerSize(), ItemStack.EMPTY);
         net.minecraft.world.ContainerHelper.loadAllItems(tag, list, registryAccess());
         for (int i = 0; i < list.size(); i++) items.setItem(i, list.get(i));
@@ -493,23 +638,12 @@ public class CorpseEntity extends Entity {
         if (anchor != null) tag.putLong("Anchor", anchor.asLong());
         if (ragdoll != null) tag.put("Ragdoll", ragdoll.save());
         else if (savedRagdoll != null) tag.put("Ragdoll", savedRagdoll);
+        if (killer != null) tag.putUUID("Killer", killer);
+        if (forHim != null) tag.putUUID("ForHim", forHim);
+        if (countedFor >= 0) tag.putLong("CountedFor", countedFor);
         NonNullList<ItemStack> list = NonNullList.withSize(items.getContainerSize(), ItemStack.EMPTY);
         for (int i = 0; i < list.size(); i++) list.set(i, items.getItem(i));
         net.minecraft.world.ContainerHelper.saveAllItems(tag, list, registryAccess());
-    }
-
-    /** Everything about this body, to carry it (and set it down again later as the same body). */
-    public CompoundTag carry() {
-        CompoundTag tag = new CompoundTag();
-        addAdditionalSaveData(tag);
-        tag.remove("Ragdoll"); // (set down, it falls anew)
-        return tag;
-    }
-
-    public static CorpseEntity fromCarried(Level level, CompoundTag tag) {
-        CorpseEntity c = create(level);
-        c.readAdditionalSaveData(tag);
-        return c;
     }
 
     /** What's inside: searchable only while you're next to the body (and it's still there). */

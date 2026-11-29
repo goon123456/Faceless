@@ -89,6 +89,15 @@ public final class ModBlocks {
             BlockBehaviour.Properties.of().mapColor(MapColor.WOOD).noCollission().instabreak().sound(SoundType.SCAFFOLDING)
                     .noOcclusion()));
 
+    /** A meat hook on a short chain: hang a body on it (see death/Carrying), and a cauldron under it fills with blood. */
+    public static final DeferredBlock<com.faceless.block.MeatHookBlock> MEAT_HOOK = block("meat_hook", () -> new com.faceless.block.MeatHookBlock(
+            BlockBehaviour.Properties.of().mapColor(MapColor.METAL).noCollission().strength(1.5f, 3f).sound(SoundType.CHAIN)
+                    .noOcclusion().pushReaction(PushReaction.DESTROY)));
+
+    /** A cauldron with blood in it. No item of its own (it's a cauldron). */
+    public static final DeferredBlock<com.faceless.block.BloodCauldronBlock> BLOOD_CAULDRON = BLOCKS.register("blood_cauldron",
+            () -> new com.faceless.block.BloodCauldronBlock(BlockBehaviour.Properties.ofLegacyCopy(net.minecraft.world.level.block.Blocks.CAULDRON)));
+
     /** His mark, painted with charcoal. No item: only charcoal makes it. */
     public static final DeferredBlock<com.faceless.block.MarkBlock> HIS_MARK = BLOCKS.register("his_mark", () -> new com.faceless.block.MarkBlock(
             BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_BLACK).noCollission().instabreak().sound(SoundType.GRAVEL)

@@ -98,8 +98,13 @@ public final class ProxyTalk {
             say(player, r, "don't die. i'm not finished with you.", "careful. i still need you.", "you're bleeding. stop being careless.");
             return;
         }
-        if (now < data.sickUntil) {
+        if (Sickness.sick(data)) {
             say(player, r, "you still feel it, don't you. good.", "that cough is my disappointment.", "it passes when i say it passes.");
+            return;
+        }
+        if (Thirst.stage(data, now) != Thirst.Stage.FINE) {
+            say(player, r, "you're shaking. you know what you need.", "go and drink. then come back to work.",
+                    "you can't do without it now. neither can i.");
             return;
         }
         ServerPlayer near = null;
@@ -139,6 +144,9 @@ public final class ProxyTalk {
                 case BUILD_TOTEMS -> { lines.add("close together. a circle."); lines.add("they're for me. make them stand straight."); }
                 case LURE -> { lines.add("bring " + data.missionTarget + " to the trees. smile at them."); lines.add("tell " + data.missionTarget + " you found something in the woods."); }
                 case STEAL -> { lines.add("they won't notice. and if they do, they'll blame each other."); lines.add("take it while they sleep."); }
+                case BRING_BODY -> { lines.add("carry it carefully. it's mine."); lines.add("under my mark. then walk away and don't look back."); }
+                case HANG_BODY -> { lines.add("where they'll see it in the morning."); lines.add("let them wonder who's next."); }
+                case BRING_BLOOD -> { lines.add("a hook. a cauldron. patience."); lines.add("don't drink it all yourself."); }
                 case SACRIFICE -> { lines.add("sixty-four. not sixty-three."); lines.add("dig. i know you can find them."); lines.add("the circle is waiting."); }
                 case CUSTOM -> { lines.add("do what i asked."); lines.add("i'll know when it's done."); lines.add("i haven't forgotten what i asked of you."); }
             }

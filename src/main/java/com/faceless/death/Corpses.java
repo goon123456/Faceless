@@ -66,6 +66,7 @@ public final class Corpses {
         if (source.is(Butcher.TORN) || source.is(Butcher.BEHEADED)) return; // he tore them apart: their remains are already there
         if (farmed(level, dead)) return;
         CorpseEntity body = bodyOf(dead);
+        if (source.getEntity() instanceof net.minecraft.server.level.ServerPlayer killer) body.setKiller(killer.getUUID());
         boolean backstab = source.is(Backstab.BACKSTAB);
         CorpseEntity.Lie lie = lieFor(dead, backstab);
         body.setLie(lie);
@@ -165,6 +166,7 @@ public final class Corpses {
             }
         }
         body.setLooks(looks);
+        body.setBlood(BloodWork.bloodIn(dead.getBbWidth(), dead.getBbHeight(), dead instanceof Player || Ragdoll.shapeOf(dead).person()));
         body.moveTo(dead.getX(), dead.getY(), dead.getZ(), dead.yBodyRot, 0f);
         body.setDied(dead.level().getGameTime());
         return body;
@@ -200,8 +202,9 @@ public final class Corpses {
 
     // ================================================================ every second, per body
 
-    /** Hooks and branches: still there? Hooked bodies bleed into a cauldron below. */
+    /** Hooks and branches: still there? Hooked bodies bleed into a cauldron below. One left for him goes, unseen. */
     public static void everySecond(CorpseEntity body, ServerLevel level) {
+        if (body.forHim() != null && takenByHim(body, level)) return;
         if (body.lie().anchored()) {
             var anchor = body.anchor();
             if (anchor == null) {
@@ -220,7 +223,27 @@ public final class Corpses {
         }
     }
 
-    /** Right-click on a body: true if something other than searching it happened (a proxy picking it up). */
+    /**
+     * A body one of his proxies left for him: the moment nobody's had it in sight for a few seconds, it's gone (and
+     * everything with it). True if it went.
+     */
+    private static boolean takenByHim(CorpseEntity body, ServerLevel level) {
+        var at = body.position().add(0, 0.4, 0);
+        for (var p : level.players()) {
+            if (p.isSpectator() || p.distanceToSqr(body) > 64 * 64) continue;
+            if (com.faceless.haunt.Torment.isInView((net.minecraft.server.level.ServerPlayer) p, at) || p.distanceToSqr(body) < 4) {
+                body.unseen = 0;
+                return false;
+            }
+        }
+        if (++body.unseen < 3) return false;
+        var proxy = level.getServer().getPlayerList().getPlayer(body.forHim());
+        body.taken();
+        if (proxy != null && proxy.distanceToSqr(body) < 48 * 48) com.faceless.haunt.Him.whisper(proxy, "mine now. good.");
+        return true;
+    }
+
+    /** Right-click on a body: true if something other than searching it happened (lifting it over a shoulder). */
     public static boolean interact(ServerPlayer player, CorpseEntity body) {
         return Carrying.tryPickUp(player, body);
     }

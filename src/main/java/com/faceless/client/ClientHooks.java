@@ -10,6 +10,11 @@ import net.minecraft.client.Minecraft;
 public final class ClientHooks {
     private ClientHooks() {}
 
+    /** His sickness, felt: a cough, a burst of static, or shaking hands (see network/SickPayload). */
+    public static void sick(int what, int ticks) {
+        StaticEffect.sick(what, ticks);
+    }
+
     public static void nightmare(int ticks) {
         NightmareClient.set(ticks);
     }

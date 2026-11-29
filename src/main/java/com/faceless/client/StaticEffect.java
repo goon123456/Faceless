@@ -56,6 +56,19 @@ public final class StaticEffect {
     }
 
     private static int blackoutTicks;
+    /** The sickness: static for a while; a cough's jolt (degrees, dying away); shaking hands for a while. */
+    private static int sickStaticTicks, tremorTicks;
+    private static float coughKick;
+
+    /** From the sickness packet: 0 a cough, 1 static for {@code ticks}, 2 shaking hands for {@code ticks}. */
+    public static void sick(int what, int ticks) {
+        switch (what) {
+            case 0 -> coughKick = 3.5f;
+            case 1 -> sickStaticTicks = Math.max(sickStaticTicks, ticks);
+            case 2 -> tremorTicks = Math.max(tremorTicks, ticks);
+            default -> {}
+        }
+    }
 
     /** Called from the jumpscare packet. */
     public static void jumpscare(int strength) {
@@ -127,6 +140,13 @@ public final class StaticEffect {
         }
 
         if (blackoutTicks > 0) blackoutTicks--;
+        if (sickStaticTicks > 0) {
+            sickStaticTicks--;
+            target = Math.max(target, 0.22f + 0.1f * RAND.nextFloat());
+        }
+        if (tremorTicks > 0) tremorTicks--;
+        coughKick *= 0.55f;
+        if (coughKick < 0.05f) coughKick = 0f;
         if (mc.screen instanceof PageScreen) target = Math.max(target, 0.12f); // the page hisses
 
         stareProgress = staring
@@ -148,6 +168,13 @@ public final class StaticEffect {
     }
 
     public static void onCameraAngles(ViewportEvent.ComputeCameraAngles event) {
+        if (coughKick > 0f) event.setPitch(event.getPitch() + coughKick); // a cough: the head jerks forward
+        if (tremorTicks > 0) {
+            // hands (and everything) shaking, just a little
+            event.setYaw(event.getYaw() + (RAND.nextFloat() - 0.5f) * 0.5f);
+            event.setPitch(event.getPitch() + (RAND.nextFloat() - 0.5f) * 0.5f);
+            event.setRoll(event.getRoll() + (RAND.nextFloat() - 0.5f) * 0.6f);
+        }
         float s = level * level;
         if (s < 0.01f) return;
         event.setRoll(event.getRoll() + (RAND.nextFloat() - 0.5f) * 4f * s);

@@ -42,10 +42,12 @@ public final class BodySkins {
                 return new Skin(s.texture(), s.model() == PlayerSkin.Model.SLIM);
             }
             case "builtin" -> {
-                return new Skin(ResourceLocation.withDefaultNamespace("textures/entity/player/" + what + ".png"), what.startsWith("slim/"));
+                ResourceLocation t = ResourceLocation.tryBuild("minecraft", "textures/entity/player/" + what + ".png");
+                if (exists(t)) return new Skin(t, what.startsWith("slim/"));
             }
             case "mod" -> {
-                return new Skin(ResourceLocation.fromNamespaceAndPath("faceless", "textures/entity/skins/" + what + ".png"), slim);
+                ResourceLocation t = ResourceLocation.tryBuild("faceless", "textures/entity/skins/" + what + ".png");
+                if (exists(t)) return new Skin(t, slim);
             }
             case "folder" -> {
                 ResourceLocation t = FOLDER.get(what);
@@ -54,6 +56,13 @@ public final class BodySkins {
             default -> { }
         }
         return new Skin(DefaultPlayerSkin.getDefaultTexture(), false);
+    }
+
+    private static final Map<ResourceLocation, Boolean> EXISTS = new ConcurrentHashMap<>();
+
+    /** A skin that's really there (a mistyped name is worn as the default skin, not as the missing-texture checkerboard). */
+    private static boolean exists(@javax.annotation.Nullable ResourceLocation texture) {
+        return texture != null && EXISTS.computeIfAbsent(texture, t -> Minecraft.getInstance().getResourceManager().getResource(t).isPresent());
     }
 
     private static PlayerSkin player(String uuid, CompoundTag looks) {

@@ -501,12 +501,13 @@ public class FacelessGameTests {
         com.faceless.haunt.Proxy.assign(player, data, now, com.faceless.haunt.Proxy.Mission.MARK_TREES);
         data.missionDeadline = now - 1;
         com.faceless.haunt.Proxy.tick(player, data, now);
-        helper.assertTrue(data.sickUntil > now && data.missionType.isEmpty(), "failing should make you sick");
+        helper.assertTrue(data.sickStage == 1 && data.sickUntil > now && data.missionType.isEmpty(), "failing should make you sick");
 
         var reg = helper.getLevel().registryAccess();
         var loaded = new com.faceless.haunt.HauntData();
         loaded.deserializeNBT(reg, data.serializeNBT(reg));
-        helper.assertTrue(loaded.proxy && loaded.missionsDone == 1 && loaded.sickUntil == data.sickUntil, "proxy state should be saved");
+        helper.assertTrue(loaded.proxy && loaded.missionsDone == 1 && loaded.sickUntil == data.sickUntil && loaded.sickStage == data.sickStage,
+                "proxy state should be saved");
         helper.succeed();
     }
 
@@ -543,7 +544,7 @@ public class FacelessGameTests {
         player.tickCount = 101;
         com.faceless.haunt.Proxy.tick(player, data, now);
         // Failed: he takes you to the woods (or, where there's no Dead Forest, as the test server has none, the usual punishment).
-        helper.assertTrue(data.missionType.isEmpty() && (data.forest.active || data.sickUntil > now), "failing it has consequences");
+        helper.assertTrue(data.missionType.isEmpty() && (data.forest.active || data.sickStage > 0), "failing it has consequences");
         // and straight back out again (nobody's here to play it, and a forest with no one in it never ends)
         if (data.forest.active) com.faceless.haunt.DeadForest.finish(player, data, true);
         helper.succeed();
@@ -1268,6 +1269,10 @@ public class FacelessGameTests {
         for (BlockPos p : BlockPos.betweenClosed(c.offset(-5, -1, -5), c.offset(5, 5, 5))) {
             level.setBlock(p, p.getY() == c.getY() - 1 ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
         }
+        // (the test server only keeps the test's own chunk running: bodies over a chunk border wouldn't move at all)
+        var chunks = net.minecraft.world.level.ChunkPos.rangeClosed(new net.minecraft.world.level.ChunkPos(c.offset(-6, 0, -6)),
+                new net.minecraft.world.level.ChunkPos(c.offset(6, 0, 6))).toList();
+        for (var ch : chunks) level.setChunkForced(ch.x, ch.z, true);
         var zombie = net.minecraft.world.entity.EntityType.ZOMBIE.create(level);
         helper.assertTrue(zombie != null, "a zombie");
         zombie.moveTo(c.getX() + 0.5, c.getY(), c.getZ() + 0.5, 30f, 0f);
@@ -1331,8 +1336,8 @@ public class FacelessGameTests {
                 helper.assertTrue(cowBody.getLightProbePosition(1f).y > floor, "lit from above the ground");
             }
             double[][] h = com.faceless.death.Ragdoll.points(hanged.poseInfo());
-            helper.assertTrue(h != null && h[1][com.faceless.death.Ragdoll.HEAD] > floor + 1.8, "the hanged body still hangs");
-            helper.assertTrue(h[1][com.faceless.death.Ragdoll.FOOT_L] > floor + 0.1, "its feet off the ground");
+            helper.assertTrue(h != null && h[1][com.faceless.death.Ragdoll.HEAD] > floor + 0.5, "the hanged body still hangs, head off the ground");
+            helper.assertTrue(h[1][com.faceless.death.Ragdoll.FOOT_L] > h[1][com.faceless.death.Ragdoll.HEAD] + 1, "strung up by the ankles");
 
             var saved = new net.minecraft.nbt.CompoundTag();
             body.saveWithoutId(saved);
@@ -1342,7 +1347,182 @@ public class FacelessGameTests {
             }
             var reloaded = com.faceless.death.Ragdoll.load(saved.getCompound("Ragdoll"), body.getYRot());
             helper.assertTrue(reloaded != null && reloaded.asleep() && !reloaded.held(), "and comes back the same, at rest");
+            for (var ch : chunks) level.setChunkForced(ch.x, ch.z, false);
             helper.succeed();
         });
+    }
+
+    /** An empty room at {@code c}: stone floor below, stone ceiling {@code height} up. */
+    private static void room(ServerLevel level, BlockPos c, int height) {
+        for (BlockPos p : BlockPos.betweenClosed(c.offset(-4, -1, -4), c.offset(4, height, 4))) {
+            boolean shell = p.getY() == c.getY() - 1 || p.getY() == c.getY() + height;
+            level.setBlock(p, shell ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
+        }
+    }
+
+    /**
+     * Bodies can be carried: lifted over a shoulder (slower), put on a meat hook, bled into a cauldron under it a level
+     * at a time till it's pale; a bottle takes a level out, a bucket only a full one; take the hook away and it falls.
+     */
+    @GameTest(template = "empty")
+    public static void carryAndHook(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos c = helper.absolutePos(new BlockPos(0, 0, 0)).above(40);
+        room(level, c, 4);
+        BlockPos hook = c.above(3);
+        level.setBlock(hook, com.faceless.registry.ModBlocks.MEAT_HOOK.get().defaultBlockState(), 3);
+        level.setBlock(c, Blocks.CAULDRON.defaultBlockState(), 3);
+        helper.assertTrue(level.getBlockState(hook).is(com.faceless.registry.ModBlocks.MEAT_HOOK.get()), "a hook on the ceiling");
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        player.moveTo(c.getX() + 0.5, c.getY(), c.getZ() + 1.5, 180f, 0f);
+        var villager = net.minecraft.world.entity.EntityType.VILLAGER.create(level);
+        villager.moveTo(c.getX() + 1.5, c.getY(), c.getZ() + 1.5, 0f, 0f);
+        var body = com.faceless.death.Corpses.bodyOf(villager);
+        level.addFreshEntity(body);
+        helper.assertTrue(body.blood() == 3, "a villager has a cauldron's worth of blood");
+
+        helper.assertTrue(!com.faceless.death.Carrying.tryPickUp(player, body), "lifting takes a sneak");
+        player.setShiftKeyDown(true);
+        helper.assertTrue(com.faceless.death.Carrying.tryPickUp(player, body) && body.carried() && body.carrier() == player, "lifted");
+        helper.assertTrue(com.faceless.death.Carrying.carried(player) == body, "carrying it");
+        var speed = player.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED);
+        helper.assertTrue(speed.getValue() < speed.getBaseValue() - 1e-6, "slower while carrying");
+        body.tick();
+        helper.assertTrue(body.distanceTo(player) < 1.5, "it rides along");
+        player.setShiftKeyDown(false);
+
+        helper.assertTrue(com.faceless.death.Carrying.hook(player, hook), "hung on the hook");
+        helper.assertTrue(body.lie() == com.faceless.entity.CorpseEntity.Lie.HOOKED && hook.equals(body.anchor()) && !body.carried(), "on the hook");
+        helper.assertTrue(Math.abs(speed.getValue() - speed.getBaseValue()) < 1e-6, "not slowed any more");
+        for (int i = 0; i < 3; i++) com.faceless.death.BloodWork.bleed(body, level, hook);
+        var cauldron = level.getBlockState(c);
+        helper.assertTrue(cauldron.is(com.faceless.registry.ModBlocks.BLOOD_CAULDRON.get())
+                && cauldron.getValue(net.minecraft.world.level.block.LayeredCauldronBlock.LEVEL) == 3, "a full cauldron of blood: " + cauldron);
+        helper.assertTrue(body.drained() && body.blood() == 0, "and the body pale");
+
+        var hand = net.minecraft.world.InteractionHand.MAIN_HAND;
+        player.setItemInHand(hand, new ItemStack(net.minecraft.world.item.Items.GLASS_BOTTLE));
+        com.faceless.death.BloodWork.CAULDRON.map().get(net.minecraft.world.item.Items.GLASS_BOTTLE)
+                .interact(level.getBlockState(c), level, c, player, hand, player.getMainHandItem());
+        helper.assertTrue(player.getMainHandItem().is(com.faceless.registry.ModItems.BLOOD_BOTTLE.get()), "a bottle of blood");
+        helper.assertTrue(level.getBlockState(c).getValue(net.minecraft.world.level.block.LayeredCauldronBlock.LEVEL) == 2, "a level less");
+        player.setItemInHand(hand, new ItemStack(net.minecraft.world.item.Items.BUCKET));
+        com.faceless.death.BloodWork.CAULDRON.map().get(net.minecraft.world.item.Items.BUCKET)
+                .interact(level.getBlockState(c), level, c, player, hand, player.getMainHandItem());
+        helper.assertTrue(player.getMainHandItem().is(net.minecraft.world.item.Items.BUCKET), "a bucket only takes a full cauldron");
+
+        level.setBlock(hook, Blocks.AIR.defaultBlockState(), 3);
+        com.faceless.death.Corpses.everySecond(body, level);
+        helper.assertTrue(!body.lie().anchored() && body.anchor() == null, "no hook: it falls");
+        helper.succeed();
+    }
+
+    /**
+     * His body work: a villager they killed, left under his mark, counts (and he takes it once nobody's looking); one
+     * strung up from a tree by a village counts; blood poured out under his mark counts.
+     */
+    @GameTest(template = "empty")
+    public static void bodyMissions(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos c = helper.absolutePos(new BlockPos(0, 0, 0)).above(40);
+        room(level, c, 6);
+        BlockPos log = c.offset(2, 0, 0);
+        level.setBlock(log, Blocks.OAK_LOG.defaultBlockState(), 3);
+        BlockPos mark = log.west();
+        level.setBlock(mark, com.faceless.block.MarkBlock.of(com.faceless.registry.ModBlocks.HIS_MARK.get(), net.minecraft.core.Direction.WEST,
+                com.faceless.block.MarkDesign.random(level.getRandom())), 3);
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        player.moveTo(c.getX() + 0.5, c.getY(), c.getZ() + 0.5, 0f, 0f);
+        var data = player.getData(com.faceless.registry.ModAttachments.HAUNT);
+        long now = level.getServer().overworld().getGameTime();
+        data.proxy = true;
+        player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(com.faceless.registry.ModItems.MASK.get()));
+        var M = com.faceless.haunt.Proxy.Mission.class;
+
+        com.faceless.haunt.Proxy.assign(player, data, now, com.faceless.haunt.Proxy.Mission.BRING_BODY);
+        var villager = net.minecraft.world.entity.EntityType.VILLAGER.create(level);
+        villager.moveTo(c.getX() + 0.5, c.getY(), c.getZ() + 0.5, 0f, 0f);
+        var body = com.faceless.death.Corpses.bodyOf(villager);
+        level.addFreshEntity(body);
+        com.faceless.haunt.Proxy.onBodyPlaced(player, body);
+        helper.assertTrue(data.missionProgress == 0, "a body they didn't kill doesn't count");
+        body.setKiller(player.getUUID());
+        com.faceless.haunt.Proxy.onBodyPlaced(player, body);
+        helper.assertTrue(data.missionsDone == 1 && player.getUUID().equals(body.forHim()), "left under his mark: done, and it's his");
+        player.moveTo(c.getX() + 200, c.getY(), c.getZ(), 0f, 0f); // (nobody's looking)
+        for (int i = 0; i < 4; i++) com.faceless.death.Corpses.everySecond(body, level);
+        helper.assertTrue(body.isRemoved(), "he took it while nobody was looking");
+        player.moveTo(c.getX() + 0.5, c.getY(), c.getZ() + 0.5, 0f, 0f);
+
+        com.faceless.haunt.Proxy.assign(player, data, now, com.faceless.haunt.Proxy.Mission.HANG_BODY);
+        var witness = net.minecraft.world.entity.EntityType.VILLAGER.create(level);
+        witness.moveTo(c.getX() - 3.5, c.getY(), c.getZ() - 3.5, 0f, 0f);
+        level.addFreshEntity(witness);
+        var other = net.minecraft.world.entity.EntityType.VILLAGER.create(level);
+        other.moveTo(c.getX() - 1.5, c.getY(), c.getZ() + 0.5, 0f, 0f);
+        var hung = com.faceless.death.Corpses.bodyOf(other);
+        hung.setKiller(player.getUUID());
+        level.addFreshEntity(hung);
+        BlockPos branch = c.offset(-2, 4, 0);
+        level.setBlock(branch, Blocks.OAK_LOG.defaultBlockState(), 3);
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY); // (his knife, from the last job)
+        player.setShiftKeyDown(true);
+        helper.assertTrue(com.faceless.death.Carrying.tryPickUp(player, hung), "lifted");
+        player.setShiftKeyDown(false);
+        com.faceless.death.Carrying.hang(player, hung, branch);
+        helper.assertTrue(hung.lie() == com.faceless.entity.CorpseEntity.Lie.HANGING && branch.equals(hung.anchor()), "strung up from the branch");
+        helper.assertTrue(data.missionsDone == 2, "by their village: done (" + data.missionsDone + ")");
+        com.faceless.haunt.Proxy.onBodyPlaced(player, hung);
+        helper.assertTrue(data.missionsDone == 2 && data.missionType.isEmpty() || data.missionProgress == 0, "the same body never counts twice");
+
+        player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(com.faceless.registry.ModItems.HOOD.get()));
+        com.faceless.haunt.Proxy.assign(player, data, now, com.faceless.haunt.Proxy.Mission.BRING_BLOOD);
+        data.missionTarget = "bottles";
+        data.missionGoal = 2;
+        var hand = net.minecraft.world.InteractionHand.MAIN_HAND;
+        for (int i = 0; i < 2; i++) {
+            player.setItemInHand(hand, new ItemStack(com.faceless.registry.ModItems.BLOOD_BOTTLE.get()));
+            com.faceless.death.BloodWork.offer(player, hand, mark, 1);
+            helper.assertTrue(player.getMainHandItem().is(net.minecraft.world.item.Items.GLASS_BOTTLE), "poured out");
+        }
+        helper.assertTrue(data.missionsDone == 3, "two bottles under his mark: done (" + data.missionsDone + ")");
+        witness.discard(); // (other tests count the villagers near them)
+        helper.succeed();
+    }
+
+    /**
+     * Blood is a drug for his proxies: two days without, the craving; three, withdrawal; four, worse, and the sickness
+     * worsens. A drink settles it (and brings the next craving sooner); five at once is poison. Set free, it's over.
+     */
+    @GameTest(template = "empty")
+    public static void bloodIsADrug(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        var data = player.getData(com.faceless.registry.ModAttachments.HAUNT);
+        long day = com.faceless.haunt.HauntData.DAY, now = 20 * day;
+        var S = com.faceless.haunt.Thirst.Stage.class;
+        data.proxy = true;
+        com.faceless.haunt.Thirst.start(data, now);
+        helper.assertTrue(com.faceless.haunt.Thirst.stage(data, now + day) == com.faceless.haunt.Thirst.Stage.FINE, "fine for a day");
+        helper.assertTrue(com.faceless.haunt.Thirst.stage(data, now + 2 * day + 10) == com.faceless.haunt.Thirst.Stage.CRAVING, "craving after two");
+        helper.assertTrue(com.faceless.haunt.Thirst.stage(data, now + 3 * day + 10) == com.faceless.haunt.Thirst.Stage.WITHDRAWAL, "withdrawal after three");
+        long later = now + 4 * day + 10;
+        helper.assertTrue(com.faceless.haunt.Thirst.stage(data, later) == com.faceless.haunt.Thirst.Stage.SEVERE, "worse after four");
+        com.faceless.haunt.Thirst.tick(player, data, later);
+        helper.assertTrue(data.sickStage == 1, "the worst of it makes them sick: " + data.sickStage);
+        helper.assertTrue(player.hasEffect(com.faceless.registry.ModEffects.CRAVING), "and they can see it");
+
+        com.faceless.haunt.Thirst.drank(player, data, later);
+        helper.assertTrue(com.faceless.haunt.Thirst.stage(data, later) == com.faceless.haunt.Thirst.Stage.FINE && data.sickCalmUntil > later,
+                "a drink settles it");
+        helper.assertTrue(com.faceless.haunt.Thirst.stage(data, later + 2 * day - day / 20) == com.faceless.haunt.Thirst.Stage.CRAVING,
+                "and the next craving comes sooner");
+        for (int i = 0; i < 4; i++) com.faceless.haunt.Thirst.drank(player, data, later);
+        helper.assertTrue(data.bloodDose == 5 && data.sickStage == 2, "five at once: poison, and sicker for it: " + data.sickStage);
+
+        com.faceless.haunt.Thirst.stop(player, data);
+        helper.assertTrue(com.faceless.haunt.Thirst.stage(data, later + 9 * day) == com.faceless.haunt.Thirst.Stage.FINE, "set free: it's over");
+        helper.succeed();
     }
 }

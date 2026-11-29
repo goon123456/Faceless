@@ -40,7 +40,13 @@ public final class HauntManager {
 
         if (player.tickCount % 20 != 0) return;
         Endings.tick(player, data, now);
+        com.faceless.death.Carrying.everySecond(player); // (slowed while carrying a body)
         if (player.isSpectator() || data.forest.active || HimMode.active(player)) return; // (an admin playing him isn't haunted)
+        if (data.proxy && player.level().dimension() != Level.OVERWORLD) {
+            // his sickness, and the need for blood, go wherever they go
+            Sickness.tick(player, data, now);
+            Thirst.tick(player, data, now);
+        }
         if (data.firstTick < 0) data.firstTick = now;
         Habits.tick(player, data, now); // he's always learning where you go
         Adapt.tick(player, data, now);  // and how you keep yourself safe
@@ -317,6 +323,42 @@ public final class HauntManager {
                     Him.startDialogue(ctx.getSource().getPlayerOrException());
                     return 1;
                 }))
+                // His sickness, and the need for blood: /faceless sickness <0-3>, /faceless thirst <days since a drink>.
+                .then(Commands.literal("sickness")
+                        .then(Commands.argument("stage", IntegerArgumentType.integer(0, Sickness.WORST))
+                                .executes(ctx -> {
+                                    ServerPlayer p = ctx.getSource().getPlayerOrException();
+                                    HauntData d = p.getData(ModAttachments.HAUNT);
+                                    int stage = IntegerArgumentType.getInteger(ctx, "stage");
+                                    if (stage == 0) {
+                                        Sickness.cure(p, d);
+                                    } else {
+                                        d.sickStage = stage - 1;
+                                        Sickness.worsen(p, d, now(p));
+                                    }
+                                    return 1;
+                                })))
+                .then(Commands.literal("thirst")
+                        .then(Commands.argument("days", IntegerArgumentType.integer(0, 30))
+                                .executes(ctx -> {
+                                    ServerPlayer p = ctx.getSource().getPlayerOrException();
+                                    HauntData d = p.getData(ModAttachments.HAUNT);
+                                    long now = now(p);
+                                    d.lastBlood = now - IntegerArgumentType.getInteger(ctx, "days") * HauntData.DAY;
+                                    d.lastWithdrawalHit = now;
+                                    return 1;
+                                })))
+                // Carrying bodies, for admins: /faceless carry lift|hook|hang|drop [player].
+                .then(Commands.literal("carry")
+                        .then(forPlayer("lift", (ctx, p) -> com.faceless.death.Carrying.liftNearest(p) ? 1 : 0))
+                        .then(forPlayer("hook", (ctx, p) -> com.faceless.death.Carrying.hookNearest(p) ? 1 : 0))
+                        .then(forPlayer("hang", (ctx, p) -> com.faceless.death.Carrying.hangNearest(p) ? 1 : 0))
+                        .then(forPlayer("drop", (ctx, p) -> {
+                            var body = com.faceless.death.Carrying.carried(p);
+                            if (body == null) return 0;
+                            com.faceless.death.Carrying.putDown(p, body);
+                            return 1;
+                        })))
                 .then(forPlayer("favoritegift", (ctx, p) -> {
                     Favorite.leaveGiftNow(p);
                     return 1;

@@ -76,7 +76,16 @@ public class HauntData implements INBTSerializable<CompoundTag> {
     /** The current mission (a Proxy.Mission name, or empty), who or what it's about, and how far along it is. */
     public String missionType = "", missionTarget = "";
     public int missionGoal, missionProgress, missionsDone;
-    public long missionDeadline, nextMission, sickUntil, huntedUntil, nextLostTime;
+    public long missionDeadline, nextMission, huntedUntil, nextLostTime;
+    /** His sickness (see Sickness): how bad (0 well, up to 3), when it next eases a stage, and how long a drink of blood keeps it quiet. */
+    public int sickStage;
+    public long sickUntil, sickCalmUntil;
+    /** When they last poured blood out for him (not a proxy: it only pleases him so often). */
+    public long lastOffering;
+    /** Blood as a drug, for his proxies (see Thirst): their last drink, how much is in them, how used to it they are. */
+    public long lastBlood, lastDoseWore, lastToleranceDrop, lastWithdrawalHit;
+    public int bloodDose, bloodTolerance;
+    public boolean thirstExplained;
     /** His favorite (see Favorite): when he next leaves them something. */
     public long nextFavoriteGift;
     /** When the current mission was given; what he has already said about it (bits, see ProxyTalk); when he next speaks. */
@@ -215,6 +224,18 @@ public class HauntData implements INBTSerializable<CompoundTag> {
         px.putLong("deadline", missionDeadline);
         px.putLong("nextMission", nextMission);
         px.putLong("sickUntil", sickUntil);
+        px.putInt("sickStage", sickStage);
+        px.putLong("sickCalm", sickCalmUntil);
+        px.putLong("lastOffering", lastOffering);
+        CompoundTag thirst = new CompoundTag();
+        thirst.putLong("last", lastBlood);
+        thirst.putLong("wore", lastDoseWore);
+        thirst.putLong("toleranceDrop", lastToleranceDrop);
+        thirst.putLong("withdrawalHit", lastWithdrawalHit);
+        thirst.putInt("dose", bloodDose);
+        thirst.putInt("tolerance", bloodTolerance);
+        thirst.putBoolean("explained", thirstExplained);
+        px.put("thirst", thirst);
         px.putLong("huntedUntil", huntedUntil);
         px.putLong("nextLostTime", nextLostTime);
         px.putLong("missionStart", missionStart);
@@ -314,6 +335,18 @@ public class HauntData implements INBTSerializable<CompoundTag> {
         missionDeadline = px.getLong("deadline");
         nextMission = px.getLong("nextMission");
         sickUntil = px.getLong("sickUntil");
+        // (from before the sickness had stages: sick is the first one)
+        sickStage = px.contains("sickStage") ? px.getInt("sickStage") : sickUntil > 0 ? 1 : 0;
+        sickCalmUntil = px.getLong("sickCalm");
+        lastOffering = px.getLong("lastOffering");
+        CompoundTag thirst = px.getCompound("thirst");
+        lastBlood = thirst.getLong("last");
+        lastDoseWore = thirst.getLong("wore");
+        lastToleranceDrop = thirst.getLong("toleranceDrop");
+        lastWithdrawalHit = thirst.getLong("withdrawalHit");
+        bloodDose = thirst.getInt("dose");
+        bloodTolerance = thirst.getInt("tolerance");
+        thirstExplained = thirst.getBoolean("explained");
         huntedUntil = px.getLong("huntedUntil");
         nextLostTime = px.getLong("nextLostTime");
         missionStart = px.getLong("missionStart");

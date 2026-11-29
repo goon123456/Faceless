@@ -38,6 +38,8 @@ public class Faceless {
         com.faceless.registry.ModItems.ITEMS.register(modBus);
         com.faceless.registry.ModItems.ARMOR_MATERIALS.register(modBus);
         com.faceless.registry.ModTabs.TABS.register(modBus);
+        com.faceless.registry.ModEffects.EFFECTS.register(modBus);
+        modBus.addListener((net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent e) -> e.enqueueWork(com.faceless.death.BloodWork::setup));
 
         modBus.addListener(Faceless::onAttributes);
         modBus.addListener(Faceless::onRegisterPayloads);
@@ -76,6 +78,7 @@ public class Faceless {
         NeoForge.EVENT_BUS.addListener(com.faceless.death.Corpses::onServerTick);
         NeoForge.EVENT_BUS.addListener(com.faceless.death.Bleeding::onDamage);
         NeoForge.EVENT_BUS.addListener(com.faceless.death.DeathSync::onLogin);
+        NeoForge.EVENT_BUS.addListener(com.faceless.death.Carrying::onUseBlock);
         NeoForge.EVENT_BUS.addListener(com.faceless.village.VillagerTalk::onInteract);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGH, com.faceless.haunt.Proxy::onInteract); // (before the villager talk window)
         NeoForge.EVENT_BUS.addListener(com.faceless.village.VillagerTalk::onLogout);
@@ -182,6 +185,8 @@ public class Faceless {
                         com.faceless.haunt.HimMode.use(sp, payload.ability(), payload.arg(), payload.target());
                     }
                 }));
+        registrar.playToClient(com.faceless.network.SickPayload.TYPE, com.faceless.network.SickPayload.CODEC,
+                (payload, context) -> context.enqueueWork(() -> com.faceless.client.ClientHooks.sick(payload.what(), payload.ticks())));
         registrar.playToClient(BlackoutPayload.TYPE, BlackoutPayload.CODEC,
                 (payload, context) -> context.enqueueWork(
                         () -> com.faceless.client.StaticEffect.blackout(payload.ticks())));

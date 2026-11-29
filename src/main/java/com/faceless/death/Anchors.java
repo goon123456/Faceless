@@ -16,9 +16,15 @@ public final class Anchors {
         String id = BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath();
         return switch (lie) {
             case HOOKED -> id.equals("meat_hook");
-            case IMPALED -> id.equals("spindly_branch") || id.equals("spindly_trunk");
-            case HANGING -> state.is(BlockTags.LOGS) || id.equals("spindly_trunk") || id.equals("spindly_branch");
+            case IMPALED -> spindly(state) || state.is(BlockTags.LOGS);
+            case HANGING -> state.is(BlockTags.LOGS) || state.is(BlockTags.LEAVES) || spindly(state);
             default -> true;
         };
+    }
+
+    /** His spindly tree's trunk or branches. */
+    public static boolean spindly(net.minecraft.world.level.block.state.BlockState state) {
+        String id = BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath();
+        return id.equals("spindly_branch") || id.equals("spindly_trunk");
     }
 }

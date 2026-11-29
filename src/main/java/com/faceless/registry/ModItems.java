@@ -60,6 +60,15 @@ public final class ModItems {
     public static final DeferredItem<com.faceless.item.CamcorderItem> CAMCORDER = ITEMS.register("camcorder",
             () -> new com.faceless.item.CamcorderItem(new Item.Properties().stacksTo(1)));
 
+    // ---------------------------------------------------------------- blood
+
+    /** From a cauldron a body bled into. Drunk, poured back, or poured out under his mark. */
+    public static final DeferredItem<com.faceless.item.BloodBottleItem> BLOOD_BOTTLE = ITEMS.register("blood_bottle",
+            () -> new com.faceless.item.BloodBottleItem(new Item.Properties().stacksTo(16)));
+    /** A full cauldron's worth. Doesn't pour out onto the ground. */
+    public static final DeferredItem<com.faceless.item.BloodBucketItem> BLOOD_BUCKET = ITEMS.register("blood_bucket",
+            () -> new com.faceless.item.BloodBucketItem(new Item.Properties().stacksTo(1)));
+
     public static Holder<ArmorMaterial> hoodMaterial() {
         return HOOD_MATERIAL;
     }

@@ -61,6 +61,11 @@ public class CorpseRenderer extends EntityRenderer<CorpseEntity> {
 
     @Override
     public boolean shouldRender(CorpseEntity body, net.minecraft.client.renderer.culling.Frustum frustum, double camX, double camY, double camZ) {
+        if (body.carried()) {
+            // wherever whoever carries it is
+            Entity by = body.carrier();
+            return by != null && by.shouldRender(camX, camY, camZ) && frustum.isVisible(by.getBoundingBoxForCulling().inflate(1.6));
+        }
         // (arms and legs, and the rope, reach past its hitbox)
         return body.shouldRender(camX, camY, camZ) && frustum.isVisible(body.getBoundingBoxForCulling().inflate(1.6));
     }
@@ -74,10 +79,22 @@ public class CorpseRenderer extends EntityRenderer<CorpseEntity> {
 
     @Override
     public void render(CorpseEntity body, float entityYaw, float partial, PoseStack ps, MultiBufferSource buffers, int light) {
-        double[][] p = body.pose(partial);
-        if (p == null) return;
         CompoundTag info = body.poseInfo();
         Ragdoll.Shape shape = Ragdoll.Shape.values()[Mth.clamp(info.getByte("shape"), 0, Ragdoll.Shape.values().length - 1)];
+        double[][] p;
+        List<double[]> holds;
+        if (body.carried()) {
+            if (!(body.carrier() instanceof LivingEntity by)) return;
+            Minecraft mc = Minecraft.getInstance();
+            if (by == mc.getCameraEntity() && mc.options.getCameraType().isFirstPerson()) return; // (on your own shoulder: out of sight)
+            p = carried(body, by, shape, info, partial);
+            light = mc.getEntityRenderDispatcher().getPackedLightCoords(by, partial);
+            holds = List.of();
+        } else {
+            p = body.pose(partial);
+            if (p == null) return;
+            holds = Ragdoll.holds(info);
+        }
         if (p[0].length != (shape == Ragdoll.Shape.BOX ? 8 : 9)) return;
         // the points are in the world: make them relative to where the body's being drawn
         double ex = Mth.lerp(partial, body.xOld, body.getX()), ey = Mth.lerp(partial, body.yOld, body.getY()), ez = Mth.lerp(partial, body.zOld, body.getZ());
@@ -86,7 +103,6 @@ public class CorpseRenderer extends EntityRenderer<CorpseEntity> {
             p[1][i] -= ey;
             p[2][i] -= ez;
         }
-        List<double[]> holds = Ragdoll.holds(info);
         if (!holds.isEmpty() && body.lie() != CorpseEntity.Lie.IMPALED) {
             sway(p, holds.get(0)[1] - ex, holds.get(0)[2] - ey, holds.get(0)[3] - ez, body, partial);
         }
@@ -96,6 +112,15 @@ public class CorpseRenderer extends EntityRenderer<CorpseEntity> {
         if (body.person()) person(body, shape, scale, p, f, ps, buffers, light, tint);
         else creature(body, shape, scale, info, p, f, partial, ps, tint == -1 ? buffers : new Tinted(buffers, tint), light);
         ropes(body, holds, p, ex, ey, ez, ps, buffers, light);
+    }
+
+    /** Over the shoulder of {@code by}: where its points are this frame (in the world), swinging as they walk. */
+    private static double[][] carried(CorpseEntity body, LivingEntity by, Ragdoll.Shape shape, CompoundTag info, float partial) {
+        double x = Mth.lerp(partial, by.xo, by.getX()), y = Mth.lerp(partial, by.yo, by.getY()), z = Mth.lerp(partial, by.zo, by.getZ());
+        float yaw = Mth.rotLerp(partial, by.yBodyRotO, by.yBodyRot);
+        double step = by.walkAnimation.position(partial) * 0.6662, stride = Math.min(1.0, by.walkAnimation.speed(partial));
+        double[] size = shape == Ragdoll.Shape.BOX ? new double[] {info.getFloat("w"), info.getFloat("h")} : body.size();
+        return com.faceless.death.Carrying.drape(shape, info.getDouble("scale"), size[0], size[1], x, y, z, yaw, step, stride, by.isCrouching(), false);
     }
 
     /** A hanging body turns a little on its rope, slowly, the same for everyone watching. */

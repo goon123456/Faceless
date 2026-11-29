@@ -20,7 +20,6 @@ import javax.annotation.Nullable;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -50,7 +49,6 @@ import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerContainerEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
-import org.joml.Vector3f;
 
 /**
  * His proxies: people he has chosen to act for him in the world.
@@ -67,6 +65,12 @@ public final class Proxy {
     public enum Mission {
         KILL_VILLAGERS(false, 0), KILL_PLAYER(true, 1), MARK_TREES(false, 0), POST_SIGNS(false, 0), NAIL_PAGES(false, 0),
         BUILD_ALTAR(false, 0), BUILD_TOTEMS(false, 0), LURE(true, 1), STEAL(false, 0),
+        /** Kill a villager, carry the body to one of his marks, and leave it there for him. */
+        BRING_BODY(false, 1),
+        /** Kill a villager and string the body up from a tree by their village, for the others to find. */
+        HANG_BODY(false, 2),
+        /** Blood (bottles, or a bucket), poured out under his mark. */
+        BRING_BLOOD(false, 1),
         /** Only ever given by an admin (a command): sixty-four diamonds in a circle of his totems, in one day. */
         SACRIFICE(false, Integer.MAX_VALUE),
         /** Only from an admin (the admin panel): whatever they wrote, in his name. They decide when it's done. */
@@ -127,7 +131,8 @@ public final class Proxy {
             // The dark hides nothing from a masked proxy.
             player.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 20 * 15, 0, true, false));
         }
-        sickness(player, data, now);
+        Sickness.tick(player, data, now);
+        Thirst.tick(player, data, now);
         hunted(player, data, now);
         missionTick(player, data, now);
         ProxyTalk.tick(player, data, now);
@@ -178,6 +183,7 @@ public final class Proxy {
         if (!player.getInventory().hasAnyMatching(st -> st.is(ModItems.CHARCOAL.get()))) give(player, new ItemStack(ModItems.CHARCOAL.get()));
         data.nextMission = now + 200;
         data.nextProxyTalk = now + 20 * 90;
+        Thirst.start(data, now);
     }
 
     /** No longer his (an op can do this). */
@@ -186,7 +192,8 @@ public final class Proxy {
         data.maskOffered = false;
         data.nextMaskOffer = 0;
         data.missionType = "";
-        data.sickUntil = 0;
+        Sickness.cure(player, data);
+        Thirst.stop(player, data);
         data.huntedUntil = 0;
         if (data.nextPage == Long.MAX_VALUE) data.nextPage = -1;
         data.firstTick = now;
@@ -372,6 +379,14 @@ public final class Proxy {
                 data.missionGoal = 1 + 2 * lvl;
                 data.missionTarget = BuiltInRegistries.ITEM.getKey(STEALABLE[r.nextInt(STEALABLE.length)]).toString();
             }
+            case BRING_BODY -> data.missionGoal = 1 + lvl / 3;
+            case HANG_BODY -> data.missionGoal = 1 + lvl / 4;
+            case BRING_BLOOD -> {
+                // a bucket (a whole cauldron's worth), or so many bottles
+                boolean bucket = r.nextInt(3) == 0;
+                data.missionTarget = bucket ? "bucket" : "bottles";
+                data.missionGoal = bucket ? 3 : 2 + lvl;
+            }
             case SACRIFICE -> {
                 data.missionGoal = SACRIFICE_DIAMONDS;
                 data.missionTarget = BuiltInRegistries.ITEM.getKey(Items.DIAMOND).toString();
@@ -406,6 +421,12 @@ public final class Proxy {
             case LURE -> "bring " + data.missionTarget + " to the trees at night. i'll do the rest.";
             case STEAL -> data.missionGoal > 1 ? "take " + data.missionGoal + " " + itemName(data.missionTarget) + " from other people's chests."
                     : "take " + itemName(data.missionTarget) + " from someone else's chest.";
+            case BRING_BODY -> data.missionGoal > 1 ? "bring me " + data.missionGoal + " of them. leave them under my mark."
+                    : "kill one of them and bring me the body. leave it under my mark.";
+            case HANG_BODY -> data.missionGoal > 1 ? "hang " + data.missionGoal + " of them from the trees by their village. let the others see."
+                    : "hang one of them from a tree by their village. let the others see.";
+            case BRING_BLOOD -> "bucket".equals(data.missionTarget) ? "bring me a bucket of blood. pour it out under my mark."
+                    : "bring me " + data.missionGoal + " bottles of blood. pour them out under my mark.";
             case SACRIFICE -> "bring me sixty-four diamonds. lay them inside a circle of my totems. you have one day.";
             case CUSTOM -> data.missionTarget.isEmpty() ? "..." : data.missionTarget;
         };
@@ -441,6 +462,27 @@ public final class Proxy {
                 case LURE -> sb.append("Stay within 6 blocks of them, outside, near trees, at night, for ").append(lureSecondsNeeded(data))
                         .append(" seconds. Done: ");
                 case STEAL -> sb.append("Open chests near villagers or near someone else's bed and take it. Taken: ");
+                case BRING_BODY -> sb.append("""
+                        A villager you kill yourself.
+                        Sneak and use an empty hand to lift the body.
+                        Carry it to one of his marks (or his altar)
+                        and set it down there. He'll take it.
+
+                        Left for him: """);
+                case HANG_BODY -> sb.append("""
+                        A villager you kill yourself, by their village.
+                        Lift the body (sneak, empty hand), then use
+                        the underside of a branch, or the leaves
+                        above you, to string it up.
+
+                        Hung: """);
+                case BRING_BLOOD -> sb.append("""
+                        Hang a body on a meat hook over a cauldron:
+                        it bleeds into it. Fill bottles (or a bucket,
+                        once it's full) and pour them out on one
+                        of his marks.
+
+                        Bottles poured (a bucket is three): """);
                 case SACRIFICE -> sb.append("Stand among at least ").append(SACRIFICE_TOTEMS).append(" of his stick totems ")
                         .append("(within 7 blocks of you) and drop the diamonds on the ground there. When ").append(SACRIFICE_DIAMONDS)
                         .append(" lie there, he takes them. If you can't, he takes you to the woods. Laid: ");
@@ -454,7 +496,9 @@ public final class Proxy {
             sb.append("\n\nTime left: about ").append(String.format(Locale.ROOT, "%.1f", left / (double) HauntData.DAY)).append(" days.");
         }
         sb.append("\n\nDone for him so far: ").append(data.missionsDone);
-        if (now < data.sickUntil) sb.append("\n\nYou are sick. You failed him.");
+        if (Sickness.sick(data)) sb.append("\n\nYou are sick. You failed him. Finish his work and it eases.");
+        String thirst = Thirst.journal(data, now);
+        if (!thirst.isEmpty()) sb.append("\n\n").append(thirst);
         return sb.toString();
     }
 
@@ -466,7 +510,7 @@ public final class Proxy {
     private static void missionTick(ServerPlayer player, HauntData data, long now) {
         Mission m = Mission.byName(data.missionType);
         if (m == null) {
-            if (now >= data.nextMission && now >= data.sickUntil) assign(player, data, now, null);
+            if (now >= data.nextMission) assign(player, data, now, null);
             return;
         }
         if (now > data.missionDeadline) {
@@ -501,6 +545,7 @@ public final class Proxy {
             return;
         }
         if (data.proxyAnger > 0 && now - data.lastScold > 20 * 60) data.proxyAnger--; // doing it properly calms him
+        Sickness.workDone(data, now);
         data.missionProgress = Math.min(data.missionGoal, data.missionProgress + amount);
         if (data.missionProgress >= data.missionGoal) {
             complete(player, data, now);
@@ -548,12 +593,12 @@ public final class Proxy {
             case 3 -> {
                 Him.whisper(player, "you shame me. everyone saw your face.");
                 Net.send(player, new JumpscarePayload(2));
-                data.sickUntil = Math.max(data.sickUntil, now + HauntData.DAY / 3);
+                Sickness.worsen(player, data, now);
             }
             default -> {
                 Him.whisper(player, "enough. tonight you'll remember whose you are.");
                 Net.send(player, new JumpscarePayload(3));
-                data.sickUntil = Math.max(data.sickUntil, now + HauntData.DAY / 2);
+                Sickness.worsen(player, data, now);
                 data.huntedUntil = Math.max(data.huntedUntil, now + HauntData.DAY / 2);
                 data.proxyAnger = 3; // stays furious: the next time is this again
             }
@@ -567,6 +612,7 @@ public final class Proxy {
         data.proxyAnger = 0;
         int before = level(data);
         data.missionsDone++;
+        Sickness.jobDone(player, data, now);
         data.nextMission = now + 6000 + player.getRandom().nextInt(6000);
         player.level().playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.8f, 0.5f);
         if (done == Mission.SACRIFICE) {
@@ -649,11 +695,11 @@ public final class Proxy {
         data.nextMission = now + HauntData.DAY;
         if (Favorite.is(data)) {
             // his favorite: disappointment, a little sickness, no hunt
-            data.sickUntil = now + Favorite.lighter(data, HauntData.DAY);
+            Sickness.worsen(player, data, now);
             Him.whisper(player, "too slow. that isn't like you. don't let it happen again.");
             return;
         }
-        data.sickUntil = now + HauntData.DAY;
+        Sickness.worsen(player, data, now);
         data.huntedUntil = now + HauntData.DAY / 2;
         Him.whisper(player, "you were too slow. i'm disappointed. you'll feel it.");
         Net.send(player, new JumpscarePayload(3));
@@ -661,24 +707,6 @@ public final class Proxy {
     }
 
     // ================================================================ sickness and the hunt
-
-    private static final DustParticleOptions BLOOD = new DustParticleOptions(new Vector3f(0.55f, 0.02f, 0.02f), 0.8f);
-
-    private static void sickness(ServerPlayer player, HauntData data, long now) {
-        if (now >= data.sickUntil) return;
-        RandomSource r = player.getRandom();
-        player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 40, 0, true, false));
-        if (r.nextInt(15) == 0) {
-            player.level().playSound(null, player.blockPosition(), ModSounds.COUGH.get(), SoundSource.PLAYERS, 0.9f,
-                    0.95f + r.nextFloat() * 0.1f);
-        }
-        if (r.nextInt(25) == 0) player.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 100, 0, true, false));
-        if (r.nextInt(8) == 0) {
-            // A nosebleed: drops of red from under the face.
-            Vec3 face = player.getEyePosition().add(player.getViewVector(1f).scale(0.3)).add(0, -0.25, 0);
-            player.serverLevel().sendParticles(BLOOD, face.x, face.y, face.z, 3, 0.03, 0.05, 0.03, 0);
-        }
-    }
 
     private static void hunted(ServerPlayer player, HauntData data, long now) {
         if (now >= data.huntedUntil || player.serverLevel().isDay() || player.getRandom().nextInt(45) != 0) return;
@@ -834,6 +862,41 @@ public final class Proxy {
                 && p.getData(ModAttachments.HAUNT).proxy && MaskItem.wearing(p)
                 && !(event.getEntity() instanceof FacelessEntity)) {
             event.setCanceled(true);
+        }
+    }
+
+    // ---- bodies and blood
+
+    /** A body set down, hung from a branch or put on a hook by {@code player}: his work, maybe. */
+    public static void onBodyPlaced(ServerPlayer player, com.faceless.entity.CorpseEntity body) {
+        HauntData data = player.getData(ModAttachments.HAUNT);
+        Mission m = Mission.byName(data.missionType);
+        if (!data.proxy || (m != Mission.BRING_BODY && m != Mission.HANG_BODY)) return;
+        // a villager they killed themselves, since he asked (and not one that's already counted)
+        if (!"minecraft:villager".equals(body.kind()) || !player.getUUID().equals(body.killer()) || body.died() < data.missionStart
+                || body.forHim() != null || body.countedFor() == data.missionStart) {
+            return;
+        }
+        ServerLevel level = player.serverLevel();
+        if (m == Mission.BRING_BODY) {
+            if (com.faceless.death.BloodWork.hisSignNear(level, body.blockPosition(), 4) == null) return;
+            boolean counts = geared(player, data);
+            progress(player, data, m, 1);
+            if (counts) body.leaveForHim(player.getUUID());
+        } else if (body.lie() == com.faceless.entity.CorpseEntity.Lie.HANGING && body.anchor() != null
+                && nearPeople(player, body.anchor(), false)) {
+            if (geared(player, data)) body.countFor(data.missionStart);
+            progress(player, data, m, 1);
+        }
+    }
+
+    /** Blood poured out under his mark by one of his proxies ({@code levels}: a bottle one, a bucket three). */
+    public static void onOffering(ServerPlayer player, HauntData data, int levels, long now) {
+        if (Mission.byName(data.missionType) == Mission.BRING_BLOOD) {
+            progress(player, data, Mission.BRING_BLOOD, levels);
+        } else if (data.proxyAnger > 0) {
+            data.proxyAnger--; // it pleases him: a little less angry
+            Him.whisper(player, "...better.");
         }
     }
 

@@ -325,7 +325,7 @@ public final class AdminScreen extends Screen {
             }
         }
         quests.button("Mark done", "Says " + who + " did it: he praises them and gives them a reward.", act("quest_done", ""));
-        quests.danger("Mark failed", "Says " + who + " failed: they get sick for a day and he hunts them for a night.", act("quest_fail", ""));
+        quests.danger("Mark failed", "Says " + who + " failed: their sickness gets a stage worse and he hunts them for a night.", act("quest_fail", ""));
         quests.button("Take it back", "Cancels " + who + "'s quest. No reward, no punishment.", act("quest_cancel", ""));
 
         Panel words = panel("words", "SPEAK AS HIM", 0xFFA8A8B4);
@@ -701,6 +701,9 @@ public final class AdminScreen extends Screen {
             case "BUILD_TOTEMS" -> "Build a circle of stick totems.";
             case "LURE" -> "Lure another player into the trees at night (needs someone else online).";
             case "STEAL" -> "Steal something from someone else's chest.";
+            case "BRING_BODY" -> "Kill a villager and carry the body to one of his marks (he takes it).";
+            case "HANG_BODY" -> "Kill a villager and hang the body from a tree by their village.";
+            case "BRING_BLOOD" -> "Bring blood (bottles or a bucket) and pour it out under his mark.";
             case "SACRIFICE" -> "The impossible one: 64 diamonds inside a circle of six totems. Fail and he takes them to the woods.";
             default -> "Gives this mission.";
         };

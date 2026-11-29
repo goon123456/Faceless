@@ -145,6 +145,10 @@ public final class Ragdoll {
         double k = shape == Shape.PERSON ? 0.9375 / 16 : height / shape.height;
         Ragdoll rd = new Ragdoll(shape, k, 0, 0, 0, fx, fy, fz);
         double[] b = basis(yawDeg);
+        if (upsideDown) {
+            // hung by the feet: turned over head first (about its own left-right line, so it's still the right way round)
+            for (int i = 3; i < 9; i++) b[i] = -b[i];
+        }
         Shape s = shape;
         rd.put(HIP_L, b, -s.hipHalf * k, s.hipY * k, 0);
         rd.put(HIP_R, b, s.hipHalf * k, s.hipY * k, 0);
@@ -307,6 +311,22 @@ public final class Ragdoll {
     /** Where it's held from (the first rope, or pin), or null. */
     public double[] holdPoint() {
         return nh == 0 ? null : new double[] {hx[0], hy[0], hz[0]};
+    }
+
+    /**
+     * Puts every point where {@code p} says (in the world: {x[], y[], z[]}), standing still: a body taken off someone's
+     * shoulder, just as it lay there. (The same build as this one, or nothing happens.)
+     */
+    public void place(double[][] p) {
+        if (p == null || p.length != 3 || p[0].length != n) return;
+        for (int i = 0; i < n; i++) {
+            x[i] = p[0][i] - ox;
+            y[i] = p[1][i] - oy;
+            z[i] = p[2][i] - oz;
+        }
+        still();
+        asleep = false;
+        still = 0;
     }
 
     /** Moves the whole body (it's been carried, or set down somewhere else). */
@@ -553,6 +573,19 @@ public final class Ragdoll {
                 holds.add(c);
             }
             tag.put("holds", holds);
+        }
+        return tag;
+    }
+
+    /** What a body's built like (its shape and size) the way a sent ragdoll says it, with no points: for one being carried. */
+    public static CompoundTag info(Shape shape, double width, double height) {
+        CompoundTag tag = new CompoundTag();
+        tag.putByte("shape", (byte) shape.ordinal());
+        tag.putDouble("scale", shape == Shape.BOX ? 0 : shape == Shape.PERSON ? 0.9375 / 16 : height / shape.height);
+        if (shape == Shape.BOX) {
+            tag.putFloat("w", (float) width);
+            tag.putFloat("h", (float) height);
+            tag.putFloat("l", (float) width);
         }
         return tag;
     }
