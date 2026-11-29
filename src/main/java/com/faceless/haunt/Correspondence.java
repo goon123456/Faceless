@@ -418,6 +418,9 @@ public final class Correspondence {
 
     /** A reply you typed to him, privately: he always answers, a moment later, and keeps listening. */
     private static void handleConversation(ServerPlayer player, String message) {
+        // (he's been through their things and blamed a friend: the next time they talk to him, he says where to look)
+        String blame = Framing.hint(player.getData(ModAttachments.HAUNT), player.getRandom());
+        if (blame != null) later(player, 100 + player.getRandom().nextInt(60), p -> Him.whisper(p, blame));
         if (player.isRemoved()) return;
         HauntData data = player.getData(ModAttachments.HAUNT);
         long now = player.getServer().overworld().getGameTime();

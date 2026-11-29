@@ -2025,6 +2025,11 @@ public class FacelessGameTests {
      * look up. (Forces them; they stay forced: tests alongside may be using them too.)
      */
     private static void whenReady(GameTestHelper helper, BlockPos c, int reach, Runnable then) {
+        whenReady(helper, c, reach, 120, then);
+    }
+
+    /** As above, giving up waiting (and going on anyway) after {@code patience} ticks. */
+    private static void whenReady(GameTestHelper helper, BlockPos c, int reach, int patience, Runnable then) {
         ServerLevel level = helper.getLevel();
         var chunks = net.minecraft.world.level.ChunkPos.rangeClosed(new net.minecraft.world.level.ChunkPos(c.offset(-reach, 0, -reach)),
                 new net.minecraft.world.level.ChunkPos(c.offset(reach, 0, reach))).toList();
@@ -2038,7 +2043,7 @@ public class FacelessGameTests {
             for (var ch : chunks) if (!level.areEntitiesLoaded(ch.toLong())) ready = false;
             readyFor[0] = ready ? readyFor[0] + 1 : 0;
             // (ready, and has been for a second; or it's waited long enough: on with it)
-            if (readyFor[0] >= 20 || waited[0] >= 120) {
+            if (readyFor[0] >= 20 || waited[0] >= patience) {
                 went[0] = true;
                 then.run();
             }
@@ -2156,11 +2161,12 @@ public class FacelessGameTests {
      * for them): killing villagers, marking trees, signs, nailed pages, totems, an altar, stealing, killing someone,
      * luring someone. (Bodies, hanging and blood are in bodyMissions; the impossible one in impossibleMission.)
      */
-    @GameTest(template = "empty", batch = "everymission", timeoutTicks = 400)
+    @GameTest(template = "empty", batch = "everymission", timeoutTicks = 900)
     public static void everyMissionCanBeDone(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos c = helper.absolutePos(new BlockPos(0, 0, 0)).offset(800, 30, 0); // (well away from every other test)
-        whenReady(helper, c, 14, () -> {
+        // (a wide margin, and plenty of patience: the neighbour has to be findable, which a chunk still settling in isn't)
+        whenReady(helper, c, 24, 500, () -> {
             var M = com.faceless.haunt.Proxy.Mission.values();
             for (BlockPos q : BlockPos.betweenClosed(c.offset(-12, -1, -12), c.offset(12, 8, 12))) {
                 level.setBlock(q, q.getY() == c.getY() - 1 ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
@@ -2884,5 +2890,54 @@ public class FacelessGameTests {
             if (level.getBlockState(here.offset(dx, -1, dz)).is(Blocks.STONE)) level.setBlock(here.offset(dx, -1, dz), Blocks.AIR.defaultBlockState(), 2);
         }
         helper.succeed();
+    }
+
+    /**
+     * He sets friends against each other: a few things really move from one player's chest to a chest at a friend's
+     * home (nothing made, nothing lost), boot prints are left on the ground between (only in empty air), and he'll tell
+     * the one who was robbed where to look, once.
+     */
+    @GameTest(template = "empty", batch = "framing")
+    public static void framingAFriend(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos c = helper.absolutePos(new BlockPos(1, 1, 1)).offset(400, 0, -800);
+        whenReady(helper, c.offset(20, 0, 0), 30, () -> {
+            for (BlockPos q : BlockPos.betweenClosed(c.offset(-6, -1, -6), c.offset(46, 3, 6))) {
+                level.setBlock(q, q.getY() == c.getY() - 1 ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
+            }
+            ServerPlayer victim = helper.makeMockServerPlayerInLevel(), friend = helper.makeMockServerPlayerInLevel();
+            BlockPos theirs = c.offset(40, 0, 0);
+            victim.setRespawnPosition(net.minecraft.world.level.Level.OVERWORLD, c, 0f, true, false);
+            friend.setRespawnPosition(net.minecraft.world.level.Level.OVERWORLD, theirs, 0f, true, false);
+            victim.moveTo(c.getX() + 0.5, c.getY(), c.getZ() + 3.5, 0f, 0f);
+            friend.moveTo(theirs.getX() + 0.5, theirs.getY(), theirs.getZ() + 3.5, 0f, 0f);
+            level.setBlock(c.offset(2, 0, 0), Blocks.CHEST.defaultBlockState(), 3);
+            level.setBlock(theirs.offset(-2, 0, 0), Blocks.BARREL.defaultBlockState(), 3);
+            var mine = (net.minecraft.world.Container) level.getBlockEntity(c.offset(2, 0, 0));
+            var friends = (net.minecraft.world.Container) level.getBlockEntity(theirs.offset(-2, 0, 0));
+            mine.setItem(0, new ItemStack(Items.DIAMOND, 7));
+            mine.setItem(5, new ItemStack(Items.IRON_INGOT, 20));
+            mine.setItem(11, new ItemStack(Items.BREAD, 3));
+            level.setBlock(c.offset(5, 0, 0), Blocks.TORCH.defaultBlockState(), 2); // (something standing in the way of the prints)
+            String blamed = com.faceless.haunt.Framing.frame(victim, friend);
+            helper.assertTrue(blamed != null, "it can be done");
+            int left = 0, there = 0;
+            for (int i = 0; i < mine.getContainerSize(); i++) left += mine.getItem(i).getCount();
+            for (int i = 0; i < friends.getContainerSize(); i++) there += friends.getItem(i).getCount();
+            helper.assertTrue(there > 0 && left + there == 30, "their things are in the friend's chest now, all of them accounted for: " + left + " + " + there);
+            int prints = 0;
+            for (BlockPos q : BlockPos.betweenClosed(c.offset(-6, 0, -6), c.offset(46, 2, 6))) {
+                if (level.getBlockState(q).is(com.faceless.registry.ModBlocks.FOOTPRINTS.get())) prints++;
+            }
+            helper.assertTrue(prints >= 6, "boot prints between them: " + prints);
+            helper.assertTrue(level.getBlockState(c.offset(5, 0, 0)).is(Blocks.TORCH), "and nothing knocked over for them");
+            var data = victim.getData(com.faceless.registry.ModAttachments.HAUNT);
+            String told = com.faceless.haunt.Framing.hint(data, victim.getRandom());
+            helper.assertTrue(told != null && told.contains(blamed.toLowerCase(java.util.Locale.ROOT)), "he says where to look: " + told);
+            helper.assertTrue(com.faceless.haunt.Framing.hint(data, victim.getRandom()) == null, "once");
+            for (BlockPos q : BlockPos.betweenClosed(c.offset(-6, -1, -6), c.offset(46, 3, 6))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(c).inflate(60))) e.discard();
+            helper.succeed();
+        });
     }
 }

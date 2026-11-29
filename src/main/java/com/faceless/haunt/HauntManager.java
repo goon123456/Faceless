@@ -70,6 +70,7 @@ public final class HauntManager {
         com.faceless.voice.VoiceHandler.maybeEcho(player, data, now, stage);
         com.faceless.voice.VoiceLures.tick(player, data, now, stage);
         Atmosphere.tick(player, data, now, stage);
+        Framing.tick(player, data, now, stage);
         Dread.tick(player, data, stage, now);
         Noise.tick(player, data, stage, now);
         Butcher.tick(player, data, stage, now);
@@ -490,6 +491,20 @@ public final class HauntManager {
                                         .executes(HauntManager::cmdBackstab))))
                 // Takes you to the nearest of his woods (the Slender Woods biome), if there are any within a few km.
                 .then(Commands.literal("woods").executes(HauntManager::cmdWoods))
+                // Moves a few of one player's things into another's chest, with boot prints between: /faceless frame <victim> <blamed>
+                .then(Commands.literal("frame").then(Commands.argument("victim", net.minecraft.commands.arguments.EntityArgument.player())
+                        .then(Commands.argument("blamed", net.minecraft.commands.arguments.EntityArgument.player()).executes(ctx -> {
+                            ServerPlayer v = net.minecraft.commands.arguments.EntityArgument.getPlayer(ctx, "victim");
+                            ServerPlayer b = net.minecraft.commands.arguments.EntityArgument.getPlayer(ctx, "blamed");
+                            String who = Framing.frame(v, b);
+                            if (who == null) {
+                                ctx.getSource().sendFailure(Component.literal("Couldn't: it needs a chest with something in it near the victim's bed, "
+                                        + "and a chest with room near the other's bed (both loaded, in the overworld)."));
+                                return 0;
+                            }
+                            ctx.getSource().sendSuccess(() -> Component.literal("Done. " + who + " will take the blame."), false);
+                            return 1;
+                        }))))
                 // Things only you see or hear: /faceless mind flicker|fake|names|steps|items|crows
                 .then(Commands.literal("mind")
                         .then(mindCommand("flicker", com.faceless.network.MindPayload.FLICKER))

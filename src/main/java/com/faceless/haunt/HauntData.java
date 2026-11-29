@@ -117,6 +117,9 @@ public class HauntData implements INBTSerializable<CompoundTag> {
     public String strangerName = "";
     public int strangerSkin;
     public long strangerBodyAt;
+    /** When he'll next set them against a friend (see Framing), and who he last blamed (until he's told them). */
+    public long nextFraming;
+    public String framed = "";
     public int proxyAnger;
     /** Jobs failed (or refused) that haven't been made up for: at four he's finished with you (see Proxy.fail). */
     public int proxyFails;
@@ -274,6 +277,8 @@ public class HauntData implements INBTSerializable<CompoundTag> {
         net.minecraft.nbt.ListTag factList = new net.minecraft.nbt.ListTag();
         for (String f : facts) factList.add(net.minecraft.nbt.StringTag.valueOf(f));
         tag.put("facts", factList);
+        tag.putLong("nextFraming", nextFraming);
+        if (!framed.isEmpty()) tag.putString("framed", framed);
         if (strangerBodyAt != 0) {
             tag.putString("strangerName", strangerName);
             tag.putInt("strangerSkin", strangerSkin);
@@ -390,6 +395,8 @@ public class HauntData implements INBTSerializable<CompoundTag> {
         vqCenter = village.contains("qCenter") ? net.minecraft.core.BlockPos.of(village.getLong("qCenter")) : null;
         facts.clear();
         for (net.minecraft.nbt.Tag f : tag.getList("facts", net.minecraft.nbt.Tag.TAG_STRING)) facts.add(f.getAsString());
+        nextFraming = tag.getLong("nextFraming");
+        framed = tag.getString("framed");
         strangerName = tag.getString("strangerName");
         strangerSkin = tag.getInt("strangerSkin");
         strangerBodyAt = tag.getLong("strangerBodyAt");
