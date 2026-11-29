@@ -23,6 +23,8 @@ public final class FacelessConfig {
     public static final ModConfigSpec.BooleanValue BLOOD;
     public static final ModConfigSpec.BooleanValue PALE_TREES;
     public static final ModConfigSpec.BooleanValue SLENDER_WOODS;
+    public static final ModConfigSpec.BooleanValue ATMOSPHERE;
+    public static final ModConfigSpec.BooleanValue CAMPS;
     public static final ModConfigSpec.IntValue RARITY;
     public static final ModConfigSpec.IntValue QUIET_DAYS;
     public static final ModConfigSpec.BooleanValue SUBTLE;
@@ -76,11 +78,16 @@ public final class FacelessConfig {
         BLOOD = b.comment("Hits draw blood, which stains the ground for a while.")
                 .define("blood", true);
         b.pop();
+        ATMOSPHERE = b.comment("The world goes wrong around the haunted: weather that turns for them alone when he's near, lights stuttering,",
+                        "crows, sounds in his woods, and seeing and hearing things that aren't there.")
+                .define("atmosphere", true);
         b.comment("World generation.").push("world");
         PALE_TREES = b.comment("Rare pale, leafless trees grow in forests and taiga (new chunks only).")
                 .define("paleTrees", true);
         SLENDER_WOODS = b.comment("His woods (a biome of grey dead trees, fog and his pale trees) take over patches of forest and taiga (new chunks only).")
                 .define("slenderWoods", true);
+        CAMPS = b.comment("Abandoned camps (a tent, a cold fire, what they left) in his woods and, rarely, in forests (new chunks only).")
+                .define("camps", true);
         b.pop();
         SPEC = b.build();
     }
@@ -112,6 +119,14 @@ public final class FacelessConfig {
         } catch (IllegalStateException e) {
             return true;
         }
+    }
+
+    public static boolean atmosphere() {
+        return !SPEC.isLoaded() || ATMOSPHERE.get();
+    }
+
+    public static boolean camps() {
+        return CAMPS.get();
     }
 
     public static boolean slenderWoods() {

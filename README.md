@@ -140,6 +140,23 @@ Proxies also **lose time**: now and then they black out and wake up somewhere el
 
 **The Slender Woods** (a biome): in new parts of the world, patches of forest and taiga a few hundred blocks across are his woods instead (about a ninth of all forest). Tall grey dead-wood trees with thin grey leaves, bare forked snags, dull grass, dead bushes, a grey sky, ash drifting, and fog that closes in as you walk in (thicker at night). No animals live there. His pale trees, with what he's hung on them, stand all through it instead of being rare. While you're in there he shows himself and does things to you half again as often. Ops can go to the nearest with `/faceless woods`; `/locate biome faceless:slender_woods` finds one too. It needs no other mod, only appears in chunks made after installing this, and can be switched off (`world.slenderWoods` in the config). A world made with it still loads if the mod is removed. The trees drop dead logs, and their **dead leaves** can be taken with shears.
 
+**The world goes wrong around you** (setting `haunt.atmosphere`; everything here is seen and heard by the haunted player alone, and nothing in the world is changed):
+
+- **The weather turns**: when he's within about 40 blocks, or at night in his woods, the sky darkens and rain comes for you only, with thunder a long way off. It clears when he's gone. (Real rain is left alone.)
+- **The light stutters** when he's within about 26 blocks, like a bulb about to fail.
+- **Crows** go up out of a treetop between you and him, all at once, calling.
+- **In his woods there's always something**: a twig, a knock, a low hum, a crow somewhere; more at night.
+- **Abandoned camps** in his woods (and, rarely, in ordinary forest): a small tent with a bedroll, a fire long cold, a log to sit on, and a barrel of what they brought: food, torches, sometimes salt, incense or a charm, and now and then a torn page of what happened to them. Two camps in three still have their camcorder lying by the fire, with a tape in it. Camps only generate in new chunks and can be turned off (`world.camps`).
+
+**You start seeing things** (same setting): from the second stage of the haunting, every few minutes (more often the worse he thinks of you, never where your wards reach), one of these happens for a few seconds:
+
+- **He's at the edge of your screen**, standing between the trees. Turn to look and nobody's there.
+- **Your footsteps come back a moment late**, from just behind you.
+- **What you're carrying is called something else** when you look at it ("he's behind you", "it isn't yours").
+- **The names over your friends' heads are wrong** ("not them", "run", your own name).
+
+Ops can try each with `/faceless mind flicker|fake|steps|items|names|crows`.
+
 **Items and blocks** (all in the mod's own creative tab, and craftable): flashlight, knife (it slashes and stabs in turns; from behind it does double damage, and a player hit in the back with it is killed in a backstab, see below), old camcorder, blank mask and dark hood (wear both to hide your name), marking charcoal (draws marks on trees and walls: the crossed circle, tally marks, a faceless figure, written warnings, a crossed-out eye, a spiral or a scrawl; sneak + right-click to switch), and now and then a mark appears on a tree near a haunted player's home by itself,, mission journal; dead wood (log, planks, stairs, slab, fence, gate, door), an abandoned-house set (rotten planks, stairs, slab, creaky floorboards, peeling wallpaper, boarded-up windows), dark stone bricks (plain, cracked, marked with his sign, stairs, slab), and decorations (a static TV, a hanging mask, nailed pages, stick totems).
 
 **Keeping him off**: four things you can make and put round your home. They weaken him; nothing stops him. Each one is used up by what it turns away, so you have to keep making them.

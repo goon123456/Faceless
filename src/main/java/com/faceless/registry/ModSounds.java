@@ -30,6 +30,7 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> TENDRIL_LASH = register("tendril_lash");
     public static final DeferredHolder<SoundEvent, SoundEvent> FOOTSTEP = register("footstep");
     public static final DeferredHolder<SoundEvent, SoundEvent> TWIG = register("twig");
+    public static final DeferredHolder<SoundEvent, SoundEvent> CROW = register("crow");
     public static final DeferredHolder<SoundEvent, SoundEvent> FLOOR_CREAK = register("floor_creak");
     public static final DeferredHolder<SoundEvent, SoundEvent> TV_STATIC = register("tv_static");
     public static final DeferredHolder<SoundEvent, SoundEvent> COUGH = register("cough");

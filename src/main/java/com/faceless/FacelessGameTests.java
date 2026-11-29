@@ -2738,4 +2738,61 @@ public class FacelessGameTests {
         player.getData(com.faceless.registry.ModAttachments.HAUNT).facts.clear();
         helper.succeed();
     }
+
+    /**
+     * An abandoned camp: on level ground it's a cold fire, a tent, a barrel with what they left, and it never replaces
+     * anything that's there; on ground that isn't level, nothing. And the things that happen only in someone's head are
+     * sent to them and nobody else.
+     */
+    @GameTest(template = "empty", batch = "camp")
+    public static void campsAndWhatIsntThere(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos c = helper.absolutePos(new BlockPos(1, 1, 1)).offset(-800, 0, -400);
+        whenReady(helper, c, 10, () -> {
+            for (BlockPos q : BlockPos.betweenClosed(c.offset(-9, -1, -9), c.offset(9, 5, 9))) {
+                level.setBlock(q, q.getY() == c.getY() - 1 ? Blocks.DIRT.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
+            }
+            // grass growing where the bedroll might go: it must still be there after
+            for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) level.setBlock(c.relative(d, 4), Blocks.SHORT_GRASS.defaultBlockState(), 2);
+            var feature = level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.CONFIGURED_FEATURE)
+                    .getOrThrow(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.CONFIGURED_FEATURE,
+                            net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("faceless", "camp")));
+            helper.assertTrue(feature.place(level, level.getChunkSource().getGenerator(), level.getRandom(), c), "a camp, on level ground");
+            helper.assertTrue(level.getBlockState(c).is(Blocks.CAMPFIRE) && !level.getBlockState(c).getValue(net.minecraft.world.level.block.CampfireBlock.LIT),
+                    "a fire, long cold");
+            int wool = 0, barrels = 0, glass = 0;
+            for (BlockPos q : BlockPos.betweenClosed(c.offset(-8, 0, -8), c.offset(8, 3, 8))) {
+                var st = level.getBlockState(q);
+                if (st.is(net.minecraft.tags.BlockTags.WOOL)) wool++;
+                if (st.is(Blocks.SHORT_GRASS)) glass++;
+                if (st.is(Blocks.BARREL)) {
+                    barrels++;
+                    var barrel = (net.minecraft.world.level.block.entity.BarrelBlockEntity) level.getBlockEntity(q);
+                    barrel.unpackLootTable(null);
+                    boolean any = false;
+                    for (int i = 0; i < barrel.getContainerSize(); i++) if (!barrel.getItem(i).isEmpty()) any = true;
+                    helper.assertTrue(any, "what they left is in the barrel");
+                }
+            }
+            helper.assertTrue(wool >= 8 && barrels == 1 && glass == 4, "a tent and a barrel, and nothing knocked down for them: " + wool + " " + barrels + " " + glass);
+            // on a slope: no camp
+            level.setBlock(c.offset(20, -1, 0), Blocks.DIRT.defaultBlockState(), 2);
+            helper.assertTrue(!feature.place(level, level.getChunkSource().getGenerator(), level.getRandom(), c.offset(20, 0, 0)), "not where the ground isn't level");
+            for (BlockPos q : BlockPos.betweenClosed(c.offset(-9, -1, -9), c.offset(20, 5, 9))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.decoration.ItemFrame.class, new net.minecraft.world.phys.AABB(c).inflate(10))) e.discard();
+
+            // how often the mind goes: more often the worse he thinks of you
+            var calm = new com.faceless.haunt.HauntData();
+            var hated = new com.faceless.haunt.HauntData();
+            hated.affection = -95;
+            long a = 0, b = 0;
+            var rr = net.minecraft.util.RandomSource.create(3);
+            for (int i = 0; i < 200; i++) {
+                a += com.faceless.haunt.Atmosphere.mindGapForTest(calm, 2, rr);
+                b += com.faceless.haunt.Atmosphere.mindGapForTest(hated, 3, rr);
+            }
+            helper.assertTrue(b * 2 < a, "the worse it is, the more they see things: " + a + " vs " + b);
+            helper.succeed();
+        });
+    }
 }

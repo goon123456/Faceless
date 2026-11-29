@@ -16,6 +16,10 @@ public final class ClientHooks {
         FootageReplay.start(net.minecraft.core.BlockPos.of(tree), seed);
     }
 
+    public static void mind(int kind, int ticks) {
+        MindClient.play(kind, ticks);
+    }
+
     public static void sick(int what, int ticks) {
         StaticEffect.sick(what, ticks);
     }

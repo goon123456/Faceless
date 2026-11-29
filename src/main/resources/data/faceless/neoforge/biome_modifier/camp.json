@@ -1,0 +1,6 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": "#faceless:has_spindly_tree",
+  "features": "faceless:camp",
+  "step": "vegetal_decoration"
+}

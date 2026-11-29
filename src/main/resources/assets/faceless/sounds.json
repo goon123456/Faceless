@@ -162,5 +162,12 @@
       "faceless:tear1",
       "faceless:tear2"
     ]
+  },
+  "crow": {
+    "subtitle": "subtitles.faceless.crow",
+    "sounds": [
+      "faceless:crow1",
+      "faceless:crow2"
+    ]
   }
 }

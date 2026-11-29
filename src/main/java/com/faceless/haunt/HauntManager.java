@@ -69,6 +69,7 @@ public final class HauntManager {
 
         com.faceless.voice.VoiceHandler.maybeEcho(player, data, now, stage);
         com.faceless.voice.VoiceLures.tick(player, data, now, stage);
+        Atmosphere.tick(player, data, now, stage);
         Dread.tick(player, data, stage, now);
         Noise.tick(player, data, stage, now);
         Butcher.tick(player, data, stage, now);
@@ -489,6 +490,15 @@ public final class HauntManager {
                                         .executes(HauntManager::cmdBackstab))))
                 // Takes you to the nearest of his woods (the Slender Woods biome), if there are any within a few km.
                 .then(Commands.literal("woods").executes(HauntManager::cmdWoods))
+                // Things only you see or hear: /faceless mind flicker|fake|names|steps|items|crows
+                .then(Commands.literal("mind")
+                        .then(mindCommand("flicker", com.faceless.network.MindPayload.FLICKER))
+                        .then(mindCommand("fake", com.faceless.network.MindPayload.FAKE_HIM))
+                        .then(mindCommand("names", com.faceless.network.MindPayload.NAMES))
+                        .then(mindCommand("steps", com.faceless.network.MindPayload.STEPS))
+                        .then(mindCommand("items", com.faceless.network.MindPayload.ITEMS))
+                        .then(forPlayer("crows", (ctx, p) -> Atmosphere.startle(p, p.serverLevel(), p.getRandom(),
+                                p.position().add(p.getViewVector(1f).multiply(1, 0, 1).normalize().scale(10))) ? 1 : 0)))
                 // Calls a player away in a friend's voice, now (needs voice chat, and a clip of someone who isn't near them).
                 .then(forPlayer("voicelure", (ctx, p) -> {
                     if (com.faceless.voice.VoiceLures.start(p, now(p))) {
@@ -672,6 +682,13 @@ public final class HauntManager {
         }
         ctx.getSource().sendFailure(Component.literal("He couldn't find anywhere to stand. Try somewhere more open."));
         return 0;
+    }
+
+    private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> mindCommand(String name, int kind) {
+        return forPlayer(name, (ctx, p) -> {
+            Atmosphere.trick(p, kind, p.getRandom());
+            return 1;
+        });
     }
 
     private static int cmdWoods(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {

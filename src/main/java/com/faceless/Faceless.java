@@ -194,6 +194,8 @@ public class Faceless {
                         com.faceless.haunt.HimMode.use(sp, payload.ability(), payload.arg(), payload.target());
                     }
                 }));
+        registrar.playToClient(com.faceless.network.MindPayload.TYPE, com.faceless.network.MindPayload.CODEC,
+                (payload, context) -> context.enqueueWork(() -> com.faceless.client.ClientHooks.mind(payload.kind(), payload.ticks())));
         registrar.playToClient(com.faceless.network.FootagePayload.TYPE, com.faceless.network.FootagePayload.CODEC,
                 (payload, context) -> context.enqueueWork(() -> com.faceless.client.ClientHooks.footage(payload.tree(), payload.seed())));
         registrar.playToClient(com.faceless.network.SickPayload.TYPE, com.faceless.network.SickPayload.CODEC,

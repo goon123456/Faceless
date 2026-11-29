@@ -14,6 +14,10 @@ public final class ModFeatures {
 
     public static final DeferredRegister<Feature<?>> FEATURES = DeferredRegister.create(Registries.FEATURE, Faceless.MODID);
 
+    /** An abandoned camp. */
+    public static final DeferredHolder<Feature<?>, com.faceless.world.CampFeature> CAMP = FEATURES.register("camp",
+            () -> new com.faceless.world.CampFeature(NoneFeatureConfiguration.CODEC));
+
     /** His spindly tree, with someone on it. */
     public static final DeferredHolder<Feature<?>, SpindlyTreeFeature> SPINDLY_TREE = FEATURES.register("spindly_tree",
             () -> new SpindlyTreeFeature(NoneFeatureConfiguration.CODEC));
