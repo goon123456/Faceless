@@ -33,8 +33,9 @@ import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Blood, as something to collect. A body on a meat hook bleeds, a level at a time, into a cauldron under it (a
- * person fills one; a chicken barely starts one), and turns pale once there's nothing left. A glass bottle takes a level
+ * Blood, as something to collect. Cut a body open (its wrists; an animal's throat) with a blade and it bleeds out, a
+ * level at a time: on a meat hook, into a cauldron under it (a person fills one; a chicken barely starts one). It
+ * turns pale once there's nothing left. A glass bottle takes a level
  * out; an empty bucket takes a full cauldron. Blood doesn't pour out onto the ground: a bucket of it only goes back into
  * a cauldron. What it's for: poured out under one of his marks (an offering; his missions ask for it), or drunk (a
  * proxy's sickness eases for a while, though they come to need it: see haunt/Thirst; anyone else is just sick).
@@ -101,9 +102,50 @@ public final class BloodWork {
 
     // ================================================================ a body on a hook
 
-    /** Every second, for a body on a hook: every so often a level of its blood runs down, into a cauldron under it (or the floor). */
-    public static void drip(CorpseEntity body, ServerLevel level, BlockPos hook) {
-        if ((body.age() / 20) % DRIP_SECONDS == DRIP_SECONDS - 1) bleed(body, level, hook);
+    // ================================================================ cutting one open
+
+    /** What cuts: his knife, a sword, an axe, shears. */
+    public static boolean blade(ItemStack stack) {
+        return stack.is(ModItems.KNIFE.get()) || stack.getItem() instanceof net.minecraft.world.item.SwordItem
+                || stack.getItem() instanceof net.minecraft.world.item.AxeItem || stack.is(Items.SHEARS);
+    }
+
+    /**
+     * A blade used on a body with blood still in it: its wrists cut (an animal, its throat), and it starts to bleed out.
+     * True if it was cut.
+     */
+    public static boolean tryCut(ServerPlayer player, CorpseEntity body) {
+        if (!blade(player.getMainHandItem()) || body.cut() || body.blood() <= 0 || body.stage() != CorpseEntity.FRESH) return false;
+        ServerLevel level = player.serverLevel();
+        body.setCut(true);
+        player.swing(InteractionHand.MAIN_HAND, true);
+        Vec3 at = body.bleedPoint();
+        level.playSound(null, at.x, at.y, at.z, SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 0.6f, 1.4f);
+        level.playSound(null, at.x, at.y, at.z, SoundEvents.HONEY_BLOCK_BREAK, SoundSource.PLAYERS, 0.9f, 0.6f);
+        level.sendParticles(com.faceless.registry.ModParticles.BLOOD_DROP.get(), at.x, at.y, at.z, 12, 0.08, 0.05, 0.08, 0.08);
+        Bleeding.drip(level, at, body.getRandom());
+        com.faceless.config.FacelessConfig.hint(player, Component.literal(body.lie() == CorpseEntity.Lie.HOOKED
+                ? "It bleeds into whatever's under the hook." : "It bleeds out where it is.").withStyle(ChatFormatting.DARK_RED));
+        return true;
+    }
+
+    // ================================================================ bleeding out
+
+    /**
+     * Every second, for a body that's been cut: every so often a level of its blood runs out of it, into a cauldron
+     * under its hook (or the floor), or onto the ground.
+     */
+    public static void drip(CorpseEntity body, ServerLevel level) {
+        if (body.blood() <= 0 || body.stage() != CorpseEntity.FRESH) return;
+        if ((body.age() / 20) % DRIP_SECONDS != DRIP_SECONDS - 1) return;
+        BlockPos hook = body.lie() == CorpseEntity.Lie.HOOKED ? body.anchor() : null;
+        if (hook != null) {
+            bleed(body, level, hook);
+        } else {
+            body.bleedOne();
+            Bleeding.drip(level, body.bleedPoint(), body.getRandom());
+            Bleeding.drip(level, body.bleedPoint(), body.getRandom());
+        }
     }
 
     /** A level of a hooked body's blood runs out of it: into the cauldron under the hook, or onto the floor. */

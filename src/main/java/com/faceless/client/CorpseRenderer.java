@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.WeakHashMap;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -27,6 +28,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix3f;
 import org.joml.Quaternionf;
 
@@ -96,6 +98,20 @@ public class CorpseRenderer extends EntityRenderer<CorpseEntity> {
             holds = Ragdoll.holds(info);
         }
         if (p[0].length != (shape == Ragdoll.Shape.BOX ? 8 : 9)) return;
+        // easing from one pose into the next (lifted onto a shoulder, or off one)
+        double[][] from = body.blendFrom;
+        if (from != null && from[0].length == p[0].length && body.blendLength > 0) {
+            double t = Mth.clamp((body.blendAge + partial) / body.blendLength, 0, 1);
+            t = t * t * (3 - 2 * t);
+            for (int k = 0; k < 3; k++) for (int i = 0; i < p[0].length; i++) p[k][i] = from[k][i] + (p[k][i] - from[k][i]) * t;
+        }
+        body.lastDrawnCarried = body.carried();
+        if (body.lastDrawnCarried) {
+            double[][] copy = new double[3][];
+            for (int k = 0; k < 3; k++) copy[k] = p[k].clone();
+            body.lastDrawn = copy;
+            body.lastDrawnTick = body.tickCount;
+        }
         // the points are in the world: make them relative to where the body's being drawn
         double ex = Mth.lerp(partial, body.xOld, body.getX()), ey = Mth.lerp(partial, body.yOld, body.getY()), ez = Mth.lerp(partial, body.zOld, body.getZ());
         for (int i = 0; i < p[0].length; i++) {
@@ -104,14 +120,27 @@ public class CorpseRenderer extends EntityRenderer<CorpseEntity> {
             p[2][i] -= ez;
         }
         if (!holds.isEmpty() && body.lie() != CorpseEntity.Lie.IMPALED) {
-            sway(p, holds.get(0)[1] - ex, holds.get(0)[2] - ey, holds.get(0)[3] - ez, body, partial);
+            double[] top = holds.get(0);
+            sway(p, top[1] - ex, top[2] - ey, top[3] - ez, new Vec3(top[1], top[2], top[3]), body, partial);
         }
         double scale = info.getDouble("scale");
         Ragdoll.Frame f = Ragdoll.frame(shape, p);
         int tint = tint(body);
-        if (body.person()) person(body, shape, scale, p, f, ps, buffers, light, tint);
-        else creature(body, shape, scale, info, p, f, partial, ps, tint == -1 ? buffers : new Tinted(buffers, tint), light);
-        ropes(body, holds, p, ex, ey, ez, ps, buffers, light);
+        boolean hanged = shape.person() && !holds.isEmpty() && (int) holds.get(0)[0] == Ragdoll.HEAD && body.lie() == CorpseEntity.Lie.HANGING;
+        if (hanged) {
+            // the knot hangs straight under where the rope comes down off the branch
+            double[] k = knot(body, shape, scale, f, p);
+            double[] t = ropeTop(body, holds.get(0), ex, ey, ez, k[0] + ex, k[2] + ez);
+            double dx = t[0] - k[0], dz = t[2] - k[2];
+            for (int i = 0; i < p[0].length; i++) {
+                p[0][i] += dx;
+                p[2][i] += dz;
+            }
+            f = Ragdoll.frame(shape, p);
+        }
+        if (body.person()) person(body, shape, scale, p, f, hanged, ps, buffers, light, tint);
+        else creature(body, shape, scale, info, p, f, hanged, partial, ps, tint == -1 ? buffers : new Tinted(buffers, tint), light);
+        ropes(body, shape, scale, f, holds, p, ex, ey, ez, ps, buffers, light);
     }
 
     /** Over the shoulder of {@code by}: where its points are this frame (in the world), swinging as they walk. */
@@ -120,25 +149,44 @@ public class CorpseRenderer extends EntityRenderer<CorpseEntity> {
         float yaw = Mth.rotLerp(partial, by.yBodyRotO, by.yBodyRot);
         double step = by.walkAnimation.position(partial) * 0.6662, stride = Math.min(1.0, by.walkAnimation.speed(partial));
         double[] size = shape == Ragdoll.Shape.BOX ? new double[] {info.getFloat("w"), info.getFloat("h")} : body.size();
-        return com.faceless.death.Carrying.drape(shape, info.getDouble("scale"), size[0], size[1], x, y, z, yaw, step, stride, by.isCrouching(), false);
+        double swingF = Mth.lerp(partial, body.swingFo, body.swingF), swingS = Mth.lerp(partial, body.swingSo, body.swingS);
+        return com.faceless.death.Carrying.drape(shape, info.getDouble("scale"), size[0], size[1], x, y, z, yaw, step, stride, swingF, swingS,
+                by.isCrouching(), false);
     }
 
-    /** A hanging body turns a little on its rope, slowly, the same for everyone watching. */
-    private static void sway(double[][] p, double ax, double ay, double az, CorpseEntity body, float partial) {
+    /**
+     * A hanging body moves on its rope (or its hook), the same for everyone watching: it turns a little, slowly, the
+     * rope twisting it round; and out in the wind it's pushed downwind in gusts, more the harder it blows (see Wind:
+     * a weather mod's wind, or the game's rain and storms). Indoors, only the slow turn.
+     */
+    private static void sway(double[][] p, double ax, double ay, double az, Vec3 pivot, CorpseEntity body, float partial) {
         long seed = body.getUUID().getLeastSignificantBits();
         double t = body.level().getGameTime() + partial;
-        double phase = (seed & 1023) / 1023.0 * Math.PI * 2;
-        double angle = 0.045 * Math.sin(t * 0.045 + phase) + 0.015 * Math.sin(t * 0.11 + phase * 3);
+        double phase = (seed & 1023) / 1023.0 * Math.PI * 2, phase2 = ((seed >> 20) & 1023) / 1023.0 * Math.PI * 2;
+        Wind.Now wind = Wind.now(body.level());
+        double s = Wind.strengthAt(body.level(), wind, pivot);
+        if (body.lie() == CorpseEntity.Lie.HOOKED) s *= 0.6; // (a carcass on a hook hangs short, and heavy)
+        // the rope twists it slowly round, and back (further in the wind)
+        turnAbout(p, ax, ay, az, 0, 1, 0, (0.12 + 0.5 * s) * Math.sin(t * 0.017 + phase) + 0.1 * s * Math.sin(t * 0.07 + phase2));
+        // a slow sway about a level line
         double axis = ((seed >> 10) & 1023) / 1023.0 * Math.PI * 2;
-        double kx = Math.cos(axis), kz = Math.sin(axis);
+        turnAbout(p, ax, ay, az, Math.cos(axis), 0, Math.sin(axis), 0.045 * Math.sin(t * 0.045 + phase) + 0.015 * Math.sin(t * 0.11 + phase * 3));
+        if (s < 0.01) return;
+        // pushed downwind, in gusts, shuddering when it blows hard
+        double gust = 0.6 + 0.4 * Math.sin(t * 0.19 + phase) * Math.sin(t * 0.047 + phase2);
+        double lean = Math.min(0.75, s * 0.38 * gust) + s * s * 0.05 * Math.sin(t * (0.35 + 0.4 * s) + phase * 5);
+        turnAbout(p, ax, ay, az, -wind.z(), 0, wind.x(), lean);
+    }
+
+    /** Turns every point {@code angle} radians about the line through {@code (ax, ay, az)} along unit {@code (kx, ky, kz)} (Rodrigues). */
+    private static void turnAbout(double[][] p, double ax, double ay, double az, double kx, double ky, double kz, double angle) {
         double c = Math.cos(angle), s = Math.sin(angle);
         for (int i = 0; i < p[0].length; i++) {
-            // turned about a level line through the rope's top (Rodrigues' formula)
             double vx = p[0][i] - ax, vy = p[1][i] - ay, vz = p[2][i] - az;
-            double cx = -kz * vy, cy = kz * vx - kx * vz, cz = kx * vy;
-            double dot = kx * vx + kz * vz;
+            double cx = ky * vz - kz * vy, cy = kz * vx - kx * vz, cz = kx * vy - ky * vx;
+            double dot = kx * vx + ky * vy + kz * vz;
             p[0][i] = ax + vx * c + cx * s + kx * dot * (1 - c);
-            p[1][i] = ay + vy * c + cy * s;
+            p[1][i] = ay + vy * c + cy * s + ky * dot * (1 - c);
             p[2][i] = az + vz * c + cz * s + kz * dot * (1 - c);
         }
     }
@@ -151,15 +199,16 @@ public class CorpseRenderer extends EntityRenderer<CorpseEntity> {
 
     // ================================================================ people
 
-    private void person(CorpseEntity body, Ragdoll.Shape shape, double scale, double[][] p, Ragdoll.Frame f, PoseStack ps, MultiBufferSource buffers,
-                        int light, int tint) {
+    private void person(CorpseEntity body, Ragdoll.Shape shape, double scale, double[][] p, Ragdoll.Frame f, boolean hanged, PoseStack ps,
+                        MultiBufferSource buffers, int light, int tint) {
         CompoundTag looks = body.looks();
         BodySkins.Skin skin = BodySkins.of(looks);
         PlayerModel<LivingEntity> model = skin.slim() ? slim : wide;
         model.young = false;
         model.crouching = false;
         model.riding = false;
-        RagdollPose.apply(model, RagdollPose.limbs(shape, scale, p, f));
+        RagdollPose.Limbs limbs = RagdollPose.limbs(shape, scale, p, f);
+        RagdollPose.apply(model, hanged ? hangedHead(body, limbs) : limbs);
         ps.pushPose();
         ps.translate(f.ox(), f.oy(), f.oz());
         ps.mulPose(rotation(f));
@@ -179,12 +228,15 @@ public class CorpseRenderer extends EntityRenderer<CorpseEntity> {
         ps.popPose();
     }
 
-    /** The rope (or chain) from whatever holds them up, down to them. */
-    private static void ropes(CorpseEntity body, List<double[]> holds, double[][] p, double ex, double ey, double ez, PoseStack ps,
-                              MultiBufferSource buffers, int light) {
-        if (holds.isEmpty() || body.lie() == CorpseEntity.Lie.IMPALED) return;
-        boolean chain = body.lie() == CorpseEntity.Lie.HOOKED;
+    /** The rope from the branch they hang from, down to them (a noose, for a person). On a hook, the hook's in them: no rope. */
+    private static void ropes(CorpseEntity body, Ragdoll.Shape shape, double scale, Ragdoll.Frame f, List<double[]> holds, double[][] p,
+                              double ex, double ey, double ez, PoseStack ps, MultiBufferSource buffers, int light) {
+        if (holds.isEmpty() || body.lie() == CorpseEntity.Lie.IMPALED || body.lie() == CorpseEntity.Lie.HOOKED) return;
         double[] top = holds.get(0);
+        if (shape.person() && (int) top[0] == Ragdoll.HEAD) {
+            noose(body, shape, scale, f, p, top, ex, ey, ez, ps, buffers, light);
+            return;
+        }
         double sx = 0, sy = 0, sz = 0;
         int k = 0;
         for (double[] h : holds) {
@@ -196,11 +248,140 @@ public class CorpseRenderer extends EntityRenderer<CorpseEntity> {
         }
         if (k == 0) return;
         VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(WHITE));
-        strip(vc, ps.last(), top[1] - ex, top[2] - ey, top[3] - ez, sx / k, sy / k, sz / k, chain ? 0.035f : 0.028f,
-                chain ? 0xFF4A4A4E : 0xFF6B5634, light);
+        double[] from = tie(body, top, ex, ey, ez, top[1], top[3], vc, ps.last(), light);
+        rope(vc, ps.last(), from, new double[] {sx / k, sy / k, sz / k}, 0.03f, 0.07, light);
     }
 
     private static final ResourceLocation WHITE = ResourceLocation.withDefaultNamespace("textures/misc/white.png");
+    private static final int ROPE = 0xFF6B5634, ROPE_DARK = 0xFF54432A;
+
+    /** Which side of the head a hanged body's knot is on (+1 its right, -1 its left): the head lolls the other way. */
+    private static int knotSide(CorpseEntity body) {
+        return (body.getUUID().getMostSignificantBits() & 1) == 0 ? 1 : -1;
+    }
+
+    /** A hanged body's head: dropped forward a little, and lolled over to the side away from the knot. */
+    private static RagdollPose.Limbs hangedHead(CorpseEntity body, RagdollPose.Limbs limbs) {
+        float[] h = limbs.head();
+        return new RagdollPose.Limbs(new float[] {h[0] + 0.18f, h[1] - 0.14f * knotSide(body)}, limbs.rightArm(), limbs.leftArm(),
+                limbs.rightLeg(), limbs.leftLeg());
+    }
+
+    /**
+     * Hanged: the loop drawn tight round the neck (just clear of the head), low at the throat and pulled up toward the
+     * knot by one ear; the knot's coils; and the rope from there straight up to where it's wound round the branch.
+     */
+    private static void noose(CorpseEntity body, Ragdoll.Shape shape, double scale, Ragdoll.Frame f, double[][] p, double[] top, double ex, double ey,
+                              double ez, PoseStack ps, MultiBufferSource buffers, int light) {
+        VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(WHITE));
+        PoseStack.Pose pose = ps.last();
+        double[] u = f.up(), r = f.right(), b = f.back();
+        double rise = (shape.neckY - shape.shY) * scale;
+        double[] neck = {(p[0][Ragdoll.SH_L] + p[0][Ragdoll.SH_R]) / 2 + u[0] * rise, (p[1][Ragdoll.SH_L] + p[1][Ragdoll.SH_R]) / 2 + u[1] * rise,
+                (p[2][Ragdoll.SH_L] + p[2][Ragdoll.SH_R]) / 2 + u[2] * rise};
+        double half = (shape.headR + 0.55) * scale;
+        int side = knotSide(body);
+        // the knot: just outside the head, by the ear (a little behind it)
+        double kr = side, kb = 0.35, kl = Math.sqrt(kr * kr + kb * kb);
+        // the loop: squarish (so it stays clear of the head's corners), low at the throat, drawn up toward the knot
+        int n = 28;
+        double[][] ring = new double[n + 1][];
+        for (int i = 0; i <= n; i++) {
+            double a = i * Math.PI * 2 / n, cr = Math.cos(a), cb = Math.sin(a);
+            double sr = Math.signum(cr) * Math.pow(Math.abs(cr), 0.35), sb = Math.signum(cb) * Math.pow(Math.abs(cb), 0.35);
+            double toward = (cr * kr + cb * kb) / kl;
+            double lift = half * 0.55 * (toward + 1) / 2;
+            ring[i] = add(neck, r, sr * half, b, sb * half, u, lift);
+        }
+        for (int i = 0; i < n; i++) {
+            strip(vc, pose, ring[i][0], ring[i][1], ring[i][2], ring[i + 1][0], ring[i + 1][1], ring[i + 1][2], 0.024f, i % 2 == 0 ? ROPE : ROPE_DARK, light);
+        }
+        double[] k0 = knot(body, shape, scale, f, p);
+        // the rope pulls straight up from the knot: its coils, then the rope to the branch
+        double[] k1 = {k0[0], k0[1] + 0.17, k0[2]};
+        double[] tie = tie(body, top, ex, ey, ez, k1[0] + ex, k1[2] + ez, vc, pose, light);
+        rope(vc, pose, k0, k1, 0.052f, 0.02, light);
+        if (tie[1] > k1[1]) rope(vc, pose, k1, tie, 0.03f, 0.07, light);
+    }
+
+    /** Where a hanged body's knot is: just outside the head, by one ear (a little behind it). Relative to the body, like {@code p}. */
+    private static double[] knot(CorpseEntity body, Ragdoll.Shape shape, double scale, Ragdoll.Frame f, double[][] p) {
+        double[] u = f.up(), r = f.right(), b = f.back();
+        double rise = (shape.neckY - shape.shY) * scale;
+        double[] neck = {(p[0][Ragdoll.SH_L] + p[0][Ragdoll.SH_R]) / 2 + u[0] * rise, (p[1][Ragdoll.SH_L] + p[1][Ragdoll.SH_R]) / 2 + u[1] * rise,
+                (p[2][Ragdoll.SH_L] + p[2][Ragdoll.SH_R]) / 2 + u[2] * rise};
+        double half = (shape.headR + 0.55) * scale;
+        return add(neck, r, knotSide(body) * (half + 0.6 * scale), b, 1.5 * scale, u, half * 0.55 + 0.4 * scale);
+    }
+
+    /**
+     * Where a rope tied at {@code top} (a hold, in the world) comes down: off a branch lying on its side, from its
+     * underside along it as near above {@code (wantX, wantZ)} as it reaches; off anything else, from right under it.
+     * Relative to the body.
+     */
+    private static double[] ropeTop(CorpseEntity body, double[] top, double ex, double ey, double ez, double wantX, double wantZ) {
+        BlockPos at = BlockPos.containing(top[1], top[2] + 0.01, top[3]);
+        var state = body.level().getBlockState(at);
+        double x = Mth.clamp(wantX, at.getX() + 0.12, at.getX() + 0.88), z = Mth.clamp(wantZ, at.getZ() + 0.12, at.getZ() + 0.88);
+        if (state.hasProperty(net.minecraft.world.level.block.RotatedPillarBlock.AXIS)) {
+            var axis = state.getValue(net.minecraft.world.level.block.RotatedPillarBlock.AXIS);
+            if (axis == net.minecraft.core.Direction.Axis.X) return new double[] {x - ex, at.getY() - 0.03 - ey, at.getZ() + 0.5 - ez};
+            if (axis == net.minecraft.core.Direction.Axis.Z) return new double[] {at.getX() + 0.5 - ex, at.getY() - 0.03 - ey, z - ez};
+        }
+        return new double[] {top[1] - ex, top[2] - 0.13 - ey, top[3] - ez};
+    }
+
+    /** {@code o + a*x + b*y + c*z}. */
+    private static double[] add(double[] o, double[] a, double x, double[] b, double y, double[] c, double z) {
+        return new double[] {o[0] + a[0] * x + b[0] * y + c[0] * z, o[1] + a[1] * x + b[1] * y + c[1] * z, o[2] + a[2] * x + b[2] * y + c[2] * z};
+    }
+
+    /**
+     * Where the rope's tied: wound twice round a branch (a log lying on its side), or knotted under whatever else it
+     * hangs from; as near above {@code (wantX, wantZ)} (in the world) as the branch reaches. Returns the point (relative
+     * to the body) the rope comes down from.
+     */
+    private static double[] tie(CorpseEntity body, double[] top, double ex, double ey, double ez, double wantX, double wantZ, VertexConsumer vc,
+                                PoseStack.Pose pose, int light) {
+        BlockPos at = BlockPos.containing(top[1], top[2] + 0.01, top[3]);
+        var state = body.level().getBlockState(at);
+        double x = Mth.clamp(wantX, at.getX() + 0.12, at.getX() + 0.88), z = Mth.clamp(wantZ, at.getZ() + 0.12, at.getZ() + 0.88);
+        if (state.hasProperty(net.minecraft.world.level.block.RotatedPillarBlock.AXIS)) {
+            var axis = state.getValue(net.minecraft.world.level.block.RotatedPillarBlock.AXIS);
+            if (axis != net.minecraft.core.Direction.Axis.Y) {
+                double x0 = at.getX() - ex, y0 = at.getY() - ey, z0 = at.getZ() - ez, o = 0.03;
+                for (double off : new double[] {-0.06, 0.06}) {
+                    double[][] c;
+                    if (axis == net.minecraft.core.Direction.Axis.X) {
+                        double wx = x - ex + off;
+                        c = new double[][] {{wx, y0 - o, z0 - o}, {wx, y0 + 1 + o, z0 - o}, {wx, y0 + 1 + o, z0 + 1 + o}, {wx, y0 - o, z0 + 1 + o}};
+                    } else {
+                        double wz = z - ez + off;
+                        c = new double[][] {{x0 - o, y0 - o, wz}, {x0 - o, y0 + 1 + o, wz}, {x0 + 1 + o, y0 + 1 + o, wz}, {x0 + 1 + o, y0 - o, wz}};
+                    }
+                    for (int i = 0; i < 4; i++) rope(vc, pose, c[i], c[(i + 1) % 4], 0.03f, 0.07, light);
+                }
+                // (the rope comes down off the wraps, where it's needed along the branch)
+                return ropeTop(body, top, ex, ey, ez, wantX, wantZ);
+            }
+        }
+        // (leaves, or anything else: just a knot under it)
+        double[] t1 = ropeTop(body, top, ex, ey, ez, wantX, wantZ);
+        rope(vc, pose, new double[] {t1[0], t1[1] + 0.1, t1[2]}, t1, 0.05f, 0.025, light);
+        return t1;
+    }
+
+    /** Rope from {@code a} to {@code b}, {@code w} thick: its strands twisting round (alternate shades every {@code twist} or so). */
+    private static void rope(VertexConsumer vc, PoseStack.Pose pose, double[] a, double[] b, float w, double twist, int light) {
+        double dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2];
+        double l = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        int n = Math.max(1, (int) Math.round(l / twist));
+        for (int i = 0; i < n; i++) {
+            double t0 = i / (double) n, t1 = (i + 1) / (double) n;
+            strip(vc, pose, a[0] + dx * t0, a[1] + dy * t0, a[2] + dz * t0, a[0] + dx * t1, a[1] + dy * t1, a[2] + dz * t1, w,
+                    i % 2 == 0 ? ROPE : ROPE_DARK, light);
+        }
+    }
 
     /** A thin line of rope from a to b: two narrow strips, crossed. */
     private static void strip(VertexConsumer vc, PoseStack.Pose pose, double ax, double ay, double az, double bx, double by, double bz, float w,
@@ -234,8 +415,8 @@ public class CorpseRenderer extends EntityRenderer<CorpseEntity> {
 
     // ================================================================ everything else
 
-    private void creature(CorpseEntity body, Ragdoll.Shape shape, double scale, CompoundTag info, double[][] p, Ragdoll.Frame f, float partial,
-                          PoseStack ps, MultiBufferSource buffers, int light) {
+    private void creature(CorpseEntity body, Ragdoll.Shape shape, double scale, CompoundTag info, double[][] p, Ragdoll.Frame f, boolean hanged,
+                          float partial, PoseStack ps, MultiBufferSource buffers, int light) {
         LivingEntity puppet = puppets.computeIfAbsent(body, CorpseRenderer::makePuppet).orElse(null);
         if (puppet == null) return;
         // drawn standing up, facing north (no turn of its own): the ragdoll's frame turns it
@@ -255,13 +436,16 @@ public class CorpseRenderer extends EntityRenderer<CorpseEntity> {
         ps.translate(f.ox(), f.oy(), f.oz());
         ps.mulPose(rotation(f));
         RagdollPose.Limbs limbs = null;
+        double[] down = null;
         if (shape.person()) {
             ps.translate(0, -shape.hipY * scale, 0); // its hips where the ragdoll's are
             limbs = RagdollPose.limbs(shape, scale, p, f);
+            if (hanged) limbs = hangedHead(body, limbs);
         } else {
             ps.translate(0, -info.getFloat("h") / 2f, 0); // its middle where the box's is
+            if (body.lie() == CorpseEntity.Lie.HOOKED || body.carried()) down = limp(body, f, partial);
         }
-        RagdollPose.drawing(puppet, limbs);
+        RagdollPose.drawing(puppet, limbs, down);
         try {
             renderer.render(puppet, 180f, partial, ps, buffers, light);
         } catch (RuntimeException ignored) {
@@ -270,6 +454,21 @@ public class CorpseRenderer extends EntityRenderer<CorpseEntity> {
             RagdollPose.drawing(null, null);
         }
         ps.popPose();
+    }
+
+    /**
+     * Which way an animal's legs hang, in its model's terms: straight down, swinging back and to the side as whoever
+     * carries it moves.
+     */
+    private static double[] limp(CorpseEntity body, Ragdoll.Frame f, float partial) {
+        double dx = 0, dy = -1, dz = 0;
+        if (body.carried() && body.carrier() instanceof LivingEntity by) {
+            double a = Math.toRadians(Mth.rotLerp(partial, by.yBodyRotO, by.yBodyRot));
+            double swingF = Mth.lerp(partial, body.swingFo, body.swingF), swingS = Mth.lerp(partial, body.swingSo, body.swingS);
+            dx = -Math.sin(a) * swingF * 0.9 - Math.cos(a) * swingS * 0.9;
+            dz = Math.cos(a) * swingF * 0.9 - Math.sin(a) * swingS * 0.9;
+        }
+        return f.toModel(dx, dy, dz);
     }
 
     /** A stand-in for what died, made from how it looked (never in the world, only drawn). */

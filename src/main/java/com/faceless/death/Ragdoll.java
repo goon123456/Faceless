@@ -188,6 +188,19 @@ public final class Ragdoll {
         return rd;
     }
 
+    /**
+     * The corners of a creature's box (as {@link #box} numbers them) with its bottom middle at {@code b} and its right,
+     * up and back along the given unit directions: {x[], y[], z[]} in the world.
+     */
+    public static double[][] boxPoints(double w, double h, double[] b, double[] right, double[] up, double[] back) {
+        double[][] p = new double[3][8];
+        for (int i = 0; i < 8; i++) {
+            double lx = (i & 1) != 0 ? w / 2 : -w / 2, ly = (i & 2) != 0 ? h : 0, lz = (i & 4) != 0 ? w / 2 : -w / 2;
+            for (int c = 0; c < 3; c++) p[c][i] = b[c] + right[c] * lx + up[c] * ly + back[c] * lz;
+        }
+        return p;
+    }
+
     /** A creature's box. Corner bits: 1 its right, 2 its top, 4 its back. */
     private static Ragdoll box(double w, double h, double yawDeg, double fx, double fy, double fz, boolean upsideDown) {
         double len = w;

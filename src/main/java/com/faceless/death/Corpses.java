@@ -215,12 +215,9 @@ public final class Corpses {
                 body.letFall();
                 return;
             }
-            if (body.lie() == CorpseEntity.Lie.HOOKED) BloodWork.drip(body, level, anchor);
-            // a fresh body hanging in the open drips onto the ground below it
-            else if (body.stage() == CorpseEntity.FRESH && !body.drained() && body.getRandom().nextInt(25) == 0) {
-                Bleeding.drip(level, body.position().add(0, body.lie() == CorpseEntity.Lie.IMPALED ? 0.2 : 0.1, 0), body.getRandom());
-            }
         }
+        // cut open, it bleeds out: into a cauldron under its hook, or onto the ground
+        if (body.cut()) BloodWork.drip(body, level);
     }
 
     /**
@@ -243,8 +240,8 @@ public final class Corpses {
         return true;
     }
 
-    /** Right-click on a body: true if something other than searching it happened (lifting it over a shoulder). */
+    /** Right-click on a body: true if something other than searching it happened (lifting it, or cutting it open). */
     public static boolean interact(ServerPlayer player, CorpseEntity body) {
-        return Carrying.tryPickUp(player, body);
+        return Carrying.tryPickUp(player, body) || BloodWork.tryCut(player, body);
     }
 }

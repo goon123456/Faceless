@@ -477,10 +477,11 @@ public final class Proxy {
 
                         Hung: """);
                 case BRING_BLOOD -> sb.append("""
-                        Hang a body on a meat hook over a cauldron:
-                        it bleeds into it. Fill bottles (or a bucket,
-                        once it's full) and pour them out on one
-                        of his marks.
+                        Hang a body on a meat hook over a cauldron
+                        and cut it with a knife or a sword (its
+                        wrists; an animal's throat): it bleeds into
+                        the cauldron. Fill bottles (or a bucket, once
+                        it's full) and pour them out on his mark.
 
                         Bottles poured (a bucket is three): """);
                 case SACRIFICE -> sb.append("Stand among at least ").append(SACRIFICE_TOTEMS).append(" of his stick totems ")

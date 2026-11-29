@@ -1336,8 +1336,9 @@ public class FacelessGameTests {
                 helper.assertTrue(cowBody.getLightProbePosition(1f).y > floor, "lit from above the ground");
             }
             double[][] h = com.faceless.death.Ragdoll.points(hanged.poseInfo());
-            helper.assertTrue(h != null && h[1][com.faceless.death.Ragdoll.HEAD] > floor + 0.5, "the hanged body still hangs, head off the ground");
-            helper.assertTrue(h[1][com.faceless.death.Ragdoll.FOOT_L] > h[1][com.faceless.death.Ragdoll.HEAD] + 1, "strung up by the ankles");
+            helper.assertTrue(h != null && h[1][com.faceless.death.Ragdoll.HEAD] > floor + 1.8, "the hanged body still hangs");
+            helper.assertTrue(h[1][com.faceless.death.Ragdoll.FOOT_L] > floor + 0.1, "its feet off the ground");
+            helper.assertTrue(h[1][com.faceless.death.Ragdoll.HEAD] > h[1][com.faceless.death.Ragdoll.FOOT_L] + 1, "hanged by the neck: head up");
 
             var saved = new net.minecraft.nbt.CompoundTag();
             body.saveWithoutId(saved);
@@ -1395,6 +1396,12 @@ public class FacelessGameTests {
         helper.assertTrue(com.faceless.death.Carrying.hook(player, hook), "hung on the hook");
         helper.assertTrue(body.lie() == com.faceless.entity.CorpseEntity.Lie.HOOKED && hook.equals(body.anchor()) && !body.carried(), "on the hook");
         helper.assertTrue(Math.abs(speed.getValue() - speed.getBaseValue()) < 1e-6, "not slowed any more");
+        // it only bleeds once it's cut: an empty hand searches it, a blade cuts it
+        helper.assertTrue(!body.cut() && !com.faceless.death.Corpses.interact(player, body) && !body.cut(), "not cut by hand");
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(com.faceless.registry.ModItems.KNIFE.get()));
+        helper.assertTrue(com.faceless.death.Corpses.interact(player, body) && body.cut(), "cut with the knife");
+        helper.assertTrue(!com.faceless.death.BloodWork.tryCut(player, body), "only cut once");
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY);
         for (int i = 0; i < 3; i++) com.faceless.death.BloodWork.bleed(body, level, hook);
         var cauldron = level.getBlockState(c);
         helper.assertTrue(cauldron.is(com.faceless.registry.ModBlocks.BLOOD_CAULDRON.get())
@@ -1415,6 +1422,27 @@ public class FacelessGameTests {
         level.setBlock(hook, Blocks.AIR.defaultBlockState(), 3);
         com.faceless.death.Corpses.everySecond(body, level);
         helper.assertTrue(!body.lie().anchored() && body.anchor() == null, "no hook: it falls");
+
+        // a cow on a hook: the hook in its back, head up, its hind end down
+        level.setBlock(hook, com.faceless.registry.ModBlocks.MEAT_HOOK.get().defaultBlockState(), 3);
+        var cow = net.minecraft.world.entity.EntityType.COW.create(level);
+        cow.moveTo(c.getX() + 1.5, c.getY(), c.getZ() + 1.5, 0f, 0f);
+        var cowBody = com.faceless.death.Corpses.bodyOf(cow);
+        level.addFreshEntity(cowBody);
+        player.setItemInHand(hand, ItemStack.EMPTY);
+        player.setShiftKeyDown(true);
+        helper.assertTrue(com.faceless.death.Carrying.tryPickUp(player, cowBody), "a cow can be lifted");
+        player.setShiftKeyDown(false);
+        helper.assertTrue(com.faceless.death.Carrying.hook(player, hook) && cowBody.lie() == com.faceless.entity.CorpseEntity.Lie.HOOKED, "the cow's on the hook");
+        double[][] q = com.faceless.death.Ragdoll.points(cowBody.poseInfo());
+        double hx = hook.getX() + 0.5, hy = hook.getY() + 0.42, hz = hook.getZ() + 0.5;
+        double lo = 1e9, hi = -1e9, cx = 0, cy = 0, cz = 0;
+        for (int i = 0; i < 8; i++) { lo = Math.min(lo, q[1][i]); hi = Math.max(hi, q[1][i]); cx += q[0][i] / 8; cy += q[1][i] / 8; cz += q[2][i] / 8; }
+        helper.assertTrue(hi > hy - 0.05 && lo < hy - 0.9, "hanging from the hook, not under it: " + (hi - hy) + " / " + (lo - hy));
+        helper.assertTrue(Math.abs(cx - hx) < 0.6 && Math.abs(cz - hz) < 0.6 && cy < hy, "its weight under the hook");
+        // the front of its back (where the hook goes in) is the highest part of it
+        double front = (q[1][2] + q[1][3]) / 2, rear = (q[1][6] + q[1][7]) / 2;
+        helper.assertTrue(front > rear + 0.5, "head up, hind end down: " + front + " vs " + rear);
         helper.succeed();
     }
 

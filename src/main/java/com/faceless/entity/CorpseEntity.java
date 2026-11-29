@@ -64,6 +64,8 @@ public class CorpseEntity extends Entity {
     private static final EntityDataAccessor<CompoundTag> POSE = SynchedEntityData.defineId(CorpseEntity.class, EntityDataSerializers.COMPOUND_TAG);
     /** Whoever has it over their shoulder (an entity id), or -1. */
     private static final EntityDataAccessor<Integer> CARRIER = SynchedEntityData.defineId(CorpseEntity.class, EntityDataSerializers.INT);
+    /** Cut open (the wrists; an animal's throat): it's bleeding out. */
+    private static final EntityDataAccessor<Boolean> CUT = SynchedEntityData.defineId(CorpseEntity.class, EntityDataSerializers.BOOLEAN);
 
     public final Inside items = new Inside(this);
     private int age;
@@ -86,6 +88,19 @@ public class CorpseEntity extends Entity {
     /** Server: seconds in a row nobody's had it in sight (he only takes what nobody's watching). */
     public int unseen;
 
+    /** Client: where it was last drawn (in the world), when, and whether over someone's shoulder. */
+    @Nullable public double[][] lastDrawn;
+    public int lastDrawnTick = -100;
+    public boolean lastDrawnCarried;
+    /** Client: a pose it's easing out of (lifted off the ground, or off a shoulder), how far along, and over how long. */
+    @Nullable public double[][] blendFrom;
+    public int blendAge, blendLength;
+    /** Client: how what hangs off the shoulder swings (forward and back, side to side) as it lags behind the carrier. */
+    public float swingF, swingS, swingFo, swingSo;
+    private float swingFv, swingSv, lastYaw;
+    private double lastVx, lastVz;
+    private int carriedTicks, clientCarrier = -1;
+
     public CorpseEntity(EntityType<? extends CorpseEntity> type, Level level) {
         super(type, level);
     }
@@ -103,6 +118,7 @@ public class CorpseEntity extends Entity {
         builder.define(DIED, 0L);
         builder.define(POSE, new CompoundTag());
         builder.define(CARRIER, -1);
+        builder.define(CUT, false);
     }
 
     // ================================================================ what it is
@@ -182,6 +198,28 @@ public class CorpseEntity extends Entity {
         return blood;
     }
 
+    /** Cut open (see death/BloodWork): bleeding out, a level at a time, till there's none left. */
+    public boolean cut() {
+        return entityData.get(CUT);
+    }
+
+    public void setCut(boolean cut) {
+        entityData.set(CUT, cut);
+    }
+
+    /** Where its blood runs out: a person's cut wrists (the lower hand), anything else's lowest point. */
+    public Vec3 bleedPoint() {
+        double[][] p = level().isClientSide ? poseNow : Ragdoll.points(entityData.get(POSE));
+        if (p == null) return position();
+        int best = -1;
+        if (shape().person()) {
+            best = p[1][Ragdoll.HAND_L] < p[1][Ragdoll.HAND_R] ? Ragdoll.HAND_L : Ragdoll.HAND_R;
+        } else {
+            for (int i = 0; i < p[0].length; i++) if (best < 0 || p[1][i] < p[1][best]) best = i;
+        }
+        return new Vec3(p[0][best], p[1][best] - 0.05, p[2][best]);
+    }
+
     /** How much blood is in them to start with (cauldron levels: a chicken one, a person three). */
     public void setBlood(int levels) {
         blood = Math.max(0, levels);
@@ -249,11 +287,17 @@ public class CorpseEntity extends Entity {
         if (POSE.equals(key) && level().isClientSide) {
             double[][] p = Ragdoll.points(entityData.get(POSE));
             if (p != null) {
+                if (lastDrawnCarried && lastDrawn != null && tickCount - lastDrawnTick <= 2) {
+                    // off a shoulder (onto the ground, a hook, a branch): eased from where it was drawn last
+                    ease(lastDrawn, 5);
+                }
+                lastDrawnCarried = false;
                 posePrev = poseNow == null ? p : poseNow;
                 poseNow = p;
                 poseFresh = true;
             } else {
-                // (picked up: drawn over someone's shoulder now, and set down later somewhere else entirely)
+                // picked up: lifted from where it lay up onto the shoulder (drawn there from now on)
+                if (poseNow != null) ease(poseNow, 8);
                 poseNow = null;
                 posePrev = null;
             }
@@ -272,6 +316,56 @@ public class CorpseEntity extends Entity {
         double[][] out = new double[3][n];
         for (int k = 0; k < 3; k++) for (int i = 0; i < n; i++) out[k][i] = a[k][i] + (b[k][i] - a[k][i]) * partial;
         return out;
+    }
+
+    private void ease(double[][] from, int ticks) {
+        double[][] copy = new double[3][];
+        for (int k = 0; k < 3; k++) copy[k] = from[k].clone();
+        blendFrom = copy;
+        blendAge = 0;
+        blendLength = ticks;
+    }
+
+    /** Client, every tick while it's carried: how what hangs off the shoulder swings, lagging behind the carrier's moves. */
+    private void swingTick() {
+        Entity by = carried() ? carrier() : null;
+        if (!(by instanceof net.minecraft.world.entity.LivingEntity c)) {
+            if (clientCarrier >= 0) com.faceless.death.Carrying.CLIENT_CARRIED.remove(clientCarrier, this);
+            clientCarrier = -1;
+            carriedTicks = 0;
+            swingF = swingS = swingFo = swingSo = swingFv = swingSv = 0;
+            return;
+        }
+        clientCarrier = c.getId();
+        com.faceless.death.Carrying.CLIENT_CARRIED.put(clientCarrier, this);
+        double vx = c.getX() - c.xo, vz = c.getZ() - c.zo;
+        float yaw = c.yBodyRot;
+        if (carriedTicks++ == 0) {
+            lastVx = vx;
+            lastVz = vz;
+            lastYaw = yaw;
+        }
+        double ax = vx - lastVx, az = vz - lastVz;
+        float turn = Mth.wrapDegrees(yaw - lastYaw);
+        lastVx = vx;
+        lastVz = vz;
+        lastYaw = yaw;
+        double a = Math.toRadians(yaw);
+        double forward = -ax * Math.sin(a) + az * Math.cos(a), right = -ax * Math.cos(a) - az * Math.sin(a);
+        // it swings against every push (and lags behind a turn), then settles back
+        float tf = (float) Mth.clamp(-forward * 11, -0.6, 0.6), ts = (float) Mth.clamp(-right * 11 - turn * 0.012, -0.6, 0.6);
+        swingFo = swingF;
+        swingSo = swingS;
+        swingFv = (swingFv + (tf - swingF) * 0.2f) * 0.85f;
+        swingSv = (swingSv + (ts - swingS) * 0.2f) * 0.85f;
+        swingF += swingFv;
+        swingS += swingSv;
+    }
+
+    @Override
+    public void onClientRemoval() {
+        super.onClientRemoval();
+        if (clientCarrier >= 0) com.faceless.death.Carrying.CLIENT_CARRIED.remove(clientCarrier, this);
     }
 
     /** What its ragdoll is (its shape, size, what holds it up), as sent. */
@@ -335,20 +429,16 @@ public class CorpseEntity extends Entity {
             case HANGING, HOOKED -> {
                 boolean hook = lie == Lie.HOOKED;
                 if (anchor != null) {
-                    ax = anchor.getX() + 0.5; ay = anchor.getY() + (hook ? 0.35 : 0.05); az = anchor.getZ() + 0.5;
+                    ax = anchor.getX() + 0.5; ay = anchor.getY() + (hook ? 0.42 : 0.05); az = anchor.getZ() + 0.5;
                 } else {
                     ax = getX(); ay = getY() + (hook ? 1.75 : h + 0.9); az = getZ();
                 }
-                if (shape.person() && hook) {
-                    // on the hook through the top of the back
-                    rd = Ragdoll.standing(shape, w, h, yaw, ax, ay - 1.75 * h / 1.8, az, false);
-                    rd.rope(Ragdoll.SH_L, ax, ay, az);
-                    rd.rope(Ragdoll.SH_R, ax, ay, az);
+                if (hook) {
+                    rd = onHook(shape, w, h, yaw, ax, ay, az);
                 } else if (shape.person()) {
-                    // strung up from the branch by the ankles, head down
-                    rd = Ragdoll.standing(shape, w, h, yaw, ax, ay - 0.3, az, true);
-                    rd.rope(Ragdoll.FOOT_L, ax, ay, az);
-                    rd.rope(Ragdoll.FOOT_R, ax, ay, az);
+                    // hanged from the branch by the neck
+                    rd = Ragdoll.standing(shape, w, h, yaw, ax, ay - h - 0.75, az, false);
+                    rd.rope(Ragdoll.HEAD, ax, ay, az);
                 } else {
                     // a creature hangs by its feet
                     rd = Ragdoll.standing(shape, w, h, yaw, ax, ay - 0.35 - h, az, true);
@@ -384,6 +474,48 @@ public class CorpseEntity extends Entity {
             }
         }
         return rd;
+    }
+
+    /**
+     * On a meat hook, the hook's point at {@code (hx, hy, hz)} driven into the upper back. An animal hangs from it head
+     * up, its hind end down and its legs dangling; a person hangs from it slumped, head and arms forward.
+     */
+    private static Ragdoll onHook(Ragdoll.Shape shape, double w, double h, double yaw, double hx, double hy, double hz) {
+        double a = Math.toRadians(yaw);
+        if (shape == Ragdoll.Shape.BOX) {
+            double tilt = Math.toRadians(66);
+            double[] f0 = {-Math.sin(a), 0, Math.cos(a)};
+            double[] right = {-Math.cos(a), 0, -Math.sin(a)};
+            double[] front = {f0[0] * Math.cos(tilt), Math.sin(tilt), f0[2] * Math.cos(tilt)};
+            double[] up = {-f0[0] * Math.sin(tilt), Math.cos(tilt), -f0[2] * Math.sin(tilt)};
+            double[] back = {-front[0], -front[1], -front[2]};
+            // the hook just under its back, over the shoulders (a quarter of the way back from the front)
+            double ly = h - Math.min(0.16, h * 0.18), lz = -w * 0.25;
+            double[] b = {hx - up[0] * ly - back[0] * lz, hy - up[1] * ly - back[1] * lz, hz - up[2] * ly - back[2] * lz};
+            Ragdoll rd = Ragdoll.standing(shape, w, h, yaw, b[0], b[1], b[2], false);
+            double[][] p = Ragdoll.boxPoints(w, h, b, right, up, back);
+            rd.place(p);
+            // held fast on it (it turns on the hook a little, as it's drawn); the first hold is the hook itself
+            rd.hold(2, hx, hy, hz, Math.sqrt(sq(p[0][2] - hx) + sq(p[1][2] - hy) + sq(p[2][2] - hz)));
+            rd.pin(2);
+            rd.pin(3);
+            rd.pin(0);
+            return rd;
+        }
+        // a person: the point in the upper back, between the shoulder blades
+        double k = shape == Ragdoll.Shape.PERSON ? 0.9375 / 16 : h / shape.height;
+        double[] back = {Math.sin(a), 0, -Math.cos(a)};
+        double ly = (shape.shY - 1.5) * k, lz = shape.torsoR * k;
+        Ragdoll rd = Ragdoll.standing(shape, w, h, yaw, hx - back[0] * lz, hy - ly, hz - back[2] * lz, false);
+        rd.rope(Ragdoll.SH_L, hx, hy, hz);
+        rd.rope(Ragdoll.SH_R, hx, hy, hz);
+        // slumping forward on it
+        rd.push(Ragdoll.HEAD, -back[0] * 0.06, -0.02, -back[2] * 0.06);
+        return rd;
+    }
+
+    private static double sq(double v) {
+        return v * v;
     }
 
     /** Which way a body falls, for how it ends up lying: back, face down, or onto a side. */
@@ -470,7 +602,7 @@ public class CorpseEntity extends Entity {
         Ragdoll.Shape shape = shape();
         double[] size = size();
         Ragdoll rd = Ragdoll.standing(shape, size[0], size[1], yaw, x, y, z, false);
-        rd.place(com.faceless.death.Carrying.drape(shape, rd.scale, size[0], size[1], x, y, z, yaw, 0, 0, crouching, true));
+        rd.place(com.faceless.death.Carrying.drape(shape, rd.scale, size[0], size[1], x, y, z, yaw, 0, 0, 0, 0, crouching, true));
         double a = Math.toRadians(yaw);
         double nudge = by != null ? 0.06 : 0;
         rd.pushAll(-Math.sin(a) * nudge + Mth.clamp(moving.x, -0.3, 0.3), 0.02, Math.cos(a) * nudge + Mth.clamp(moving.z, -0.3, 0.3));
@@ -497,6 +629,8 @@ public class CorpseEntity extends Entity {
             // nothing new from the server this tick: it's lying still
             if (!poseFresh) posePrev = poseNow;
             poseFresh = false;
+            if (blendFrom != null && ++blendAge > blendLength) blendFrom = null;
+            swingTick();
             com.faceless.death.CorpseEffects.clientTick(this);
             return;
         }
@@ -505,6 +639,10 @@ public class CorpseEntity extends Entity {
             Entity by = carrier();
             if (by instanceof Player p && p.isAlive() && !p.isSpectator() && !p.isRemoved()) {
                 ride(p); // over their shoulder: nothing to work out (each player's game draws it there)
+                // cut open, it leaves a trail
+                if (cut() && blood > 0 && stage() == FRESH && age % 50 == 0) {
+                    com.faceless.death.Bleeding.drip((ServerLevel) level(), position(), getRandom());
+                }
                 rot();
                 return;
             }
@@ -619,6 +757,7 @@ public class CorpseEntity extends Entity {
         killer = tag.hasUUID("Killer") ? tag.getUUID("Killer") : null;
         forHim = tag.hasUUID("ForHim") ? tag.getUUID("ForHim") : null;
         countedFor = tag.contains("CountedFor") ? tag.getLong("CountedFor") : -1;
+        entityData.set(CUT, tag.getBoolean("Cut"));
         NonNullList<ItemStack> list = NonNullList.withSize(items.getContainerSize(), ItemStack.EMPTY);
         net.minecraft.world.ContainerHelper.loadAllItems(tag, list, registryAccess());
         for (int i = 0; i < list.size(); i++) items.setItem(i, list.get(i));
@@ -641,6 +780,7 @@ public class CorpseEntity extends Entity {
         if (killer != null) tag.putUUID("Killer", killer);
         if (forHim != null) tag.putUUID("ForHim", forHim);
         if (countedFor >= 0) tag.putLong("CountedFor", countedFor);
+        if (cut()) tag.putBoolean("Cut", true);
         NonNullList<ItemStack> list = NonNullList.withSize(items.getContainerSize(), ItemStack.EMPTY);
         for (int i = 0; i < list.size(); i++) list.set(i, items.getItem(i));
         net.minecraft.world.ContainerHelper.saveAllItems(tag, list, registryAccess());

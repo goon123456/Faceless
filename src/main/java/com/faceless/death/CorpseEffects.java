@@ -5,7 +5,7 @@ import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.util.RandomSource;
 import org.joml.Vector3f;
 
-/** Small things around bodies, on the client: flies over the rotting ones, drips under fresh hanging ones. */
+/** Small things around bodies, on the client: flies over the rotting ones, drips from ones that have been cut open. */
 public final class CorpseEffects {
     private CorpseEffects() {}
 
@@ -18,11 +18,12 @@ public final class CorpseEffects {
             level.addParticle(FLY, body.getX() + (r.nextDouble() - 0.5) * 1.2, body.getY() + 0.3 + r.nextDouble() * 0.6,
                     body.getZ() + (r.nextDouble() - 0.5) * 1.2, (r.nextDouble() - 0.5) * 0.4, 0.05, (r.nextDouble() - 0.5) * 0.4);
         }
-        boolean hanging = body.lie() == CorpseEntity.Lie.HOOKED || body.lie() == CorpseEntity.Lie.HANGING || body.lie() == CorpseEntity.Lie.IMPALED;
-        if (hanging && !body.drained() && body.stage() == CorpseEntity.FRESH && r.nextInt(body.lie() == CorpseEntity.Lie.HOOKED ? 6 : 14) == 0) {
-            level.addParticle(com.faceless.registry.ModParticles.BLOOD_DROP.get(),
-                    body.getX() + (r.nextDouble() - 0.5) * 0.3, body.getY() + (body.lie() == CorpseEntity.Lie.IMPALED ? 0.2 : 0.1),
-                    body.getZ() + (r.nextDouble() - 0.5) * 0.3, 0, -0.02, 0);
+        // cut open: blood runs from the wrists (or wherever's lowest) and drips
+        if (body.cut() && !body.carried() && !body.drained() && body.stage() == CorpseEntity.FRESH
+                && r.nextInt(body.lie() == CorpseEntity.Lie.HOOKED ? 3 : 6) == 0) {
+            var at = body.bleedPoint();
+            level.addParticle(com.faceless.registry.ModParticles.BLOOD_DROP.get(), at.x + (r.nextDouble() - 0.5) * 0.06, at.y,
+                    at.z + (r.nextDouble() - 0.5) * 0.06, 0, -0.03, 0);
         }
     }
 }

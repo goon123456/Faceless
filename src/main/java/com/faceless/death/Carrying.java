@@ -29,7 +29,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
  * branch) to lift it. It's heavy: you walk slower (his proxies, used to it, not as slow). Then:
  * <ul>
  *   <li>use a meat hook, and it goes on the hook (see {@link com.faceless.block.MeatHookBlock});</li>
- *   <li>use the underside of a tree's branch or leaves, and it's strung up from there by the ankles;</li>
+ *   <li>use the underside of a tree's branch or leaves, and it's hanged from there (a person by the neck, an animal by its feet);</li>
  *   <li>sneak and use the ground, and it slides off your shoulder.</li>
  * </ul>
  * All the while it's still the same body in the world, riding along with whoever carries it, so everyone sees it on
@@ -40,6 +40,16 @@ public final class Carrying {
     private Carrying() {}
 
     private static final ResourceLocation SLOW = Faceless.id("carrying");
+
+    /** Client: the body each player (by entity id) has over their shoulder, as this game sees it. */
+    public static final java.util.Map<Integer, CorpseEntity> CLIENT_CARRIED = new java.util.HashMap<>();
+
+    /** Client: the body {@code player} has over their shoulder, or null. */
+    @Nullable
+    public static CorpseEntity clientCarried(Player player) {
+        CorpseEntity c = CLIENT_CARRIED.get(player.getId());
+        return c != null && !c.isRemoved() && c.level() == player.level() && c.carried() && c.carrier() == player ? c : null;
+    }
 
     // ================================================================ lifting it
 
@@ -127,15 +137,22 @@ public final class Carrying {
             tell(player, "Something's already on it.");
             return true;
         }
-        body.hangFrom(CorpseEntity.Lie.HOOKED, hook, player.getYRot() + 180f);
+        var state = level.getBlockState(hook);
+        Direction facing = state.hasProperty(com.faceless.block.MeatHookBlock.FACING) ? state.getValue(com.faceless.block.MeatHookBlock.FACING) : Direction.UP;
+        // facing the way the hook's point curves: away from the wall it's on (or south, under a ceiling)
+        body.hangFrom(CorpseEntity.Lie.HOOKED, hook, (facing == Direction.UP ? Direction.SOUTH : facing.getOpposite()).toYRot());
         slow(player, false);
         level.playSound(null, hook, SoundEvents.CHAIN_PLACE, SoundSource.BLOCKS, 1f, 0.7f);
         level.playSound(null, hook, SoundEvents.HONEY_BLOCK_PLACE, SoundSource.BLOCKS, 0.8f, 0.6f);
+        if (!body.cut() && body.blood() > 0) {
+            com.faceless.config.FacelessConfig.hint(player, Component.literal("Cut it with a blade (right-click) to bleed it into a cauldron below.")
+                    .withStyle(ChatFormatting.GRAY));
+        }
         com.faceless.haunt.Proxy.onBodyPlaced(player, body);
         return true;
     }
 
-    /** Strung up by the ankles from the branch (or leaves) at {@code branch}. */
+    /** Hanged from the branch (or leaves) at {@code branch}: a person by the neck, an animal by its feet. */
     public static void hang(ServerPlayer player, CorpseEntity body, BlockPos branch) {
         ServerLevel level = player.serverLevel();
         if (taken(level, branch)) {
@@ -221,25 +238,28 @@ public final class Carrying {
      * someone standing at {@code (x, y, z)} with their body turned {@code yawDeg}. A person is folded over it at the
      * hips, head and arms hanging down their back, legs down their front; an animal lies across both shoulders behind
      * the neck, on its side, legs forward. {@code step} is how far into a stride they are (radians: one step each pi)
-     * and {@code stride} how hard they're walking (0..1): the body bounces and swings with them. {@code letGo}: the
-     * moment it's set down (its legs come out of the fold).
+     * and {@code stride} how hard they're walking (0..1): the body bounces and swings with them. {@code swingF} and
+     * {@code swingS} (radians): how far what hangs is swinging, forward and to their right, as it lags behind their
+     * moves. {@code letGo}: the moment it's set down (its legs come out of the fold).
      */
     public static double[][] drape(Ragdoll.Shape shape, double k, double w, double h, double x, double y, double z, double yawDeg,
-                                   double step, double stride, boolean crouching, boolean letGo) {
+                                   double step, double stride, double swingF, double swingS, boolean crouching, boolean letGo) {
         double a = Math.toRadians(yawDeg);
         double[] f = {-Math.sin(a), 0, Math.cos(a)};   // the way they face
         double[] r = {-Math.cos(a), 0, -Math.sin(a)};  // their right
         double[] up = {0, 1, 0};
         double swing = Math.sin(step) * stride, bob = Math.abs(Math.sin(step)) * stride;
-        double shoulder = (crouching ? 1.15 : 1.43) - bob * 0.035;
-        if (shape == Ragdoll.Shape.BOX) return across(w, h, x, y + shoulder, z, f, r, up);
+        double shoulder = (crouching ? 1.15 : 1.43) - bob * 0.05;
+        if (shape == Ragdoll.Shape.BOX) return across(w, h, x, y + shoulder, z, f, r, up, swingF, swingS);
         double[][] p = new double[3][9];
         // its hips over the right shoulder (its belly on it)
         double[] hip = {x + r[0] * 0.3, y + shoulder + 2.4 * k, z + r[2] * 0.3};
         // the trunk hangs down their back, a little out from it; it faces their back
-        double ta = 0.42 + 0.07 * swing;
-        double[] trunk = {-f[0] * Math.sin(ta), -Math.cos(ta), -f[2] * Math.sin(ta)};
+        double ta = 0.42 + 0.09 * swing - swingF;
+        double[] trunk = sideways(new double[] {-f[0] * Math.sin(ta), -Math.cos(ta), -f[2] * Math.sin(ta)}, r, swingS);
         double[] front = {f[0] * Math.cos(ta), -Math.sin(ta), f[2] * Math.cos(ta)};
+        double along = front[0] * trunk[0] + front[1] * trunk[1] + front[2] * trunk[2];
+        front = unit(new double[] {front[0] - trunk[0] * along, front[1] - trunk[1] * along, front[2] - trunk[2] * along});
         double[] right = cross(front, trunk);
         double[] back = {-front[0], -front[1], -front[2]};
         Ragdoll.Shape s = shape;
@@ -251,8 +271,8 @@ public final class Carrying {
         put(p, Ragdoll.HEAD, hip, right, trunk, back, 0, (s.headY - s.hipY) * k, -0.6 * k);
         if (s.arms) {
             // arms hang straight down, swinging as they walk
-            double sw = 0.28 * swing - 0.06;
-            double[] hang = {f[0] * Math.sin(sw), -Math.cos(sw), f[2] * Math.sin(sw)};
+            double sw = 0.32 * swing - 0.06 + swingF * 1.3;
+            double[] hang = sideways(new double[] {f[0] * Math.sin(sw), -Math.cos(sw), f[2] * Math.sin(sw)}, r, swingS * 1.3);
             for (int[] arm : new int[][] {{Ragdoll.HAND_L, Ragdoll.SH_L}, {Ragdoll.HAND_R, Ragdoll.SH_R}}) {
                 for (int c = 0; c < 3; c++) p[c][arm[0]] = p[c][arm[1]] + hang[c] * s.armLen * k;
             }
@@ -261,8 +281,8 @@ public final class Carrying {
             put(p, Ragdoll.HAND_R, hip, right, trunk, back, 2 * k, (s.shY - 5 - s.hipY) * k, -4 * k);
         }
         // legs down their front (let out of the fold when it's set down)
-        double la = (letGo ? 1.22 : 0.5) - 0.1 * swing;
-        double[] leg = {f[0] * Math.sin(la), -Math.cos(la), f[2] * Math.sin(la)};
+        double la = (letGo ? 1.22 : 0.5) - 0.12 * swing + swingF;
+        double[] leg = sideways(new double[] {f[0] * Math.sin(la), -Math.cos(la), f[2] * Math.sin(la)}, r, swingS);
         for (int[] l : new int[][] {{Ragdoll.FOOT_L, Ragdoll.HIP_L}, {Ragdoll.FOOT_R, Ragdoll.HIP_R}}) {
             for (int c = 0; c < 3; c++) p[c][l[0]] = p[c][l[1]] + leg[c] * s.legLen * k;
         }
@@ -270,30 +290,38 @@ public final class Carrying {
     }
 
     /** An animal (a creature's box) across the shoulders at height {@code y}: on its side, its back behind them, legs in front. */
-    private static double[][] across(double w, double h, double x, double y, double z, double[] f, double[] r, double[] up) {
+    private static double[][] across(double w, double h, double x, double y, double z, double[] f, double[] r, double[] up,
+                                     double swingF, double swingS) {
         // its back tipped behind them (and a little up), its legs pointing forward and down over their shoulders;
-        // all of it back behind the head, where the shoulders take its weight
-        double tip = 0.35;
+        // all of it back behind the head, where the shoulders take its weight (rocking a little as they move)
+        double tip = 0.35 - swingF * 0.5;
         x -= f[0] * 0.38;
         z -= f[2] * 0.38;
         y -= 0.12;
+        double[] length = unit(new double[] {r[0], swingS * 0.45, r[2]});
         double[] top = {-f[0] * Math.cos(tip), Math.sin(tip), -f[2] * Math.cos(tip)};
-        double[] length = {r[0], 0, r[2]};
+        double along = top[0] * length[0] + top[1] * length[1] + top[2] * length[2];
+        top = unit(new double[] {top[0] - length[0] * along, top[1] - length[1] * along, top[2] - length[2] * along});
         double[] side = cross(top, length);
         // its middle (the top part of its box: not its legs) on the shoulders, behind the neck
         double lift = w * 0.5 + 0.04;
         double[] bottom = {x - top[0] * h * 0.72 + side[0] * lift, y - top[1] * h * 0.72 + side[1] * lift,
                 z - top[2] * h * 0.72 + side[2] * lift};
-        double[][] p = new double[3][8];
-        for (int i = 0; i < 8; i++) {
-            double lx = (i & 1) != 0 ? w / 2 : -w / 2, ly = (i & 2) != 0 ? h : 0, lz = (i & 4) != 0 ? w / 2 : -w / 2;
-            for (int c = 0; c < 3; c++) p[c][i] = bottom[c] + side[c] * lx + top[c] * ly + length[c] * lz;
-        }
-        return p;
+        return Ragdoll.boxPoints(w, h, bottom, side, top, length);
     }
 
     private static void put(double[][] p, int i, double[] at, double[] right, double[] up, double[] back, double lx, double ly, double lz) {
         for (int c = 0; c < 3; c++) p[c][i] = at[c] + right[c] * lx + up[c] * ly + back[c] * lz;
+    }
+
+    /** {@code dir} swung {@code amount} toward {@code right} (and kept a unit direction). */
+    private static double[] sideways(double[] dir, double[] right, double amount) {
+        return unit(new double[] {dir[0] + right[0] * amount, dir[1] + right[1] * amount, dir[2] + right[2] * amount});
+    }
+
+    private static double[] unit(double[] v) {
+        double l = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+        return l < 1e-9 ? new double[] {0, -1, 0} : new double[] {v[0] / l, v[1] / l, v[2] / l};
     }
 
     private static double[] cross(double[] a, double[] b) {
