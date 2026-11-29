@@ -49,6 +49,8 @@ public final class Corpses {
 
     /** The body each dying thing left, until its drops have gone into it (this same tick). */
     private static final Map<UUID, CorpseEntity> FRESH = new ConcurrentHashMap<>();
+    /** A player's things as they had them the moment they died (so their body holds them the same way). */
+    private static final Map<UUID, ItemStack[]> HAD = new ConcurrentHashMap<>();
     /** Mobs that died this tick, to take away at the end of it (before the game's own puff of smoke). */
     private static final List<LivingEntity> DYING = new ArrayList<>();
 
@@ -91,19 +93,42 @@ public final class Corpses {
         makeRoom(level, dead);
         level.addFreshEntity(body);
         FRESH.put(dead.getUUID(), body);
+        if (dead instanceof Player p) HAD.put(p.getUUID(), had(p));
         Bleeding.pool(level, dead);
         if (!(dead instanceof Player)) DYING.add(dead);
     }
 
-    /** Their drops go into their body, as far as it has room. */
+    /**
+     * Their drops go into their body, as far as it has room. A player's go in just as they had them (see
+     * {@link #bodySlot}); anything else they dropped (another mod's slots) in the spare places.
+     */
     public static void onDrops(LivingDropsEvent event) {
         CorpseEntity body = FRESH.remove(event.getEntity().getUUID());
+        ItemStack[] had = HAD.remove(event.getEntity().getUUID());
         if (body == null || event.isCanceled()) return;
-        for (Iterator<ItemEntity> it = event.getDrops().iterator(); it.hasNext(); ) {
-            ItemEntity drop = it.next();
-            ItemStack left = body.items.addItem(drop.getItem().copy());
-            if (left.isEmpty()) it.remove();
-            else drop.setItem(left);
+        if (event.getEntity() instanceof Player) {
+            boolean[] placed = new boolean[PLAYER_SLOTS];
+            for (Iterator<ItemEntity> it = event.getDrops().iterator(); it.hasNext(); ) {
+                ItemStack st = it.next().getItem();
+                int at = -1;
+                for (int k = 0; had != null && k < PLAYER_SLOTS && at < 0; k++) {
+                    if (!placed[k] && !had[k].isEmpty() && ItemStack.matches(had[k], st) && body.items.getItem(bodySlot(k)).isEmpty()) {
+                        placed[k] = true;
+                        at = bodySlot(k);
+                    }
+                }
+                for (int i = 0; i < SPARE.length && at < 0; i++) if (body.items.getItem(SPARE[i]).isEmpty()) at = SPARE[i];
+                if (at < 0) continue; // (no room: it stays on the ground)
+                body.items.setItem(at, st.copy());
+                it.remove();
+            }
+        } else {
+            for (Iterator<ItemEntity> it = event.getDrops().iterator(); it.hasNext(); ) {
+                ItemEntity drop = it.next();
+                ItemStack left = body.items.addItem(drop.getItem().copy());
+                if (left.isEmpty()) it.remove();
+                else drop.setItem(left);
+            }
         }
         if (event.getEntity() instanceof Player && body.items.countItem(com.faceless.registry.ModItems.MASK.get()) > 0) {
             CompoundTag l = body.looks().copy();
@@ -115,6 +140,7 @@ public final class Corpses {
     /** The end of every tick: the mobs that died go (their body's already there), with no puff of smoke. */
     public static void onServerTick(ServerTickEvent.Post event) {
         FRESH.clear();
+        HAD.clear();
         if (DYING.isEmpty()) return;
         for (LivingEntity e : DYING) {
             if (!e.isRemoved() && e.isDeadOrDying()) e.remove(Entity.RemovalReason.KILLED);
@@ -254,5 +280,69 @@ public final class Corpses {
     /** Right-click on a body: true if something other than searching it happened (lifting it, or cutting it open). */
     public static boolean interact(ServerPlayer player, CorpseEntity body) {
         return Carrying.tryPickUp(player, body) || BloodWork.tryCut(player, body);
+    }
+
+    // ================================================================ a player's things, as they had them
+
+    /** Their hotbar and inventory (36), armour (feet to head, 4) and off hand (1). */
+    public static final int PLAYER_SLOTS = 41;
+    /** Places in a player's body for anything they had that wasn't in those (another mod's slots). */
+    private static final int[] SPARE = {5, 6, 7, 8, 45, 46, 47, 48, 49, 50, 51, 52, 53};
+
+    /**
+     * Where player slot {@code k} goes in their body (six rows of nine), laid out like their own inventory screen:
+     * armour (head to feet) and off hand along the top, then their inventory, their hotbar under it.
+     */
+    public static int bodySlot(int k) {
+        if (k < 9) return 36 + k;         // hotbar: the fifth row
+        if (k < 36) return k;             // inventory: rows two to four, as they were
+        if (k < 40) return 3 - (k - 36);  // armour: head, chest, legs, feet
+        return 4;                         // off hand
+    }
+
+    /** What's in player slot {@code k}. */
+    private static ItemStack slot(net.minecraft.world.entity.player.Inventory inv, int k) {
+        return k < 36 ? inv.items.get(k) : k < 40 ? inv.armor.get(k - 36) : inv.offhand.get(0);
+    }
+
+    private static void setSlot(net.minecraft.world.entity.player.Inventory inv, int k, ItemStack st) {
+        if (k < 36) inv.items.set(k, st);
+        else if (k < 40) inv.armor.set(k - 36, st);
+        else inv.offhand.set(0, st);
+    }
+
+    /** A copy of everything they have, slot by slot. */
+    private static ItemStack[] had(Player p) {
+        ItemStack[] out = new ItemStack[PLAYER_SLOTS];
+        for (int k = 0; k < PLAYER_SLOTS; k++) out[k] = slot(p.getInventory(), k).copy();
+        return out;
+    }
+
+    /**
+     * Their own body, found: everything goes back where they had it (armour on, hotbar as it was), wherever that place
+     * is still free; the rest wherever there's room. What won't fit stays in the body. How many things they took back.
+     */
+    public static int takeBack(ServerPlayer owner, CorpseEntity body) {
+        var inv = owner.getInventory();
+        int took = 0;
+        for (int k = 0; k < PLAYER_SLOTS; k++) {
+            int at = bodySlot(k);
+            ItemStack st = body.items.getItem(at);
+            if (st.isEmpty() || !slot(inv, k).isEmpty()) continue;
+            setSlot(inv, k, st);
+            body.items.setItem(at, ItemStack.EMPTY);
+            took++;
+        }
+        for (int i = 0; i < body.items.getContainerSize(); i++) {
+            ItemStack st = body.items.getItem(i);
+            if (st.isEmpty()) continue;
+            int before = st.getCount();
+            inv.add(st);
+            if (st.getCount() < before) took++;
+            body.items.setItem(i, st.isEmpty() ? ItemStack.EMPTY : st);
+        }
+        inv.setChanged();
+        body.items.setChanged();
+        return took;
     }
 }

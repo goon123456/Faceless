@@ -162,6 +162,18 @@ public class CorpseEntity extends Entity {
         return "faceless:person".equals(looks().getString("kind"));
     }
 
+    /** Whose body this is, if it was a player's (else null). */
+    @Nullable
+    public UUID owner() {
+        String skin = looks().getString("skin");
+        if (!skin.startsWith("player:")) return null;
+        try {
+            return UUID.fromString(skin.substring("player:".length()));
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
     /** A person's skin, or a mob's kind ("minecraft:villager"). */
     public String kind() {
         return looks().getString("kind");
@@ -817,6 +829,16 @@ public class CorpseEntity extends Entity {
         if (hand != InteractionHand.MAIN_HAND || carried()) return InteractionResult.PASS;
         if (level().isClientSide) return InteractionResult.SUCCESS;
         if (com.faceless.death.Corpses.interact((net.minecraft.server.level.ServerPlayer) player, this)) return InteractionResult.CONSUME;
+        if (player.getUUID().equals(owner()) && com.faceless.death.Corpses.takeBack((net.minecraft.server.level.ServerPlayer) player, this) > 0) {
+            // their own body: their things go back where they had them
+            level().playSound(null, getX(), getY() + 0.5, getZ(), net.minecraft.sounds.SoundEvents.ARMOR_EQUIP_GENERIC.value(),
+                    net.minecraft.sounds.SoundSource.PLAYERS, 0.8f, 1f);
+            if (items.isEmpty()) {
+                player.displayClientMessage(Component.literal("You take back your things, just as you had them."), true);
+                return InteractionResult.CONSUME;
+            }
+            player.displayClientMessage(Component.literal("You take back what you can. The rest is still on you there."), true);
+        }
         player.openMenu(new SimpleMenuProvider((id, inv, p) -> ChestMenu.sixRows(id, inv, items),
                 Component.translatable("container.faceless.corpse", name())));
         return InteractionResult.CONSUME;

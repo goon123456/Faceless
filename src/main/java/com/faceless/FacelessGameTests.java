@@ -1907,15 +1907,7 @@ public class FacelessGameTests {
         var chunks = new java.util.HashSet<net.minecraft.world.level.ChunkPos>();
         for (BlockPos p : BlockPos.betweenClosed(c.offset(-10, 0, -10), c.offset(10, 0, 22))) chunks.add(new net.minecraft.world.level.ChunkPos(p));
         for (var ch : chunks) level.setChunkForced(ch.x, ch.z, true);
-        // (a test's mock player always counts as creative: this is an ordinary one, in survival, someone of their own)
-        var profile = new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "Hunted");
-        var cookie = net.minecraft.server.network.CommonListenerCookie.createInitial(profile, false);
-        ServerPlayer player = new ServerPlayer(level.getServer(), level, profile, cookie.clientInformation());
-        var connection = new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND);
-        new io.netty.channel.embedded.EmbeddedChannel(connection);
-        level.getServer().getPlayerList().placeNewPlayer(connection, player, cookie);
-        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
-        player.teleportTo(level, c.getX() + 0.5, c.getY(), c.getZ() + 0.5, 0f, 0f);
+        ServerPlayer player = survivalPlayer(level, "Hunted", c);
         final net.minecraft.world.entity.npc.Villager[] villager = {null};
         final double[] start = {0};
         final boolean[] away = {false};
@@ -1958,6 +1950,76 @@ public class FacelessGameTests {
                 level.getServer().getPlayerList().remove(player);
                 helper.fail("it never got to them: still " + villager[0].distanceTo(player) + " away (from " + start[0] + ")");
             }
+        });
+    }
+
+    /**
+     * An ordinary player in survival (a test's mock player always counts as creative), someone of their own, standing
+     * at {@code at}. Take them out of the player list when done.
+     */
+    private static ServerPlayer survivalPlayer(ServerLevel level, String name, BlockPos at) {
+        var profile = new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), name);
+        var cookie = net.minecraft.server.network.CommonListenerCookie.createInitial(profile, false);
+        ServerPlayer player = new ServerPlayer(level.getServer(), level, profile, cookie.clientInformation());
+        var connection = new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND);
+        new io.netty.channel.embedded.EmbeddedChannel(connection);
+        level.getServer().getPlayerList().placeNewPlayer(connection, player, cookie);
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        player.teleportTo(level, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+        return player;
+    }
+
+    /**
+     * A player's body holds their things just as they had them (armour and off hand along the top, their inventory, their
+     * hotbar under it); found by them, everything goes back where it was.
+     */
+    @GameTest(template = "empty", batch = "playerbody", timeoutTicks = 80)
+    public static void playerBodyKeepsTheirInventory(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos c = helper.absolutePos(new BlockPos(2, 1, 2));
+        ServerPlayer p = survivalPlayer(level, "Packed", c);
+        var inv = p.getInventory();
+        inv.items.set(3, new ItemStack(Items.DIAMOND_SWORD));
+        inv.items.set(20, new ItemStack(Items.COBBLESTONE, 32));
+        inv.items.set(27, new ItemStack(Items.COBBLESTONE, 32));
+        inv.items.set(8, new ItemStack(Items.BREAD, 5));
+        inv.armor.set(3, new ItemStack(Items.IRON_HELMET));
+        inv.armor.set(0, new ItemStack(Items.LEATHER_BOOTS));
+        inv.offhand.set(0, new ItemStack(Items.SHIELD));
+        java.util.UUID who = p.getUUID();
+        p.kill();
+        helper.runAfterDelay(3, () -> {
+            var bodies = level.getEntitiesOfClass(com.faceless.entity.CorpseEntity.class, new net.minecraft.world.phys.AABB(c).inflate(6),
+                    b -> who.equals(b.owner()));
+            helper.assertTrue(bodies.size() == 1, "they left a body: " + bodies.size());
+            var body = bodies.get(0);
+            java.util.function.BiConsumer<Integer, net.minecraft.world.item.Item> at = (slot, item) -> helper.assertTrue(
+                    body.items.getItem(com.faceless.death.Corpses.bodySlot(slot)).is(item),
+                    "slot " + slot + " should hold " + item + ", not " + body.items.getItem(com.faceless.death.Corpses.bodySlot(slot)));
+            at.accept(3, Items.DIAMOND_SWORD);
+            at.accept(8, Items.BREAD);
+            at.accept(20, Items.COBBLESTONE);
+            at.accept(27, Items.COBBLESTONE);
+            at.accept(36, Items.LEATHER_BOOTS);
+            at.accept(39, Items.IRON_HELMET);
+            at.accept(40, Items.SHIELD);
+            helper.assertTrue(body.items.getItem(com.faceless.death.Corpses.bodySlot(20)).getCount() == 32, "not merged into one stack");
+            helper.assertTrue(body.items.getItem(0).is(Items.IRON_HELMET) && body.items.getItem(3).is(Items.LEATHER_BOOTS)
+                    && body.items.getItem(4).is(Items.SHIELD) && body.items.getItem(39).is(Items.DIAMOND_SWORD),
+                    "laid out like their inventory screen: armour and off hand on top, the hotbar on the fifth row");
+
+            // and they take it all back, just as they had it
+            ServerPlayer back = survivalPlayer(level, "Back", c);
+            int took = com.faceless.death.Corpses.takeBack(back, body);
+            var b = back.getInventory();
+            helper.assertTrue(took == 7 && body.items.isEmpty(), "all of it taken back: " + took);
+            helper.assertTrue(b.items.get(3).is(Items.DIAMOND_SWORD) && b.items.get(8).is(Items.BREAD) && b.items.get(20).getCount() == 32
+                    && b.items.get(27).is(Items.COBBLESTONE) && b.armor.get(3).is(Items.IRON_HELMET) && b.armor.get(0).is(Items.LEATHER_BOOTS)
+                    && b.offhand.get(0).is(Items.SHIELD), "each thing back where it was");
+            level.getServer().getPlayerList().remove(back);
+            level.getServer().getPlayerList().remove(p);
+            body.discard();
+            helper.succeed();
         });
     }
 }
