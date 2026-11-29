@@ -438,8 +438,16 @@ public final class Romance {
 
     /** A gift left on the ground beside your bed while you weren't looking. */
     public static boolean leaveGiftByBed(ServerPlayer player) {
+        return leaveGiftByBed(player, false);
+    }
+
+    /** {@code forced} (a command): even if he barely knows you yet (as long as romance is on). */
+    public static boolean leaveGiftByBed(ServerPlayer player, boolean forced) {
         Tier tier = tier(player);
-        if (tier.ordinal() < Tier.CURIOUS.ordinal()) return false;
+        if (tier.ordinal() < Tier.CURIOUS.ordinal()) {
+            if (!forced || !com.faceless.config.FacelessConfig.romance()) return false;
+            tier = Tier.CURIOUS;
+        }
         BlockPos home = PageManager.home(player);
         ServerLevel level = player.serverLevel();
         if (!level.isLoaded(home) || Torment.isInView(player, Vec3.atCenterOf(home))) {

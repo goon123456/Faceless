@@ -112,22 +112,30 @@ public final class Torment {
     }
 
     public static boolean trigger(ServerPlayer player, ScareKind kind, int stage) {
+        return trigger(player, kind, stage, false);
+    }
+
+    /**
+     * {@code forced}: asked for by a command. He looks further afield, doesn't mind being seen doing it,
+     * and when there's nothing to use, does the next best thing instead of nothing.
+     */
+    public static boolean trigger(ServerPlayer player, ScareKind kind, int stage, boolean forced) {
         if (kind.clientSide) {
             com.faceless.network.Net.send(player, new ScarePayload(kind.ordinal()));
             return true;
         }
         return switch (kind) {
             case FAKE_CHAT -> fakeChat(player, stage);
-            case DOOR -> openDoor(player);
-            case STICKS -> buildEffigy(player);
-            case TORCHES -> snuffTorches(player, stage);
-            case CHEST -> shuffleChest(player);
-            case GIFT -> Romance.leaveGiftByBed(player);
-            case SWEET -> sweetNothing(player);
-            case MARK -> leaveMark(player);
-            case MIMIC -> mimic(player, false);
-            case STARE -> Watchers.start(player);
-            case FRIEND -> FakeFriend.appear(player);
+            case DOOR -> openDoor(player, forced);
+            case STICKS -> buildEffigy(player, forced);
+            case TORCHES -> snuffTorches(player, stage, forced);
+            case CHEST -> shuffleChest(player, forced);
+            case GIFT -> Romance.leaveGiftByBed(player, forced);
+            case SWEET -> sweetNothing(player, forced);
+            case MARK -> leaveMark(player, forced);
+            case MIMIC -> mimic(player, forced);
+            case STARE -> Watchers.start(player, forced);
+            case FRIEND -> FakeFriend.appear(player, forced);
             default -> false;
         };
     }
@@ -188,6 +196,10 @@ public final class Torment {
 
     /** His mark on a tree near your home (or near you, if home is far): only into empty air, never where you're looking. */
     static boolean leaveMark(ServerPlayer player) {
+        return leaveMark(player, false);
+    }
+
+    static boolean leaveMark(ServerPlayer player, boolean forced) {
         ServerLevel level = player.serverLevel();
         BlockPos home = PageManager.home(player);
         BlockPos place = Habits.favouriteNear(player.getData(com.faceless.registry.ModAttachments.HAUNT), player.blockPosition(), 64);
@@ -204,6 +216,22 @@ public final class Torment {
             level.setBlock(at, com.faceless.block.MarkBlock.of(com.faceless.registry.ModBlocks.HIS_MARK.get(), face,
                     com.faceless.block.MarkDesign.random(r)), 3);
             return true;
+        }
+        if (!forced) return false;
+        // Asked for: on the nearest tree, or failing that any wall near you, even where you can see it.
+        for (int pass = 0; pass < 2; pass++) {
+            BlockPos me = player.blockPosition();
+            for (BlockPos p : BlockPos.withinManhattan(me, 16, 6, 16)) {
+                BlockState s = level.getBlockState(p);
+                if (pass == 0 ? !s.is(net.minecraft.tags.BlockTags.LOGS) : !s.isSolidRender(level, p)) continue;
+                for (Direction face : Direction.Plane.HORIZONTAL) {
+                    BlockPos at = p.relative(face);
+                    if (at.distSqr(me) < 3 * 3 || !level.getBlockState(at).isAir() || !com.faceless.block.WallDecalBlock.canHang(level, at, face)) continue;
+                    level.setBlock(at, com.faceless.block.MarkBlock.of(com.faceless.registry.ModBlocks.HIS_MARK.get(), face,
+                            com.faceless.block.MarkDesign.random(r)), 3);
+                    return true;
+                }
+            }
         }
         return false;
     }
@@ -222,13 +250,14 @@ public final class Torment {
             "everyone else is so loud. you're quiet. you're perfect.", "i will always find you. always. always.",
             "there's no one else. there was never anyone else."};
 
-    private static boolean sweetNothing(ServerPlayer player) {
+    private static boolean sweetNothing(ServerPlayer player, boolean forced) {
         RandomSource r = player.getRandom();
+        if (!com.faceless.config.FacelessConfig.romance()) return false; // the server turned romance off
         String[] pool = switch (Romance.tier(player)) {
             case OBSESSED -> OBSESSED_LINES;
             case FOND -> FOND_LINES;
             case CURIOUS -> CURIOUS_LINES;
-            default -> null;
+            default -> forced ? CURIOUS_LINES : null;
         };
         if (pool == null) return false;
         Romance.whisper(player, pool[r.nextInt(pool.length)]);
@@ -277,24 +306,37 @@ public final class Torment {
 
     // ---------------------------------------------------------------- world tampering
 
-    private static boolean openDoor(ServerPlayer player) {
+    private static boolean openDoor(ServerPlayer player, boolean forced) {
         ServerLevel level = player.serverLevel();
-        List<BlockPos> doors = scan(player, 14, 4, state -> state.getBlock() instanceof DoorBlock door
+        List<BlockPos> doors = scan(player, forced ? 32 : 14, forced ? 8 : 4, forced, state -> state.getBlock() instanceof DoorBlock door
                 && door.type().canOpenByHand()
                 && state.getValue(DoorBlock.HALF) == DoubleBlockHalf.LOWER
                 && !state.getValue(DoorBlock.OPEN));
-        if (doors.isEmpty()) return false;
+        if (doors.isEmpty()) {
+            if (!forced) return false;
+            // No door anywhere near: you hear one open behind you anyway, and a moment later, close.
+            Vec3 behind = player.position().subtract(player.getViewVector(1f).multiply(1, 0, 1).normalize().scale(7));
+            soundAt(player, behind, net.minecraft.sounds.SoundEvents.WOODEN_DOOR_OPEN, 0.9f);
+            Correspondence.later(player, 50, p -> soundAt(p, behind, net.minecraft.sounds.SoundEvents.WOODEN_DOOR_CLOSE, 0.9f));
+            return true;
+        }
         BlockPos pos = doors.get(player.getRandom().nextInt(doors.size()));
         BlockState state = level.getBlockState(pos);
         ((DoorBlock) state.getBlock()).setOpen(null, level, state, pos, true);
         return true;
     }
 
-    private static boolean snuffTorches(ServerPlayer player, int stage) {
+    private static boolean snuffTorches(ServerPlayer player, int stage, boolean forced) {
         ServerLevel level = player.serverLevel();
-        List<BlockPos> torches = scan(player, 16, 6, state -> state.is(Blocks.TORCH) || state.is(Blocks.WALL_TORCH)
+        List<BlockPos> torches = scan(player, forced ? 32 : 16, forced ? 10 : 6, forced, state -> state.is(Blocks.TORCH) || state.is(Blocks.WALL_TORCH)
                 || state.is(Blocks.SOUL_TORCH) || state.is(Blocks.SOUL_WALL_TORCH));
-        if (torches.isEmpty()) return false;
+        if (torches.isEmpty()) {
+            if (!forced) return false;
+            // Nothing to put out: the light goes out of your eyes instead, for a few seconds.
+            soundAt(player, player.getEyePosition(), net.minecraft.sounds.SoundEvents.FIRE_EXTINGUISH, 0.6f);
+            player.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.DARKNESS, 120, 0, false, false));
+            return true;
+        }
         Collections.shuffle(torches, new Random(player.getRandom().nextLong()));
         int count = stage >= 3 ? 3 + player.getRandom().nextInt(4) : 1 + player.getRandom().nextInt(2);
         for (int i = 0; i < Math.min(count, torches.size()); i++) {
@@ -303,9 +345,9 @@ public final class Torment {
         return true;
     }
 
-    private static boolean shuffleChest(ServerPlayer player) {
+    private static boolean shuffleChest(ServerPlayer player, boolean forced) {
         ServerLevel level = player.serverLevel();
-        List<BlockPos> chests = scan(player, 16, 6, state -> state.is(Blocks.CHEST) || state.is(Blocks.BARREL)
+        List<BlockPos> chests = scan(player, forced ? 32 : 16, forced ? 10 : 6, forced, state -> state.is(Blocks.CHEST) || state.is(Blocks.BARREL)
                 || state.is(Blocks.TRAPPED_CHEST));
         Collections.shuffle(chests, new Random(player.getRandom().nextLong()));
         for (BlockPos pos : chests) {
@@ -318,28 +360,31 @@ public final class Torment {
                 if (!stack.isEmpty()) filled++;
                 items.add(stack.copy());
             }
-            if (filled < 2) continue;
+            if (filled < (forced ? 1 : 2)) continue;
             Collections.shuffle(items, new Random(player.getRandom().nextLong()));
             for (int i = 0; i < items.size(); i++) container.setItem(i, items.get(i));
             container.setChanged();
             return true;
         }
-        return false;
+        if (!forced) return false;
+        // No chest with anything in it: your own things aren't where you left them.
+        Proxy.shuffleInventory(player);
+        return true;
     }
 
     /** A crude stick-figure totem of dark oak fences, left somewhere you will find it. */
-    private static boolean buildEffigy(ServerPlayer player) {
+    private static boolean buildEffigy(ServerPlayer player, boolean forced) {
         ServerLevel level = player.serverLevel();
         RandomSource r = player.getRandom();
-        for (int attempt = 0; attempt < 30; attempt++) {
+        for (int attempt = 0; attempt < (forced ? 120 : 30); attempt++) {
             double angle = r.nextDouble() * Math.PI * 2;
-            double dist = 9 + r.nextDouble() * 9;
+            double dist = forced ? 5 + r.nextDouble() * 15 : 9 + r.nextDouble() * 9;
             int x = (int) Math.floor(player.getX() + Math.cos(angle) * dist);
             int z = (int) Math.floor(player.getZ() + Math.sin(angle) * dist);
             BlockPos base = new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z), z);
-            if (Math.abs(base.getY() - player.getBlockY()) > 6) continue;
+            if (Math.abs(base.getY() - player.getBlockY()) > (forced ? 12 : 6)) continue;
             if (!level.getBlockState(base.below()).isFaceSturdy(level, base.below(), Direction.UP)) continue;
-            if (isInView(player, Vec3.atCenterOf(base.above()))) continue;
+            if (!forced && isInView(player, Vec3.atCenterOf(base.above()))) continue;
 
             List<BlockPos> parts = new ArrayList<>();
             for (int y = 0; y < 3; y++) parts.add(base.above(y));
@@ -364,18 +409,25 @@ public final class Torment {
 
     // ---------------------------------------------------------------- helpers
 
-    /** Blocks near the player that match, are a few blocks away, and are not currently being looked at. */
-    private static List<BlockPos> scan(ServerPlayer player, int radius, int height, Predicate<BlockState> match) {
+    /** Blocks near the player that match, are a few blocks away, and (unless {@code seen} is fine) not being looked at. */
+    private static List<BlockPos> scan(ServerPlayer player, int radius, int height, boolean seen, Predicate<BlockState> match) {
         ServerLevel level = player.serverLevel();
         BlockPos center = player.blockPosition();
         List<BlockPos> found = new ArrayList<>();
         for (BlockPos p : BlockPos.betweenClosed(center.offset(-radius, -height, -radius), center.offset(radius, height, radius))) {
             if (!match.test(level.getBlockState(p))) continue;
             if (p.distSqr(center) < 9) continue;
-            if (isInView(player, Vec3.atCenterOf(p))) continue;
+            if (!seen && isInView(player, Vec3.atCenterOf(p))) continue;
             found.add(p.immutable());
         }
         return found;
+    }
+
+    /** A sound only this player hears, at a point in the world. */
+    private static void soundAt(ServerPlayer player, Vec3 at, net.minecraft.sounds.SoundEvent sound, float volume) {
+        player.connection.send(new net.minecraft.network.protocol.game.ClientboundSoundPacket(
+                net.minecraft.core.Holder.direct(sound), net.minecraft.sounds.SoundSource.BLOCKS, at.x, at.y, at.z, volume,
+                0.9f + player.getRandom().nextFloat() * 0.15f, player.getRandom().nextLong()));
     }
 
     static boolean isInView(ServerPlayer player, Vec3 point) {

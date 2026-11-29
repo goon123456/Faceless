@@ -1010,24 +1010,28 @@ public class FacelessGameTests {
         helper.succeed();
     }
 
-    /** Asked for by command, mimic and the fake friend always happen: alone, by day, with no one far away. */
-    @GameTest(template = "empty", batch = "forcedscares")
+    /**
+     * Asked for by command, every scare happens: here, in an empty place by day, with no chests, doors,
+     * torches, trees, animals or far-away friends to use.
+     */
+    @GameTest(template = "empty", batch = "forcedscares", timeoutTicks = 100)
     public static void forcedScaresAlwaysWork(GameTestHelper helper) {
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        BlockPos here = helper.absolutePos(new BlockPos(2, 1, 2));
+        player.moveTo(here.getX() + 0.5, here.getY(), here.getZ() + 0.5, 0f, 0f);
+        for (int dx = -12; dx <= 12; dx++) for (int dz = -12; dz <= 12; dz++) {
+            helper.getLevel().setBlockAndUpdate(here.offset(dx, -1, dz), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+        }
         helper.getLevel().setDayTime(6000); // noon
         var server = helper.getLevel().getServer();
-        for (String kind : new String[] {"mimic", "friend"}) {
-            int ran;
-            try {
-                ran = server.getCommands().getDispatcher().execute("faceless scare " + kind + " " + player.getGameProfile().getName(),
-                        server.createCommandSourceStack().withSuppressedOutput());
-            } catch (com.mojang.brigadier.exceptions.CommandSyntaxException e) {
-                throw new net.minecraft.gametest.framework.GameTestAssertException(kind + ": " + e.getMessage());
-            }
-            helper.assertTrue(ran == 1, kind + " should always work when asked for: " + ran);
+        // (Straight to this player: mock players all share one name, so a command by name could pick another.)
+        for (com.faceless.haunt.ScareKind kind : com.faceless.haunt.ScareKind.values()) {
+            helper.assertTrue(com.faceless.haunt.Torment.trigger(player, kind, 2, true), kind + " should always work when asked for");
         }
-        for (var level : server.getAllLevels()) { // don't leave a fake friend standing around for later tests
-            for (var e : level.getAllEntities()) if (e instanceof com.faceless.entity.DoppelgangerEntity d) d.discard();
+        for (var level : server.getAllLevels()) { // don't leave fake friends or watching animals around for later tests
+            for (var e : level.getAllEntities()) {
+                if (e instanceof com.faceless.entity.DoppelgangerEntity || e instanceof net.minecraft.world.entity.animal.Animal) e.discard();
+            }
         }
         helper.succeed();
     }

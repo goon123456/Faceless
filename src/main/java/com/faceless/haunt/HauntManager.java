@@ -383,17 +383,17 @@ public final class HauntManager {
     }
 
     private static int cmdScare(CommandContext<CommandSourceStack> ctx, ScareKind kind, ServerPlayer player) {
-        // These two need someone to pretend to be (and the friend, night): asked for directly, they always happen.
-        if (kind == ScareKind.MIMIC) return Torment.mimic(player, true) ? 1 : 0;
-        if (kind == ScareKind.FRIEND) {
-            if (FakeFriend.appear(player, true)) return 1;
-            ctx.getSource().sendFailure(Component.literal("Nowhere for them to stand nearby."));
-            return 0;
-        }
+        // Asked for directly, a scare always happens if it possibly can (see Torment.trigger's forced mode).
         int stage = Math.max(2, player.getData(ModAttachments.HAUNT).stage(player.getServer().overworld().getGameTime()));
-        if (Torment.trigger(player, kind, stage)) return 1;
-        ctx.getSource().sendFailure(Component.literal("Nothing nearby to use for '" + kind.name().toLowerCase()
-                + "' (needs doors / torches / chests out of view, or open ground)."));
+        if (Torment.trigger(player, kind, stage, true)) return 1;
+        String why = switch (kind) {
+            case GIFT, SWEET -> "Romance is turned off in the server's config, so he doesn't do that.";
+            case STICKS -> "No open ground nearby for his stick figure (it's only ever built into empty air).";
+            case FRIEND -> "Nowhere for them to stand nearby.";
+            case MARK -> "No tree or wall nearby to draw his mark on.";
+            default -> "Couldn't do '" + kind.name().toLowerCase() + "' here.";
+        };
+        ctx.getSource().sendFailure(Component.literal(why));
         return 0;
     }
 

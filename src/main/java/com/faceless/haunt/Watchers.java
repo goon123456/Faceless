@@ -32,11 +32,25 @@ public final class Watchers {
 
     /** Starts a stare around this player, if there are at least two creatures to do it. */
     public static boolean start(ServerPlayer player) {
+        return start(player, false);
+    }
+
+    /**
+     * {@code forced} (a command): any creature further out will do (even monsters), and if there are
+     * none at all, a few animals that weren't there a moment ago.
+     */
+    public static boolean start(ServerPlayer player, boolean forced) {
         ServerLevel level = player.serverLevel();
         List<Mob> mobs = level.getEntitiesOfClass(Mob.class, player.getBoundingBox().inflate(24, 8, 24),
                 m -> m.isAlive() && !m.isNoAi() && !(m instanceof Enemy) && !(m instanceof FacelessEntity)
                         && !m.isVehicle() && !m.isPassenger() && m.hasLineOfSight(player));
-        if (mobs.size() < 2) return false;
+        if (mobs.size() < 2 && forced) {
+            mobs = level.getEntitiesOfClass(Mob.class, player.getBoundingBox().inflate(48, 16, 48),
+                    m -> m.isAlive() && !m.isNoAi() && !(m instanceof FacelessEntity)
+                            && !(m instanceof com.faceless.entity.DoppelgangerEntity) && !m.isVehicle() && !m.isPassenger());
+            if (mobs.isEmpty()) mobs = summonWatchers(player);
+        }
+        if (mobs.isEmpty() || (!forced && mobs.size() < 2)) return false;
         List<UUID> ids = new ArrayList<>();
         for (Mob m : mobs) {
             m.getNavigation().stop();
@@ -46,6 +60,28 @@ public final class Watchers {
         }
         ACTIVE.add(new Stare(player.getUUID(), ids, level.getServer().getTickCount() + SECONDS * 20L));
         return true;
+    }
+
+    /** Three ordinary animals, a little way off on the ground around you. They were not there before. */
+    private static List<Mob> summonWatchers(ServerPlayer player) {
+        ServerLevel level = player.serverLevel();
+        var r = player.getRandom();
+        List<net.minecraft.world.entity.EntityType<? extends Mob>> kinds = List.of(net.minecraft.world.entity.EntityType.COW,
+                net.minecraft.world.entity.EntityType.SHEEP, net.minecraft.world.entity.EntityType.PIG, net.minecraft.world.entity.EntityType.CHICKEN);
+        List<Mob> out = new ArrayList<>();
+        for (int i = 0; i < 3; i++) {
+            double angle = r.nextDouble() * Math.PI * 2, dist = 7 + r.nextDouble() * 6;
+            int x = net.minecraft.util.Mth.floor(player.getX() + Math.cos(angle) * dist);
+            int z = net.minecraft.util.Mth.floor(player.getZ() + Math.sin(angle) * dist);
+            int y = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+            if (Math.abs(y - player.getBlockY()) > 10) continue;
+            Mob mob = kinds.get(r.nextInt(kinds.size())).create(level);
+            if (mob == null) continue;
+            mob.moveTo(x + 0.5, y, z + 0.5, r.nextFloat() * 360f, 0f);
+            level.addFreshEntity(mob);
+            out.add(mob);
+        }
+        return out;
     }
 
     public static boolean staring(UUID player) {

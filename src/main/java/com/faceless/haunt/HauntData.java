@@ -83,6 +83,13 @@ public class HauntData implements INBTSerializable<CompoundTag> {
     public String missionType = "", missionTarget = "";
     public int missionGoal, missionProgress, missionsDone;
     public long missionDeadline, nextMission, sickUntil, huntedUntil, nextLostTime;
+    /** When the current mission was given; what he has already said about it (bits, see ProxyTalk); when he next speaks. */
+    public long missionStart, nextProxyTalk;
+    public int missionNotes;
+    /** How angry he is with his proxy for working with their face showing (see Proxy.scold). */
+    public int proxyAnger;
+    /** Not saved: the last time he scolded them (so one bad moment isn't punished five times over). */
+    public long lastScold;
     // ---- trust (see Trust): his pace, his secret, his calls, his things
     public long withdrawnUntil, paceDay, secretSince, nextCall, shrineLostAt, lastDefended;
     public long nextNightmare, nextTear;
@@ -216,6 +223,10 @@ public class HauntData implements INBTSerializable<CompoundTag> {
         px.putLong("sickUntil", sickUntil);
         px.putLong("huntedUntil", huntedUntil);
         px.putLong("nextLostTime", nextLostTime);
+        px.putLong("missionStart", missionStart);
+        px.putLong("nextTalk", nextProxyTalk);
+        px.putInt("notes", missionNotes);
+        px.putInt("anger", proxyAnger);
         tag.put("proxy", px);
         long[] hk = new long[habits.size()];
         int[] hv = new int[habits.size()];
@@ -316,6 +327,10 @@ public class HauntData implements INBTSerializable<CompoundTag> {
         sickUntil = px.getLong("sickUntil");
         huntedUntil = px.getLong("huntedUntil");
         nextLostTime = px.getLong("nextLostTime");
+        missionStart = px.getLong("missionStart");
+        nextProxyTalk = px.getLong("nextTalk");
+        missionNotes = px.getInt("notes");
+        proxyAnger = px.getInt("anger");
         habits.clear();
         long[] hk = tag.getLongArray("habitCells");
         int[] hv = tag.getIntArray("habitTimes");
