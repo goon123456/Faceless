@@ -47,7 +47,7 @@ public final class Torment {
             data.nextScare = now + 600; // a breather: nothing at all
             return;
         }
-        data.nextScare = now + (long) (interval(stage, rand) / Him.pressure(data) / com.faceless.world.Woods.pressure(player)); // (hated: more often; of use to him: less)
+        data.nextScare = now + (long) (interval(stage, rand) / Him.pressure(data) / com.faceless.world.Woods.pressure(player) / Company.factor(player)); // (hated: more often; of use to him: less)
 
         // Try a few kinds; world tampering can fail if there is nothing nearby to tamper with.
         // Withdrawn: no gifts or sweet nothings for now.
@@ -115,6 +115,10 @@ public final class Torment {
      */
     public static boolean trigger(ServerPlayer player, ScareKind kind, int stage, boolean forced) {
         // Incense, salt, a charm (see Wards): most of what he'd do to you there doesn't come. Most.
+        if (!forced && com.faceless.world.Wards.sanctuary(player.serverLevel(), player.blockPosition())) {
+            com.faceless.world.Wards.turnAway(player.serverLevel(), player.blockPosition(), false); // a shrine: nothing gets in
+            return false;
+        }
         if (!forced && player.getRandom().nextFloat() < 0.75f
                 && com.faceless.world.Wards.turnAway(player.serverLevel(), player.blockPosition(), false)) return false;
         boolean done = run(player, kind, stage, forced);

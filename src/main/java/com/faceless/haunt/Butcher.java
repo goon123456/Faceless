@@ -92,7 +92,11 @@ public final class Butcher {
         if (r.nextInt((witness ? 30 : 600) / patience) != 0) return;
         // What they've put round themselves (see Wards) turns him away, once or twice: it costs most of the ward, and he's
         // back the night after.
+        // Someone's looking right at them (see Company): not now.
+        if (Company.watched(player)) return;
+        boolean shrine = com.faceless.world.Wards.sanctuary(player.serverLevel(), player.blockPosition());
         if (com.faceless.world.Wards.turnAway(player.serverLevel(), player.blockPosition(), true)) {
+            if (shrine) HauntManager.spawnSighting(player, 3, true); // he can't come in. he waits, just outside, where they can see
             data.nextTear = now + HauntData.DAY * FacelessConfig.rarity() / 2L;
             player.serverLevel().playSound(null, player.blockPosition(), com.faceless.registry.ModSounds.TELEPORT.get(),
                     net.minecraft.sounds.SoundSource.HOSTILE, 0.5f, 0.6f);

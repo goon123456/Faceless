@@ -120,6 +120,10 @@ public class HauntData implements INBTSerializable<CompoundTag> {
     /** When he'll next set them against a friend (see Framing), and who he last blamed (until he's told them). */
     /** When he'll next leave a missing person's trail for them to follow (see MissingTrail). */
     public long nextTrail;
+    /** A bargain with him (see Deals): how many he's kept, what's still owed on this one, and until when he's leaving them be. */
+    public int dealsMade, dealBlood;
+    public boolean dealBody;
+    public long peaceUntil;
     public long nextFraming;
     public String framed = "";
     public int proxyAnger;
@@ -281,6 +285,10 @@ public class HauntData implements INBTSerializable<CompoundTag> {
         tag.put("facts", factList);
         tag.putLong("nextFraming", nextFraming);
         tag.putLong("nextTrail", nextTrail);
+        tag.putInt("dealsMade", dealsMade);
+        tag.putInt("dealBlood", dealBlood);
+        tag.putBoolean("dealBody", dealBody);
+        tag.putLong("peaceUntil", peaceUntil);
         if (!framed.isEmpty()) tag.putString("framed", framed);
         if (strangerBodyAt != 0) {
             tag.putString("strangerName", strangerName);
@@ -400,6 +408,10 @@ public class HauntData implements INBTSerializable<CompoundTag> {
         for (net.minecraft.nbt.Tag f : tag.getList("facts", net.minecraft.nbt.Tag.TAG_STRING)) facts.add(f.getAsString());
         nextFraming = tag.getLong("nextFraming");
         nextTrail = tag.getLong("nextTrail");
+        dealsMade = tag.getInt("dealsMade");
+        dealBlood = tag.getInt("dealBlood");
+        dealBody = tag.getBoolean("dealBody");
+        peaceUntil = tag.getLong("peaceUntil");
         framed = tag.getString("framed");
         strangerName = tag.getString("strangerName");
         strangerSkin = tag.getInt("strangerSkin");

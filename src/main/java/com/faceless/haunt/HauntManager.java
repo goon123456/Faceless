@@ -49,6 +49,7 @@ public final class HauntManager {
             Thirst.tick(player, data, now);
         }
         if (data.firstTick < 0) data.firstTick = now;
+        Deals.tick(player, data, now);
         Habits.tick(player, data, now); // he's always learning where you go
         Adapt.tick(player, data, now);  // and how you keep yourself safe
         // (all eight taken, even someone else's: the woods, whatever else is going on)
@@ -103,7 +104,7 @@ public final class HauntManager {
 
         if (spawnSighting(player, stage, false)) {
             data.sightings++;
-            data.nextSighting = now + (long) (cooldown(stage, rand) * Dread.sightingFactor(data) / Him.pressure(data) / com.faceless.world.Woods.pressure(player));
+            data.nextSighting = now + (long) (cooldown(stage, rand) * Dread.sightingFactor(data) / Him.pressure(data) / com.faceless.world.Woods.pressure(player) / Company.factor(player));
             Dread.peak(player, data, now); // that was the moment; now a breather
         } else {
             data.nextSighting = now + 200; // nowhere good to stand; try again soon

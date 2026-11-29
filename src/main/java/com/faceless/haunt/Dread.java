@@ -20,7 +20,7 @@ public final class Dread {
 
     /** In a breather right now: nothing happens. */
     public static boolean resting(HauntData data, long now) {
-        return now < data.breatherUntil;
+        return now < data.breatherUntil || now < data.peaceUntil; // (a breather; or peace they've paid for: see Deals)
     }
 
     /** Called every second for a haunted player in the overworld. */

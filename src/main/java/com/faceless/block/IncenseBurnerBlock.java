@@ -91,7 +91,9 @@ public class IncenseBurnerBlock extends Block {
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (!level.isClientSide) {
             int charges = state.getValue(CHARGES);
-            player.displayClientMessage(Component.literal(charges == 0 ? "It's cold. It needs incense." : charges >= 3 ? "It's burning well."
+            boolean shrine = level instanceof ServerLevel server && Wards.shrine(server, pos);
+            player.displayClientMessage(Component.literal(shrine ? "The smoke hangs still. Nothing of his comes near here while it burns."
+                    : charges == 0 ? "It's cold. It needs incense." : charges >= 3 ? "It's burning well."
                     : charges == 2 ? "About a day left in it." : "Nearly burned out.").withStyle(ChatFormatting.GRAY), true);
         }
         return InteractionResult.sidedSuccess(level.isClientSide);

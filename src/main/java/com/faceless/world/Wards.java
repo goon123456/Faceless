@@ -145,6 +145,48 @@ public final class Wards extends SavedData {
         return best;
     }
 
+    private static final java.util.Map<BlockPos, long[]> SHRINES = new java.util.concurrent.ConcurrentHashMap<>();
+    /** What a shrine takes: this much salt in a ring round a lit burner, and this many charms close by. */
+    public static final int SHRINE_SALT = 12, SHRINE_CHARMS = 4;
+
+    /**
+     * Is the burner at {@code burner} the heart of a shrine: lit, with a ring of salt round it (two to four blocks out,
+     * at least {@link #SHRINE_SALT} of it) and at least {@link #SHRINE_CHARMS} charms hung within six blocks?
+     */
+    public static boolean shrine(ServerLevel level, BlockPos burner) {
+        BlockState state = level.getBlockState(burner);
+        if (!state.is(ModBlocks.INCENSE_BURNER.get()) || state.getValue(IncenseBurnerBlock.CHARGES) <= 0) return false;
+        long now = level.getGameTime();
+        long[] known = SHRINES.get(burner);
+        if (known != null && now - known[0] < 60) return known[1] == 1;
+        int salt = 0, charms = 0;
+        for (BlockPos p : BlockPos.betweenClosed(burner.offset(-6, -1, -6), burner.offset(6, 3, 6))) {
+            BlockState s = level.getBlockState(p);
+            int far = Math.max(Math.abs(p.getX() - burner.getX()), Math.abs(p.getZ() - burner.getZ()));
+            if (far >= 2 && far <= 4 && p.getY() <= burner.getY() + 1 && s.is(ModBlocks.SALT.get())) salt++;
+            if (s.is(ModBlocks.WARD_CHARM.get()) && !s.getValue(WardCharmBlock.FLIPPED)) charms++;
+        }
+        boolean whole = salt >= SHRINE_SALT && charms >= SHRINE_CHARMS;
+        if (SHRINES.size() > 256) SHRINES.clear();
+        SHRINES.put(burner.immutable(), new long[] {now, whole ? 1 : 0});
+        return whole;
+    }
+
+    /** The burner of the shrine {@code pos} is inside (within four blocks of its heart), or null. */
+    @Nullable
+    public static BlockPos shrineAt(ServerLevel level, BlockPos pos) {
+        for (BlockPos at : get(level).wards) {
+            if (Math.abs(at.getX() - pos.getX()) > 4 || Math.abs(at.getZ() - pos.getZ()) > 4 || Math.abs(at.getY() - pos.getY()) > 3) continue;
+            if (level.isLoaded(at) && shrine(level, at)) return at;
+        }
+        return null;
+    }
+
+    /** Is {@code pos} inside a shrine: somewhere nothing of his reaches at all, while it's kept burning? */
+    public static boolean sanctuary(ServerLevel level, BlockPos pos) {
+        return shrineAt(level, pos) != null;
+    }
+
     /** Is {@code pos} somewhere he's kept out of, right now? */
     public static boolean covers(ServerLevel level, BlockPos pos) {
         return nearest(level, pos) != null;
@@ -155,6 +197,20 @@ public final class Wards extends SavedData {
      * up for it: a little ({@code hard} false: a scare), or a lot (he came to kill). True if he was turned away.
      */
     public static boolean turnAway(ServerLevel level, BlockPos pos, boolean hard) {
+        // In a shrine it's the fire that pays, and nothing else: a measure of incense when he came to kill, now and then for less.
+        BlockPos heart = shrineAt(level, pos);
+        if (heart != null) {
+            BlockState fire = level.getBlockState(heart);
+            if (hard || level.getRandom().nextInt(6) == 0) {
+                level.setBlock(heart, fire.setValue(IncenseBurnerBlock.CHARGES, Math.max(0, fire.getValue(IncenseBurnerBlock.CHARGES) - 1)), 3);
+                Vec3 c = Vec3.atCenterOf(heart);
+                level.sendParticles(ParticleTypes.LARGE_SMOKE, c.x, c.y + 0.3, c.z, hard ? 14 : 5, 0.15, 0.2, 0.15, 0.01);
+                level.playSound(null, heart, SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 0.5f, 1.2f);
+                SHRINES.remove(heart);
+            }
+            WardSigns.leave(level, pos, heart, hard);
+            return true;
+        }
         BlockPos at = nearest(level, pos);
         if (at == null) return false;
         BlockState state = level.getBlockState(at);

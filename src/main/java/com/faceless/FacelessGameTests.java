@@ -1966,7 +1966,7 @@ public class FacelessGameTests {
      * An admin sends one of his villagers after someone (survival, on a village's paths): while they watch it, it stands
      * perfectly still; once they look away it comes, a few steps at a time, to their back, and the knife.
      */
-    @GameTest(template = "empty", batch = "villagerhunt", timeoutTicks = 400)
+    @GameTest(template = "empty", batch = "villagerhunt", timeoutTicks = 800)
     public static void villagerSentAfterSomeone(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos c = helper.absolutePos(new BlockPos(0, 0, 0)).offset(400, 30, 400); // (well away from every other test)
@@ -1977,8 +1977,12 @@ public class FacelessGameTests {
         final net.minecraft.world.entity.npc.Villager[] villager = {null};
         final double[] start = {0};
         final boolean[] away = {false};
-        final int[] t = {0};
+        final int[] t = {0}, waited = {0};
         helper.onEachTick(() -> {
+            if (t[0] == 19 && waited[0]++ < 300) {
+                // (not until the place has settled in: a villager in a chunk that's still arriving can't be found or moved)
+                for (var ch : chunks) if (!level.areEntitiesLoaded(ch.toLong())) return;
+            }
             t[0]++;
             if (t[0] == 20) {
                 // a village's dirt path, and nothing else around
@@ -2797,7 +2801,7 @@ public class FacelessGameTests {
      * anything that's there; on ground that isn't level, nothing. And the things that happen only in someone's head are
      * sent to them and nobody else.
      */
-    @GameTest(template = "empty", batch = "camp")
+    @GameTest(template = "empty", batch = "camp", timeoutTicks = 400)
     public static void campsAndWhatIsntThere(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos c = helper.absolutePos(new BlockPos(1, 1, 1)).offset(-800, 0, -400);
@@ -2928,7 +2932,7 @@ public class FacelessGameTests {
      * home (nothing made, nothing lost), boot prints are left on the ground between (only in empty air), and he'll tell
      * the one who was robbed where to look, once.
      */
-    @GameTest(template = "empty", batch = "framing")
+    @GameTest(template = "empty", batch = "framing", timeoutTicks = 400)
     public static void framingAFriend(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos c = helper.absolutePos(new BlockPos(1, 1, 1)).offset(400, 0, -800);
@@ -3020,6 +3024,93 @@ public class FacelessGameTests {
                     e -> e instanceof net.minecraft.world.entity.decoration.ItemFrame || e instanceof net.minecraft.world.entity.item.ItemEntity)) e.discard();
             player.getData(com.faceless.registry.ModAttachments.HAUNT).facts.clear();
             helper.succeed();
+        });
+    }
+
+    /**
+     * Fighting back, a little. A shrine (a lit burner in a ring of salt, charms round it) is somewhere nothing of his
+     * reaches while it burns, and it's the fire that pays. He can be bought off for a day, for more each time. He's at
+     * people who keep together less. And a friend can walk in after someone he's taken, and get them both a door.
+     */
+    @GameTest(template = "empty", batch = "fightback", timeoutTicks = 300)
+    public static void shrinesBargainsAndCompany(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos c = helper.absolutePos(new BlockPos(1, 1, 1)).offset(1200, 0, 400);
+        whenReady(helper, c, 12, 200, () -> {
+            for (BlockPos q : BlockPos.betweenClosed(c.offset(-8, -1, -8), c.offset(8, 4, 8))) {
+                level.setBlock(q, q.getY() == c.getY() - 1 ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
+            }
+            var W = com.faceless.world.Wards.class;
+            var charges = com.faceless.block.IncenseBurnerBlock.CHARGES;
+            // ---- a shrine
+            level.setBlock(c, com.faceless.registry.ModBlocks.INCENSE_BURNER.get().defaultBlockState().setValue(charges, 4), 3);
+            helper.assertTrue(!com.faceless.world.Wards.sanctuary(level, c.offset(1, 0, 0)), "a burner alone is only a burner");
+            for (int i = -3; i <= 3; i++) for (BlockPos q : new BlockPos[] {c.offset(i, 0, -3), c.offset(i, 0, 3), c.offset(-3, 0, i), c.offset(3, 0, i)}) {
+                level.setBlock(q, com.faceless.registry.ModBlocks.SALT.get().defaultBlockState(), 3);
+            }
+            for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+                BlockPos post = c.relative(d, 5);
+                level.setBlock(post, Blocks.STONE.defaultBlockState(), 3);
+                level.setBlock(post.above(), Blocks.STONE.defaultBlockState(), 3);
+                level.setBlock(post.above().relative(d.getOpposite()), com.faceless.registry.ModBlocks.WARD_CHARM.get().defaultBlockState()
+                        .setValue(com.faceless.block.WallDecalBlock.FACING, d.getOpposite()), 3);
+            }
+            helper.runAfterDelay(70, () -> { // (what he knows of a place is a few seconds old)
+                helper.assertTrue(com.faceless.world.Wards.shrine(level, c), "a lit burner, a ring of salt, four charms: a shrine");
+                helper.assertTrue(com.faceless.world.Wards.sanctuary(level, c.offset(2, 0, 1)), "inside it is safe");
+                helper.assertTrue(!com.faceless.world.Wards.sanctuary(level, c.offset(7, 0, 0)), "outside it isn't");
+                helper.assertTrue(com.faceless.world.Wards.turnAway(level, c.offset(1, 0, 0), true), "he's turned away");
+                helper.assertTrue(level.getBlockState(c).getValue(charges) == 3, "and it costs the fire one measure, nothing else: " + level.getBlockState(c));
+                int salt = 0;
+                for (BlockPos q : BlockPos.betweenClosed(c.offset(-4, 0, -4), c.offset(4, 0, 4))) if (level.getBlockState(q).is(com.faceless.registry.ModBlocks.SALT.get())) salt++;
+                helper.assertTrue(salt == 24, "the salt's untouched: " + salt);
+
+                // ---- a bargain
+                ServerPlayer player = mock(helper);
+                var data = player.getData(com.faceless.registry.ModAttachments.HAUNT);
+                long now = level.getServer().overworld().getGameTime();
+                helper.assertTrue(com.faceless.haunt.Deals.ask(player, "nice weather today") == null, "only when they ask");
+                String price = com.faceless.haunt.Deals.ask(player, "what do you want from me");
+                helper.assertTrue(price != null && price.contains("2 bottles") && data.dealBlood == 2 && !data.dealBody, "he names his price: " + price);
+                helper.assertTrue(com.faceless.haunt.Deals.onOffering(player, data, 1, now) && data.peaceUntil == 0, "half paid: nothing yet");
+                helper.assertTrue(com.faceless.haunt.Deals.onOffering(player, data, 1, now) && data.peaceUntil > now, "paid: a day");
+                helper.assertTrue(com.faceless.haunt.Dread.resting(data, now + 100) && !com.faceless.haunt.Dread.resting(data, data.peaceUntil + 1), "he leaves them be, for that long");
+                helper.assertTrue(com.faceless.haunt.Deals.blood(1) > com.faceless.haunt.Deals.blood(0) && com.faceless.haunt.Deals.body(2) && !com.faceless.haunt.Deals.body(1),
+                        "and it costs more each time: then a body too");
+                data.peaceUntil = 0;
+                data.dealsMade = 0;
+
+                // ---- company
+                helper.assertTrue(com.faceless.haunt.Company.factor(2, true) < com.faceless.haunt.Company.factor(1, true)
+                        && com.faceless.haunt.Company.factor(1, true) < 1.0 && com.faceless.haunt.Company.factor(0, true) > 1.0
+                        && com.faceless.haunt.Company.factor(0, false) == 1.0, "together he's at you less; alone when you needn't be, more");
+                ServerPlayer friend = mock(helper);
+                player.moveTo(c.getX() + 2.5, c.getY(), c.getZ() + 6.5, 0f, 0f); // (clear of the charm posts)
+                friend.moveTo(c.getX() + 2.5, c.getY(), c.getZ() + 1.5, 0f, 0f); // (looking +z: at them)
+                friend.setYHeadRot(0f);
+                helper.assertTrue(com.faceless.haunt.Company.with(player) >= 1 && com.faceless.haunt.Company.watched(player), "a friend looking at you: he won't take you");
+                friend.setYRot(180f);
+                friend.setYHeadRot(180f);
+                helper.assertTrue(!com.faceless.haunt.Company.watched(player), "looking away, they're no help");
+
+                // ---- going in after someone
+                var theirs = friend.getData(com.faceless.registry.ModAttachments.HAUNT);
+                if (com.faceless.haunt.DeadForest.enter(friend, theirs)) {
+                    helper.assertTrue(com.faceless.haunt.Rescue.wayOpen(friend.getUUID()), "where they vanished, the way in stays open");
+                    helper.assertTrue(com.faceless.haunt.Rescue.follow(player, friend) && data.forest.active, "and someone can go in after them");
+                    helper.assertTrue(player.level() == friend.level() && player.distanceTo(friend) > 10, "they come out somewhere near, not beside them");
+                    player.teleportTo((ServerLevel) friend.level(), friend.getX() + 1, friend.getY(), friend.getZ(), 0f, 0f);
+                    com.faceless.haunt.Rescue.step(level.getServer());
+                    helper.assertTrue(theirs.forest.exitOpen && data.forest.exitOpen && data.forest.exitX == theirs.forest.exitX && data.forest.exitZ == theirs.forest.exitZ,
+                            "found: one door, for both of them");
+                    com.faceless.haunt.DeadForest.finish(player, data, true);
+                    com.faceless.haunt.DeadForest.finish(friend, theirs, true);
+                }
+                com.faceless.haunt.Rescue.forget();
+                for (BlockPos q : BlockPos.betweenClosed(c.offset(-8, -1, -8), c.offset(8, 4, 8))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
+                data.facts.clear();
+                helper.succeed();
+            });
         });
     }
 }

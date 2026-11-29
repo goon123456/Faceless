@@ -421,6 +421,12 @@ public final class Correspondence {
         // (he's been through their things and blamed a friend: the next time they talk to him, he says where to look)
         String blame = Framing.hint(player.getData(ModAttachments.HAUNT), player.getRandom());
         if (blame != null) later(player, 100 + player.getRandom().nextInt(60), p -> Him.whisper(p, blame));
+        // asking what he'd take to leave them alone: he names his price (see Deals)
+        String price = Deals.ask(player, message);
+        if (price != null) {
+            later(player, 50 + player.getRandom().nextInt(40), p -> Him.whisper(p, price));
+            return;
+        }
         if (player.isRemoved()) return;
         HauntData data = player.getData(ModAttachments.HAUNT);
         long now = player.getServer().overworld().getGameTime();

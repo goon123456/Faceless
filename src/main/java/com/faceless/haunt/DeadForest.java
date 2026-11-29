@@ -90,6 +90,7 @@ public final class DeadForest {
         long now = player.getServer().overworld().getGameTime();
 
         if (!f.active) {
+            Rescue.taken(player); // (where they went in stays open a while: someone could come after them)
             f.reset();
             f.active = true;
             f.battery = MAX_BATTERY;

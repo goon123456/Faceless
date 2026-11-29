@@ -1121,6 +1121,8 @@ public final class Proxy {
 
     /** A body set down, hung from a branch or put on a hook by {@code player}: his work, maybe. */
     public static void onBodyPlaced(ServerPlayer player, com.faceless.entity.CorpseEntity body) {
+        Deals.onBody(player, body); // (someone buying him off, perhaps)
+        if (!body.isAlive()) return;
         HauntData data = player.getData(ModAttachments.HAUNT);
         Mission m = Mission.byName(data.missionType);
         if (!data.proxy || (m != Mission.BRING_BODY && m != Mission.HANG_BODY)) return;

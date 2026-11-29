@@ -216,6 +216,8 @@ public final class BloodWork {
         long now = player.getServer().overworld().getGameTime();
         if (data.proxy) {
             com.faceless.haunt.Proxy.onOffering(player, data, levels, now);
+        } else if (com.faceless.haunt.Deals.onOffering(player, data, levels, now)) {
+            // (toward what he asked for: see Deals)
         } else if (now - data.lastOffering > HauntData.DAY / 2) {
             data.lastOffering = now;
             // (an offering is being of use: the one thing, short of working for him, that gets you past wary)
