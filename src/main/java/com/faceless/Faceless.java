@@ -29,6 +29,7 @@ public class Faceless {
         container.registerConfig(net.neoforged.fml.config.ModConfig.Type.COMMON,
                 com.faceless.config.FacelessConfig.SPEC, "ambientwoods-common.toml");
         ModEntities.ENTITIES.register(modBus);
+        modBus.addListener(com.faceless.compat.TopCompat::onEnqueue); // hidden from The One Probe
         ModAttachments.ATTACHMENTS.register(modBus);
         ModSounds.SOUNDS.register(modBus);
         com.faceless.registry.ModBlocks.BLOCKS.register(modBus);

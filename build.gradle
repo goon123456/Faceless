@@ -34,6 +34,11 @@ repositories {
         forRepository { maven { url = 'https://api.modrinth.com/maven' } }
         filter { includeGroup 'maven.modrinth' }
     }
+    // FTB Chunks and its libraries (only for -PwithMaps test runs).
+    exclusiveContent {
+        forRepository { maven { url = 'https://maven.ftb.dev/releases' } }
+        filter { includeGroup 'dev.ftb.mods' }
+    }
 }
 
 base {
@@ -131,6 +136,27 @@ dependencies {
     // Run with -PnoVoice to test without it (the mod must still work when it isn't installed).
     if (!project.hasProperty('noVoice')) {
         localRuntime "maven.modrinth:simple-voice-chat:${voicechat_mod_version}"
+    }
+    // Jade's API, to keep him out of its tooltips (the plugin class only loads when Jade is installed).
+    compileOnly "maven.modrinth:jade:15.10.6+neoforge"
+    // -PwithMaps: also run with the look-at and minimap mods, to check he stays hidden from them (testing only).
+    //   -PwithMaps (all of them) or a list, e.g. -PwithMaps=jade,xaero  (jade, xaero, journeymap, ftbchunks, fpm)
+    if (project.hasProperty('withMaps')) {
+        def pick = project.property('withMaps').toString()
+        def want = { String name -> pick.isEmpty() || pick == 'true' || pick.split(',').contains(name) }
+        if (want('jade')) localRuntime "maven.modrinth:jade:15.10.6+neoforge"
+        if (want('xaero')) localRuntime "maven.modrinth:xaeros-minimap:neoforge-1.21.1-26.6.0"
+        if (want('fpm')) { // First-person Model (and the animation library it needs)
+            localRuntime "maven.modrinth:first-person-model:eaj8cYpD"
+            localRuntime "maven.modrinth:not-enough-animations:f9RkhlA0"
+        }
+        if (want('journeymap')) localRuntime "maven.modrinth:journeymap:1.21.1-6.0.10+neoforge"
+        if (want('ftbchunks')) {
+            localRuntime "maven.modrinth:architectury-api:13.0.12+neoforge"
+            localRuntime("dev.ftb.mods:ftb-library-neoforge:2101.1.39") { transitive = false }
+            localRuntime("dev.ftb.mods:ftb-teams-neoforge:2101.1.9") { transitive = false }
+            localRuntime("dev.ftb.mods:ftb-chunks-neoforge:2101.1.24") { transitive = false }
+        }
     }
     // Example optional mod dependency with JEI
     // The JEI API is declared for compile time use, while the full JEI artifact is used at runtime

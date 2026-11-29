@@ -229,6 +229,16 @@ public class RemainsEntity extends Entity {
         }
     }
 
+    /**
+     * To every player, as far as other mods can tell, this isn't there: minimap radars (Xaero's,
+     * FTB Chunks...) and look-at tooltips skip anything "invisible to" the player. Its real
+     * invisible flag stays off, so it is still drawn exactly as before.
+     */
+    @Override
+    public boolean isInvisibleTo(net.minecraft.world.entity.player.Player player) {
+        return true;
+    }
+
     @Override public boolean shouldBeSaved() { return false; }
     @Override public boolean isPickable() { return false; }
     @Override protected void readAdditionalSaveData(CompoundTag tag) {}

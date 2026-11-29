@@ -10,7 +10,6 @@ import java.util.UUID;
 import javax.annotation.Nullable;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -96,6 +95,7 @@ public class FacelessEntity extends PathfinderMob {
         super(type, level);
         setNoAi(true);
         setPersistenceRequired();
+        setInvulnerable(true); // so other mods' weapons and turrets know not to bother
     }
 
     public static AttributeSupplier.Builder createAttributes() {
@@ -187,6 +187,7 @@ public class FacelessEntity extends PathfinderMob {
     public void tick() {
         super.tick();
         if (level().isClientSide) return;
+        if (getHealth() < getMaxHealth()) setHealth(getMaxHealth()); // even if something writes his health directly
 
         ServerPlayer victim = victimId == null ? null
                 : ((ServerLevel) level()).getServer().getPlayerList().getPlayer(victimId);
@@ -436,9 +437,13 @@ public class FacelessEntity extends PathfinderMob {
         return dot > 0.965 && player.hasLineOfSight(target);
     }
 
+    // ================================================================ nothing kills him
+    // Not weapons, not /kill, not the void, not another mod setting his health to zero. He only ever
+    // leaves on his own (discard()): when he's done, when you touch him, or when he falls out of the world.
+
     @Override
     public boolean hurt(DamageSource source, float amount) {
-        if (source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) return super.hurt(source, amount);
+        if (executioner) return false; // nothing interrupts that
         if (!level().isClientSide && hunter && source.getEntity() instanceof ServerPlayer attacker && isVictim(attacker)) {
             DeadForest.caught(attacker);
             discard();
@@ -452,6 +457,34 @@ public class FacelessEntity extends PathfinderMob {
             discard();
         }
         return false;
+    }
+
+    /**
+     * To every player, as far as other mods can tell, this isn't there: minimap radars (Xaero's,
+     * FTB Chunks...) and look-at tooltips skip anything "invisible to" the player. Its real
+     * invisible flag stays off, so it is still drawn exactly as before.
+     */
+    @Override
+    public boolean isInvisibleTo(net.minecraft.world.entity.player.Player player) {
+        return true;
+    }
+
+    @Override public boolean ignoreExplosion(net.minecraft.world.level.Explosion explosion) { return true; } // TNT isn't a touch
+    @Override public void kill() {}                     // /kill: nothing happens
+    @Override protected void onBelowWorld() { discard(); } // he doesn't fall to his death; he's simply elsewhere
+    @Override public void die(DamageSource source) {}
+    @Override public boolean isDeadOrDying() { return false; }
+    @Override protected void tickDeath() {}
+
+    @Override
+    public void setHealth(float health) {
+        super.setHealth(getMaxHealth()); // always whole
+    }
+
+    @Override
+    public void remove(RemovalReason reason) {
+        if (reason == RemovalReason.KILLED) return; // he can be sent away, never killed
+        super.remove(reason);
     }
 
     @Override public boolean isPushable() { return false; }

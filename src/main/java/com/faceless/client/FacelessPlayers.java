@@ -61,6 +61,11 @@ public final class FacelessPlayers {
     public static void onRenderPlayer(RenderPlayerEvent.Pre event) {
         Player p = event.getEntity();
         if (!contains(p.getUUID())) return;
+        // Vanilla never draws you in first person. When something does (the First-person Model mod and the
+        // like show your own body and what's in your hands), let it: his body is taller than your eyes,
+        // so from inside you'd see nothing of it, not even what you're holding. Everyone else sees him.
+        Minecraft mc = Minecraft.getInstance();
+        if (p == mc.player && mc.options.getCameraType().isFirstPerson() && mc.getCameraEntity() == p) return;
         event.setCanceled(true);
         if (model == null) model = new FacelessModel(Minecraft.getInstance().getEntityModels().bakeLayer(FacelessModel.LAYER));
 

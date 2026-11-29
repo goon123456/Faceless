@@ -861,6 +861,52 @@ public class FacelessGameTests {
         });
     }
 
+    /** Nothing kills him: not weapons, not /kill, not the void, not zeroed health. Touching him still sends him away. */
+    @GameTest(template = "empty")
+    public static void immortal(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        var level = helper.getLevel();
+        var sources = level.damageSources();
+        com.faceless.entity.FacelessEntity him = com.faceless.registry.ModEntities.FACELESS.get().create(level);
+        helper.assertTrue(him != null, "he exists");
+        him.moveTo(player.getX() + 2, player.getY(), player.getZ(), 0f, 0f);
+        him.init(player, 2);
+        level.addFreshEntity(him);
+        java.util.function.Supplier<Boolean> fine = () -> him.isAlive() && !him.isRemoved() && !him.isDeadOrDying()
+                && him.getHealth() == him.getMaxHealth();
+        helper.assertTrue(!him.hurt(sources.genericKill(), Float.MAX_VALUE) && fine.get(), "/kill's damage does nothing");
+        helper.assertTrue(!him.hurt(sources.fellOutOfWorld(), 1000f) && fine.get(), "the void's damage does nothing");
+        helper.assertTrue(!him.hurt(sources.magic(), 1000f) && fine.get(), "magic does nothing");
+        him.kill();
+        helper.assertTrue(fine.get(), "kill() does nothing");
+        him.setHealth(0f);
+        helper.assertTrue(fine.get(), "his health can't be set to zero");
+        him.remove(net.minecraft.world.entity.Entity.RemovalReason.KILLED);
+        helper.assertTrue(fine.get(), "he can't be removed as killed");
+        level.getServer().getCommands().performPrefixedCommand(level.getServer().createCommandSourceStack().withSuppressedOutput(),
+                "kill @e[type=faceless:faceless]");
+        helper.assertTrue(fine.get(), "the /kill command does nothing");
+        ServerPlayer stranger = helper.makeMockServerPlayerInLevel();
+        helper.assertTrue(!him.hurt(sources.playerAttack(stranger), 20f) && fine.get(), "a stranger's blow does nothing");
+
+        // During a kill, nothing interrupts him; not even the one he's holding.
+        com.faceless.entity.FacelessEntity executioner = com.faceless.registry.ModEntities.FACELESS.get().create(level);
+        executioner.moveTo(player.getX() - 2, player.getY(), player.getZ(), 0f, 0f);
+        executioner.init(player, 3);
+        executioner.setExecutioner(true);
+        level.addFreshEntity(executioner);
+        executioner.hurt(sources.playerAttack(player), 20f);
+        helper.assertTrue(!executioner.isRemoved(), "the executioner can't be sent away");
+
+        // The one he haunts can still make him leave by touching him (he's gone, not dead).
+        him.hurt(sources.playerAttack(player), 1f);
+        helper.assertTrue(him.isRemoved() && him.getRemovalReason() == net.minecraft.world.entity.Entity.RemovalReason.DISCARDED,
+                "touched, he leaves");
+        helper.assertTrue(player.hasEffect(net.minecraft.world.effect.MobEffects.DARKNESS), "and you pay for it");
+        executioner.discard();
+        helper.succeed();
+    }
+
     /** He tears someone in half: they die, two halves are left, and blood stains the ground, then dries. */
     @GameTest(template = "empty", timeoutTicks = 200)
     public static void tornInHalf(GameTestHelper helper) {
