@@ -158,6 +158,7 @@ public final class MindClient {
     public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
         puppet = null;
         Darkness.fromServer(false);
+        Darkness.seesInDark(false);
         inverted = 0;
         flicker = names = steps = items = fake = 0;
         stepIn = -1;

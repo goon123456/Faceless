@@ -16,6 +16,10 @@ public final class ClientHooks {
         FootageReplay.start(net.minecraft.core.BlockPos.of(tree), seed);
     }
 
+    public static void seesInDark(boolean really) {
+        Darkness.seesInDark(really);
+    }
+
     public static void mind(int kind, int ticks) {
         MindClient.play(kind, ticks);
     }

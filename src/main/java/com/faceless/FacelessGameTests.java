@@ -3296,4 +3296,26 @@ public class FacelessGameTests {
         helper.getLevel().getServer().getPlayerList().remove(nobody);
         helper.succeed();
     }
+
+    /**
+     * No cheating the dark: who can really see in it is the world's to say (a potion, yes; just being a player, no); and
+     * what a player's game reports about itself is kept, and put in plain words for an operator.
+     */
+    @GameTest(template = "empty", batch = "antifullbright")
+    public static void noSeeingInTheDarkUnearned(GameTestHelper helper) {
+        ServerPlayer player = survivalPlayer(helper.getLevel(), "Peeker", helper.absolutePos(new BlockPos(1, 1, 1)));
+        helper.assertTrue(!com.faceless.haunt.AntiFullbright.sees(player), "an ordinary player can't see in the dark");
+        player.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.NIGHT_VISION, 200));
+        helper.assertTrue(com.faceless.haunt.AntiFullbright.sees(player), "with a real night-vision potion, they can");
+        player.removeAllEffects();
+        helper.assertTrue(!com.faceless.haunt.AntiFullbright.sees(player), "and not once it's worn off");
+        var A = com.faceless.haunt.AntiFullbright.class;
+        com.faceless.haunt.AntiFullbright.reported(player, com.faceless.haunt.AntiFullbright.GAMMA | com.faceless.haunt.AntiFullbright.MOD);
+        helper.assertTrue(com.faceless.haunt.AntiFullbright.flags(player) == 3, "what their game says of itself is kept");
+        String told = com.faceless.haunt.AntiFullbright.describe(com.faceless.haunt.AntiFullbright.GAMMA | com.faceless.haunt.AntiFullbright.SHADERS);
+        helper.assertTrue(told.contains("brightness") && told.contains("shader") && !told.contains("mod is installed"), "in plain words: " + told);
+        helper.assertTrue(com.faceless.haunt.AntiFullbright.describe(0).isEmpty(), "nothing to say about an honest game");
+        helper.getLevel().getServer().getPlayerList().remove(player);
+        helper.succeed();
+    }
 }

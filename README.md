@@ -144,6 +144,15 @@ Proxies also **lose time**: now and then they black out and wake up somewhere el
 
 **The dark is dark** (setting `haunt.darkness`): the game's leftover glow is gone. A cave, a shut room or deep forest at night with no light is black: can't-see-your-own-hand black, only your hotbar showing. Whether the dark is on is decided by the world (the server, or the single-player world's owner) and sent to each player's game; a player's own config file doesn't change it. Outside at night it follows the moon: under an open sky you can make out shapes at the full moon and almost nothing at the new moon, and less in rain or one of his storms. Night vision still works.
 
+**No cheating the dark** (part of the darkness; nothing to set up):
+
+- **Turning the brightness up gains nothing.** The mod has the last word on how bright each amount of light is drawn, after the game and after any other mod, and caps it at what the game's own brightest setting would honestly give. A brightness pushed past the maximum, or a "fullbright" mod that makes everything bright, still shows a black cave. (Tested by forcing everything to full white: the unlit room stayed black.)
+- **Night vision has to be real.** Whether you can see in the dark (a night-vision potion, conduit power, his mask, creative or spectator mode) is decided by the world and told to your game. A game tricked into thinking it has night vision still sees nothing.
+- **Shader packs** draw the world their own way, so with one in use the dark is laid over the picture instead, as dark as it honestly is where you're standing. It's cruder (a lit room far off looks dark too until you walk into it), but it can't be seen through.
+- **Operators are told.** If a player's game has its brightness past the maximum, a known brightness mod installed, or a shader pack in use, operators (or the world's owner) get one grey line in chat saying who and what, and it's written to the server log.
+
+What this can't stop is someone who rewrites their own copy of the game. It stops everything short of that.
+
 **Light you carry lights the way** (setting `haunt.carriedLight`): a torch or lantern in either hand lights the ground around you as you move (a lantern further than a torch; soul flames less), and a switched-on **flashlight** throws a beam where you point it: a spot of light where it lands, up to 16 blocks off, and a dim trail to it. It's a beam, not a floodlight. **When he's within about 26 blocks it stutters**, more the nearer he is; he can't put it out. It's real light that everyone sees, and it's gone a moment after you've moved on.
 
 **He puts flames out, not flashlights.** When he's within about 18 blocks, and now and then as one of his tricks, the flame you're carrying goes out: **a torch is used up** (one from the stack), **a lantern goes dark** and stays dark until you hold flint and steel in your other hand and use it. A dark lantern can't be hung up until it's relit. He can do nothing about the flashlight, and nothing inside a shrine.

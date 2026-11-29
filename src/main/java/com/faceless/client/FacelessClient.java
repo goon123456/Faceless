@@ -64,6 +64,7 @@ public class FacelessClient {
         NeoForge.EVENT_BUS.addListener(MindClient::onLoggingOut);
         NeoForge.EVENT_BUS.addListener(MindClient::onNameTag);
         NeoForge.EVENT_BUS.addListener(MindClient::onTooltip);
+        NeoForge.EVENT_BUS.addListener(Darkness::onClientTick);
         NeoForge.EVENT_BUS.addListener(MindClient::onMovementInput);
         NeoForge.EVENT_BUS.addListener(NightmareClient::onFogColor);
         NeoForge.EVENT_BUS.addListener(NightmareClient::onClientTick);
@@ -123,6 +124,7 @@ public class FacelessClient {
 
     private static void onRegisterGuiLayers(RegisterGuiLayersEvent event) {
         // Beam darkness first, then the counter, then static and blackout on top of everything.
+        event.registerBelowAll(Faceless.id("dark"), Darkness::render);
         event.registerAboveAll(Faceless.id("flicker"), MindClient::render);
         event.registerAboveAll(Faceless.id("flashlight"), ForestClient::renderBeam);
         event.registerAboveAll(Faceless.id("page_counter"), PageCounter::render);

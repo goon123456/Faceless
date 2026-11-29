@@ -48,6 +48,8 @@ public class Faceless {
         NeoForge.EVENT_BUS.addListener(HauntManager::onPlayerTick);
         NeoForge.EVENT_BUS.addListener(HauntManager::onRegisterCommands);
         NeoForge.EVENT_BUS.addListener(HauntManager::onBreak);
+        NeoForge.EVENT_BUS.addListener(com.faceless.haunt.AntiFullbright::onPlayerTick);
+        NeoForge.EVENT_BUS.addListener(com.faceless.haunt.AntiFullbright::onLogout);
         NeoForge.EVENT_BUS.addListener(com.faceless.config.Secrets::onStarted);
         NeoForge.EVENT_BUS.addListener(com.faceless.config.Secrets::onStopped);
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.CarriedLight::onPlayerTick);
@@ -204,6 +206,12 @@ public class Faceless {
                 }));
         registrar.playToClient(com.faceless.network.MindPayload.TYPE, com.faceless.network.MindPayload.CODEC,
                 (payload, context) -> context.enqueueWork(() -> com.faceless.client.ClientHooks.mind(payload.kind(), payload.ticks())));
+        registrar.playToClient(com.faceless.network.SightPayload.TYPE, com.faceless.network.SightPayload.CODEC,
+                (payload, context) -> context.enqueueWork(() -> com.faceless.client.ClientHooks.seesInDark(payload.sees())));
+        registrar.playToServer(com.faceless.network.TamperPayload.TYPE, com.faceless.network.TamperPayload.CODEC,
+                (payload, context) -> context.enqueueWork(() -> {
+                    if (context.player() instanceof net.minecraft.server.level.ServerPlayer sp) com.faceless.haunt.AntiFullbright.reported(sp, payload.flags());
+                }));
         registrar.playToClient(com.faceless.network.FootagePayload.TYPE, com.faceless.network.FootagePayload.CODEC,
                 (payload, context) -> context.enqueueWork(() -> com.faceless.client.ClientHooks.footage(payload.tree(), payload.seed())));
         registrar.playToClient(com.faceless.network.SickPayload.TYPE, com.faceless.network.SickPayload.CODEC,
