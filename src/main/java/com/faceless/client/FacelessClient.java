@@ -26,6 +26,11 @@ public class FacelessClient {
         modBus.addListener(MaskLift::onAddLayers);
         modBus.addListener(VillagerKnife::onAddLayers);
         modBus.addListener((net.neoforged.fml.event.lifecycle.FMLClientSetupEvent e) -> e.enqueueWork(MaskLift::registerProperty));
+        modBus.addListener((net.neoforged.fml.event.lifecycle.FMLClientSetupEvent e) -> e.enqueueWork(CamcorderView::hookFirstPersonModel));
+        // the camcorder held up to the eye while filming (its own model: see models/item/camcorder_filming.json)
+        modBus.addListener((net.neoforged.fml.event.lifecycle.FMLClientSetupEvent e) -> e.enqueueWork(() ->
+                net.minecraft.client.renderer.item.ItemProperties.register(com.faceless.registry.ModItems.CAMCORDER.get(), Faceless.id("filming"),
+                        (stack, level, entity, seed) -> entity != null && entity.isUsingItem() && entity.getUseItem() == stack ? 1f : 0f)));
         modBus.addListener((net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent e) ->
                 {
                     e.registerItem(MaskView.HAND, com.faceless.registry.ModItems.MASK.get());

@@ -1198,7 +1198,7 @@ def main():
                                       {"predicate": {"custom_model_data": 2}, "model": "faceless:item/hood_marked"}]})
     flat_item("marking_charcoal", handheld=True)
     flat_item("journal")
-    flat_item("camcorder")
+    # (the camcorder's 3D model: tools/gen_camcorder.py)
 
     # The flashlight: a real little torch, with a glowing lens when it's on.
     def flashlight(lens_tex):

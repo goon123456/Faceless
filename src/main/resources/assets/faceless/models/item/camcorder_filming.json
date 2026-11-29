@@ -1,0 +1,39 @@
+{
+  "parent": "faceless:item/camcorder_3d",
+  "display": {
+    "thirdperson_righthand": {
+      "rotation": [
+        -20,
+        0,
+        0
+      ],
+      "translation": [
+        0,
+        3,
+        2
+      ],
+      "scale": [
+        0.55,
+        0.55,
+        0.55
+      ]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [
+        -20,
+        0,
+        0
+      ],
+      "translation": [
+        0,
+        3,
+        2
+      ],
+      "scale": [
+        0.55,
+        0.55,
+        0.55
+      ]
+    }
+  }
+}

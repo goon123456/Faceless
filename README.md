@@ -75,7 +75,7 @@ Proxies also **lose time**: now and then they black out and wake up somewhere el
 
 **The mask**: hold right-click to raise it to your face and put it on; in first person you then look out through its eye holes. Sneak and right-click with an empty hand to take it off.
 
-**The old camcorder**: hold right-click to film through its grainy green viewfinder. Now and then he's standing in the picture where your eyes see nothing, and the picture tears when he's close.
+**The old camcorder**: hold right-click to film through its grainy green viewfinder. Now and then he's standing in the picture where your eyes see nothing, and the picture tears when he's close. It's a real little 3D camcorder (lens, viewfinder, flip-out screen, strap, a red REC light that glows in the dark) held at your side, up to your eye while you film, and side-on in item frames. With the First-person Model mod, your own body steps out of the shot while you film (the way it does for a spyglass).
 
 **The backstab**: hit another player in the back with the knife (they have to be facing away from you) and that's the end of them. You both freeze and both watch from beside the two of you, black bars top and bottom: you step in behind them, one hand on their shoulder, and the knife goes in four times before they drop face-first; their death screen waits until they've hit the ground ("was stabbed in the back by ..."). It only happens if you could hurt them anyway (PvP on, not on your team, not in creative), and a totem of undying still saves them. Nothing else can hurt either of you while it plays.
 
@@ -165,6 +165,7 @@ All other sounds are synthesized by `tools/GenSounds.java`.
 | `java tools/GenTextures.java` | Regenerate his textures, pages and effects |
 | `python3 tools/gen_assets.py` | Regenerate block and proxy item textures, models, loot, tags and recipes (needs Pillow) |
 | `python3 tools/gen_splatters.py` | Regenerate the blood splatter designs (needs Pillow) |
+| `python3 tools/gen_camcorder.py` | Rebuild the camcorder's texture and 3D model (needs Pillow) |
 | `python3 tools/gen_bloodwork.py` | Redraw the meat hook, blood cauldron, bottle and bucket of blood, and the sickness icons (needs Pillow) |
 | `powershell -File tools/convert-sounds.ps1` | Re-synthesize all sounds (needs FFmpeg) |
 | `java tools/ImportPage.java <image> <1-8>` | Import a page illustration |

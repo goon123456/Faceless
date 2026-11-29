@@ -91,6 +91,29 @@ public final class CamcorderView {
         }
     }
 
+    /**
+     * The First-person Model mod draws your own body in first person: while you look through the camcorder, it
+     * leaves it out (the camera held up to your eye would fill the shot), the way it does for a spyglass. Asked
+     * through its own API, only if it's installed.
+     */
+    public static void hookFirstPersonModel() {
+        if (!net.neoforged.fml.ModList.get().isLoaded("firstperson")) return;
+        try {
+            Class<?> handler = Class.forName("dev.tr7zw.firstperson.api.ActivationHandler");
+            Object ours = java.lang.reflect.Proxy.newProxyInstance(handler.getClassLoader(), new Class<?>[] {handler}, (self, method, args) ->
+                    switch (method.getName()) {
+                        case "preventFirstperson" -> filming();
+                        case "hashCode" -> System.identityHashCode(self);
+                        case "equals" -> args != null && args.length == 1 && self == args[0];
+                        case "toString" -> "Ambient Woods camcorder";
+                        default -> null;
+                    });
+            Class.forName("dev.tr7zw.firstperson.api.FirstPersonAPI").getMethod("registerPlayerHandler", Object.class).invoke(null, ours);
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            com.faceless.Faceless.LOGGER.warn("Couldn't hook the camcorder into First-person Model", e);
+        }
+    }
+
     /** Your hand (and the camera in it) isn't in the shot. */
     public static void onRenderHand(net.neoforged.neoforge.client.event.RenderHandEvent event) {
         if (filming()) event.setCanceled(true);

@@ -1,0 +1,714 @@
+{
+  "textures": {
+    "cam": "faceless:item/camcorder_model",
+    "particle": "faceless:item/camcorder_model"
+  },
+  "elements": [
+    {
+      "name": "body",
+      "from": [
+        5.5,
+        5,
+        4
+      ],
+      "to": [
+        10.5,
+        10,
+        12
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            5,
+            5
+          ],
+          "texture": "#cam"
+        },
+        "south": {
+          "uv": [
+            12,
+            9,
+            16,
+            13
+          ],
+          "texture": "#cam"
+        },
+        "up": {
+          "uv": [
+            1,
+            0,
+            6,
+            8
+          ],
+          "texture": "#cam"
+        },
+        "down": {
+          "uv": [
+            2,
+            0,
+            7,
+            8
+          ],
+          "texture": "#cam"
+        },
+        "west": {
+          "uv": [
+            0,
+            2,
+            8,
+            7
+          ],
+          "texture": "#cam"
+        },
+        "east": {
+          "uv": [
+            8,
+            0,
+            16,
+            5
+          ],
+          "texture": "#cam"
+        }
+      }
+    },
+    {
+      "name": "lens barrel",
+      "from": [
+        6.25,
+        5.75,
+        1.5
+      ],
+      "to": [
+        9.75,
+        9.25,
+        4
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            12,
+            5,
+            15.5,
+            7.5
+          ],
+          "texture": "#cam"
+        },
+        "down": {
+          "uv": [
+            12,
+            5,
+            15.5,
+            7.5
+          ],
+          "texture": "#cam"
+        },
+        "east": {
+          "uv": [
+            12,
+            5,
+            14.5,
+            8.5
+          ],
+          "texture": "#cam"
+        },
+        "west": {
+          "uv": [
+            12,
+            5,
+            14.5,
+            8.5
+          ],
+          "texture": "#cam"
+        }
+      }
+    },
+    {
+      "name": "lens ring",
+      "from": [
+        6.1,
+        5.6,
+        2.4
+      ],
+      "to": [
+        9.9,
+        9.4,
+        2.9
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            4,
+            8,
+            8,
+            10
+          ],
+          "texture": "#cam"
+        },
+        "down": {
+          "uv": [
+            4,
+            8,
+            8,
+            10
+          ],
+          "texture": "#cam"
+        },
+        "east": {
+          "uv": [
+            4,
+            8,
+            8,
+            10
+          ],
+          "texture": "#cam"
+        },
+        "west": {
+          "uv": [
+            4,
+            8,
+            8,
+            10
+          ],
+          "texture": "#cam"
+        }
+      }
+    },
+    {
+      "name": "lens hood",
+      "from": [
+        6,
+        5.5,
+        0.75
+      ],
+      "to": [
+        10,
+        9.5,
+        1.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            8,
+            5,
+            12,
+            9
+          ],
+          "texture": "#cam"
+        },
+        "up": {
+          "uv": [
+            12,
+            5,
+            16,
+            5.75
+          ],
+          "texture": "#cam"
+        },
+        "down": {
+          "uv": [
+            12,
+            5,
+            16,
+            5.75
+          ],
+          "texture": "#cam"
+        },
+        "east": {
+          "uv": [
+            12,
+            5,
+            12.75,
+            9
+          ],
+          "texture": "#cam"
+        },
+        "west": {
+          "uv": [
+            12,
+            5,
+            12.75,
+            9
+          ],
+          "texture": "#cam"
+        },
+        "south": {
+          "uv": [
+            12,
+            5,
+            16,
+            9
+          ],
+          "texture": "#cam"
+        }
+      }
+    },
+    {
+      "name": "viewfinder",
+      "from": [
+        6,
+        10,
+        8.5
+      ],
+      "to": [
+        8.5,
+        11.75,
+        12
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            4,
+            4,
+            6.5,
+            5.75
+          ],
+          "texture": "#cam"
+        },
+        "up": {
+          "uv": [
+            5,
+            1,
+            7.5,
+            4.5
+          ],
+          "texture": "#cam"
+        },
+        "east": {
+          "uv": [
+            2,
+            5,
+            5.5,
+            6.75
+          ],
+          "texture": "#cam"
+        },
+        "west": {
+          "uv": [
+            3,
+            6,
+            6.5,
+            7.75
+          ],
+          "texture": "#cam"
+        }
+      }
+    },
+    {
+      "name": "eyecup",
+      "from": [
+        5.75,
+        9.75,
+        12
+      ],
+      "to": [
+        8.75,
+        12,
+        13.25
+      ],
+      "faces": {
+        "south": {
+          "uv": [
+            12,
+            5,
+            15,
+            7.25
+          ],
+          "texture": "#cam"
+        },
+        "up": {
+          "uv": [
+            12,
+            5,
+            15,
+            6.25
+          ],
+          "texture": "#cam"
+        },
+        "down": {
+          "uv": [
+            12,
+            5,
+            15,
+            6.25
+          ],
+          "texture": "#cam"
+        },
+        "east": {
+          "uv": [
+            12,
+            5,
+            13.25,
+            7.25
+          ],
+          "texture": "#cam"
+        },
+        "west": {
+          "uv": [
+            12,
+            5,
+            13.25,
+            7.25
+          ],
+          "texture": "#cam"
+        }
+      }
+    },
+    {
+      "name": "microphone",
+      "from": [
+        8.75,
+        10,
+        4.25
+      ],
+      "to": [
+        10.25,
+        10.9,
+        7
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            8,
+            9,
+            9.5,
+            9.9
+          ],
+          "texture": "#cam"
+        },
+        "up": {
+          "uv": [
+            8,
+            9,
+            9.5,
+            11
+          ],
+          "texture": "#cam"
+        },
+        "east": {
+          "uv": [
+            4,
+            7,
+            6.75,
+            7.9
+          ],
+          "texture": "#cam"
+        },
+        "west": {
+          "uv": [
+            4,
+            7,
+            6.75,
+            7.9
+          ],
+          "texture": "#cam"
+        },
+        "south": {
+          "uv": [
+            6,
+            7,
+            7.5,
+            7.9
+          ],
+          "texture": "#cam"
+        }
+      }
+    },
+    {
+      "name": "rec light",
+      "from": [
+        9.6,
+        9.35,
+        3.9
+      ],
+      "to": [
+        10.2,
+        9.85,
+        4.0
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            4,
+            10,
+            5,
+            11
+          ],
+          "texture": "#cam"
+        }
+      },
+      "neoforge_data": {
+        "block_light": 15,
+        "sky_light": 15
+      }
+    },
+    {
+      "name": "strap",
+      "from": [
+        10.5,
+        5.75,
+        5.25
+      ],
+      "to": [
+        11.15,
+        9.25,
+        11
+      ],
+      "faces": {
+        "east": {
+          "uv": [
+            12,
+            5,
+            16,
+            8.5
+          ],
+          "texture": "#cam"
+        },
+        "up": {
+          "uv": [
+            12,
+            5,
+            12.65,
+            9
+          ],
+          "texture": "#cam"
+        },
+        "down": {
+          "uv": [
+            12,
+            5,
+            12.65,
+            9
+          ],
+          "texture": "#cam"
+        },
+        "north": {
+          "uv": [
+            12,
+            5,
+            12.65,
+            8.5
+          ],
+          "texture": "#cam"
+        },
+        "south": {
+          "uv": [
+            12,
+            5,
+            12.65,
+            8.5
+          ],
+          "texture": "#cam"
+        }
+      }
+    },
+    {
+      "name": "screen",
+      "from": [
+        4.65,
+        6.25,
+        4.6
+      ],
+      "to": [
+        5.05,
+        9.5,
+        8.6
+      ],
+      "faces": {
+        "west": {
+          "uv": [
+            3,
+            3,
+            7,
+            6.25
+          ],
+          "texture": "#cam"
+        },
+        "east": {
+          "uv": [
+            0,
+            8,
+            4,
+            12
+          ],
+          "texture": "#cam"
+        },
+        "up": {
+          "uv": [
+            2,
+            2,
+            6,
+            2.4
+          ],
+          "texture": "#cam"
+        },
+        "down": {
+          "uv": [
+            2,
+            2,
+            6,
+            2.4
+          ],
+          "texture": "#cam"
+        },
+        "south": {
+          "uv": [
+            1,
+            1,
+            1.4,
+            4.25
+          ],
+          "texture": "#cam"
+        }
+      },
+      "rotation": {
+        "origin": [
+          5.05,
+          7.9,
+          4.6
+        ],
+        "axis": "y",
+        "angle": -45
+      }
+    }
+  ],
+  "display": {
+    "thirdperson_righthand": {
+      "rotation": [
+        90,
+        0,
+        0
+      ],
+      "translation": [
+        0,
+        1.5,
+        1.5
+      ],
+      "scale": [
+        0.55,
+        0.55,
+        0.55
+      ]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [
+        90,
+        0,
+        0
+      ],
+      "translation": [
+        0,
+        1.5,
+        1.5
+      ],
+      "scale": [
+        0.55,
+        0.55,
+        0.55
+      ]
+    },
+    "firstperson_righthand": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "translation": [
+        2.2,
+        0.2,
+        -0.5
+      ],
+      "scale": [
+        0.36,
+        0.36,
+        0.36
+      ]
+    },
+    "firstperson_lefthand": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "translation": [
+        2.2,
+        0.2,
+        -0.5
+      ],
+      "scale": [
+        0.36,
+        0.36,
+        0.36
+      ]
+    },
+    "ground": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "translation": [
+        0,
+        2,
+        0
+      ],
+      "scale": [
+        0.5,
+        0.5,
+        0.5
+      ]
+    },
+    "fixed": {
+      "rotation": [
+        0,
+        -90,
+        0
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.75,
+        0.75,
+        0.75
+      ]
+    },
+    "head": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "translation": [
+        0,
+        6,
+        0
+      ],
+      "scale": [
+        0.8,
+        0.8,
+        0.8
+      ]
+    },
+    "gui": {
+      "rotation": [
+        25,
+        -135,
+        0
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.85,
+        0.85,
+        0.85
+      ]
+    }
+  }
+}

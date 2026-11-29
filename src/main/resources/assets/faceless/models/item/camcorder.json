@@ -1,6 +1,20 @@
 {
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "faceless:item/camcorder"
-  }
+  "loader": "neoforge:separate_transforms",
+  "gui_light": "front",
+  "base": {
+    "parent": "faceless:item/camcorder_3d"
+  },
+  "perspectives": {
+    "gui": {
+      "parent": "faceless:item/camcorder_icon"
+    }
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "faceless:filming": 1
+      },
+      "model": "faceless:item/camcorder_filming"
+    }
+  ]
 }
