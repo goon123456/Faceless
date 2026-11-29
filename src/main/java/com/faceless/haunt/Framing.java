@@ -69,9 +69,13 @@ public final class Framing {
                 if (p.blockPosition().distSqr(from.pos) < 12 * 12 || p.blockPosition().distSqr(to.pos) < 12 * 12) return null;
             }
         }
-        int moved = 0;
-        for (int i = 0; i < from.box.getContainerSize() && moved < 1 + r.nextInt(3); i++) {
-            int slot = (i * 7 + r.nextInt(3)) % from.box.getContainerSize();
+        // one to three of what's in there, whichever they are (every slot looked at, in no particular order)
+        List<Integer> slots = new ArrayList<>();
+        for (int i = 0; i < from.box.getContainerSize(); i++) slots.add(i);
+        java.util.Collections.shuffle(slots, new java.util.Random(r.nextLong()));
+        int moved = 0, want = 1 + r.nextInt(3);
+        for (int slot : slots) {
+            if (moved >= want) break;
             ItemStack stack = from.box.getItem(slot);
             if (stack.isEmpty()) continue;
             int free = -1;

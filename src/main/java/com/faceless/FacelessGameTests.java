@@ -1784,7 +1784,7 @@ public class FacelessGameTests {
             var box = new net.minecraft.world.phys.AABB(c).inflate(8, 20, 8);
             final int[] waited = {0};
             final boolean[] looked = {false};
-            helper.onEachTick(() -> {
+            eachTick(helper, () -> {
                 if (looked[0]) return;
                 var bodies = level.getEntitiesOfClass(com.faceless.entity.CorpseEntity.class, box);
                 var frames = level.getEntitiesOfClass(net.minecraft.world.entity.decoration.ItemFrame.class, box);
@@ -2028,6 +2028,33 @@ public class FacelessGameTests {
      * found: a chunk only just forced takes a few ticks, some runs more than others, before its creatures are there to
      * look up. (Forces them; they stay forced: tests alongside may be using them too.)
      */
+    /**
+     * Steps a test's body (run by {@link #whenReady}) wants run every tick. The game's own onEachTick and runAfterDelay
+     * must not be called from inside a step it is already running (it is going through its list of them, and adding to
+     * that list there can bring the whole test server down, now and then). These are kept here and run from whenReady's
+     * one step.
+     */
+    private static final java.util.Map<GameTestHelper, java.util.List<Runnable>> STEPS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** From inside a whenReady body: {@code step}, every tick from now on. */
+    private static void eachTick(GameTestHelper helper, Runnable step) {
+        STEPS.get(helper).add(step);
+    }
+
+    /** From inside a whenReady body: {@code step}, once, {@code ticks} from now. */
+    private static void afterDelay(GameTestHelper helper, int ticks, Runnable step) {
+        int[] left = {ticks};
+        java.util.List<Runnable> steps = STEPS.get(helper);
+        steps.add(new Runnable() {
+            @Override
+            public void run() {
+                if (--left[0] > 0) return;
+                steps.remove(this);
+                step.run();
+            }
+        });
+    }
+
     private static void whenReady(GameTestHelper helper, BlockPos c, int reach, Runnable then) {
         whenReady(helper, c, reach, 120, then);
     }
@@ -2040,8 +2067,14 @@ public class FacelessGameTests {
         for (var ch : chunks) level.setChunkForced(ch.x, ch.z, true);
         int[] waited = {0}, readyFor = {0};
         boolean[] went = {false};
+        java.util.List<Runnable> steps = new java.util.ArrayList<>();
+        STEPS.put(helper, steps);
         helper.onEachTick(() -> {
-            if (went[0]) return;
+            if (went[0]) {
+                // the body's own every-tick steps (see eachTick): run from here, the one step the game knows about
+                for (Runnable step : new java.util.ArrayList<>(steps)) step.run();
+                return;
+            }
             waited[0]++;
             boolean ready = true;
             for (var ch : chunks) if (!level.areEntitiesLoaded(ch.toLong())) ready = false;
@@ -2327,7 +2360,7 @@ public class FacelessGameTests {
             level.setBlock(c.offset(4, 0, 2), Blocks.OAK_LOG.defaultBlockState(), 3);
             long was = level.getDayTime();
             level.setDayTime(18000);
-            helper.runAfterDelay(5, () -> { // (once it's dark)
+            afterDelay(helper, 5, () -> { // (once it's dark)
             player.tickCount = 1;
             for (int sec = 0; sec < 600 && !data.missionType.isEmpty(); sec++) com.faceless.haunt.Proxy.tick(player, data, now);
             level.setDayTime(was);
@@ -3036,6 +3069,13 @@ public class FacelessGameTests {
     public static void shrinesBargainsAndCompany(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos c = helper.absolutePos(new BlockPos(1, 1, 1)).offset(1200, 0, 400);
+        // (the second half runs a few seconds after the first: counted here, tick by tick. A delayed step asked for from
+        // inside another callback can bring the whole test server down.)
+        final int[] since = {-1};
+        final Runnable[] rest = {null};
+        helper.onEachTick(() -> {
+            if (since[0] >= 0 && ++since[0] == 70 && rest[0] != null) rest[0].run();
+        });
         whenReady(helper, c, 12, 200, () -> {
             for (BlockPos q : BlockPos.betweenClosed(c.offset(-8, -1, -8), c.offset(8, 4, 8))) {
                 level.setBlock(q, q.getY() == c.getY() - 1 ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
@@ -3055,7 +3095,7 @@ public class FacelessGameTests {
                 level.setBlock(post.above().relative(d.getOpposite()), com.faceless.registry.ModBlocks.WARD_CHARM.get().defaultBlockState()
                         .setValue(com.faceless.block.WallDecalBlock.FACING, d.getOpposite()), 3);
             }
-            helper.runAfterDelay(70, () -> { // (what he knows of a place is a few seconds old)
+            rest[0] = () -> { // (what he knows of a place is a few seconds old)
                 helper.assertTrue(com.faceless.world.Wards.shrine(level, c), "a lit burner, a ring of salt, four charms: a shrine");
                 helper.assertTrue(com.faceless.world.Wards.sanctuary(level, c.offset(2, 0, 1)), "inside it is safe");
                 helper.assertTrue(!com.faceless.world.Wards.sanctuary(level, c.offset(7, 0, 0)), "outside it isn't");
@@ -3124,7 +3164,8 @@ public class FacelessGameTests {
                 for (BlockPos q : BlockPos.betweenClosed(c.offset(-8, -1, -8), c.offset(8, 4, 8))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
                 data.facts.clear();
                 helper.succeed();
-            });
+            };
+            since[0] = 0;
         });
     }
 
@@ -3149,7 +3190,7 @@ public class FacelessGameTests {
             player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.TORCH, 3));
             final int[] t = {0};
             final boolean[] done = {false};
-            helper.onEachTick(() -> {
+            eachTick(helper, () -> {
                 if (done[0]) return;
                 t[0]++;
                 if (t[0] % 2 == 0) com.faceless.haunt.CarriedLight.tick(player); // (a test's player isn't ticked by the game)
