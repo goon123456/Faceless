@@ -11,6 +11,11 @@ public final class ClientHooks {
     private ClientHooks() {}
 
     /** His sickness, felt: a cough, a burst of static, or shaking hands (see network/SickPayload). */
+    /** A dead man's tape: plays the run to the tree at {@code tree}. */
+    public static void footage(long tree, long seed) {
+        FootageReplay.start(net.minecraft.core.BlockPos.of(tree), seed);
+    }
+
     public static void sick(int what, int ticks) {
         StaticEffect.sick(what, ticks);
     }

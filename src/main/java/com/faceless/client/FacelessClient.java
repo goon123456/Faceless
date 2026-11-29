@@ -67,6 +67,16 @@ public class FacelessClient {
         NeoForge.EVENT_BUS.addListener(HimHud::onRenderHand);
         NeoForge.EVENT_BUS.addListener(HimHud::onClientTick);
         NeoForge.EVENT_BUS.addListener(HimHud::onLoggingOut);
+        NeoForge.EVENT_BUS.addListener(FootageReplay::onClientTick);
+        NeoForge.EVENT_BUS.addListener(FootageReplay::onLoggingOut);
+        NeoForge.EVENT_BUS.addListener(FootageReplay::onCameraAngles);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, FootageReplay::onComputeFov);
+        NeoForge.EVENT_BUS.addListener(FootageReplay::onRenderFog);
+        NeoForge.EVENT_BUS.addListener(FootageReplay::onFogColor);
+        NeoForge.EVENT_BUS.addListener(FootageReplay::onRenderHand);
+        NeoForge.EVENT_BUS.addListener(FootageReplay::onHighlight);
+        NeoForge.EVENT_BUS.addListener(FootageReplay::onGuiLayer);
+        NeoForge.EVENT_BUS.addListener(FootageReplay::onMovementInput);
         NeoForge.EVENT_BUS.addListener(BackstabClient::onClientTick);
         NeoForge.EVENT_BUS.addListener(BackstabClient::onLoggingOut);
         NeoForge.EVENT_BUS.addListener(BackstabClient::onScreenOpening);

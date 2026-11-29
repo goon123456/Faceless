@@ -349,31 +349,51 @@ public class FacelessGameTests {
         helper.assertTrue(!com.faceless.haunt.Endings.noDoor(data), "his proxies are his already");
         data.proxy = false;
 
-        // On his tree (applied directly: in the game he's there first).
-        com.faceless.haunt.Endings.play(player, Ending.PUT_ON_TREE);
-        // (test players always say they aren't spectating: ask the game mode itself)
-        helper.assertTrue(data.ending == Ending.PUT_ON_TREE
-                && player.gameMode.getGameModeForPlayer() == net.minecraft.world.level.GameType.SPECTATOR, "on his tree, watching");
-        helper.assertTrue(!com.faceless.haunt.Endings.noDoor(data), "it's over: no more trips");
-        helper.assertTrue(com.faceless.haunt.Endings.undo(player), "undo should work");
-        helper.assertTrue(player.gameMode.getGameModeForPlayer() == net.minecraft.world.level.GameType.SURVIVAL, "back in survival");
-        helper.assertTrue(data.ending == Ending.NONE && data.escapes < 3, "and one more ordinary trip before the last");
+        // On his tree (applied directly: in the game he's there first). Home: a field of their own, far off.
+        ServerLevel level = helper.getLevel();
+        BlockPos home = helper.absolutePos(new BlockPos(0, 0, 0)).offset(400, 30, 400); // (well away from every other test)
+        for (BlockPos p : BlockPos.betweenClosed(home.offset(-30, 0, -30), home.offset(30, 0, 30))) {
+            level.setChunkForced(p.getX() >> 4, p.getZ() >> 4, true);
+        }
+        for (BlockPos p : BlockPos.betweenClosed(home.offset(-30, -1, -30), home.offset(30, -1, 30))) {
+            level.setBlock(p, Blocks.GRASS_BLOCK.defaultBlockState(), 2);
+        }
+        player.setRespawnPosition(net.minecraft.world.level.Level.OVERWORLD, home, 0f, true, false);
+        // (once the field's chunks are loaded and its bodies can be found)
+        helper.runAfterDelay(10, () -> {
+            com.faceless.haunt.Endings.play(player, Ending.PUT_ON_TREE);
+            // (test players always say they aren't spectating: ask the game mode itself)
+            helper.assertTrue(data.ending == Ending.PUT_ON_TREE
+                    && player.gameMode.getGameModeForPlayer() == net.minecraft.world.level.GameType.SPECTATOR, "on his tree, watching");
+            var onTree = data.treeBody == null ? null : player.getServer().overworld().getEntity(data.treeBody);
+            helper.assertTrue(onTree instanceof com.faceless.entity.CorpseEntity b && b.lie() == com.faceless.entity.CorpseEntity.Lie.IMPALED
+                    && b.anchor() != null && com.faceless.world.SpindlyTree.part(player.getServer().overworld().getBlockState(b.anchor())),
+                    "run through on one of his spindly trees: " + data.treeBody + " " + onTree
+                            + (onTree instanceof com.faceless.entity.CorpseEntity c ? " " + c.lie() + " " + c.anchor() + " "
+                            + (c.anchor() == null ? "" : player.getServer().overworld().getBlockState(c.anchor())) : "")
+                            + " home " + com.faceless.haunt.PageManager.home(player));
+            helper.assertTrue(!com.faceless.haunt.Endings.noDoor(data), "it's over: no more trips");
+            helper.assertTrue(com.faceless.haunt.Endings.undo(player), "undo should work");
+            helper.assertTrue(!(onTree != null && onTree.isAlive()), "their body's gone from it");
+            helper.assertTrue(player.gameMode.getGameModeForPlayer() == net.minecraft.world.level.GameType.SURVIVAL, "back in survival");
+            helper.assertTrue(data.ending == Ending.NONE && data.escapes < 3, "and one more ordinary trip before the last");
 
-        // Becoming his: his mask, bound on, and his work.
-        player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
-        com.faceless.haunt.Endings.play(player, Ending.BECOMING_HIS);
-        ItemStack head = player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD);
-        helper.assertTrue(head.is(com.faceless.registry.ModItems.MASK.get()), "his mask on their face");
-        helper.assertTrue(net.minecraft.world.item.enchantment.EnchantmentHelper.has(head,
-                net.minecraft.world.item.enchantment.EnchantmentEffectComponents.PREVENT_ARMOR_CHANGE), "and it doesn't come off");
-        helper.assertTrue(player.getInventory().countItem(Items.IRON_HELMET) == 1, "their helmet went in their pack");
-        helper.assertTrue(data.proxy, "they work for him now");
-        helper.assertTrue(com.faceless.haunt.Endings.undo(player), "undo should work");
-        helper.assertTrue(!data.proxy && !net.minecraft.world.item.enchantment.EnchantmentHelper.has(
-                player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD),
-                net.minecraft.world.item.enchantment.EnchantmentEffectComponents.PREVENT_ARMOR_CHANGE), "free of it");
-        helper.assertTrue(!com.faceless.haunt.Endings.undo(player), "nothing left to undo");
-        helper.succeed();
+            // Becoming his: his mask, bound on, and his work.
+            player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
+            com.faceless.haunt.Endings.play(player, Ending.BECOMING_HIS);
+            ItemStack head = player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD);
+            helper.assertTrue(head.is(com.faceless.registry.ModItems.MASK.get()), "his mask on their face");
+            helper.assertTrue(net.minecraft.world.item.enchantment.EnchantmentHelper.has(head,
+                    net.minecraft.world.item.enchantment.EnchantmentEffectComponents.PREVENT_ARMOR_CHANGE), "and it doesn't come off");
+            helper.assertTrue(player.getInventory().countItem(Items.IRON_HELMET) == 1, "their helmet went in their pack");
+            helper.assertTrue(data.proxy, "they work for him now");
+            helper.assertTrue(com.faceless.haunt.Endings.undo(player), "undo should work");
+            helper.assertTrue(!data.proxy && !net.minecraft.world.item.enchantment.EnchantmentHelper.has(
+                    player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD),
+                    net.minecraft.world.item.enchantment.EnchantmentEffectComponents.PREVENT_ARMOR_CHANGE), "free of it");
+            helper.assertTrue(!com.faceless.haunt.Endings.undo(player), "nothing left to undo");
+            helper.succeed();
+        });
     }
 
     /** His new sounds are registered, listed in sounds.json, and their files are really in the mod. */
@@ -1348,8 +1368,7 @@ public class FacelessGameTests {
             }
             var reloaded = com.faceless.death.Ragdoll.load(saved.getCompound("Ragdoll"), body.getYRot());
             helper.assertTrue(reloaded != null && reloaded.asleep() && !reloaded.held(), "and comes back the same, at rest");
-            for (var ch : chunks) level.setChunkForced(ch.x, ch.z, false);
-            helper.succeed();
+            helper.succeed(); // (its chunks stay loaded: tests alongside may be using them too)
         });
     }
 
@@ -1562,7 +1581,7 @@ public class FacelessGameTests {
     @GameTest(template = "empty", timeoutTicks = 260)
     public static void spindlyTree(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        BlockPos c = helper.absolutePos(new BlockPos(0, 0, 0)).above(40);
+        BlockPos c = helper.absolutePos(new BlockPos(0, 0, 0)).offset(-400, 30, 400); // (well away from every other test)
         var chunks = new java.util.HashSet<net.minecraft.world.level.ChunkPos>();
         for (BlockPos p : BlockPos.betweenClosed(c.offset(-12, 0, -12), c.offset(12, 0, 12))) chunks.add(new net.minecraft.world.level.ChunkPos(p));
         for (var ch : chunks) level.setChunkForced(ch.x, ch.z, true);
@@ -1637,8 +1656,80 @@ public class FacelessGameTests {
             body.discard();
             frame.discard();
             ground.accept(true);
-            for (var ch : chunks) level.setChunkForced(ch.x, ch.z, false);
-            helper.succeed();
+            helper.succeed(); // (its chunks stay loaded: tests alongside may be using them too)
+        });
+    }
+
+    /**
+     * His trees grow in the oak woods, dark oak forests and the spruce (not out on the plains); the feature puts one up
+     * with someone on it and their camcorder by it; and the tape plays once: after the first look it's blank.
+     */
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void spindlyTreesInTheWoods(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        var biomes = level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.BIOME);
+        var placed = level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.PLACED_FEATURE)
+                .getHolderOrThrow(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.PLACED_FEATURE, Faceless.id("spindly_tree")));
+        java.util.function.Predicate<net.minecraft.resources.ResourceKey<net.minecraft.world.level.biome.Biome>> has = key -> {
+            for (var step : biomes.getOrThrow(key).getGenerationSettings().features()) {
+                for (var f : step) if (f.is(placed.key())) return true;
+            }
+            return false;
+        };
+        for (var key : java.util.List.of(net.minecraft.world.level.biome.Biomes.FOREST, net.minecraft.world.level.biome.Biomes.DARK_FOREST,
+                net.minecraft.world.level.biome.Biomes.TAIGA, net.minecraft.world.level.biome.Biomes.OLD_GROWTH_SPRUCE_TAIGA)) {
+            helper.assertTrue(has.test(key), "his trees grow in " + key.location());
+        }
+        helper.assertTrue(!has.test(net.minecraft.world.level.biome.Biomes.PLAINS) && !has.test(net.minecraft.world.level.biome.Biomes.DESERT),
+                "not out on the plains");
+
+        // the feature itself, on a patch of open ground
+        BlockPos c = helper.absolutePos(new BlockPos(0, 0, 0)).offset(400, 30, -400); // (well away from every other test)
+        var chunks = new java.util.HashSet<net.minecraft.world.level.ChunkPos>();
+        for (BlockPos p : BlockPos.betweenClosed(c.offset(-12, 0, -12), c.offset(12, 0, 12))) chunks.add(new net.minecraft.world.level.ChunkPos(p));
+        for (var ch : chunks) level.setChunkForced(ch.x, ch.z, true);
+        // (once its chunks are loaded and what's put there can be found)
+        helper.runAfterDelay(20, () -> {
+            Runnable clear = () -> {
+                for (BlockPos p : BlockPos.betweenClosed(c.offset(-11, -1, -11), c.offset(11, 24, 11))) {
+                    level.setBlock(p, p.getY() == c.getY() - 1 ? Blocks.GRASS_BLOCK.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
+                }
+            };
+            clear.run();
+            var configured = level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.CONFIGURED_FEATURE)
+                    .getOrThrow(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.CONFIGURED_FEATURE, Faceless.id("spindly_tree")));
+            boolean grew = false;
+            for (int seed = 0; seed < 6 && !grew; seed++) {
+                grew = configured.place(level, level.getChunkSource().getGenerator(), net.minecraft.util.RandomSource.create(seed), c);
+            }
+            helper.assertTrue(grew && level.getBlockState(c).is(com.faceless.registry.ModBlocks.SPINDLY_TRUNK.get()), "the feature grows one");
+            // (a moment later: what was put there settles into the world)
+            helper.runAfterDelay(5, () -> {
+                var box = new net.minecraft.world.phys.AABB(c).inflate(8, 20, 8);
+                var bodies = level.getEntitiesOfClass(com.faceless.entity.CorpseEntity.class, box);
+                var frames = level.getEntitiesOfClass(net.minecraft.world.entity.decoration.ItemFrame.class, box);
+                helper.assertTrue(bodies.size() == 1 && bodies.get(0).lie() == com.faceless.entity.CorpseEntity.Lie.IMPALED, "someone on it: " + bodies.size());
+                helper.assertTrue(frames.size() == 1 && c.equals(com.faceless.world.SpindlyVictim.footageAt(frames.get(0).getItem())),
+                        "and their camcorder by it, the tape ending at this tree");
+
+                // the first look plays the tape; after that, it's blank
+                ServerPlayer player = helper.makeMockServerPlayerInLevel();
+                player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+                player.moveTo(c.getX() + 3.5, c.getY(), c.getZ() + 0.5, 90f, 0f);
+                player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, frames.get(0).getItem().copy());
+                var cam = player.getMainHandItem();
+                helper.assertTrue(com.faceless.world.SpindlyVictim.footage(cam) != null, "something on the tape");
+                cam.use(level, player, net.minecraft.world.InteractionHand.MAIN_HAND);
+                helper.assertTrue(com.faceless.world.SpindlyVictim.footage(player.getMainHandItem()) == null
+                        && player.getMainHandItem().is(com.faceless.registry.ModItems.CAMCORDER.get()), "watched once, and then it's just a camcorder");
+
+                for (var b : bodies) b.discard();
+                for (var f : frames) f.discard();
+                player.discard();
+                com.faceless.world.SpindlyTrees.forget(level, c);
+                clear.run();
+                helper.succeed(); // (its chunks stay loaded: tests alongside may be using them too)
+            });
         });
     }
 }

@@ -24,6 +24,15 @@ public class CamcorderItem extends Item {
 
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+        ItemStack stack = player.getItemInHand(hand);
+        if (!level.isClientSide && player instanceof ServerPlayer sp && com.faceless.world.SpindlyVictim.footage(stack) != null) {
+            // the first look: what's on the tape (the run to its tree, if that's near; or it ends here), and then it's blank
+            net.minecraft.core.BlockPos tree = com.faceless.world.SpindlyVictim.footageAt(stack);
+            boolean near = tree != null && level.dimension() == Level.OVERWORLD && tree.closerThan(sp.blockPosition(), 72);
+            com.faceless.world.SpindlyVictim.wipe(stack);
+            com.faceless.network.Net.send(sp, new com.faceless.network.FootagePayload((near ? tree : sp.blockPosition()).asLong(),
+                    sp.getRandom().nextLong()));
+        }
         player.startUsingItem(hand);
         level.playSound(null, player.blockPosition(), SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.PLAYERS, 0.4f, 1.6f);
         return InteractionResultHolder.consume(player.getItemInHand(hand));

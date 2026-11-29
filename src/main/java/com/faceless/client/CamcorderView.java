@@ -42,6 +42,10 @@ public final class CamcorderView {
 
     public static void render(GuiGraphics g, DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
+        if (FootageReplay.playing()) {
+            FootageReplay.render(g, delta);
+            return;
+        }
         if (!filming()) {
             startedAt = 0;
             return;
@@ -121,6 +125,6 @@ public final class CamcorderView {
 
     /** A little zoom while filming. */
     public static void onComputeFov(ViewportEvent.ComputeFov event) {
-        if (filming()) event.setFOV(event.getFOV() * 0.82);
+        if (filming() && !FootageReplay.playing()) event.setFOV(event.getFOV() * 0.82);
     }
 }

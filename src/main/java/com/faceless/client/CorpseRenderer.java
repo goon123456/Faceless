@@ -68,6 +68,7 @@ public class CorpseRenderer extends EntityRenderer<CorpseEntity> {
             Entity by = body.carrier();
             return by != null && by.shouldRender(camX, camY, camZ) && frustum.isVisible(by.getBoundingBoxForCulling().inflate(1.6));
         }
+        if (FootageReplay.hides(body)) return false;
         // (arms and legs, and the rope, reach past its hitbox)
         return body.shouldRender(camX, camY, camZ) && frustum.isVisible(body.getBoundingBoxForCulling().inflate(1.6));
     }

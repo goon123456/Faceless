@@ -24,8 +24,8 @@ import net.minecraft.world.level.LevelAccessor;
 public final class SpindlyVictim {
     private SpindlyVictim() {}
 
-    /** The camcorder's tape: what's on it (see the client's footage player), cleared once it's been watched. */
-    public static final String FOOTAGE = "faceless_footage";
+    /** The camcorder's tape: what's on it (see the client's FootageReplay), cleared once it's been watched; and the tree it ends at. */
+    public static final String FOOTAGE = "faceless_footage", FOOTAGE_AT = "faceless_footage_at";
 
     /**
      * A body for {@code tree}, on its branch (not yet in the world), looking like {@code looks} (see BodyLooks), or
@@ -59,11 +59,12 @@ public final class SpindlyVictim {
         return body;
     }
 
-    /** Their camcorder, the tape still in it. */
-    public static ItemStack camcorder() {
+    /** Their camcorder, the tape still in it: their last run, to the tree at {@code tree}. */
+    public static ItemStack camcorder(BlockPos tree) {
         ItemStack st = new ItemStack(ModItems.CAMCORDER.get());
         CompoundTag tag = new CompoundTag();
         tag.putString(FOOTAGE, "woods");
+        tag.putLong(FOOTAGE_AT, tree.asLong());
         st.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
         return st;
     }
@@ -77,12 +78,22 @@ public final class SpindlyVictim {
         return clip.isEmpty() ? null : clip;
     }
 
+    /** Where the tree is that the tape's run ends at, or null (nothing on it, or it doesn't say). */
+    @Nullable
+    public static BlockPos footageAt(ItemStack st) {
+        CustomData data = st.get(DataComponents.CUSTOM_DATA);
+        if (data == null || footage(st) == null) return null;
+        CompoundTag tag = data.copyTag();
+        return tag.contains(FOOTAGE_AT) ? BlockPos.of(tag.getLong(FOOTAGE_AT)) : null;
+    }
+
     /** Wipes the tape (it's been watched): it's just a camcorder now. */
     public static void wipe(ItemStack st) {
         CustomData data = st.get(DataComponents.CUSTOM_DATA);
         if (data == null) return;
         CompoundTag tag = data.copyTag();
         tag.remove(FOOTAGE);
+        tag.remove(FOOTAGE_AT);
         if (tag.isEmpty()) st.remove(DataComponents.CUSTOM_DATA);
         else st.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
     }
@@ -105,7 +116,7 @@ public final class SpindlyVictim {
             ItemFrame frame = new ItemFrame(server, at, Direction.UP);
             frame.setInvisible(true);
             frame.setSilent(true); // (no clunk of it going in, out here)
-            frame.setItem(camcorder(), false);
+            frame.setItem(camcorder(tree.base()), false);
             frame.setSilent(false);
             frame.setRotation(r.nextInt(8));
             return frame;
