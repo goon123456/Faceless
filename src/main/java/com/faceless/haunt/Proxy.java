@@ -473,7 +473,7 @@ public final class Proxy {
                         A villager you kill yourself, by their village.
                         Lift the body (sneak, empty hand), then use
                         the underside of a branch, or the leaves
-                        above you, to string it up.
+                        above you, to string it up (or a meat hook).
 
                         Hung: """);
                 case BRING_BLOOD -> sb.append("""
@@ -884,7 +884,8 @@ public final class Proxy {
             boolean counts = geared(player, data);
             progress(player, data, m, 1);
             if (counts) body.leaveForHim(player.getUUID());
-        } else if (body.lie() == com.faceless.entity.CorpseEntity.Lie.HANGING && body.anchor() != null
+        } else if ((body.lie() == com.faceless.entity.CorpseEntity.Lie.HANGING || body.lie() == com.faceless.entity.CorpseEntity.Lie.HOOKED)
+                && body.anchor() != null // (from a branch, or on a meat hook: either way, hung up for the others to see)
                 && nearPeople(player, body.anchor(), false)) {
             if (geared(player, data)) body.countFor(data.missionStart);
             progress(player, data, m, 1);

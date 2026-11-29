@@ -762,8 +762,9 @@ public class CorpseEntity extends Entity {
     }
 
     private void rot() {
-        if (preserved || isRemoved()) return;
-        int gone = com.faceless.config.FacelessConfig.bodyTicks(owner() != null);
+        if (preserved || isRemoved() || carried() || lie().anchored()) return; // (not in someone's arms, nor hung up)
+        // (villagers last as long as players: there's work to do with them)
+        int gone = com.faceless.config.FacelessConfig.bodyTicks(owner() != null || "minecraft:villager".equals(kind()));
         if (age >= gone / 2 && stage() == FRESH) entityData.set(STAGE, ROTTING);
         if (age >= gone) rotAway();
     }
