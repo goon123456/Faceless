@@ -3,7 +3,8 @@ package com.faceless.client;
 import com.faceless.entity.CorpseEntity;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.math.Axis;
+import com.faceless.death.Ragdoll;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.WeakHashMap;
@@ -12,7 +13,6 @@ import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.layers.CustomHeadLayer;
@@ -22,18 +22,20 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.FastColor;
 import net.minecraft.util.Mth;
-import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
+import org.joml.Matrix3f;
+import org.joml.Quaternionf;
 
 /**
- * Bodies. A person (a player, or one of the skins) is a player model in a limp pose; anything else is
- * drawn as itself (its own model, colours and armour), fallen over. They tip over as they fall, darken
- * as they rot, and go pale once drained. Hanging ones hang from a rope or a hook; impaled ones are
- * draped over the branch through them.
+ * Bodies, drawn the way their ragdoll lies (see death/Ragdoll: the server works out how each body falls and
+ * every player is sent the same). A person (a player, or one of the skins) is a player model; anything else is
+ * drawn as itself, by its own renderer (its own model, colours, armour and what it held), its limbs laid the way
+ * they fell (see RagdollPose). They darken as they rot and go pale once drained. Hanging ones hang from a rope
+ * (or a chain, on a hook), turning slowly; impaled ones are folded over the branch through them.
  */
 public class CorpseRenderer extends EntityRenderer<CorpseEntity> {
     private final PlayerModel<LivingEntity> wide, slim;
@@ -57,12 +59,10 @@ public class CorpseRenderer extends EntityRenderer<CorpseEntity> {
         return false;
     }
 
-    /** 0 standing (the moment it died) to 1 down: a quick, accelerating fall. */
-    private static float fall(CorpseEntity body, float partial) {
-        if (body.lie().anchored() || body.died() == 0) return 1f;
-        float t = (body.level().getGameTime() - body.died() + partial) / 9f;
-        t = Mth.clamp(t, 0f, 1f);
-        return t * t;
+    @Override
+    public boolean shouldRender(CorpseEntity body, net.minecraft.client.renderer.culling.Frustum frustum, double camX, double camY, double camZ) {
+        // (arms and legs, and the rope, reach past its hitbox)
+        return body.shouldRender(camX, camY, camZ) && frustum.isVisible(body.getBoundingBoxForCulling().inflate(1.6));
     }
 
     /** Darker and greener as it rots; pale once drained. */
@@ -73,48 +73,74 @@ public class CorpseRenderer extends EntityRenderer<CorpseEntity> {
     }
 
     @Override
-    public void render(CorpseEntity body, float yaw, float partial, PoseStack ps, MultiBufferSource buffers, int light) {
+    public void render(CorpseEntity body, float entityYaw, float partial, PoseStack ps, MultiBufferSource buffers, int light) {
+        double[][] p = body.pose(partial);
+        if (p == null) return;
+        CompoundTag info = body.poseInfo();
+        Ragdoll.Shape shape = Ragdoll.Shape.values()[Mth.clamp(info.getByte("shape"), 0, Ragdoll.Shape.values().length - 1)];
+        if (p[0].length != (shape == Ragdoll.Shape.BOX ? 8 : 9)) return;
+        // the points are in the world: make them relative to where the body's being drawn
+        double ex = Mth.lerp(partial, body.xOld, body.getX()), ey = Mth.lerp(partial, body.yOld, body.getY()), ez = Mth.lerp(partial, body.zOld, body.getZ());
+        for (int i = 0; i < p[0].length; i++) {
+            p[0][i] -= ex;
+            p[1][i] -= ey;
+            p[2][i] -= ez;
+        }
+        List<double[]> holds = Ragdoll.holds(info);
+        if (!holds.isEmpty() && body.lie() != CorpseEntity.Lie.IMPALED) {
+            sway(p, holds.get(0)[1] - ex, holds.get(0)[2] - ey, holds.get(0)[3] - ez, body, partial);
+        }
+        double scale = info.getDouble("scale");
+        Ragdoll.Frame f = Ragdoll.frame(shape, p);
         int tint = tint(body);
-        if (body.person()) person(body, partial, ps, buffers, light, tint);
-        else creature(body, partial, ps, tint == -1 ? buffers : new Tinted(buffers, tint), light);
+        if (body.person()) person(body, shape, scale, p, f, ps, buffers, light, tint);
+        else creature(body, shape, scale, info, p, f, partial, ps, tint == -1 ? buffers : new Tinted(buffers, tint), light);
+        ropes(body, holds, p, ex, ey, ez, ps, buffers, light);
+    }
+
+    /** A hanging body turns a little on its rope, slowly, the same for everyone watching. */
+    private static void sway(double[][] p, double ax, double ay, double az, CorpseEntity body, float partial) {
+        long seed = body.getUUID().getLeastSignificantBits();
+        double t = body.level().getGameTime() + partial;
+        double phase = (seed & 1023) / 1023.0 * Math.PI * 2;
+        double angle = 0.045 * Math.sin(t * 0.045 + phase) + 0.015 * Math.sin(t * 0.11 + phase * 3);
+        double axis = ((seed >> 10) & 1023) / 1023.0 * Math.PI * 2;
+        double kx = Math.cos(axis), kz = Math.sin(axis);
+        double c = Math.cos(angle), s = Math.sin(angle);
+        for (int i = 0; i < p[0].length; i++) {
+            // turned about a level line through the rope's top (Rodrigues' formula)
+            double vx = p[0][i] - ax, vy = p[1][i] - ay, vz = p[2][i] - az;
+            double cx = -kz * vy, cy = kz * vx - kx * vz, cz = kx * vy;
+            double dot = kx * vx + kz * vz;
+            p[0][i] = ax + vx * c + cx * s + kx * dot * (1 - c);
+            p[1][i] = ay + vy * c + cy * s;
+            p[2][i] = az + vz * c + cz * s + kz * dot * (1 - c);
+        }
+    }
+
+    private static Quaternionf rotation(Ragdoll.Frame f) {
+        double[] r = f.right(), u = f.up(), b = f.back();
+        return new Quaternionf().setFromNormalized(new Matrix3f((float) r[0], (float) r[1], (float) r[2], (float) u[0], (float) u[1], (float) u[2],
+                (float) b[0], (float) b[1], (float) b[2]));
     }
 
     // ================================================================ people
 
-    private void person(CorpseEntity body, float partial, PoseStack ps, MultiBufferSource buffers, int light, int tint) {
+    private void person(CorpseEntity body, Ragdoll.Shape shape, double scale, double[][] p, Ragdoll.Frame f, PoseStack ps, MultiBufferSource buffers,
+                        int light, int tint) {
         CompoundTag looks = body.looks();
         BodySkins.Skin skin = BodySkins.of(looks);
         PlayerModel<LivingEntity> model = skin.slim() ? slim : wide;
-        RandomSource r = RandomSource.create(body.getUUID().getLeastSignificantBits());
-        float fall = fall(body, partial);
-        CorpseEntity.Lie lie = body.lie();
+        model.young = false;
+        model.crouching = false;
+        model.riding = false;
+        RagdollPose.apply(model, RagdollPose.limbs(shape, scale, p, f));
         ps.pushPose();
-        ps.mulPose(Axis.YP.rotationDegrees(180f - body.getYRot()));
-        float sway = Mth.sin((body.tickCount + partial) * 0.04f + r.nextFloat() * 6f);
-        switch (lie) {
-            case BACK -> {
-                ps.translate(0, 0.2f * fall, 0);
-                ps.mulPose(Axis.XP.rotationDegrees(90f * fall));
-            }
-            case FACE -> {
-                ps.translate(0, 0.2f * fall, 0);
-                ps.mulPose(Axis.XP.rotationDegrees(-90f * fall));
-            }
-            case SIDE -> {
-                ps.translate(0, 0.3f * fall, 0);
-                ps.mulPose(Axis.ZP.rotationDegrees(90f * fall));
-            }
-            case HANGING, HOOKED -> ps.mulPose(Axis.ZP.rotationDegrees(sway * 2.5f));
-            case IMPALED -> {
-                // draped over the branch: face down, folded at the waist (the branch is where the hips are)
-                ps.translate(0, DevTune.get("impY", 0.0f), DevTune.get("impZ", 0.0f));
-                ps.mulPose(Axis.XP.rotationDegrees(DevTune.get("impPitch", -90f)));
-                ps.translate(0, DevTune.get("impShift", -0.75f), 0);
-            }
-        }
-        ps.scale(-1f, -1f, 1f);
-        ps.translate(0f, -1.501f, 0f);
-        pose(model, lie, r, sway);
+        ps.translate(f.ox(), f.oy(), f.oz());
+        ps.mulPose(rotation(f));
+        float s = (float) (scale * 16);
+        ps.scale(-s, -s, s);
+        ps.translate(0f, (float) (-shape.hipY / 16), 0f); // its hips where the ragdoll's are
         int overlay = OverlayTexture.NO_OVERLAY;
         model.renderToBuffer(ps, buffers.getBuffer(RenderType.entityTranslucent(skin.texture())), light, overlay, tint);
         if (looks.getBoolean("masked")) {
@@ -126,129 +152,97 @@ public class CorpseRenderer extends EntityRenderer<CorpseEntity> {
             ps.popPose();
         }
         ps.popPose();
-        if (lie == CorpseEntity.Lie.HANGING || lie == CorpseEntity.Lie.HOOKED) rope(body, ps, buffers, light);
     }
 
-    /** Limp: arms and legs where they fell, the head lolling. Hanging: everything hangs. */
-    private static void pose(PlayerModel<LivingEntity> m, CorpseEntity.Lie lie, RandomSource r, float sway) {
-        for (var part : new net.minecraft.client.model.geom.ModelPart[] {m.head, m.hat, m.body, m.jacket, m.rightArm, m.leftArm,
-                m.rightSleeve, m.leftSleeve, m.rightLeg, m.leftLeg, m.rightPants, m.leftPants}) {
-            part.resetPose();
+    /** The rope (or chain) from whatever holds them up, down to them. */
+    private static void ropes(CorpseEntity body, List<double[]> holds, double[][] p, double ex, double ey, double ez, PoseStack ps,
+                              MultiBufferSource buffers, int light) {
+        if (holds.isEmpty() || body.lie() == CorpseEntity.Lie.IMPALED) return;
+        boolean chain = body.lie() == CorpseEntity.Lie.HOOKED;
+        double[] top = holds.get(0);
+        double sx = 0, sy = 0, sz = 0;
+        int k = 0;
+        for (double[] h : holds) {
+            if (h[1] != top[1] || h[2] != top[2] || h[3] != top[3]) continue;
+            int i = (int) h[0];
+            if (i < 0 || i >= p[0].length) continue;
+            sx += p[0][i]; sy += p[1][i]; sz += p[2][i];
+            k++;
         }
-        m.young = false;
-        m.crouching = false;
-        m.riding = false;
-        switch (lie) {
-            case HANGING, HOOKED -> {
-                m.head.xRot = 0.55f + r.nextFloat() * 0.3f;
-                m.head.zRot = (r.nextFloat() - 0.5f) * 0.5f;
-                m.rightArm.zRot = 0.05f + sway * 0.03f;
-                m.leftArm.zRot = -0.05f + sway * 0.03f;
-                m.rightArm.xRot = 0.08f;
-                m.leftArm.xRot = 0.08f;
-                m.rightLeg.xRot = 0.05f;
-                m.leftLeg.xRot = -0.03f;
-            }
-            case IMPALED -> {
-                // the head and arms hang down in front, the legs hang down behind
-                m.head.xRot = DevTune.get("impHead", 1.0f);
-                m.rightArm.xRot = DevTune.get("impArms", -1.45f);
-                m.leftArm.xRot = DevTune.get("impArms", -1.45f) + 0.15f;
-                m.rightArm.zRot = 0.15f;
-                m.leftArm.zRot = -0.15f;
-                m.rightLeg.xRot = DevTune.get("impLegs", 1.45f);
-                m.leftLeg.xRot = DevTune.get("impLegs", 1.45f) - 0.12f;
-            }
-            default -> {
-                m.head.yRot = (r.nextFloat() - 0.5f) * 1.2f;
-                m.head.zRot = (r.nextFloat() - 0.5f) * 0.3f;
-                m.rightArm.zRot = 0.25f + r.nextFloat() * 0.6f;
-                m.leftArm.zRot = -(0.25f + r.nextFloat() * 0.6f);
-                m.rightArm.xRot = (r.nextFloat() - 0.5f) * 0.6f;
-                m.leftArm.xRot = (r.nextFloat() - 0.5f) * 0.6f;
-                m.rightLeg.zRot = 0.06f + r.nextFloat() * 0.12f;
-                m.leftLeg.zRot = -(0.06f + r.nextFloat() * 0.12f);
-            }
-        }
-        m.hat.copyFrom(m.head);
-        m.jacket.copyFrom(m.body);
-        m.rightSleeve.copyFrom(m.rightArm);
-        m.leftSleeve.copyFrom(m.leftArm);
-        m.rightPants.copyFrom(m.rightLeg);
-        m.leftPants.copyFrom(m.leftLeg);
+        if (k == 0) return;
+        VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(WHITE));
+        strip(vc, ps.last(), top[1] - ex, top[2] - ey, top[3] - ez, sx / k, sy / k, sz / k, chain ? 0.035f : 0.028f,
+                chain ? 0xFF4A4A4E : 0xFF6B5634, light);
     }
 
-    /** The rope (or chain) from whatever they hang from down to them. */
-    private static void rope(CorpseEntity body, PoseStack ps, MultiBufferSource buffers, int light) {
-        var anchor = body.anchor();
-        if (anchor == null) return;
-        float top = body.lie() == CorpseEntity.Lie.HOOKED ? (float) (anchor.getY() + 0.4 - body.getY()) : (float) (anchor.getY() + 0.9 - body.getY());
-        float from = body.lie() == CorpseEntity.Lie.HOOKED ? 1.75f : 1.55f;
-        if (top <= from) return;
-        VertexConsumer vc = buffers.getBuffer(RenderType.leash());
-        var m = ps.last().pose();
-        float w = 0.025f;
-        int col = body.lie() == CorpseEntity.Lie.HOOKED ? 0xFF4A4A4E : 0xFF6B5634;
-        int rr = (col >> 16) & 255, gg = (col >> 8) & 255, bb = col & 255;
-        for (float[] side : new float[][] {{w, 0}, {0, w}}) {
-            vc.addVertex(m, -side[0], from, -side[1]).setColor(rr, gg, bb, 255).setLight(light);
-            vc.addVertex(m, side[0], from, side[1]).setColor(rr, gg, bb, 255).setLight(light);
-            vc.addVertex(m, side[0], top, side[1]).setColor(rr, gg, bb, 255).setLight(light);
-            vc.addVertex(m, -side[0], top, -side[1]).setColor(rr, gg, bb, 255).setLight(light);
+    private static final ResourceLocation WHITE = ResourceLocation.withDefaultNamespace("textures/misc/white.png");
+
+    /** A thin line of rope from a to b: two narrow strips, crossed. */
+    private static void strip(VertexConsumer vc, PoseStack.Pose pose, double ax, double ay, double az, double bx, double by, double bz, float w,
+                              int argb, int light) {
+        double dx = bx - ax, dy = by - ay, dz = bz - az;
+        double l = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        if (l < 1e-4) return;
+        dx /= l; dy /= l; dz /= l;
+        // two directions across the rope
+        double e1x = dz, e1y = 0, e1z = -dx;
+        double e1l = Math.sqrt(e1x * e1x + e1z * e1z);
+        if (e1l < 1e-4) { e1x = 1; e1z = 0; e1l = 1; }
+        e1x /= e1l; e1z /= e1l;
+        double e2x = dy * e1z - dz * e1y, e2y = dz * e1x - dx * e1z, e2z = dx * e1y - dy * e1x;
+        int r = (argb >> 16) & 255, g = (argb >> 8) & 255, b = argb & 255;
+        for (int side = 0; side < 2; side++) {
+            double ox = (side == 0 ? e1x : e2x) * w, oy = (side == 0 ? e1y : e2y) * w, oz = (side == 0 ? e1z : e2z) * w;
+            float nx = (float) (side == 0 ? e2x : e1x), ny = (float) (side == 0 ? e2y : e1y), nz = (float) (side == 0 ? e2z : e1z);
+            vert(vc, pose, ax - ox, ay - oy, az - oz, r, g, b, 0, 0, light, nx, ny, nz);
+            vert(vc, pose, ax + ox, ay + oy, az + oz, r, g, b, 1, 0, light, nx, ny, nz);
+            vert(vc, pose, bx + ox, by + oy, bz + oz, r, g, b, 1, 1, light, nx, ny, nz);
+            vert(vc, pose, bx - ox, by - oy, bz - oz, r, g, b, 0, 1, light, nx, ny, nz);
         }
+    }
+
+    private static void vert(VertexConsumer vc, PoseStack.Pose pose, double x, double y, double z, int r, int g, int b, float u, float v, int light,
+                             float nx, float ny, float nz) {
+        vc.addVertex(pose, (float) x, (float) y, (float) z).setColor(r, g, b, 255).setUv(u, v).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light)
+                .setNormal(pose, nx, ny, nz);
     }
 
     // ================================================================ everything else
 
-    private void creature(CorpseEntity body, float partial, PoseStack ps, MultiBufferSource buffers, int light) {
+    private void creature(CorpseEntity body, Ragdoll.Shape shape, double scale, CompoundTag info, double[][] p, Ragdoll.Frame f, float partial,
+                          PoseStack ps, MultiBufferSource buffers, int light) {
         LivingEntity puppet = puppets.computeIfAbsent(body, CorpseRenderer::makePuppet).orElse(null);
         if (puppet == null) return;
-        float fall = fall(body, partial);
-        float yaw = body.getYRot();
-        puppet.setYRot(yaw);
-        puppet.yRotO = yaw;
-        puppet.yBodyRot = yaw;
-        puppet.yBodyRotO = yaw;
-        puppet.yHeadRot = yaw;
-        puppet.yHeadRotO = yaw;
+        // drawn standing up, facing north (no turn of its own): the ragdoll's frame turns it
+        puppet.setYRot(180f);
+        puppet.yRotO = 180f;
+        puppet.yBodyRot = 180f;
+        puppet.yBodyRotO = 180f;
+        puppet.yHeadRot = 180f;
+        puppet.yHeadRotO = 180f;
         puppet.setXRot(0f);
+        puppet.xRotO = 0f;
         puppet.hurtTime = 0;
         puppet.deathTime = 0;
         puppet.setPos(body.getX(), body.getY(), body.getZ());
+        EntityRenderer<? super LivingEntity> renderer = Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(puppet);
         ps.pushPose();
-        // fall over in its own frame: turned to face its way, flipped, turned back (its renderer turns it again)
-        ps.mulPose(Axis.YP.rotationDegrees(180f - yaw));
-        switch (body.lie()) {
-            case BACK -> {
-                ps.translate(0, 0.2f * fall, 0);
-                ps.mulPose(Axis.XP.rotationDegrees(90f * fall));
-            }
-            case FACE -> {
-                ps.translate(0, 0.2f * fall, 0);
-                ps.mulPose(Axis.XP.rotationDegrees(-90f * fall));
-            }
-            case HANGING, HOOKED, IMPALED -> {
-                // upside down, hanging by the feet, swaying
-                float sway = Mth.sin((body.tickCount + partial) * 0.04f);
-                ps.mulPose(Axis.ZP.rotationDegrees(sway * 2.5f));
-                ps.translate(0, puppet.getBbHeight() + 0.2f, 0);
-                ps.mulPose(Axis.ZP.rotationDegrees(180f));
-            }
-            default -> {
-                ps.translate(0, puppet.getBbWidth() * 0.5f * fall, 0);
-                ps.mulPose(Axis.ZP.rotationDegrees(90f * fall));
-            }
+        ps.translate(f.ox(), f.oy(), f.oz());
+        ps.mulPose(rotation(f));
+        RagdollPose.Limbs limbs = null;
+        if (shape.person()) {
+            ps.translate(0, -shape.hipY * scale, 0); // its hips where the ragdoll's are
+            limbs = RagdollPose.limbs(shape, scale, p, f);
+        } else {
+            ps.translate(0, -info.getFloat("h") / 2f, 0); // its middle where the box's is
         }
-        ps.mulPose(Axis.YP.rotationDegrees(-(180f - yaw)));
-        EntityRenderDispatcher d = Minecraft.getInstance().getEntityRenderDispatcher();
-        boolean shadows = Minecraft.getInstance().options.entityShadows().get();
-        d.setRenderShadow(false);
+        RagdollPose.drawing(puppet, limbs);
         try {
-            d.render(puppet, 0, 0, 0, yaw, 0f, ps, buffers, light);
+            renderer.render(puppet, 180f, partial, ps, buffers, light);
         } catch (RuntimeException ignored) {
             // something about this creature can't be drawn like this; leave it
         } finally {
-            d.setRenderShadow(shadows);
+            RagdollPose.drawing(null, null);
         }
         ps.popPose();
     }

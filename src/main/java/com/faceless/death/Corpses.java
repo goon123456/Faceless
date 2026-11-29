@@ -67,7 +67,25 @@ public final class Corpses {
         if (farmed(level, dead)) return;
         CorpseEntity body = bodyOf(dead);
         boolean backstab = source.is(Backstab.BACKSTAB);
-        body.setLie(lieFor(dead, backstab));
+        CorpseEntity.Lie lie = lieFor(dead, backstab);
+        body.setLie(lie);
+        // it goes down where it stood, the way the blow pushed it, still moving the way it was
+        Ragdoll rd = Ragdoll.standing(Ragdoll.shapeOf(dead), dead.getBbWidth(), dead.getBbHeight(), dead.yBodyRot, dead.getX(), dead.getY(),
+                dead.getZ(), false);
+        double[] way = body.fallDirection(lie, dead.yBodyRot);
+        var from = source.getSourcePosition();
+        if (from != null) {
+            var away = dead.position().subtract(from).multiply(1, 0, 1);
+            if (away.lengthSqr() > 1e-4) {
+                away = away.normalize();
+                way = new double[] {away.x, away.z};
+            }
+        }
+        rd.collapse(way[0], way[1], dead.getRandom());
+        // (a little of the blow that killed it: not the hop a hit gives the living, nor all of its shove)
+        var moving = dead.getDeltaMovement();
+        rd.pushAll(Math.max(-0.2, Math.min(0.2, moving.x * 0.35)), Math.max(-1, Math.min(0, moving.y)), Math.max(-0.2, Math.min(0.2, moving.z * 0.35)));
+        body.startRagdoll(rd);
         makeRoom(level, dead);
         level.addFreshEntity(body);
         FRESH.put(dead.getUUID(), body);
@@ -137,6 +155,9 @@ public final class Corpses {
             dead.saveWithoutId(data);
             for (String k : STRIP) data.remove(k);
             looks.put("data", data);
+            looks.putByte("shape", (byte) Ragdoll.shapeOf(dead).ordinal());
+            looks.putFloat("w", dead.getBbWidth());
+            looks.putFloat("h", dead.getBbHeight());
             if (dead instanceof Villager v && v.getData(ModAttachments.VILLAGER).decided()) {
                 looks.putString("name", com.faceless.village.Villagers.title(v, v.getData(ModAttachments.VILLAGER)));
             } else if (dead.hasCustomName()) {

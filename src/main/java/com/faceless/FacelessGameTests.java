@@ -1367,4 +1367,92 @@ public class FacelessGameTests {
                 "the pool lands on the spray already there");
         helper.succeed();
     }
+    /**
+     * Ragdolls: a body falls (on the server, so everyone sees the same) and comes to rest lying on the floor, not
+     * through it; its hitbox follows it; a hanged body stays hanging; what's saved is the pose everyone saw.
+     */
+    @GameTest(template = "empty", timeoutTicks = 240)
+    public static void ragdollsFall(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos c = helper.absolutePos(new BlockPos(0, 0, 0)).above(30);
+        for (BlockPos p : BlockPos.betweenClosed(c.offset(-5, -1, -5), c.offset(5, 5, 5))) {
+            level.setBlock(p, p.getY() == c.getY() - 1 ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
+        }
+        var zombie = net.minecraft.world.entity.EntityType.ZOMBIE.create(level);
+        helper.assertTrue(zombie != null, "a zombie");
+        zombie.moveTo(c.getX() + 0.5, c.getY(), c.getZ() + 0.5, 30f, 0f);
+        zombie.setYBodyRot(30f);
+        level.addFreshEntity(zombie);
+        zombie.kill();
+        // two cows, struck from either side: each goes over onto a side, on the ground, not into it
+        java.util.List<net.minecraft.world.entity.animal.Cow> cows = new java.util.ArrayList<>();
+        for (int side = -1; side <= 1; side += 2) {
+            var cow = net.minecraft.world.entity.EntityType.COW.create(level);
+            helper.assertTrue(cow != null, "a cow");
+            cow.moveTo(c.getX() + 0.5 + side * 2.5, c.getY(), c.getZ() - 2.5, 0f, 0f);
+            cow.setYBodyRot(0f);
+            level.addFreshEntity(cow);
+            cows.add(cow);
+        }
+        var hitter = net.minecraft.world.entity.EntityType.ZOMBIE.create(level);
+        helper.assertTrue(hitter != null, "something to hit them");
+        hitter.moveTo(c.getX() + 0.5, c.getY(), c.getZ() + 2.5, 0f, 0f);
+        for (var cow : cows) cow.hurt(level.damageSources().mobAttack(hitter), 1000f);
+        var hanged = com.faceless.entity.CorpseEntity.create(level);
+        hanged.setLooks(com.faceless.death.BodyLooks.person("steve", false, ""));
+        hanged.moveTo(c.getX() + 3.5, c.getY() + 0.6, c.getZ() + 0.5, 0f, 0f);
+        hanged.setLie(com.faceless.entity.CorpseEntity.Lie.HANGING);
+        hanged.setPreserved(true);
+        level.addFreshEntity(hanged);
+
+        helper.runAfterDelay(160, () -> {
+            var bodies = level.getEntitiesOfClass(com.faceless.entity.CorpseEntity.class, new net.minecraft.world.phys.AABB(c).inflate(4),
+                    b -> b.kind().equals("minecraft:zombie"));
+            helper.assertTrue(bodies.size() == 1, "the zombie left a body: " + bodies.size());
+            var body = bodies.get(0);
+            helper.assertTrue(body.ragdoll() != null && body.ragdoll().asleep(), "it has come to rest");
+            double[][] p = com.faceless.death.Ragdoll.points(body.poseInfo());
+            helper.assertTrue(p != null && p[0].length == 9, "a person-shaped ragdoll");
+            double floor = c.getY(), highest = -1e9, lowest = 1e9;
+            for (int i = com.faceless.death.Ragdoll.HIP_L; i <= com.faceless.death.Ragdoll.HEAD; i++) highest = Math.max(highest, p[1][i]);
+            for (int i = 0; i < 9; i++) lowest = Math.min(lowest, p[1][i]);
+            helper.assertTrue(highest < floor + 0.5, "lying down, not standing: its chest and head are " + (highest - floor) + " up");
+            helper.assertTrue(lowest > floor - 0.03, "on the floor, not through it: " + (lowest - floor));
+            double cx = 0, cz = 0;
+            for (int i = 0; i < 9; i++) { cx += p[0][i] / 9; cz += p[2][i] / 9; }
+            helper.assertTrue(Math.abs(body.getX() - cx) < 0.2 && Math.abs(body.getZ() - cz) < 0.2, "its hitbox is where it lies");
+
+            var cowBodies = level.getEntitiesOfClass(com.faceless.entity.CorpseEntity.class, new net.minecraft.world.phys.AABB(c).inflate(5),
+                    b -> b.kind().equals("minecraft:cow"));
+            if (cowBodies.size() != 2) {
+                var near = level.getEntitiesOfClass(com.faceless.entity.CorpseEntity.class, new net.minecraft.world.phys.AABB(c).inflate(16), b -> true);
+                StringBuilder sb = new StringBuilder();
+                for (var b : near) sb.append(b.kind()).append(" at ").append(b.blockPosition().subtract(c)).append("; ");
+                for (var cow : cows) sb.append("cow alive=").append(cow.isAlive()).append(" removed=").append(cow.getRemovalReason()).append("; ");
+                helper.fail("both cows left bodies: " + cowBodies.size() + " — " + sb);
+            }
+            for (var cowBody : cowBodies) {
+                double[][] q = com.faceless.death.Ragdoll.points(cowBody.poseInfo());
+                helper.assertTrue(q != null && q[0].length == 8, "a box");
+                double low = 1e9, high = -1e9;
+                for (int i = 0; i < 8; i++) { low = Math.min(low, q[1][i]); high = Math.max(high, q[1][i]); }
+                helper.assertTrue(low > floor - 0.03, "a cow on the ground, not sunk into it: " + (low - floor));
+                helper.assertTrue(high < floor + 1.15, "a cow over on its side, not standing: " + (high - floor));
+                helper.assertTrue(cowBody.getLightProbePosition(1f).y > floor, "lit from above the ground");
+            }
+            double[][] h = com.faceless.death.Ragdoll.points(hanged.poseInfo());
+            helper.assertTrue(h != null && h[1][com.faceless.death.Ragdoll.HEAD] > floor + 1.8, "the hanged body still hangs");
+            helper.assertTrue(h[1][com.faceless.death.Ragdoll.FOOT_L] > floor + 0.1, "its feet off the ground");
+
+            var saved = new net.minecraft.nbt.CompoundTag();
+            body.saveWithoutId(saved);
+            double[][] again = com.faceless.death.Ragdoll.points(saved.getCompound("Ragdoll"));
+            for (int k = 0; k < 3; k++) for (int i = 0; i < 9; i++) {
+                helper.assertTrue(Math.abs(again[k][i] - p[k][i]) < 1e-6, "saved as everyone saw it");
+            }
+            var reloaded = com.faceless.death.Ragdoll.load(saved.getCompound("Ragdoll"), body.getYRot());
+            helper.assertTrue(reloaded != null && reloaded.asleep() && !reloaded.held(), "and comes back the same, at rest");
+            helper.succeed();
+        });
+    }
 }
