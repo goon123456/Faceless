@@ -153,9 +153,10 @@ Proxies also **lose time**: now and then they black out and wake up somewhere el
 - **He's at the edge of your screen**, standing between the trees. Turn to look and nobody's there.
 - **Your footsteps come back a moment late**, from just behind you.
 - **What you're carrying is called something else** when you look at it ("he's behind you", "it isn't yours").
+- **Someone who isn't there**: a player you've never heard of "joins the game" (only you see the message, and their name in the player list). A while later they're standing a way off in a skin you don't know, their name over their head, watching you. Walk toward them, or stare, and they turn, walk away and are gone, and they've "left the game". One in four lets you come right up, and turns round. Names are made up fresh each time, the kind real players pick. Works in single player too.
 - **The names over your friends' heads are wrong** ("not them", "run", your own name).
 
-Ops can try each with `/faceless mind flicker|fake|steps|items|names|crows`.
+Ops can try each with `/faceless mind flicker|fake|steps|items|names|stranger|crows`.
 
 **How he comes and goes**: he's never walked into view. He's suddenly there, the sight of him catching for a moment (there, not there, there; a little too tall, then settling), and he's never quite still: the whole length of him sways, barely. When he goes while you're close enough to see, a tall dark shape hangs where he stood for a second and comes apart.
 

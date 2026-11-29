@@ -2795,4 +2795,38 @@ public class FacelessGameTests {
             helper.succeed();
         });
     }
+
+    /**
+     * People who aren't there: a stranger with a made-up name stands watching one player; nobody else is sent them; and
+     * the names are the kind real people pick, never one that's taken.
+     */
+    @GameTest(template = "empty", batch = "strangers")
+    public static void strangersWhoArentThere(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        var r = net.minecraft.util.RandomSource.create(5);
+        var seen = new java.util.HashSet<String>();
+        for (int i = 0; i < 200; i++) {
+            String name = com.faceless.haunt.Strangers.name(r, java.util.List.of("ShadowWolf", "PixelFox"));
+            helper.assertTrue(name.matches("[A-Za-z0-9_]{3,16}"), "a name the game would allow: " + name);
+            helper.assertTrue(!name.equalsIgnoreCase("ShadowWolf") && !name.equalsIgnoreCase("PixelFox"), "never one that's taken");
+            seen.add(name);
+        }
+        helper.assertTrue(seen.size() > 120, "and hardly ever the same one twice: " + seen.size());
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ServerPlayer other = helper.makeMockServerPlayerInLevel();
+        BlockPos here = player.blockPosition();
+        for (int dx = -36; dx <= 36; dx++) for (int dz = -36; dz <= 36; dz++) {
+            if (level.getBlockState(here.offset(dx, -1, dz)).isAir()) level.setBlock(here.offset(dx, -1, dz), Blocks.STONE.defaultBlockState(), 2);
+        }
+        helper.assertTrue(com.faceless.haunt.Strangers.appear(player, true), "someone joins, for them");
+        var them = level.getEntitiesOfClass(com.faceless.entity.DoppelgangerEntity.class, player.getBoundingBox().inflate(64), d -> d.isVictim(player));
+        helper.assertTrue(them.size() == 1 && them.get(0).isStranger() && them.get(0).hasCustomName(), "standing out there, with a name");
+        helper.assertTrue(them.get(0).distanceTo(player) > 8, "a way off: " + them.get(0).distanceTo(player));
+        helper.assertTrue(them.get(0).broadcastToPlayer(player) && !them.get(0).broadcastToPlayer(other), "and nobody else can see them");
+        them.get(0).discard();
+        for (int dx = -36; dx <= 36; dx++) for (int dz = -36; dz <= 36; dz++) {
+            if (level.getBlockState(here.offset(dx, -1, dz)).is(Blocks.STONE)) level.setBlock(here.offset(dx, -1, dz), Blocks.AIR.defaultBlockState(), 2);
+        }
+        helper.succeed();
+    }
 }

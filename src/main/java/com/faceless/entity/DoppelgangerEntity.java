@@ -69,6 +69,61 @@ public class DoppelgangerEntity extends PathfinderMob {
     private boolean outside, anyTime;
     private int calls, nextCall, phase, lastCall = -1;
 
+    /** Nobody you know: a stranger, with a name you've never seen, who only stands and watches (see haunt/Strangers). */
+    private boolean stranger;
+    private int leaving = -1;
+
+    public void setStranger() {
+        this.stranger = true;
+        this.outside = true;
+        this.anyTime = true;
+    }
+
+    public boolean isStranger() {
+        return stranger;
+    }
+
+    @Override
+    public void remove(RemovalReason reason) {
+        if (stranger && !level().isClientSide && victimId != null && getImitated() != null) {
+            ServerPlayer victim = ((ServerLevel) level()).getServer().getPlayerList().getPlayer(victimId);
+            if (victim != null) com.faceless.haunt.Strangers.gone(victim, getImitated(), getCustomName() == null ? "" : getCustomName().getString());
+        }
+        super.remove(reason);
+    }
+
+    /**
+     * A stranger: stands a way off, facing you, not moving. Come toward them, or look at them for long, and they turn
+     * and walk off, and once they're out of your sight (or soon enough anyway) they're gone, and they've "left the
+     * game". Now and then, instead, they let you come right up: and turn round.
+     */
+    private void watch(ServerPlayer victim) {
+        if (++life > 20 * 50) {
+            discard();
+            return;
+        }
+        double dist = distanceTo(victim);
+        Vec3 to = new Vec3(getX(), getY() + 1.6, getZ()).subtract(victim.getEyePosition());
+        boolean looked = to.normalize().dot(victim.getViewVector(1f)) > 0.96 && victim.hasLineOfSight(this);
+        if (looked) stare++;
+        if (leaving >= 0) {
+            if (++leaving > 70 || (leaving > 15 && !looked)) discard();
+            return;
+        }
+        if (dist < 4.5 && (getId() & 3) == 0) {
+            reveal = 0; // (one in four isn't a person at all)
+            return;
+        }
+        if (dist < 10 || stare > 90) {
+            leaving = 0;
+            Vec3 away = position().subtract(victim.position()).multiply(1, 0, 1).normalize().scale(14);
+            getNavigation().moveTo(getX() + away.x, getY(), getZ() + away.z, 1.0);
+            return;
+        }
+        getNavigation().stop();
+        faceTowards(victim);
+    }
+
     public void setOutside(boolean anyTime) {
         this.outside = true;
         this.anyTime = anyTime; // called up by a command: stays even by day, even in the Dead Forest
@@ -134,6 +189,10 @@ public class DoppelgangerEntity extends PathfinderMob {
                 if (!outside) DeadForest.lunge(victim);
                 discard();
             }
+            return;
+        }
+        if (stranger) {
+            watch(victim);
             return;
         }
         if (outside) {

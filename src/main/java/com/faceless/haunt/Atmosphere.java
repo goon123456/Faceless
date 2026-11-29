@@ -147,6 +147,7 @@ public final class Atmosphere {
         for (ServerPlayer other : player.serverLevel().players()) {
             if (other != player && !other.isSpectator() && other.distanceToSqr(player) < 32 * 32) company = true;
         }
+        if (r.nextInt(5) == 0 && Strangers.appear(player, false)) return; // someone who isn't there
         int kind = switch (r.nextInt(company ? 5 : 4)) {
             case 0, 1 -> MindPayload.FAKE_HIM;
             case 2 -> MindPayload.STEPS;
