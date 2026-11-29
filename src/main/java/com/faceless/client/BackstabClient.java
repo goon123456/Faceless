@@ -67,6 +67,13 @@ public final class BackstabClient {
     // this frame's camera
     private static Vec3 camPos = Vec3.ZERO;
 
+    /** How many ticks into the scene this attacker is (with the partial tick), or -1 if they aren't stabbing anyone. */
+    public static float sceneTime(LivingEntity attacker, float partial) {
+        Integer victim = ATTACKERS.get(attacker.getId());
+        Integer start = victim == null ? null : VICTIMS.get(victim);
+        return start == null ? -1f : ticks - start + partial;
+    }
+
     /** Is this entity stabbing someone in the back right now? (Its swings are all stabs.) */
     public static boolean stabbing(LivingEntity e) {
         return ATTACKERS.containsKey(e.getId());
@@ -95,6 +102,8 @@ public final class BackstabClient {
     private static void startWatching(Minecraft mc, LocalPlayer me, int attacker, int victim) {
         Entity a = mc.level.getEntity(attacker), v = mc.level.getEntity(victim);
         if (a == null || v == null) return;
+        // whatever you had open (a conversation, your inventory) is gone: this is happening now
+        if (mc.screen != null && !(mc.screen instanceof net.minecraft.client.gui.screens.DeathScreen)) mc.setScreen(null);
         if (!watching) savedCamera = mc.options.getCameraType();
         watching = true;
         start = ticks;

@@ -15,5 +15,9 @@ public final class ModAttachments {
     public static final Supplier<AttachmentType<HauntData>> HAUNT = ATTACHMENTS.register("haunt",
             () -> AttachmentType.serializable(HauntData::new).copyOnDeath().build());
 
+    /** A villager's name, and whether they're secretly one of his (see village/Villagers). Saved with the villager. */
+    public static final Supplier<AttachmentType<com.faceless.village.VillagerSoul>> VILLAGER = ATTACHMENTS.register("villager",
+            () -> AttachmentType.serializable(com.faceless.village.VillagerSoul::new).build());
+
     private ModAttachments() {}
 }

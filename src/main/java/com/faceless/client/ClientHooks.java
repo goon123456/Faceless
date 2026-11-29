@@ -50,4 +50,11 @@ public final class ClientHooks {
     public static void openDialogue(String line, List<String> options) {
         Minecraft.getInstance().setScreen(new DialogueScreen(line, options));
     }
+
+    /** A villager talking: a new conversation, or their answer in the one already open. */
+    public static void openVillagerTalk(int villager, String who, String line, List<String> options) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.screen instanceof VillagerTalkScreen open && open.villager() == villager) open.update(who, line, options);
+        else mc.setScreen(new VillagerTalkScreen(villager, who, line, options));
+    }
 }

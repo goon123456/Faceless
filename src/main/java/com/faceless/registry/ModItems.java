@@ -37,6 +37,8 @@ public final class ModItems {
             new Item.Properties().attributes(SwordItem.createAttributes(Tiers.IRON, 1, -1.6f))));
 
     public static final DeferredItem<MaskItem> MASK = ITEMS.register("mask", () -> new MaskItem(new Item.Properties().stacksTo(1)));
+    /** His mask as his villagers wear it at night (shaped for a villager's head). Never in anyone's hands. */
+    public static final DeferredItem<Item> VILLAGER_MASK = ITEMS.register("villager_mask", () -> new Item(new Item.Properties().stacksTo(1)));
 
     /** Cloth: as protective as leather, worn on the chest. With the mask, it hides your name. */
     public static final DeferredHolder<ArmorMaterial, ArmorMaterial> HOOD_MATERIAL = ARMOR_MATERIALS.register("hood",

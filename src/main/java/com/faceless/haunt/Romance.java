@@ -150,7 +150,8 @@ public final class Romance {
             com.faceless.config.FacelessConfig.hint(player, Component.literal(feedback)
                     .withStyle(delta > 0 ? ChatFormatting.DARK_RED : ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC));
         }
-        if (after.ordinal() > before.ordinal()) {
+        if (after.ordinal() > before.ordinal()
+                && Correspondence.hasShownHimself(data, player.getServer().overworld().getGameTime())) { // the slow burn
             whisper(player, switch (after) {
                 case WARY -> "...";
                 case CURIOUS -> "you're different.";

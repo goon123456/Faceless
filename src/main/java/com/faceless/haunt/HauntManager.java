@@ -227,6 +227,40 @@ public final class HauntManager {
                 .requires(src -> src.hasPermission(2))
                 // Everything below, and more, from one panel.
                 .then(Commands.literal("admin").executes(ctx -> AdminPanel.open(ctx.getSource().getPlayerOrException())))
+                // Villagers: make the one you're looking at his (or not), have him take one, set how much they suspect you.
+                .then(Commands.literal("villager")
+                        .then(Commands.literal("his").executes(ctx -> {
+                            String msg = com.faceless.village.VillageLife.toggleHis(ctx.getSource().getPlayerOrException());
+                            ctx.getSource().sendSuccess(() -> Component.literal(msg), false);
+                            return 1;
+                        }))
+                        .then(Commands.literal("mask").executes(ctx -> {
+                            String msg = com.faceless.village.VillageLife.toggleWatch(ctx.getSource().getPlayerOrException());
+                            ctx.getSource().sendSuccess(() -> Component.literal(msg), false);
+                            return 1;
+                        }))
+                        .then(Commands.literal("hunt").executes(ctx -> {
+                            ServerPlayer p = ctx.getSource().getPlayerOrException();
+                            var v = com.faceless.village.VillageLife.lookedAt(p);
+                            String msg = v == null ? "Look at a villager first (within 8 blocks)." : com.faceless.village.VillagerHunt.force(v, p);
+                            ctx.getSource().sendSuccess(() -> Component.literal(msg), false);
+                            return 1;
+                        }))
+                        .then(Commands.literal("take").executes(ctx -> {
+                            String msg = com.faceless.village.VillageLife.takeNow(ctx.getSource().getPlayerOrException());
+                            ctx.getSource().sendSuccess(() -> Component.literal(msg), false);
+                            return 1;
+                        }))
+                        .then(Commands.literal("suspicion").then(Commands.argument("value", IntegerArgumentType.integer(0, 100))
+                                .executes(ctx -> {
+                                    ServerPlayer p = ctx.getSource().getPlayerOrException();
+                                    int v = IntegerArgumentType.getInteger(ctx, "value");
+                                    p.getData(ModAttachments.HAUNT).suspicion = v;
+                                    ctx.getSource().sendSuccess(() -> Component.literal("Village suspicion of you: " + v
+                                            + (v >= 60 ? " (they're sure you're his)" : v >= 25 ? " (they suspect you)" : " (none)")
+                                            + ". It only grows on its own for his proxies."), false);
+                                    return 1;
+                                }))))
                 // Play as him (again to stop): his abilities on your hotbar.
                 .then(Commands.literal("become").executes(ctx -> {
                     ServerPlayer p = ctx.getSource().getPlayerOrException();
@@ -275,9 +309,9 @@ public final class HauntManager {
                 }))
                 .then(endingArgs())
                 .then(proxyArgs())
-                // /faceless backstab <attacker> <victim>: the attacker (holding the knife) appears behind them and does it.
+                // /faceless backstab <attacker> <victim>: the attacker (a player holding the knife, or a villager) appears behind them and does it.
                 .then(Commands.literal("backstab")
-                        .then(Commands.argument("attacker", net.minecraft.commands.arguments.EntityArgument.player())
+                        .then(Commands.argument("attacker", net.minecraft.commands.arguments.EntityArgument.entity())
                                 .then(Commands.argument("victim", net.minecraft.commands.arguments.EntityArgument.entity())
                                         .executes(HauntManager::cmdBackstab))))
                 .then(Commands.literal("undoending")
@@ -320,13 +354,17 @@ public final class HauntManager {
     }
 
     private static int cmdBackstab(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
-        ServerPlayer attacker = net.minecraft.commands.arguments.EntityArgument.getPlayer(ctx, "attacker");
+        if (!(net.minecraft.commands.arguments.EntityArgument.getEntity(ctx, "attacker") instanceof net.minecraft.world.entity.LivingEntity attacker)
+                || !(attacker instanceof ServerPlayer || attacker instanceof net.minecraft.world.entity.npc.Villager)) {
+            ctx.getSource().sendFailure(Component.literal("Only a player with the knife, or a villager, can do that."));
+            return 0;
+        }
         if (!(net.minecraft.commands.arguments.EntityArgument.getEntity(ctx, "victim") instanceof net.minecraft.world.entity.LivingEntity victim)) {
             ctx.getSource().sendFailure(Component.literal("That can't be stabbed."));
             return 0;
         }
-        if (!attacker.getMainHandItem().is(com.faceless.registry.ModItems.KNIFE.get())) {
-            ctx.getSource().sendFailure(Component.literal(attacker.getGameProfile().getName() + " has to be holding the knife."));
+        if (attacker instanceof ServerPlayer ap && !ap.getMainHandItem().is(com.faceless.registry.ModItems.KNIFE.get())) {
+            ctx.getSource().sendFailure(Component.literal(ap.getGameProfile().getName() + " has to be holding the knife."));
             return 0;
         }
         String no = Backstab.start(attacker, victim, true);
@@ -334,7 +372,7 @@ public final class HauntManager {
             ctx.getSource().sendFailure(Component.literal(no));
             return 0;
         }
-        ctx.getSource().sendSuccess(() -> Component.literal(attacker.getGameProfile().getName() + " is behind "
+        ctx.getSource().sendSuccess(() -> Component.literal(attacker.getName().getString() + " is behind "
                 + victim.getName().getString() + "."), true);
         return 1;
     }

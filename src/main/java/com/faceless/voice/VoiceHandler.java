@@ -185,11 +185,14 @@ public final class VoiceHandler {
         return false;
     }
 
-    /** How likely he is to answer out loud. Insults almost always; being talked about, often. */
+    /**
+     * How likely he is to answer out loud someone he's curious about (or more): insults usually; being
+     * talked about, sometimes; other talk while he's listening, now and then. (Strangers: see Correspondence.)
+     */
     public static float replyChance(boolean about, int sentiment, boolean context) {
-        if (about && sentiment < 0) return 0.85f;
-        if (about) return 0.6f;
-        return context ? 0.45f : 0f;
+        if (about && sentiment < 0) return 0.7f;
+        if (about) return 0.45f;
+        return context ? 0.25f : 0f;
     }
 
     /** {@code speaker} said {@code text} out loud (from a transcript, or /faceless hear). */
@@ -224,17 +227,23 @@ public final class VoiceHandler {
         }
 
         Romance.Tier tier = Romance.tier(speaker);
-        boolean context = tier.ordinal() >= Romance.Tier.CURIOUS.ordinal() && Correspondence.listening(speaker, data, text, now);
+        boolean stranger = tier.ordinal() < Romance.Tier.CURIOUS.ordinal();
+        boolean context = !stranger && Correspondence.listening(speaker, data, text, now);
         if (!about && !context) return;
 
         RandomSource r = speaker.getRandom();
-        if (now < data.nextVoiceReply || r.nextFloat() >= replyChance(about, sentiment, context)) {
+        // The slow burn: until he has shown himself he never answers, only (rarely) knocks when you say his name.
+        boolean shown = Correspondence.hasShownHimself(data, now);
+        float chance = !shown ? 0f : stranger ? (about ? Correspondence.strangerChance(data.stage(now)) : 0f)
+                : replyChance(about, sentiment, context);
+        if (now < data.nextVoiceReply || r.nextFloat() >= chance) {
             // He stays quiet, but he heard.
             if (about && sentiment < 0) Romance.add(speaker, -3, "he heard what you said about him.");
             else if (about && sentiment > 0) Romance.add(speaker, 1, "he heard that.");
+            if (!shown && about) Correspondence.heardHisName(speaker, data, now);
             return;
         }
-        data.nextVoiceReply = now + 20 * 10;
+        data.nextVoiceReply = now + Correspondence.replyGap(speaker);
         FacelessAI.Channel channel = Correspondence.stranger(speaker) ? FacelessAI.Channel.TERSE : FacelessAI.Channel.VOICE;
         FacelessAI.respond(speaker, name, channel, text, Correspondence.forPlayer(speaker, (p, reply) -> {
             if (reply.text().equals(FallbackReplies.GENTLE)) {

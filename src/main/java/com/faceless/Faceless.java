@@ -74,6 +74,13 @@ public class Faceless {
         if (!net.neoforged.fml.loading.FMLEnvironment.production) NeoForge.EVENT_BUS.addListener(DevTools::onServerTick);
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.HimMode::onLogin);
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.HimMode::onLogout);
+        NeoForge.EVENT_BUS.addListener(com.faceless.village.VillagerTalk::onInteract);
+        NeoForge.EVENT_BUS.addListener(com.faceless.village.VillagerTalk::onLogout);
+        NeoForge.EVENT_BUS.addListener(com.faceless.village.VillagerTalk::onServerStopped);
+        NeoForge.EVENT_BUS.addListener(com.faceless.village.VillageLife::onServerTick);
+        NeoForge.EVENT_BUS.addListener(com.faceless.village.VillageLife::onDeath);
+        NeoForge.EVENT_BUS.addListener(com.faceless.village.VillageLife::onIncomingDamage);
+        NeoForge.EVENT_BUS.addListener(com.faceless.village.VillagerQuests::onBreak);
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Backstab::onAttack);
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Backstab::onServerTick);
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Backstab::onIncomingDamage);
@@ -116,6 +123,15 @@ public class Faceless {
         registrar.playToClient(com.faceless.network.FacelessPlayersPayload.TYPE, com.faceless.network.FacelessPlayersPayload.CODEC,
                 (payload, context) -> context.enqueueWork(
                         () -> com.faceless.client.ClientHooks.setFacelessPlayers(payload.players())));
+        registrar.playToClient(com.faceless.network.VillagerTalkPayload.TYPE, com.faceless.network.VillagerTalkPayload.CODEC,
+                (payload, context) -> context.enqueueWork(() -> com.faceless.client.ClientHooks.openVillagerTalk(
+                        payload.villager(), payload.who(), payload.line(), payload.options())));
+        registrar.playToServer(com.faceless.network.VillagerChoicePayload.TYPE, com.faceless.network.VillagerChoicePayload.CODEC,
+                (payload, context) -> context.enqueueWork(() -> {
+                    if (context.player() instanceof net.minecraft.server.level.ServerPlayer sp) {
+                        com.faceless.village.VillagerTalk.onChoice(sp, payload.villager(), payload.key());
+                    }
+                }));
         registrar.playToServer(com.faceless.network.MaskOffPayload.TYPE, com.faceless.network.MaskOffPayload.CODEC,
                 (payload, context) -> context.enqueueWork(() -> {
                     if (context.player() instanceof net.minecraft.server.level.ServerPlayer sp) com.faceless.item.MaskItem.takeOff(sp);

@@ -168,6 +168,22 @@ public final class AdminPanel {
                 DeadForest.syncHud(p, d.forest);
                 return who + "'s flashlight is full.";
 
+            // ------------------------------------------------ villages
+            case "v_his":
+                return com.faceless.village.VillageLife.toggleHis(admin);
+            case "v_mask":
+                return com.faceless.village.VillageLife.toggleWatch(admin);
+            case "v_hunt": {
+                var v = com.faceless.village.VillageLife.lookedAt(admin);
+                return v == null ? "Look at a villager first (within 8 blocks)." : com.faceless.village.VillagerHunt.force(v, p);
+            }
+            case "v_take":
+                return com.faceless.village.VillageLife.takeNow(p);
+            case "v_sus":
+                d.suspicion = Math.max(0, Math.min(100, Integer.parseInt(arg)));
+                return "The villagers' suspicion of " + who + ": " + (d.suspicion >= 60 ? "they're sure they're his."
+                        : d.suspicion >= 25 ? "they suspect them." : "none.");
+
             // ------------------------------------------------ pages
             case "page_near":
                 if (p.level().dimension() != Level.OVERWORLD) return who + " has to be in the overworld.";

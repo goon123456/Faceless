@@ -65,9 +65,26 @@ public class MaskItem extends Item implements Equipable {
         player.setItemSlot(EquipmentSlot.HEAD, stack.copyWithCount(1));
         level.playSound(null, player.blockPosition(), SoundEvents.ARMOR_EQUIP_LEATHER.value(), SoundSource.PLAYERS, 0.8f, 0.7f);
         stack.shrink(1);
-        if (stack.isEmpty()) return old;
-        if (!old.isEmpty() && !player.getInventory().add(old)) player.drop(old, false);
+        if (old.isEmpty()) return stack;
+        // What you wore before goes into your bag, not your hand: in your hand, the button you're still
+        // holding down would put it straight back on (the vanilla "right-click armour to wear it" swap).
+        if (stowAwayFromHand(player, old)) return stack;
+        if (stack.isEmpty()) return old; // nowhere else for it: your hand after all
+        if (!player.getInventory().add(old)) player.drop(old, false);
         return stack;
+    }
+
+    /** Puts {@code item} in a free inventory slot that isn't the hand holding the mask. False if there's none. */
+    private static boolean stowAwayFromHand(Player player, ItemStack item) {
+        net.minecraft.world.entity.player.Inventory inv = player.getInventory();
+        int hand = player.getUsedItemHand() == InteractionHand.MAIN_HAND ? inv.selected : -1;
+        for (int i = 0; i < inv.items.size(); i++) {
+            if (i != hand && inv.items.get(i).isEmpty()) {
+                inv.items.set(i, item);
+                return true;
+            }
+        }
+        return false;
     }
 
     public static boolean wearing(Player player) {

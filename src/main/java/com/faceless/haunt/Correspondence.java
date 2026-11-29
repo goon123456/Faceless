@@ -114,6 +114,45 @@ public final class Correspondence {
         later(player, 30 + player.getRandom().nextInt(50), q -> TalkActions.run(q, action));
     }
 
+    // ================================================================ the slow burn
+
+    /**
+     * He says nothing at all, in chat or out loud, until he has shown himself to you: your first real
+     * sighting, at his own slow pace (or an admin moved your story on). His proxies he has already chosen.
+     */
+    public static boolean hasShownHimself(HauntData d, long now) {
+        return d.proxy || d.stageOverride >= 1 || (d.sightings > 0 && d.stage(now) >= 1);
+    }
+
+    private static final java.util.Map<UUID, Long> NAME_REACTION = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * Before he has shown himself, saying his name gets no answer. Only, very rarely (once a day at most),
+     * a knock somewhere close, or a step behind you. Newcomers' quiet days: nothing at all.
+     */
+    public static void heardHisName(ServerPlayer player, HauntData data, long now) {
+        if (data.stageOverride < 0 && now - data.firstTick < FacelessConfig.quietDays() * HauntData.DAY) return;
+        if (player.level().dimension() != Level.OVERWORLD || data.forest.active || data.ending.stopsHaunting()) return;
+        Long next = NAME_REACTION.get(player.getUUID());
+        if (next != null && now < next) return;
+        if (player.getRandom().nextFloat() >= 0.08f) return;
+        NAME_REACTION.put(player.getUUID(), now + HauntData.DAY);
+        String action = player.getRandom().nextBoolean() ? "knock" : "footsteps";
+        later(player, 60 + player.getRandom().nextInt(120), q -> TalkActions.run(q, action));
+    }
+
+    /** How likely he is to answer someone he doesn't know (when they say his name): more, the bolder he gets. */
+    public static float strangerChance(int stage) {
+        return stage <= 1 ? 0.12f : stage == 2 ? 0.2f : 0.3f;
+    }
+
+    /** How long he stays quiet after answering: strangers get a few lines a day; the ones he loves, much more. */
+    public static long replyGap(ServerPlayer player) {
+        Romance.Tier tier = Romance.tier(player);
+        if (tier.ordinal() < Romance.Tier.CURIOUS.ordinal()) return HauntData.DAY / 4;
+        return tier == Romance.Tier.CURIOUS ? 20 * 60 : 20 * 20;
+    }
+
     /** Someone he doesn't know yet, or doesn't like: they get one short, cold line, never a conversation. */
     public static boolean stranger(ServerPlayer player) {
         return Romance.tier(player).ordinal() < Romance.Tier.CURIOUS.ordinal();
@@ -476,16 +515,23 @@ public final class Correspondence {
         }
         final boolean alreadyPunished = punished;
         if (player.level().dimension() != Level.OVERWORLD) return;
+        // The slow burn: until he has shown himself, no words at all.
+        if (!hasShownHimself(data, now)) {
+            if (mentionsHim(message)) heardHisName(player, data, now);
+            return;
+        }
         if (!listening(player, data, message, now)) return;
         if (now < data.nextChatReply) return;
-        // Someone he doesn't know (or doesn't like) mostly gets silence, and now and then one cold line.
-        // (With romance off nobody is ever more than that to him, so he always gives them the line.)
+        // Someone he doesn't know (or doesn't like) has to say his name, and even then mostly gets silence:
+        // now and then one cold line. He answers the ones he cares about far more.
         boolean stranger = stranger(player);
-        if (stranger && com.faceless.config.FacelessConfig.romance() && player.getRandom().nextFloat() >= 0.45f) {
+        float chance = stranger ? (mentionsHim(message) ? strangerChance(data.stage(now)) : 0f)
+                : Romance.tier(player) == Romance.Tier.CURIOUS ? 0.5f : 0.85f;
+        if (player.getRandom().nextFloat() >= chance) {
             data.nextChatReply = now + 20 * 8; // he heard you. he doesn't answer.
             return;
         }
-        data.nextChatReply = now + 20 * (stranger ? 20 : 8); // he doesn't answer every single line
+        data.nextChatReply = now + replyGap(player);
 
         String name = player.getGameProfile().getName();
         // Once he's fond of you, now and then he writes his answer on a page instead of saying it.

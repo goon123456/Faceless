@@ -460,7 +460,7 @@ public final class Torment {
                 0.9f + player.getRandom().nextFloat() * 0.15f, player.getRandom().nextLong()));
     }
 
-    static boolean isInView(ServerPlayer player, Vec3 point) {
+    public static boolean isInView(ServerPlayer player, Vec3 point) {
         Vec3 eye = player.getEyePosition();
         Vec3 to = point.subtract(eye);
         // Far beyond what anyone can make out (and never trace a line across thousands of blocks of world).

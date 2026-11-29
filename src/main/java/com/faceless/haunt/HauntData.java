@@ -92,6 +92,20 @@ public class HauntData implements INBTSerializable<CompoundTag> {
     public final java.util.List<String> facts = new java.util.ArrayList<>();
     /** An admin playing as him (see HimMode); kept so a crash can't leave them flying and unkillable. */
     public boolean beingHim;
+    /** How sure the villagers are that you're one of his (0-100). Only his proxies earn it. */
+    public int suspicion;
+    /** When he may next take someone from the village you live in (-1: not yet decided). */
+    public long nextTaking = -1;
+    /** You killed one of his villagers: he comes for you the first night after. */
+    public boolean vengeance;
+    /** Work a villager proxy gave you: "fetch" or "lights" ("" for none). */
+    public String vqType = "";
+    public String vqItem = "";
+    public int vqCount, vqProgress, vqDone;
+    public long vqDeadline;
+    @javax.annotation.Nullable public UUID vqFrom;
+    public String vqFromName = "";
+    @javax.annotation.Nullable public net.minecraft.core.BlockPos vqCenter;
     public int missionNotes;
     /** How angry he is with his proxy for working with their face showing (see Proxy.scold). */
     public int proxyAnger;
@@ -238,6 +252,20 @@ public class HauntData implements INBTSerializable<CompoundTag> {
         if (!questReward.isEmpty()) px.put("reward", questReward.save(provider));
         tag.put("proxy", px);
         tag.putBoolean("beingHim", beingHim);
+        CompoundTag village = new CompoundTag();
+        village.putInt("suspicion", suspicion);
+        village.putLong("nextTaking", nextTaking);
+        village.putBoolean("vengeance", vengeance);
+        village.putString("qType", vqType);
+        village.putString("qItem", vqItem);
+        village.putInt("qCount", vqCount);
+        village.putInt("qProgress", vqProgress);
+        village.putInt("qDone", vqDone);
+        village.putLong("qDeadline", vqDeadline);
+        if (vqFrom != null) village.putUUID("qFrom", vqFrom);
+        village.putString("qFromName", vqFromName);
+        if (vqCenter != null) village.putLong("qCenter", vqCenter.asLong());
+        tag.put("village", village);
         net.minecraft.nbt.ListTag factList = new net.minecraft.nbt.ListTag();
         for (String f : facts) factList.add(net.minecraft.nbt.StringTag.valueOf(f));
         tag.put("facts", factList);
@@ -348,6 +376,19 @@ public class HauntData implements INBTSerializable<CompoundTag> {
         questReward = px.contains("reward") ? net.minecraft.world.item.ItemStack.parseOptional(provider, px.getCompound("reward"))
                 : net.minecraft.world.item.ItemStack.EMPTY;
         beingHim = tag.getBoolean("beingHim");
+        CompoundTag village = tag.getCompound("village");
+        suspicion = village.getInt("suspicion");
+        nextTaking = village.contains("nextTaking") ? village.getLong("nextTaking") : -1;
+        vengeance = village.getBoolean("vengeance");
+        vqType = village.getString("qType");
+        vqItem = village.getString("qItem");
+        vqCount = village.getInt("qCount");
+        vqProgress = village.getInt("qProgress");
+        vqDone = village.getInt("qDone");
+        vqDeadline = village.getLong("qDeadline");
+        vqFrom = village.hasUUID("qFrom") ? village.getUUID("qFrom") : null;
+        vqFromName = village.getString("qFromName");
+        vqCenter = village.contains("qCenter") ? net.minecraft.core.BlockPos.of(village.getLong("qCenter")) : null;
         facts.clear();
         for (net.minecraft.nbt.Tag f : tag.getList("facts", net.minecraft.nbt.Tag.TAG_STRING)) facts.add(f.getAsString());
         habits.clear();

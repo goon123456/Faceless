@@ -672,6 +672,16 @@ public class FacelessGameTests {
         helper.assertTrue(left.isEmpty(), "the mask left your hand");
         player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, left);
         com.faceless.item.MaskItem.takeOff(player);
+
+        // Over a helmet: the helmet goes into your bag, not your hand (where the held button would swap it back on).
+        ServerPlayer helmeted = helper.makeMockServerPlayerInLevel();
+        helmeted.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
+        ItemStack mask2 = new ItemStack(com.faceless.registry.ModItems.MASK.get());
+        helmeted.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, mask2);
+        ItemStack left2 = mask2.getItem().finishUsingItem(mask2, helper.getLevel(), helmeted);
+        helper.assertTrue(com.faceless.item.MaskItem.wearing(helmeted), "the mask goes on over a helmet");
+        helper.assertTrue(left2.isEmpty(), "your hand is left empty, not holding the helmet");
+        helper.assertTrue(helmeted.getInventory().countItem(Items.IRON_HELMET) == 1, "the helmet is in your inventory");
         helper.assertTrue(!com.faceless.item.MaskItem.wearing(player), "taken off");
         helper.assertTrue(player.getMainHandItem().is(com.faceless.registry.ModItems.MASK.get()), "it ends up in your empty hand");
 
@@ -1194,6 +1204,74 @@ public class FacelessGameTests {
         // What he does: only actions he knows, and "none" is nothing.
         helper.assertTrue(!com.faceless.haunt.TalkActions.run(player, "explode"), "unknown actions do nothing");
         helper.assertTrue(!com.faceless.haunt.TalkActions.run(player, "none"), "none does nothing");
+        helper.succeed();
+    }
+
+    /** Villagers: a name each; his villagers can't be hurt by anything but a player; killing one; their quests; the slow burn. */
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void villageRules(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        com.faceless.haunt.HauntData d = player.getData(com.faceless.registry.ModAttachments.HAUNT);
+        long now = level.getServer().overworld().getGameTime();
+
+        // The slow burn: nothing until he has shown himself.
+        d.firstTick = now;
+        helper.assertTrue(!Correspondence.hasShownHimself(d, now), "a newcomer hasn't seen him: he says nothing");
+        d.sightings = 1;
+        helper.assertTrue(!Correspondence.hasShownHimself(d, now), "a sighting before his story has begun doesn't count");
+        d.stageOverride = 1;
+        helper.assertTrue(Correspondence.hasShownHimself(d, now), "once he's showing himself, he may speak");
+        d.stageOverride = -1;
+        d.sightings = 0;
+
+        var v = net.minecraft.world.entity.EntityType.VILLAGER.create(level);
+        BlockPos at = helper.absolutePos(new BlockPos(2, 1, 2));
+        v.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+        level.addFreshEntity(v);
+        var soul = com.faceless.village.Villagers.soul(v);
+        helper.assertTrue(!soul.name.isEmpty() && soul.decided(), "every villager gets a name");
+        String name = soul.name;
+        helper.assertTrue(com.faceless.village.Villagers.soul(v).name.equals(name), "and keeps it");
+
+        // One of his: nothing but a player hurts them.
+        soul.kind = com.faceless.village.VillagerSoul.HIS;
+        float hp = v.getHealth();
+        v.hurt(level.damageSources().generic(), 5f);
+        helper.assertTrue(v.getHealth() == hp, "his villagers shrug off anything but a player");
+
+        // Their quest: fetch, and deliver.
+        d.vqType = com.faceless.village.VillagerQuests.FETCH;
+        d.vqItem = "minecraft:bone";
+        d.vqCount = 3;
+        d.vqFrom = v.getUUID();
+        d.vqDeadline = now + 1000;
+        helper.assertTrue(com.faceless.village.VillagerQuests.owesFetch(d, v), "the quest is theirs to collect");
+        player.getInventory().add(new ItemStack(Items.BONE, 5));
+        int emeraldsBefore = player.getInventory().countItem(Items.EMERALD);
+        com.faceless.village.VillagerTalk.onChoice(player, v.getId(), "give"); // not talking to them: ignored
+        helper.assertTrue(player.getInventory().countItem(Items.BONE) == 5, "no conversation, no delivery");
+
+        // Killed by a player: the mask falls, he wants revenge, the village remembers who freed them.
+        v.hurt(player.damageSources().playerAttack(player), 1000f);
+        helper.assertTrue(!v.isAlive(), "a player can kill them");
+        helper.assertTrue(d.vengeance, "he comes for you the next night");
+        var masks = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, v.getBoundingBox().inflate(3),
+                e -> e.getItem().is(com.faceless.registry.ModItems.MASK.get()));
+        helper.assertTrue(!masks.isEmpty(), "his mask falls to the ground");
+        var freed = com.faceless.village.VillageRecords.get(level.getServer()).freedNear(com.faceless.village.Villagers.center(v), 64);
+        helper.assertTrue(freed != null && freed.name().equals(name), "the village remembers");
+        helper.assertTrue(player.getInventory().countItem(Items.EMERALD) == emeraldsBefore, "no pay for undelivered work");
+        d.vengeance = false;
+        d.vqType = "";
+        masks.forEach(net.minecraft.world.entity.Entity::discard);
+
+        helper.assertTrue(com.faceless.village.Villagers.suspicion(d) == 0, "no suspicion to start with");
+        d.suspicion = 30;
+        helper.assertTrue(com.faceless.village.Villagers.suspicion(d) == 1, "suspected");
+        d.suspicion = 70;
+        helper.assertTrue(com.faceless.village.Villagers.suspicion(d) == 2, "sure");
+        d.suspicion = 0;
         helper.succeed();
     }
 

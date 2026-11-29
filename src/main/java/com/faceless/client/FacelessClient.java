@@ -22,6 +22,7 @@ public class FacelessClient {
         modBus.addListener(FacelessClient::onRegisterDimensionEffects);
         modBus.addListener(FacelessPlayers::onRegisterKeys);
         modBus.addListener(MaskLift::onAddLayers);
+        modBus.addListener(VillagerKnife::onAddLayers);
         modBus.addListener((net.neoforged.fml.event.lifecycle.FMLClientSetupEvent e) -> e.enqueueWork(MaskLift::registerProperty));
         modBus.addListener((net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent e) ->
                 {
@@ -29,6 +30,8 @@ public class FacelessClient {
                     e.registerItem(KnifeView.HAND, com.faceless.registry.ModItems.KNIFE.get());
                 });
         NeoForge.EVENT_BUS.addListener(MaskView::onClientTick);
+        NeoForge.EVENT_BUS.addListener(VillagerKnife::onRenderPre);
+        NeoForge.EVENT_BUS.addListener(VillagerKnife::onRenderPost);
         NeoForge.EVENT_BUS.addListener(MaskView::onRightClickEmpty);
         NeoForge.EVENT_BUS.addListener(CamcorderView::onComputeFov);
         NeoForge.EVENT_BUS.addListener(CamcorderView::onRenderHand);

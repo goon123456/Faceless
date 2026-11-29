@@ -383,6 +383,20 @@ public final class AdminScreen extends Screen {
         }
         love.button("Undo their ending", "Takes back " + who + "'s ending: whatever it took away comes back, and the story goes on.", act("undo_ending", ""));
 
+        Panel village = panel("villages", "VILLAGES", 0xFFC8A060);
+        village.button("Make this villager his", "The villager you're looking at becomes one of his (click again to undo): an ordinary "
+                + "villager by day who says odd things, masked at the edge of their village at night, with work to give.", act("v_his", ""));
+        village.button("Put their mask on", "The villager you're looking at (one of his) puts his mask on and stands watch right where they are,"
+                + " until dawn. Click again to take it off.", act("v_mask", ""));
+        village.danger("Send them after " + who, "The villager you're looking at (one of his) comes for " + who + ": a little closer every time "
+                + who + " looks away, perfectly still while watched. If they reach " + who + "'s back: the knife, and " + who + " dies.", act("v_hunt", ""));
+        village.danger("He takes a villager", "He takes a villager from the village around " + who + ", right now. Missing posters go up nearby "
+                + "and the other villagers talk about it.", act("v_take", ""));
+        village.pair("Trusted", "The villagers don't suspect " + who + " of anything.", act("v_sus", "0"),
+                "Suspected", "The villagers suspect " + who + " is his: whispers as they pass, the golem watches them, higher prices.", act("v_sus", "40"));
+        village.button("They're sure", "The villagers are sure " + who + " is his: they run from " + who + " at night, the most frightened won't "
+                + "trade, and the golem attacks if " + who + " wears his mask in the village.", act("v_sus", "80"));
+
         layout();
     }
 

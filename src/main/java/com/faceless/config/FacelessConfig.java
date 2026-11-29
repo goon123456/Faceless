@@ -17,6 +17,7 @@ public final class FacelessConfig {
     public static final ModConfigSpec.BooleanValue VOICE_ECHO;
     public static final ModConfigSpec.BooleanValue ENDINGS;
     public static final ModConfigSpec.BooleanValue BONDING;
+    public static final ModConfigSpec.BooleanValue VILLAGER_TALK;
     public static final ModConfigSpec.IntValue RARITY;
     public static final ModConfigSpec.IntValue QUIET_DAYS;
     public static final ModConfigSpec.BooleanValue SUBTLE;
@@ -60,11 +61,21 @@ public final class FacelessConfig {
                 .defineInRange("newPlayerGraceDays", 3, 0, 30);
         SUBTLE = b.comment("Keep on-screen messages to a minimum.")
                 .define("minimalHints", true);
+        VILLAGER_TALK = b.comment("Villagers chat with you before trading (right-click opens a talk screen with a Trade button).")
+                .define("villagerChat", true);
         b.pop();
         SPEC = b.build();
     }
 
     private FacelessConfig() {}
+
+    public static boolean villagerTalk() {
+        try {
+            return !SPEC.isLoaded() || VILLAGER_TALK.get();
+        } catch (IllegalStateException e) {
+            return true;
+        }
+    }
 
     public static String groqKey() {
         return SPEC.isLoaded() ? GROQ_API_KEY.get().trim() : "";
