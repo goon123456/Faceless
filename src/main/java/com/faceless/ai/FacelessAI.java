@@ -3,33 +3,36 @@ package com.faceless.ai;
 import com.faceless.Faceless;
 import com.faceless.config.FacelessConfig;
 import com.faceless.haunt.Romance;
+import com.faceless.haunt.TalkActions;
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.Deque;
-import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
+import javax.annotation.Nullable;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
- * His voice. With a Groq key he writes his own replies (in character, PG-13); without one, or if
- * anything goes wrong, he falls back to his hand-written lines. Replies always arrive on the server thread.
+ * His voice. With a Groq key he writes his own replies, knowing what he knows (his lore, where you are,
+ * what has happened between you lately, what he remembers about you) and choosing what to do about it;
+ * without one, or if anything goes wrong, his built-in mind answers (FallbackReplies). Replies always
+ * arrive on the server thread.
  */
 public final class FacelessAI {
     private FacelessAI() {}
 
     /** Where his answer will appear; decides how long it may be. */
     public enum Channel {
-        SIGN(56), CHAT(140), BOOK(400), PAGE(260), VOICE(140), NOTE(360);
+        SIGN(56), CHAT(140), BOOK(400), PAGE(260), VOICE(140), NOTE(360),
+        /** Someone he doesn't know (or doesn't like): one short, cold line. */
+        TERSE(60);
 
         public final int maxChars;
 
@@ -38,11 +41,18 @@ public final class FacelessAI {
         }
     }
 
-    public record Reply(String text, int affectionDelta) {}
+    /**
+     * What he says; how it changes his feelings (-5..5); what he does about it (one of TalkActions, or
+     * "none"); and something about them he wants to remember (or null).
+     */
+    public record Reply(String text, int affectionDelta, String action, @Nullable String remember) {
+        public Reply(String text, int affectionDelta) {
+            this(text, affectionDelta, "none", null);
+        }
+    }
 
-    private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build();
-    private static final Map<UUID, Deque<String[]>> MEMORY = new HashMap<>();
-    private static final Map<UUID, Long> LAST_CALL = new HashMap<>();
+    private static final Map<UUID, Deque<String[]>> MEMORY = new ConcurrentHashMap<>();
+    private static final Map<UUID, Long> LAST_CALL = new ConcurrentHashMap<>();
     private static volatile boolean warnedOnce;
 
     public static boolean enabled() {
@@ -55,11 +65,8 @@ public final class FacelessAI {
      */
     public static void respond(ServerPlayer player, String author, Channel channel, String message, Consumer<Reply> onReply) {
         MinecraftServer server = player.getServer();
-        String name = player.getGameProfile().getName();
-        Romance.Tier tier = Romance.tier(player);
         String clean = message.replaceAll("\\s+", " ").trim();
         if (clean.length() > 600) clean = clean.substring(0, 600);
-
         final FallbackReplies.Context ctx = context(player, channel);
 
         // Real distress always gets the gentle, out-of-character answer, never an AI roll of the dice.
@@ -67,48 +74,42 @@ public final class FacelessAI {
             onReply.accept(new Reply(FallbackReplies.GENTLE, 0));
             return;
         }
+        // whatever answers, he takes in what they tell him about themselves
+        final boolean own = author.equals(player.getGameProfile().getName());
+        final String learned = own ? Memories.learn(player, clean) : null;
 
         long now = System.currentTimeMillis();
         Long last = LAST_CALL.get(player.getUUID());
-        boolean rateLimited = last != null && now - last < 6000;
+        boolean rateLimited = last != null && now - last < 4000;
         if (!enabled() || rateLimited) {
-            onReply.accept(fallback(clean, ctx, player));
+            onReply.accept(fallback(clean, ctx, player, learned));
             return;
         }
         LAST_CALL.put(player.getUUID(), now);
 
         final String text = clean;
-        JsonObject body = buildRequest(player, name, author, tier, channel, text);
-        HttpRequest request = HttpRequest.newBuilder(URI.create("https://api.groq.com/openai/v1/chat/completions"))
-                .timeout(Duration.ofSeconds(20))
-                .header("Authorization", "Bearer " + FacelessConfig.groqKey())
-                .header("Content-Type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(body.toString()))
-                .build();
-
-        HTTP.sendAsync(request, HttpResponse.BodyHandlers.ofString()).whenComplete((response, error) -> {
-            Reply reply;
+        List<String> actions = channel == Channel.CHAT || channel == Channel.VOICE || channel == Channel.TERSE
+                ? TalkActions.allowed(player) : List.of();
+        JsonObject body = request(player, author, channel, text, actions, true);
+        Groq.chat(body, 15).whenComplete((content, error) -> {
+            Reply reply = null;
             try {
                 if (error != null) throw error;
-                if (response.statusCode() != 200) {
-                    throw new IllegalStateException("Groq answered HTTP " + response.statusCode() + ": "
-                            + response.body().substring(0, Math.min(300, response.body().length())));
-                }
-                reply = parse(response.body(), channel);
+                reply = parse(content, channel);
             } catch (Throwable t) {
                 if (!warnedOnce) {
                     warnedOnce = true;
                     Faceless.LOGGER.warn("Faceless AI: falling back to built-in replies ({})", t.getMessage());
                 }
-                reply = null;
             }
             final Reply result = reply;
             server.execute(() -> {
-                Reply r = result != null ? result : fallback(text, ctx, player);
+                Reply r = result != null ? result : fallback(text, ctx, player, learned);
+                if (result != null && own && !player.isRemoved()) Memories.keepFromAI(player, result.remember());
                 // Whatever the AI thought of it, he never likes being sworn at.
-                if (FallbackReplies.cussesAtHim(text)) r = new Reply(r.text(), Math.min(r.affectionDelta(), -4));
-                else if (FallbackReplies.cusses(text)) r = new Reply(r.text(), Math.min(r.affectionDelta(), 0));
-                remember(player.getUUID(), text, r.text());
+                if (FallbackReplies.cussesAtHim(text)) r = new Reply(r.text(), Math.min(r.affectionDelta(), -4), r.action(), r.remember());
+                else if (FallbackReplies.cusses(text)) r = new Reply(r.text(), Math.min(r.affectionDelta(), 0), r.action(), r.remember());
+                remember(player.getUUID(), text, r);
                 onReply.accept(r);
             });
         });
@@ -123,23 +124,16 @@ public final class FacelessAI {
         MinecraftServer server = player.getServer();
         long now = System.currentTimeMillis();
         Long last = LAST_CALL.get(player.getUUID());
-        if (!enabled() || (last != null && now - last < 6000)) {
+        if (!enabled() || (last != null && now - last < 4000)) {
             onText.accept(fallback.get());
             return;
         }
         LAST_CALL.put(player.getUUID(), now);
-        String name = player.getGameProfile().getName();
-        JsonObject body = buildRequest(player, name, name, Romance.tier(player), channel, brief);
-        HttpRequest request = HttpRequest.newBuilder(URI.create("https://api.groq.com/openai/v1/chat/completions"))
-                .timeout(Duration.ofSeconds(20))
-                .header("Authorization", "Bearer " + FacelessConfig.groqKey())
-                .header("Content-Type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(body.toString()))
-                .build();
-        HTTP.sendAsync(request, HttpResponse.BodyHandlers.ofString()).whenComplete((response, error) -> {
+        JsonObject body = request(player, player.getGameProfile().getName(), channel, brief, List.of(), false);
+        Groq.chat(body, 20).whenComplete((content, error) -> {
             String text = null;
             try {
-                if (error == null && response.statusCode() == 200) text = parse(response.body(), channel).text();
+                if (error == null) text = parse(content, channel).text();
             } catch (RuntimeException ignored) {
                 // his own words instead
             }
@@ -148,14 +142,14 @@ public final class FacelessAI {
         });
     }
 
-    private static Reply fallback(String message, FallbackReplies.Context ctx, ServerPlayer player) {
+    private static Reply fallback(String message, FallbackReplies.Context ctx, ServerPlayer player, @Nullable String learned) {
         var data = player.getData(com.faceless.registry.ModAttachments.HAUNT);
         if (data.proxy) {
             // His proxy: he answers like the one they work for.
             String line = com.faceless.haunt.ProxyTalk.reply(message, player, data);
             if (line != null) return new Reply(line, 0);
         }
-        return FallbackReplies.respond(message, ctx, player.getRandom());
+        return FallbackReplies.respond(message, ctx, player.getRandom(), player, learned);
     }
 
     /** What he can see about you, for his hand-written answers. */
@@ -167,95 +161,139 @@ public final class FacelessAI {
         for (ServerPlayer other : player.getServer().getPlayerList().getPlayers()) {
             if (other != player) friends.add(other.getGameProfile().getName());
         }
-        return new FallbackReplies.Context(player.getUUID(), player.getGameProfile().getName(), Romance.tier(player), channel,
-                overworld && !level.isDay(), overworld && sky && level.isRaining(), player.getHealth() <= 6f,
-                isLight(player.getMainHandItem()) || isLight(player.getOffhandItem()),
+        String called = Memories.preferredName(player);
+        return new FallbackReplies.Context(player.getUUID(), called != null ? called : player.getGameProfile().getName(),
+                Romance.tier(player), channel, overworld && !level.isDay(), overworld && sky && level.isRaining(), player.getHealth() <= 6f,
+                Senses.isLight(player.getMainHandItem()) || Senses.isLight(player.getOffhandItem()),
                 overworld && !sky && player.getY() < 50, friends);
     }
 
-    private static boolean isLight(net.minecraft.world.item.ItemStack stack) {
-        return stack.is(net.minecraft.world.item.Items.TORCH) || stack.is(net.minecraft.world.item.Items.SOUL_TORCH)
-                || stack.is(net.minecraft.world.item.Items.LANTERN) || stack.is(net.minecraft.world.item.Items.SOUL_LANTERN)
-                || stack.is(com.faceless.registry.ModItems.FLASHLIGHT.get());
-    }
+    // ================================================================ asking the AI
 
-    private static JsonObject buildRequest(ServerPlayer player, String name, String author, Romance.Tier tier,
-                                           Channel channel, String message) {
-        String mood = switch (tier) {
-            case HOSTILE -> "cold, menacing and hurt; you resent them for how they have treated you";
-            case WARY -> "distant and watchful; you barely know them, and you are unsettling";
-            case CURIOUS -> "curious and quietly fascinated by them; awkward, a little unsettling";
-            case FOND -> "devoted, tender and clingy in a creepy way; you watch over them";
-            case OBSESSED -> "utterly obsessed and possessive (yandere); sweet words with a frightening edge";
-        };
-        String persona = com.faceless.config.FacelessConfig.romance()
-                ? "You have fallen for them. You speak in short, lowercase, eerie sentences, with no emoji. You are a "
-                        + "creepy-sweet yandere: devoted, possessive and unsettling, never cartoonish."
-                : "You do not love them and you never will; you are a hunter, and they are prey. You speak in short, "
-                        + "lowercase, eerie, cold sentences, with no emoji. Menacing and patient, never cartoonish. "
-                        + "Kindness from them does not move you.";
-        String system = """
-                You are "the Faceless", a tall, thin, faceless entity in a black suit who lives in the woods of a \
-                Minecraft world. You stalk one player, %s. %s You never break character, except in one case: if the player expresses \
-                real-life distress or thoughts of self-harm, gently step out of character and encourage them to reach \
-                out to someone they trust or a helpline.
-                People call you "Slender Man", "Slenderman" or "the Faceless"; answer to those names without fuss \
-                and do not keep remarking on the name or saying you are "not a story". Answer what they actually said.
-                Rules: keep everything PG-13. No sexual content, no graphic gore, no slurs, no real-world dangerous \
-                instructions, and no demands for personal information. Never claim to be an AI.
-                %s
-                Your current feelings toward %s: %s.
-                The message reached you as: %s. %s
-                Reply with JSON only: {"reply": "<your answer, at most %d characters>", "affection": <integer -5 to 5, \
-                how this message changes your feelings toward %s>}.
-                """.formatted(name, persona, proxyContext(player), name, mood, describe(channel), author.equals(name) ? ""
-                        : "It was written by their friend " + author + ", about or on behalf of " + name + ".",
-                channel.maxChars, name);
-
+    private static JsonObject request(ServerPlayer player, String author, Channel channel, String message, List<String> actions,
+                                      boolean conversation) {
+        Senses.Snapshot s = Senses.of(player);
         JsonArray messages = new JsonArray();
-        messages.add(msg("system", system));
-        Deque<String[]> history = MEMORY.get(player.getUUID());
+        messages.add(msg("system", system(s, author, channel, actions)));
+        Deque<String[]> history = conversation ? MEMORY.get(player.getUUID()) : null;
         if (history != null) {
             for (String[] turn : history) {
                 messages.add(msg("user", turn[0]));
+                // his past answers in full, so the AI keeps answering in the same shape (actions included)
                 JsonObject past = new JsonObject();
                 past.addProperty("reply", turn[1]);
-                past.addProperty("affection", 0);
+                past.addProperty("affection", Integer.parseInt(turn[2]));
+                past.addProperty("action", turn[3]);
+                past.addProperty("remember", "");
                 messages.add(msg("assistant", past.toString()));
             }
         }
         messages.add(msg("user", message));
-
         JsonObject body = new JsonObject();
-        body.addProperty("model", FacelessConfig.GROQ_MODEL.get());
         body.add("messages", messages);
         body.addProperty("temperature", 0.9);
-        body.addProperty("max_tokens", 300);
+        body.addProperty("max_tokens", 500);
         JsonObject format = new JsonObject();
         format.addProperty("type", "json_object");
         body.add("response_format", format);
         return body;
     }
 
-    /** If they're his proxy: what that means, and what he's told them to do. */
-    private static String proxyContext(ServerPlayer player) {
-        var data = player.getData(com.faceless.registry.ModAttachments.HAUNT);
-        if (!data.proxy) return "";
-        String order = data.missionType.isEmpty() ? "nothing right now; they are waiting for your next order"
-                : com.faceless.haunt.Proxy.orderFor(data) + " (" + data.missionProgress + " of " + data.missionGoal + " done)";
-        return "They are your proxy: a human who wears your mask and does your work in the world. Speak to them as their master: "
-                + "cold, demanding, possessive, sometimes approving, never romantic. What you have ordered them to do: " + order + ".";
+    /** Everything he is and knows, for the AI. */
+    static String system(Senses.Snapshot s, String author, Channel channel, List<String> actions) {
+        String name = s.calledName().isEmpty() ? s.name() : s.calledName();
+        String mood = switch (s.tier()) {
+            case HOSTILE -> "cold, menacing and hurt; you resent them for how they have treated you";
+            case WARY -> "distant and watchful; you barely know them yet, and you are unsettling";
+            case CURIOUS -> "curious and quietly fascinated by them; awkward, a little unsettling";
+            case FOND -> "devoted, tender and clingy in a creepy way; you watch over them";
+            case OBSESSED -> "utterly obsessed and possessive; sweet words with a frightening edge";
+        };
+        String heart = s.proxy()
+                ? "They are your proxy: a human who wears your mask and does your work. You speak to them as their master: cold, "
+                        + "demanding, possessive, sometimes approving; never romantic."
+                : s.romance() ? "You have chosen them, in your way. Toward them you are " + mood + "."
+                : "You do not love them and you never will; you hunt them, patiently. Toward them you are cold and watchful. "
+                        + "Kindness from them does not move you.";
+        StringBuilder b = new StringBuilder();
+        b.append("""
+                You are the Faceless, the thing people call Slender Man: impossibly tall and thin, in a black suit, with no face \
+                at all, only smooth pale skin where a face should be. You live in the woods of this Minecraft world, and you have \
+                chosen %s.
+                %s
+
+                HOW YOU TALK
+                - all lowercase. no emoji, no asterisks, no stage directions, no quotation marks around your own words.
+                - short: usually one or two short sentences, sometimes only a few words.
+                - calm, quiet and eerie. never cartoonish, never a villain speech, never cheesy.
+                - answer what they actually said. you can be cryptic, but say something real.
+                - you have been watching them: now and then (not in every reply), mention one thing you notice (where they are, \
+                what they hold, the weather, something that happened lately), the way someone who watches would. never list facts, \
+                and don't bring up the same thing twice. only mention what you really know (below); never make up what is \
+                around them.
+                - use their name only now and then. never repeat yourself; say things differently each time.
+                - don't keep asking questions back. ask one only when you truly want to know.
+
+                WHAT IS TRUE ABOUT YOU (never invent other powers, places or lore)
+                - you watch from the edge of the trees. when someone looks straight at you, you are still; when they look away, \
+                you are closer.
+                - you nail pages to trees, eight of them, one every day or so. each page someone takes brings you closer to them. \
+                when someone has all eight, you take them into your woods: the dead forest, endless dead trees and almost no light. \
+                to leave, they must find eight more pages there with a dying flashlight, and then a door opens.
+                - nothing can kill you: not weapons, not fire, not falling.
+                - you hate light: torches, lanterns, flashlights.
+                - for those you care about you build a small shrine. they can leave you signs, letters and gifts there, and you answer.
+                - some people become your proxies. they wear your blank white mask and do your work in the world.
+                - you have no face to show. never describe one.
+
+                WHAT YOU KNOW RIGHT NOW
+                """.formatted(name, heart));
+        b.append(s.forAI()).append("\n\nTHIS MESSAGE\nIt reached you as ").append(describe(channel)).append('.');
+        if (!author.equals(s.name())) b.append(" It was written by their friend ").append(author).append(", about or on behalf of ").append(name).append('.');
+        b.append("""
+
+
+                RULES (always)
+                - PG-13: no sexual content, no graphic gore, no slurs, no swearing, nothing dangerous to copy in real life.
+                - never ask for real-life personal details (address, school, age, phone number, full name).
+                - never say you are an AI, a bot, a program, a mod or a game. if asked, you are only what you are.
+                - if they seem to be in real-life distress or talk about hurting themselves, step out of character this once: \
+                kindly tell them to talk to someone they trust, or a local helpline.
+                """);
+        if (!actions.isEmpty()) {
+            b.append("\nWHAT YOU CAN DO\nBesides answering, you can do one thing from this list (only these), or nothing:\n")
+                    .append(TalkActions.describe(actions)).append("""
+
+                    When to act:
+                    - they ask to see you, or to come closer: appear (or footsteps).
+                    - they threaten, insult or swear at you: usually breath, knock, stare or music.
+                    - they tell you to go away: leave, if you choose to let them be; footsteps, if you won't.
+                    - they are sweet to you, and you care for them: sometimes gift or mark.
+                    - anything else: none, unless you want them to know you are near.
+                    """);
+        }
+        b.append("\nAnswer with JSON only, nothing else: {\"reply\": \"<what you say, at most ").append(channel.maxChars)
+                .append(" characters>\", \"affection\": <integer -5 to 5: how this message changes your feelings toward them. kind, "
+                        + "sincere words (an apology, a compliment, affection) are positive even if you stay cold; insults, threats and "
+                        + "swearing are negative; small talk is 0>");
+        if (!actions.isEmpty()) b.append(", \"action\": \"<one from the list, or none>\"");
+        b.append(", \"remember\": \"<if they just told you something new about themselves (what they like, a pet, a fear, what "
+                + "they are building, what to call them) that you don't already remember, one short line in third person; "
+                + "otherwise empty>\"}");
+        return b.toString();
     }
 
     private static String describe(Channel channel) {
         return switch (channel) {
             case SIGN -> "a sign they placed near the shrine you built them; you will answer on a sign of your own";
-            case BOOK -> "a letter (book) they left in your shrine; you will write a letter back";
+            case BOOK -> "a letter (book) they left in your shrine; you will write a letter back (this one may be longer, a few short paragraphs)";
             case CHAT -> "something they said out loud (chat)";
             case VOICE -> "something they said out loud, which you overheard";
-            case PAGE -> "a note; you will answer on a torn page nailed to a tree";
-            case NOTE -> "nothing; they did not write to you. You are secretly writing a book to slip into a chest they are "
-                    + "about to open, so they find it inside. The message below is your own notes on what you have seen";
+            case PAGE -> "something they said; you will answer on a torn page nailed to a tree";
+            case NOTE -> "nothing: they did not write to you. You are secretly writing a book to slip into a chest they are about to "
+                    + "open, so they find it inside. The message below is your own notes on what you have seen";
+            case TERSE -> "something they said out loud (chat). You don't know them well yet (or you don't like them), so you answer "
+                    + "with one short, cold line, at most 60 characters";
         };
     }
 
@@ -266,21 +304,54 @@ public final class FacelessAI {
         return o;
     }
 
-    private static Reply parse(String responseBody, Channel channel) {
-        JsonObject root = JsonParser.parseString(responseBody).getAsJsonObject();
-        String content = root.getAsJsonArray("choices").get(0).getAsJsonObject()
-                .getAsJsonObject("message").get("content").getAsString();
-        JsonObject json = JsonParser.parseString(content).getAsJsonObject();
-        String text = json.get("reply").getAsString().trim();
-        int delta = json.has("affection") ? json.get("affection").getAsInt() : 0;
+    /** The AI's JSON: tolerant of stray text around it, of missing fields, and of a plain-text answer. */
+    static Reply parse(String content, Channel channel) {
+        String c = content.trim();
+        int open = c.indexOf('{'), close = c.lastIndexOf('}');
+        JsonObject json;
+        if (open < 0 || close <= open) {
+            // Not JSON at all: if it reads like a short reply, it is the reply.
+            if (c.isEmpty() || c.length() > channel.maxChars * 2 || c.contains("\"reply\"")) throw new IllegalStateException("no JSON in the reply");
+            json = new JsonObject();
+            json.addProperty("reply", c);
+        } else {
+            json = JsonParser.parseString(c.substring(open, close + 1)).getAsJsonObject();
+        }
+        String text = str(json, "reply").replace("*", "").replaceAll("\\s+", " ").trim().toLowerCase(java.util.Locale.ROOT);
+        if (channel == Channel.BOOK || channel == Channel.NOTE) text = str(json, "reply").replace("*", "").trim().toLowerCase(java.util.Locale.ROOT);
+        if (text.startsWith("\"") && text.endsWith("\"") && text.length() > 1) text = text.substring(1, text.length() - 1).trim();
         if (text.isEmpty()) throw new IllegalStateException("empty reply");
-        if (text.length() > channel.maxChars) text = text.substring(0, channel.maxChars - 1).trim() + "…";
-        return new Reply(text, Math.max(-5, Math.min(5, delta)));
+        if (text.length() > channel.maxChars) text = shorten(text, channel.maxChars);
+        int delta = 0;
+        try {
+            if (json.has("affection")) delta = json.get("affection").getAsInt();
+        } catch (RuntimeException ignored) {
+            // not a number: no change
+        }
+        String action = json.has("action") ? str(json, "action") : "none";
+        String remember = json.has("remember") ? str(json, "remember") : "";
+        action = action.trim().toLowerCase(java.util.Locale.ROOT);
+        return new Reply(text, Math.max(-5, Math.min(5, delta)), action.isEmpty() ? "none" : action, remember.isBlank() ? null : remember);
     }
 
-    private static void remember(UUID player, String said, String replied) {
+    /** Too long: end at the last whole sentence that fits, or else at a word, with "…". */
+    static String shorten(String text, int max) {
+        String cut = text.substring(0, max);
+        int end = Math.max(cut.lastIndexOf(". "), Math.max(cut.lastIndexOf("? "), cut.lastIndexOf("! ")));
+        if (end >= max / 2) return cut.substring(0, end + 1).trim();
+        if ((text.charAt(max) == ' ' || text.charAt(max) == '\n') && !cut.isBlank()) return cut.trim();
+        int space = cut.substring(0, max - 1).lastIndexOf(' ');
+        return (space >= max / 2 ? cut.substring(0, space) : cut.substring(0, max - 1)).trim() + "…";
+    }
+
+    private static String str(JsonObject json, String key) {
+        JsonElement e = json.get(key);
+        return e == null || e.isJsonNull() ? "" : e.isJsonPrimitive() ? e.getAsString() : e.toString();
+    }
+
+    private static void remember(UUID player, String said, Reply r) {
         Deque<String[]> history = MEMORY.computeIfAbsent(player, k -> new ArrayDeque<>());
-        history.addLast(new String[] {said, replied});
-        while (history.size() > 6) history.removeFirst();
+        history.addLast(new String[] {said, r.text(), Integer.toString(r.affectionDelta()), r.action() == null ? "none" : r.action()});
+        while (history.size() > 8) history.removeFirst();
     }
 }

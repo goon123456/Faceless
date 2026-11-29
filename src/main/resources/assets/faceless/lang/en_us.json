@@ -65,7 +65,7 @@
   "faceless.configuration.groqApiKey": "Groq API key",
   "faceless.configuration.groqApiKey.tooltip": "Enables generated text replies (console.groq.com/keys).",
   "faceless.configuration.groqModel": "Groq model",
-  "faceless.configuration.groqModel.tooltip": "Model name (console.groq.com/docs/models).",
+  "faceless.configuration.groqModel.tooltip": "Model name (console.groq.com/docs/models), or auto to pick the best one available.",
   "faceless.configuration.assemblyAiApiKey": "AssemblyAI API key",
   "faceless.configuration.assemblyAiApiKey.tooltip": "Enables speech-to-text for voice chat.",
   "faceless.configuration.chatReplies": "Chat replies",

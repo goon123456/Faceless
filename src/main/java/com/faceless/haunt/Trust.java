@@ -114,6 +114,7 @@ public final class Trust {
     /** You talked about him where other people could hear. */
     public static void told(ServerPlayer player) {
         if (!othersOnline(player)) return;
+        com.faceless.ai.Events.note(player, "told", "they talked about you to other people");
         HauntData data = player.getData(ModAttachments.HAUNT);
         data.secretSince = player.getServer().overworld().getGameTime();
         data.secretWitnessed = false;

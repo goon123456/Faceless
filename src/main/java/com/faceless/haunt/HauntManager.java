@@ -154,6 +154,7 @@ public final class HauntManager {
         faceless.init(player, stage);
         if (!level.addFreshEntity(faceless)) return false;
         teleportSound(player, pos);
+        com.faceless.ai.Events.note(player, "seen", "you showed yourself to them, standing in the trees");
         return true;
     }
 

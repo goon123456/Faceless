@@ -491,6 +491,7 @@ public final class Proxy {
 
     private static void complete(ServerPlayer player, HauntData data, long now) {
         Mission done = Mission.byName(data.missionType);
+        com.faceless.ai.Events.note(player, "quest_done", "they did the work you gave them");
         data.missionType = "";
         data.proxyAnger = 0;
         int before = level(data);
@@ -557,6 +558,7 @@ public final class Proxy {
 
     /** Too slow. He's disappointed, and that makes you ill; and for a night, he hunts you. */
     private static void fail(ServerPlayer player, HauntData data, long now) {
+        com.faceless.ai.Events.note(player, "quest_failed", "they failed the work you gave them");
         if (Mission.byName(data.missionType) == Mission.SACRIFICE) {
             // The impossible one: you couldn't, so he takes you to where he lives.
             data.missionType = "";

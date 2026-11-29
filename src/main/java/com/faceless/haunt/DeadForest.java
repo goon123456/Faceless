@@ -103,6 +103,7 @@ public final class DeadForest {
             player.getInventory().selected = 0;
             player.connection.send(new ClientboundSetCarriedItemPacket(0));
             pickPageSpots(f, rand);
+            com.faceless.ai.Events.note(player, "woods", "you took them into your woods, the dead forest");
         }
         f.pendingExit = 0;
         f.hunterAt = now + 600; // he arrives after 30 s, or the moment you take a page
@@ -444,6 +445,7 @@ public final class DeadForest {
             }
             // He lets you go. He remembers you.
             data.escapes++;
+            com.faceless.ai.Events.note(player, "escaped", "they escaped your woods");
             data.firstTick = now;
             data.stageOverride = -1;
             data.nextSighting = -1;

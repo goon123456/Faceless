@@ -235,7 +235,8 @@ public final class VoiceHandler {
             return;
         }
         data.nextVoiceReply = now + 20 * 10;
-        FacelessAI.respond(speaker, name, FacelessAI.Channel.VOICE, text, Correspondence.forPlayer(speaker, (p, reply) -> {
+        FacelessAI.Channel channel = Correspondence.stranger(speaker) ? FacelessAI.Channel.TERSE : FacelessAI.Channel.VOICE;
+        FacelessAI.respond(speaker, name, channel, text, Correspondence.forPlayer(speaker, (p, reply) -> {
             if (reply.text().equals(FallbackReplies.GENTLE)) {
                 Correspondence.sendGentle(p);
                 return;
@@ -243,6 +244,7 @@ public final class VoiceHandler {
             Correspondence.later(p, 40 + p.getRandom().nextInt(41), q -> {
                 Correspondence.applyAffection(q, name, reply.affectionDelta(), "said");
                 whisperFromHim(q, reply.text());
+                Correspondence.act(q, reply);
             });
         }));
     }

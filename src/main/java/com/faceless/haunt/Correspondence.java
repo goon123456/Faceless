@@ -107,6 +107,18 @@ public final class Correspondence {
 
     // ================================================================ shared
 
+    /** What he decided to do about what you said (a step behind you, a knock...), a moment after he says it. */
+    public static void act(ServerPlayer player, FacelessAI.Reply reply) {
+        String action = reply.action();
+        if (action == null || action.isBlank() || action.equalsIgnoreCase("none")) return;
+        later(player, 30 + player.getRandom().nextInt(50), q -> TalkActions.run(q, action));
+    }
+
+    /** Someone he doesn't know yet, or doesn't like: they get one short, cold line, never a conversation. */
+    public static boolean stranger(ServerPlayer player) {
+        return Romance.tier(player).ordinal() < Romance.Tier.CURIOUS.ordinal();
+    }
+
     /** The gentle out-of-character message: plain white text, clearly not him. */
     public static void sendGentle(ServerPlayer player) {
         player.sendSystemMessage(Component.literal(FallbackReplies.GENTLE).withStyle(ChatFormatting.WHITE));
@@ -200,6 +212,7 @@ public final class Correspondence {
     }
 
     private static void answerSign(ServerPlayer player, BlockPos signPos, String text, String author) {
+        com.faceless.ai.Events.note(player, "letter", "they left you a sign at your shrine");
         FacelessAI.respond(player, author, Channel.SIGN, text, forPlayer(player, (p, reply) -> {
             if (reply.text().equals(FallbackReplies.GENTLE)) {
                 sendGentle(p);
@@ -322,6 +335,7 @@ public final class Correspondence {
     /** A letter was found in the barrel (and already taken out). He reads it and writes back. */
     static void answerBook(ServerPlayer player, ItemStack book, String text) {
         String author = bookAuthor(player, book);
+        com.faceless.ai.Events.note(player, "letter", "they wrote you a letter");
         FacelessAI.respond(player, author, Channel.BOOK, text, forPlayer(player, (p, reply) -> {
             if (reply.text().equals(FallbackReplies.GENTLE)) {
                 sendGentle(p);
@@ -418,7 +432,7 @@ public final class Correspondence {
         }
         openConversation(player, data, now); // he's still listening
         String name = player.getGameProfile().getName();
-        FacelessAI.respond(player, name, Channel.CHAT, message, forPlayer(player, (p, reply) -> {
+        FacelessAI.respond(player, name, stranger(player) ? Channel.TERSE : Channel.CHAT, message, forPlayer(player, (p, reply) -> {
             if (reply.text().equals(FallbackReplies.GENTLE)) {
                 sendGentle(p);
                 return;
@@ -429,8 +443,9 @@ public final class Correspondence {
             later(p, delay, q -> {
                 applyAffection(q, name, reply.affectionDelta(), "said");
                 Romance.whisper(q, reply.text());
+                act(q, reply);
                 HauntData qd = q.getData(ModAttachments.HAUNT);
-                if (farewell) qd.conversationUntil = 0; // you said goodbye: chat goes back to normal
+                if (farewell || "leave".equals(reply.action())) qd.conversationUntil = 0; // goodbye: chat goes back to normal
                 else openConversation(q, qd, q.getServer().overworld().getGameTime());
             });
         }));
@@ -460,17 +475,23 @@ public final class Correspondence {
             }
         }
         final boolean alreadyPunished = punished;
-        // He only talks to people he's curious about... unless romance is off: then he's cold, but he still talks.
-        if (com.faceless.config.FacelessConfig.romance() && Romance.tier(player).ordinal() < Romance.Tier.CURIOUS.ordinal()) return;
         if (player.level().dimension() != Level.OVERWORLD) return;
         if (!listening(player, data, message, now)) return;
         if (now < data.nextChatReply) return;
-        data.nextChatReply = now + 20 * 8; // he doesn't answer every single line
+        // Someone he doesn't know (or doesn't like) mostly gets silence, and now and then one cold line.
+        // (With romance off nobody is ever more than that to him, so he always gives them the line.)
+        boolean stranger = stranger(player);
+        if (stranger && com.faceless.config.FacelessConfig.romance() && player.getRandom().nextFloat() >= 0.45f) {
+            data.nextChatReply = now + 20 * 8; // he heard you. he doesn't answer.
+            return;
+        }
+        data.nextChatReply = now + 20 * (stranger ? 20 : 8); // he doesn't answer every single line
 
         String name = player.getGameProfile().getName();
         // Once he's fond of you, now and then he writes his answer on a page instead of saying it.
         boolean page = Romance.tier(player).ordinal() >= Romance.Tier.FOND.ordinal() && player.getRandom().nextInt(4) == 0;
-        FacelessAI.respond(player, name, page ? Channel.PAGE : Channel.CHAT, message, forPlayer(player, (p, reply) -> {
+        Channel channel = page ? Channel.PAGE : stranger ? Channel.TERSE : Channel.CHAT;
+        FacelessAI.respond(player, name, channel, message, forPlayer(player, (p, reply) -> {
             if (reply.text().equals(FallbackReplies.GENTLE)) {
                 sendGentle(p);
                 return;
@@ -482,6 +503,7 @@ public final class Correspondence {
                     Romance.whisper(q, "i wrote you an answer. it's on a tree near you.");
                 } else {
                     Romance.whisper(q, reply.text());
+                    act(q, reply);
                 }
             });
         }));

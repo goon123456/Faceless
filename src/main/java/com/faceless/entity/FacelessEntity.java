@@ -253,6 +253,7 @@ public class FacelessEntity extends PathfinderMob {
             if (++stareTicks == 40 && !calmCounted) {
                 calmCounted = true; // you didn't run. you looked back.
                 Romance.add(victim, 2, "you held his gaze.");
+                com.faceless.ai.Events.note(victim, "gaze", "they held your gaze");
             }
             if (stareTicks > stareLimit()) {
                 long now = victim.getServer().overworld().getGameTime();
@@ -269,6 +270,7 @@ public class FacelessEntity extends PathfinderMob {
                     && victim.getDeltaMovement().dot(victim.position().subtract(position())) > 0) {
                 fledCounted = true;
                 Romance.add(victim, -1, "he watched you run.");
+                com.faceless.ai.Events.note(victim, "ran", "they ran when they saw you");
             }
             stareTicks = Math.max(0, stareTicks - 2);
             if (seen && ++unseenTicks > 8) {
@@ -456,6 +458,7 @@ public class FacelessEntity extends PathfinderMob {
         }
         if (!level().isClientSide && source.getEntity() instanceof ServerPlayer attacker && isVictim(attacker)) {
             Romance.add(attacker, -15, "you hurt him.");
+            com.faceless.ai.Events.note(attacker, "hit", "they hit you");
             // You should not have touched him.
             if (stage >= 2) com.faceless.network.Net.send(attacker, new JumpscarePayload(stage + 1));
             attacker.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 200, 0, false, false));

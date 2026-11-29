@@ -30,8 +30,9 @@ public final class FacelessConfig {
         b.comment("Optional online services. Leave the keys empty to keep everything offline.").push("services");
         GROQ_API_KEY = b.comment("Groq API key (console.groq.com/keys). Enables generated text replies.")
                 .define("groqApiKey", "");
-        GROQ_MODEL = b.comment("Groq model name (console.groq.com/docs/models).")
-                .define("groqModel", "llama-3.3-70b-versatile");
+        GROQ_MODEL = b.comment("Groq model name (console.groq.com/docs/models), or \"auto\" to use the best one Groq offers.",
+                        "A model Groq has retired is skipped automatically.")
+                .define("groqModel", "auto");
         ASSEMBLYAI_API_KEY = b.comment("AssemblyAI API key (assemblyai.com/dashboard). Enables speech-to-text for voice chat.")
                 .define("assemblyAiApiKey", "");
         LISTEN_TO_CHAT = b.comment("Allow replies to chat messages.")

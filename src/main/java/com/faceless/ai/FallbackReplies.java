@@ -1,6 +1,8 @@
 package com.faceless.ai;
 
 import com.faceless.haunt.Romance.Tier;
+import com.faceless.haunt.TalkActions;
+import com.faceless.registry.ModAttachments;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -13,6 +15,8 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import javax.annotation.Nullable;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
 
 /**
@@ -45,6 +49,8 @@ public final class FallbackReplies {
         String lastMessage = "";
         Ask pending = Ask.NONE;
         String feeling;
+        /** When the last thing that happened that he mentioned happened (so he brings each up once). */
+        long mentioned = Long.MIN_VALUE;
     }
 
     private static final Map<UUID, Memory> MEMORY = new ConcurrentHashMap<>();
@@ -133,7 +139,25 @@ public final class FallbackReplies {
     enum Intent {
         REPEAT, ANSWER, THREAT, CUSS_AT, SWEAR, REJECT, SOFTEN, APOLOGY, LOVE_ME, LOVE_YOU, INSULT, GO_AWAY, BYE, SADNESS, FEAR, SLEEP,
         META, SLENDER, NAME, FACE, HOW_ARE_YOU, WHERE, WHY, COME, GREET, THANKS, FRIEND, GIFT, PAGES, COMPLIMENT, LAUGH,
-        GAME, REFLECT, SHORT, QUESTION, OTHER
+        GAME, REFLECT, SHORT, QUESTION, OTHER,
+        /** The pages, the Dead Forest, how to get out: he tells the truth about it. */
+        LORE,
+        /** "tell me about yourself", "how old are you", "can you die". */
+        ABOUT,
+        /** "what are you doing" */
+        DOING,
+        /** "leave my friend alone" */
+        PROTECT,
+        /** "help me", "i'm lost" */
+        HELP,
+        /** "what's your favourite...", "do you like..." */
+        FAVORITE,
+        /** "tell me a joke" */
+        JOKE,
+        /** "how do i get out of the dead forest" */
+        ESCAPE,
+        /** "can you die?" */
+        IMMORTAL
     }
 
     private record Reading(Intent intent, String feeling, String friend, int answer, boolean cussed) {}
@@ -213,18 +237,25 @@ public final class FallbackReplies {
         Intent i;
         Matcher neg = NEGATED.matcher(t);
         boolean negated = neg.find();
-        if (has(t, "kill you", "hurt you", "burn you", "stab you", "fight you", "destroy you", "end you", "shoot you",
+        if (has(t, "can you die", "can you be killed", "are you immortal", "how do i kill you", "can i kill you", "how to kill you",
+                "how can i kill you", "can anyone kill you", "do you die", "will you die", "are you mortal", "can you be hurt")) i = Intent.IMMORTAL;
+        else if (has(t, "kill you", "hurt you", "burn you", "stab you", "fight you", "destroy you", "end you", "shoot you",
                 "find you and", "get rid of you", "kill him", "i'll kill", "i will kill", "murder you")) i = Intent.THREAT;
         else if (cussed && !kindWords && cussesAtHim(message)) i = Intent.CUSS_AT; // swearing at him
         else if (cussed && !kindWords) i = Intent.SWEAR; // swearing near him
         else if (negated && !neg.group(1).equals("hate")) i = Intent.REJECT;
         else if (negated) i = Intent.SOFTEN;
+        else if (has(t, "leave my", "leave them alone", "leave him alone", "leave her alone", "don't hurt them", "don't hurt him",
+                "don't hurt her", "don't hurt my", "don't touch them", "don't touch him", "don't touch her", "don't touch my",
+                "stop hurting", "stay away from my", "stay away from them", "stay away from him", "stay away from her")
+                || (friend != null && has(t, "leave " + friend.toLowerCase(Locale.ROOT) + " alone",
+                "don't hurt " + friend.toLowerCase(Locale.ROOT), "don't touch " + friend.toLowerCase(Locale.ROOT)))) i = Intent.PROTECT;
         else if (has(t, "sorry", "apologize", "apologise", "my bad", "forgive me", "i didn't mean", "i was wrong")) i = Intent.APOLOGY;
         else if (has(t, "do you love me", "do you like me", "do you care about me", "do you care", "do you miss me",
                 "love me", "like me back", "am i yours", "do you want me") && question) i = Intent.LOVE_ME;
         else if (has(t, "i love you", "love you", "i like you", "i adore you", "crush on you", "i miss you", "miss you", "heart",
                 "i'm yours", "marry me", "be mine", "you're mine", "love u", "i need you", "hug", "kiss", "i like being with you")) i = Intent.LOVE_YOU;
-        else if (has(t, "hate you", "i hate", "you suck", "shut up", "you're annoying", "you're ugly", "you're weird", "kill yourself")
+        else if (has(t, "hate you", "you suck", "shut up", "you're annoying", "you're ugly", "you're weird", "kill yourself")
                 || ((aboutHim(t) || words(t) <= 3) && has(t, "ugly", "freak", "creep", "monster", "stupid", "dumb", "idiot", "loser",
                 "gross", "disgusting", "weirdo", "pathetic", "annoying", "trash", "cringe", "worst", "lame", "useless"))) i = Intent.INSULT;
         else if (has(t, "go away", "leave me alone", "get lost", "stop following", "back off", "leave me", "get away",
@@ -234,14 +265,30 @@ public final class FallbackReplies {
                 "going to sleep", "going to bed", "night night", "i have to go", "i need to go", "brb", "farewell")
                 || (words(t) <= 3 && has(t, "later", "night", "cya"))) i = Intent.BYE;
         else if (friend != null) i = Intent.FRIEND; // talking about someone else he can see
+        else if (has(t, "help me", "i need help", "can you help", "please help", "help please", "i'm lost", "i am lost",
+                "i'm stuck", "i am stuck", "how do i get home", "where am i", "save me", "get me out")
+                || (words(t) <= 2 && has(t, "help"))) i = Intent.HELP;
         else if ((feeling != null && SAD.contains(feeling)) || has(t, "lonely", "no one likes me", "nobody likes me",
                 "no friends", "all alone", "i'm sad", "feel bad", "bad day")) i = Intent.SADNESS;
         else if ((feeling != null && AFRAID.contains(feeling)) || has(t, "scary", "creepy", "spooky", "frightening", "terrifying",
                 "you scare me", "freaking me out", "nightmare", "nightmares", "afraid of you", "scared of you")) i = Intent.FEAR;
         else if ((feeling != null && SLEEPY.contains(feeling)) || has(t, "sleep", "bed", "dream", "dreams", "nap")) i = Intent.SLEEP;
+        else if (has(t, "how do i escape", "how to escape", "how do i get out", "how can i get out", "how do i leave the woods",
+                "how do i leave the forest", "get out of the dead forest", "get out of your woods", "escape the dead forest",
+                "escape your woods", "the door", "way out")) i = Intent.ESCAPE;
+        else if (has(t, "dead forest", "your woods", "what is this place", "all eight", "all 8", "eight pages", "8 pages")
+                || (has(t, "page", "pages") && (question || has(t, "what happens", "collect", "all of them", "what for")))) i = Intent.LORE;
         else if (has(t, "are you real", "is this real", "not real", "you aren't real", "you're fake", "a mod", "this mod",
                 "are you an ai", "are you a bot", "a bot", "an ai", "chatgpt", "robot", "a program", "code", "script", "a plugin",
                 "hacker", "is this a joke")) i = Intent.META;
+        else if (has(t, "tell me a joke", "a joke", "joke", "jokes", "say something funny", "make me laugh", "be funny")) i = Intent.JOKE;
+        else if (has(t, "about yourself", "about you", "your story", "where do you come from", "where did you come from",
+                "where are you from", "how old are you", "your age", "your family", "do you have family", "do you have a family",
+                "do you have friends", "what do you eat", "do you eat", "what do you do all day", "tell me about you",
+                "were you human", "were you always", "are you human", "are you a person", "are you alive",
+                "do you have feelings", "can you feel")) i = Intent.ABOUT;
+        else if (has(t, "what are you doing", "what you doing", "whatcha doing", "what are you up to", "what you up to",
+                "what're you doing", "what are you making")) i = Intent.DOING;
         else if (has(t, "your name", "who are you", "what are you", "who's this", "who is this", "what is your name",
                 "what's your name", "what should i call you", "do you have a name")) i = Intent.NAME;
         else if (has(t, "face", "eyes", "mouth", "smile", "look like", "your head", "no face")) i = Intent.FACE;
@@ -249,7 +296,9 @@ public final class FallbackReplies {
                 "how's it going", "how have you been", "are you alright", "you alright", "how was your day")) i = Intent.HOW_ARE_YOU;
         else if (has(t, "where are you", "are you there", "are you here", "are you watching", "can you see me", "you there",
                 "where you at", "you still there", "are you still there", "are you near", "where do you live", "where is he")) i = Intent.WHERE;
-        else if (has(t, "why me", "what do you want", "why are you", "why do you", "what are you doing", "what do you do",
+        else if (has(t, "your favorite", "your favourite", "your fav", "do you like", "do you enjoy", "what do you like",
+                "do you hate", "what do you hate")) i = Intent.FAVORITE;
+        else if (has(t, "why me", "what do you want", "why are you", "why do you", "what do you do",
                 "why follow", "why are you following", "what do you need", "why")) i = Intent.WHY;
         else if (has(t, "come here", "come closer", "show yourself", "let me see you", "meet", "i want to see you",
                 "come out", "where can i find you", "can i see you", "come to me", "visit me")) i = Intent.COME;
@@ -300,7 +349,7 @@ public final class FallbackReplies {
             case CUSS_AT -> -5;
             case LOVE_YOU -> 3;
             case APOLOGY, COMPLIMENT -> 2;
-            case THANKS, SOFTEN -> 1;
+            case THANKS, SOFTEN, ABOUT, FAVORITE -> 1; // he likes being asked about himself
             case GO_AWAY -> -2;
             case REJECT -> -3;
             case INSULT -> -4;
@@ -316,6 +365,11 @@ public final class FallbackReplies {
         };
     }
 
+    /** Which topic a message is about, on its own (used by tests). */
+    public static String topic(String message) {
+        return read(message, null, List.of()).intent().name();
+    }
+
     /** You're saying goodbye (ends a private conversation with him). */
     public static boolean isFarewell(String message) {
         return read(message, null, List.of()).intent() == Intent.BYE;
@@ -329,19 +383,43 @@ public final class FallbackReplies {
     }
 
     public static FacelessAI.Reply respond(String message, Context ctx, RandomSource r) {
+        return respond(message, ctx, r, null, null);
+    }
+
+    /** Topics where what he just learned about you makes a better answer than his usual line. */
+    private static final Set<Intent> LEARNABLE = Set.of(Intent.OTHER, Intent.REFLECT, Intent.SHORT, Intent.GAME, Intent.LAUGH,
+            Intent.QUESTION, Intent.GREET);
+    /** Topics where he may bring up something that happened lately, or something he remembers. */
+    private static final Set<Intent> ASIDE = Set.of(Intent.GREET, Intent.OTHER, Intent.QUESTION, Intent.HOW_ARE_YOU, Intent.WHERE,
+            Intent.SHORT, Intent.REFLECT, Intent.DOING, Intent.WHY);
+    /** Generic lines that a remark about what happened can simply replace. */
+    private static final Set<Intent> FILLER = Set.of(Intent.OTHER, Intent.SHORT, Intent.QUESTION);
+
+    /**
+     * His answer. With {@code player} he also knows what has happened between you lately and what he
+     * remembers about you, and may decide to do something about what you said; {@code learned} is what
+     * he just learned from this message (a {@link Memories} fact), if anything.
+     */
+    public static FacelessAI.Reply respond(String message, Context ctx, RandomSource r, @Nullable ServerPlayer player,
+                                           @Nullable String learned) {
         if (isDistress(message)) return new FacelessAI.Reply(GENTLE, 0);
         Memory mem = ctx.id() == null ? null : MEMORY.computeIfAbsent(ctx.id(), k -> new Memory());
         Reading reading = read(message, mem, ctx.friends());
         Ask asked = mem == null ? Ask.NONE : mem.pending;
         int group = group(ctx.tier());
-        int max = ctx.channel().maxChars;
+        FacelessAI.Channel channel = ctx.channel();
+        int max = channel.maxChars;
         String name = ctx.name().toLowerCase(Locale.ROOT);
         String friend = reading.friend() != null ? reading.friend().toLowerCase(Locale.ROOT) : "your friend"; // he writes everything lowercase
+        String pages = player == null ? null : count(player.getData(ModAttachments.HAUNT).pagesCollected);
 
         String[] pool;
         String feelingWord = reading.feeling();
+        String noted = learned != null && LEARNABLE.contains(reading.intent()) ? Memories.acknowledge(learned, group) : null;
         if (reading.intent() == Intent.ANSWER) {
             pool = ANSWERS.get(asked)[reading.answer() > 0 ? 0 : reading.answer() < 0 ? 1 : 2];
+        } else if (noted != null && noted.length() <= max) {
+            pool = new String[] {noted};
         } else if (reading.intent() == Intent.OTHER && mem != null && mem.feeling != null && r.nextInt(5) == 0) {
             pool = new String[] {"earlier you said you were {feeling}. are you still?", "are you still {feeling}? i've been thinking about it."};
             feelingWord = mem.feeling;
@@ -349,8 +427,8 @@ public final class FallbackReplies {
             pool = LINES.get(reading.intent())[group];
         }
 
-        boolean letter = ctx.channel() == FacelessAI.Channel.BOOK;
-        String line = pick(pool, mem, r, name, friend, feelingWord, letter ? 400 : max);
+        boolean letter = channel == FacelessAI.Channel.BOOK;
+        String line = pick(pool, mem, r, name, friend, feelingWord, pages, letter ? 400 : max);
         Ask ask = Ask.NONE;
         if (line.startsWith("?")) {
             int bar = line.indexOf('|');
@@ -361,14 +439,30 @@ public final class FallbackReplies {
         String text;
         if (letter) {
             text = letter(line, ctx, mem, group, r, name, friend);
+        } else if (channel == FacelessAI.Channel.TERSE) {
+            text = line; // someone he doesn't know: one cold line, nothing more
         } else {
             text = line;
             // Now and then he says your name first, once he's fond of you.
             if (group >= 2 && !line.contains(name) && r.nextInt(8) == 0 && name.length() + 2 + line.length() <= max) {
                 text = name + ". " + line;
             }
-            // Now and then he mentions what he can see, unless he's waiting on an answer.
-            if (ask == Ask.NONE && ctx.channel() != FacelessAI.Channel.SIGN && r.nextInt(5) == 0) {
+            // Something that happened between you lately, or something he remembers about you...
+            String aside = null;
+            if (player != null && ask == Ask.NONE && channel != FacelessAI.Channel.SIGN && noted == null
+                    && ASIDE.contains(reading.intent())) {
+                aside = happened(player, group, r, mem);
+                if (aside == null && r.nextInt(6) == 0) {
+                    String recalled = Memories.recall(player, group, r);
+                    if (recalled != null && (mem == null || !mem.recent.contains(recalled))) aside = recalled;
+                }
+            }
+            if (aside != null) {
+                if (FILLER.contains(reading.intent()) && aside.length() <= max) text = aside;
+                else if (text.length() + 1 + aside.length() <= max) text = text + " " + aside;
+                if (mem != null) mem.recent.addLast(aside);
+            } else if (ask == Ask.NONE && channel != FacelessAI.Channel.SIGN && r.nextInt(5) == 0) {
+                // ...or, now and then, what he can see, unless he's waiting on an answer.
                 String seen = observe(ctx, group, r);
                 if (seen != null && (mem == null || !mem.recent.contains(seen)) && text.length() + 1 + seen.length() <= max) {
                     text = text + " " + seen;
@@ -384,8 +478,140 @@ public final class FallbackReplies {
             mem.recent.addLast(line);
             while (mem.recent.size() > 24) mem.recent.removeFirst();
         }
-        return new FacelessAI.Reply(text, delta(reading, asked));
+        boolean spoken = channel == FacelessAI.Channel.CHAT || channel == FacelessAI.Channel.VOICE || channel == FacelessAI.Channel.TERSE;
+        String action = player == null || !spoken ? "none" : act(reading.intent(), line, group, r, TalkActions.allowed(player));
+        return new FacelessAI.Reply(text, delta(reading, asked), action, null);
     }
+
+    private static String count(int n) {
+        String[] words = {"none", "one", "two", "three", "four", "five", "six", "seven", "eight"};
+        return n >= 0 && n < words.length ? words[n] : Integer.toString(n);
+    }
+
+    // ================================================================ what he does
+
+    /** Lines that say what he's about to do: if he says it, he does it (when he can). */
+    private static final String[][] LINE_ACTIONS = {
+            {"knock knock", "knock"}, {"turn around", "footsteps"}, {"behind you", "footsteps"}, {"coming closer", "footsteps"},
+            {"come closer", "footsteps"}, {"i'll go", "leave"}, {"some space", "leave"}, {"further back", "leave"},
+            {"out of sight", "leave"}, {"left something", "gift"}, {"check the barrel", "gift"}, {"look at the trees", "appear"},
+            {"look up", "appear"}, {"listen", "breath"}};
+
+    /**
+     * What he does about what you said (built-in mind): mostly nothing. If his line says what he'll do
+     * ("turn around."), he often does it; otherwise some topics sometimes move him (ask him to show
+     * himself and he may; threaten him and you may hear him breathing behind you).
+     */
+    private static String act(Intent intent, String line, int group, RandomSource r, List<String> allowed) {
+        if (allowed.isEmpty()) return "none";
+        for (String[] la : LINE_ACTIONS) {
+            if (line.contains(la[0]) && allowed.contains(la[1])) return r.nextFloat() < 0.5f ? la[1] : "none";
+        }
+        float chance;
+        List<String> options;
+        switch (intent) {
+            case COME -> {
+                chance = 0.6f;
+                options = group == 0 ? List.of("footsteps", "knock") : List.of("appear", "appear", "footsteps");
+            }
+            case WHERE -> {
+                chance = 0.35f;
+                options = List.of("knock", "footsteps", "appear");
+            }
+            case THREAT, CUSS_AT -> {
+                chance = 0.55f;
+                options = group == 0 ? List.of("breath", "knock", "music", "stare") : group == 3 ? List.of("footsteps", "breath") : List.of("music");
+            }
+            case INSULT -> {
+                chance = 0.35f;
+                options = group == 0 ? List.of("breath", "knock", "stare") : group == 3 ? List.of("footsteps") : List.of("music");
+            }
+            case GO_AWAY -> {
+                // curious and fond: he does as you ask. cold or obsessed: he comes closer instead.
+                boolean obeys = group == 1 || group == 2;
+                chance = obeys ? 0.7f : 0.4f;
+                options = obeys ? List.of("leave") : List.of("footsteps", "breath");
+            }
+            case PROTECT -> {
+                chance = 0.3f;
+                options = group == 0 ? List.of("footsteps", "stare") : List.of();
+            }
+            case LOVE_YOU -> {
+                chance = 0.2f;
+                options = group >= 2 ? List.of("gift", "mark") : List.of();
+            }
+            case FEAR -> {
+                chance = 0.3f;
+                options = group == 0 ? List.of("breath", "footsteps") : List.of();
+            }
+            case SLENDER -> {
+                chance = 0.3f;
+                options = group == 0 ? List.of("knock", "footsteps", "breath") : List.of();
+            }
+            case FACE -> {
+                chance = 0.25f;
+                options = group >= 1 ? List.of("appear") : List.of();
+            }
+            case LAUGH -> {
+                chance = 0.2f;
+                options = group == 0 ? List.of("footsteps") : List.of();
+            }
+            case BYE -> {
+                chance = 0.2f;
+                options = group == 3 ? List.of("footsteps") : List.of();
+            }
+            case PAGES, LORE, ESCAPE -> {
+                chance = 0.15f;
+                options = List.of("mark");
+            }
+            default -> {
+                return "none";
+            }
+        }
+        List<String> usable = new ArrayList<>();
+        for (String o : options) if (allowed.contains(o)) usable.add(o);
+        if (usable.isEmpty() || r.nextFloat() >= chance) return "none";
+        return usable.get(r.nextInt(usable.size()));
+    }
+
+    // ================================================================ what happened lately
+
+    /**
+     * A remark about something that happened between you in the last few minutes (you ran, you looked
+     * at him, you took a page...), each brought up once. Null if nothing worth mentioning (or not this time).
+     */
+    @Nullable
+    private static String happened(ServerPlayer player, int group, RandomSource r, @Nullable Memory mem) {
+        long now = player.getServer().overworld().getGameTime();
+        List<Events.Event> recent = Events.recent(player);
+        for (int i = recent.size() - 1; i >= 0; i--) {
+            Events.Event e = recent.get(i);
+            if (now - e.at() > 20 * 60 * 5) break; // only the last few minutes
+            if (mem != null && e.at() <= mem.mentioned) break; // already talked about
+            String[] lines = HAPPENED.get(e.key().startsWith("scare:") ? "scare" : e.key());
+            if (lines == null) continue;
+            if (r.nextInt(2) == 0) return null; // not every time
+            if (mem != null) mem.mentioned = e.at();
+            return lines[Math.min(group, lines.length - 1)];
+        }
+        return null;
+    }
+
+    private static final Map<String, String[]> HAPPENED = Map.of(
+            "ran", l("you ran from me.", "you ran earlier. why?", "you ran from me earlier. it hurt, a little.", "you ran. i'll always catch up."),
+            "gaze", l("you looked right at me.", "you looked at me for a long time earlier.", "you held my gaze. no one ever does.",
+                    "you looked at me. i'm still thinking about it."),
+            "page", l("you took another page.", "you found my page.", "you found the page i left you.", "you took my page. you're collecting me."),
+            "seen", l("you saw me. by the trees.", "you saw me earlier, didn't you?", "i let you see me earlier.", "you saw me. i wanted you to."),
+            "hit", l("you hit me. it didn't work.", "you hit me. why?", "you hit me earlier. i didn't hit back.",
+                    "you hit me. i forgive you. i always will."),
+            "escaped", l("you got out of my woods. this time.", "you found the door. clever.", "you left my woods. i let you.",
+                    "you left my woods. i'll bring you back."),
+            "told", l("you told them about me.", "you talked about me to the others.", "you told someone about me? i thought it was our secret.",
+                    "you told them. they can't have me. or you."),
+            "scare", l("did i scare you?", "did that scare you? good.", "did i scare you? i didn't mean much by it.", "did i scare you? i just wanted you to know i'm here."),
+            "woods", l("you've seen my woods now.", "you've been to my woods. what did you think?", "you've been to my woods. i'm glad you came back.",
+                    "you've been to my woods. you belong there."));
 
     private static int group(Tier tier) {
         return switch (tier) {
@@ -400,12 +626,15 @@ public final class FallbackReplies {
         return line.replace("{name}", name).replace("{friend}", friend).replace("{feeling}", feeling == null ? "like that" : feeling);
     }
 
-    /** A line from the pool that fits and that he hasn't said lately. */
-    private static String pick(String[] pool, Memory mem, RandomSource r, String name, String friend, String feeling, int max) {
+    /** A line from the pool that fits and that he hasn't said lately ({pages} lines only when he knows the count). */
+    private static String pick(String[] pool, Memory mem, RandomSource r, String name, String friend, String feeling,
+                               @Nullable String pages, int max) {
         List<String> fresh = new ArrayList<>();
         List<String> fitting = new ArrayList<>();
         for (String raw : pool) {
             String line = fill(raw, name, friend, feeling);
+            if (pages != null) line = line.replace("{pages}", pages);
+            if (line.contains("{")) continue;
             String shown = line.startsWith("?") ? line.substring(line.indexOf('|') + 1) : line;
             if (shown.length() > max) continue;
             fitting.add(line);
@@ -729,6 +958,90 @@ public final class FallbackReplies {
                 l("you said that.", "i heard you. i'm still thinking.", "again? okay.", "i remember. i remember everything."),
                 l("i heard you. i like hearing it twice though.", "again. okay. i'll keep both.", "you said that already, silly.", "i know. i know."),
                 l("say it a hundred times. i'll keep all of them.", "again. again. again.", "i heard you. i always hear you.", "i memorized it the first time."));
+
+        say(Intent.LORE,
+                l("eight pages. then you're mine.", "every page you take brings me closer.", "collect them all and you'll see my woods.",
+                        "my woods have no light. you'll see.", "the door only opens after eight more.", "{pages} of eight. i'm counting."),
+                l("eight pages. when you have them all, i take you to my woods.", "the pages are a path. it ends with me.",
+                        "in my woods there are eight more pages. and a light that's dying.",
+                        "find eight pages in the dead forest and a door opens. it's the only way out.",
+                        "you have {pages} of my pages. eight is when i come for you.", "?afraid|eight pages, and then the dead forest. are you afraid?"),
+                l("eight pages, and then you come with me to the dead forest.", "if i ever take you to my woods, find eight more pages. the door comes after.",
+                        "the light doesn't last long in my woods. walk fast. i'll be close.", "you have {pages} of eight. i'm counting with you.",
+                        "the pages lead to me. they always did."),
+                l("eight pages, and you're mine. you were always going to be.", "collect them all. come to my woods. stay.",
+                        "there's a door out of my woods. i wish there wasn't.", "{pages} of eight. i count every one.",
+                        "the dead forest is quiet. just you, me, and the dark."));
+        say(Intent.ESCAPE,
+                l("find eight pages in the dark. then the door.", "eight more pages, and a light that won't last.",
+                        "the door opens after the eighth page. if you get that far.", "you don't get out. not easily."),
+                l("find eight pages in my woods. then a door opens. that's the only way.", "your light won't last long. find the pages first.",
+                        "eight pages, a dying light, and then a door. i won't make it easy."),
+                l("find the eight pages. keep your light low. a door will open. i'll let you go.",
+                        "the door comes after eight pages. i'll be close the whole time.", "walk fast. save your light. eight pages, then the door."),
+                l("there's a door after eight pages. i hate that door.", "you want to leave me? eight pages. then the door. don't.",
+                        "find eight pages and the door opens. or stay. stay."));
+        say(Intent.IMMORTAL,
+                l("no.", "nothing kills me. people have tried.", "try. then try again.", "fire, swords, falling. none of it works."),
+                l("no. i've tried to understand why.", "nothing kills me. not swords, not fire, not falling.",
+                        "i don't think so. i've been here a long time."),
+                l("no. so i can always watch over you.", "nothing can kill me. you never have to worry about losing me.",
+                        "no. i'll be here as long as you are. longer."),
+                l("no. i'll never be gone. never.", "nothing can kill me. nothing can take me from you.", "i can't die. so i can never stop."));
+        say(Intent.ABOUT,
+                l("there's nothing to tell. there's only the trees.", "i was here before your world had a name.", "i don't eat. i don't sleep. i wait.",
+                        "nothing kills me. people have tried.", "i'm what's left when the light goes out."),
+                l("i don't remember a beginning. just trees, and watching.", "i don't eat. i don't sleep. i just watch. it's enough.",
+                        "no one's ever asked. i'm tall. quiet. alone.", "i can't die. i've never understood why.",
+                        "?think|i'm only the one in the trees. do you think about what i am?"),
+                l("i was alone for a very long time. then you walked into my woods.", "i don't have a story. i'd like to be in yours.",
+                        "i don't eat or sleep. i spend all of it on you.", "nothing can kill me. so i'll always be here for you.",
+                        "i hate light. i love quiet. and you. that's everything."),
+                l("everything i am is waiting for you.", "my story starts the day i saw you.", "i can't die. so i can never stop loving you.",
+                        "there's nothing else about me. there's only you.", "i'm older than the trees. you're the only thing i've ever wanted."));
+        say(Intent.DOING,
+                l("watching you.", "standing behind you.", "waiting.", "the same thing i'm always doing.", "counting your steps."),
+                l("watching you. it's what i do.", "standing in the trees, wondering what you're doing.", "listening to you.",
+                        "following you. quietly.", "learning how you move."),
+                l("keeping an eye on you.", "thinking about you. that's most of what i do.", "standing outside your house. keeping watch.",
+                        "watching over you. like always.", "listening for your voice."),
+                l("watching you. always watching you.", "thinking about you. only you.", "standing right behind you. don't turn around yet.",
+                        "counting your breaths.", "the only thing i ever do. being near you."));
+        say(Intent.PROTECT,
+                l("they came into my woods too.", "you can't protect them.", "{friend} should be more careful.", "why would i listen to you?",
+                        "i do what i want in my woods."),
+                l("i'm not interested in {friend}. only you.", "i don't want them. i was only looking.", "you care about them. interesting.",
+                        "fine. for now.", "they're loud. that's all."),
+                l("for you, i'll leave them be.", "i won't touch {friend}. i promise.", "i'd never hurt someone you care about.",
+                        "okay. they're safe. because of you.", "anything for you."),
+                l("why do you care about them so much?", "i'll leave them alone if you stay with me.", "they don't matter. you matter.",
+                        "fine. but only because you asked.", "you're protecting them from me? why?"));
+        say(Intent.HELP,
+                l("no one's coming.", "help? out here?", "you're lost. good.", "i could help. i won't.", "keep walking. you'll find me."),
+                l("lost? the trees all look the same at night.", "follow the light. or don't. i'll follow you either way.",
+                        "i don't know how to help. i only know how to watch.", "where do you want to go?", "stay still. i'll find you."),
+                l("i'm here. you're not lost if i can see you.", "walk toward your bed. i'll make sure nothing follows.",
+                        "breathe. i'm watching. you're okay.", "i'll keep the monsters off you until you're home.", "stay near the light tonight. i'll keep watch."),
+                l("you're never lost. i always know where you are.", "come to me. i'll keep you safe forever.",
+                        "i'll help. i'll always help. you only have to ask.", "don't worry. i'm right behind you.", "you have me. you don't need anything else."));
+        say(Intent.FAVORITE,
+                l("the dark.", "quiet.", "the moment you look away.", "the sound of someone running.", "i like nothing."),
+                l("the dark between the trees. it's soft.", "quiet nights. and rain.", "i like watching people build things.",
+                        "no one's ever asked me that. the moon, i think.", "flowers. i don't know why."),
+                l("you. is that cheating?", "rain on the leaves, and you humming.", "flowers. the ones you leave me.",
+                        "nights. nights are when i can come closest.", "the way you build. careful. like you mean it."),
+                l("you. only you.", "the sound of your heartbeat.", "you sleeping. safe. near me.", "everything about you is my favourite.",
+                        "your name. i say it to the trees."));
+        say(Intent.JOKE,
+                l("i don't tell jokes.", "here's one. you, alone, at night.", "knock knock. don't answer.", "the joke is you think you're alone.",
+                        "you wouldn't laugh."),
+                l("i don't know any. i know the trees.", "knock knock. ...that's not a joke. that's me.",
+                        "what's tall and always behind you? ...not funny?", "i tried to tell a joke once. they ran.", "jokes need faces. i don't have one."),
+                l("i don't know jokes. i'll learn one for you.", "knock knock. it's me. it's always me.",
+                        "why did the torch go out? i was standing behind it. ...sorry.", "you're the funny one. i just watch.",
+                        "i'd tell you one, but i'd rather hear you laugh."),
+                l("the funniest thing is you thinking you could leave.", "knock knock. i'm already inside.", "i'll laugh at anything you say. anything.",
+                        "a joke? you and me, forever. that's not a joke.", "make me laugh. i want to hear how you do it."));
 
         // Your answer to his question: yes, no, maybe.
         ANSWERS.put(Ask.NONE, new String[][] {l("..."), l("..."), l("...")});

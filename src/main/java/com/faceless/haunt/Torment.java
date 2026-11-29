@@ -120,6 +120,36 @@ public final class Torment {
      * and when there's nothing to use, does the next best thing instead of nothing.
      */
     public static boolean trigger(ServerPlayer player, ScareKind kind, int stage, boolean forced) {
+        boolean done = run(player, kind, stage, forced);
+        if (done) com.faceless.ai.Events.note(player, "scare:" + kind.name().toLowerCase(java.util.Locale.ROOT), "you " + did(kind));
+        return done;
+    }
+
+    /** What he did, in his own (the AI's) words: "you walked right behind them". */
+    private static String did(ScareKind kind) {
+        return switch (kind) {
+            case FOOTSTEPS -> "walked right behind them";
+            case CAVE -> "made the caves breathe around them";
+            case MUSIC_CUT -> "stopped their music";
+            case KNOCK -> "knocked, close to them";
+            case DRONE -> "hummed under everything they could hear";
+            case WHISPER -> "whispered all around them";
+            case BREATH -> "breathed on the back of their neck";
+            case FAKE_CHAT -> "put words in a friend's mouth in their chat";
+            case DOOR -> "opened a door near them";
+            case STICKS -> "built them a figure of sticks";
+            case TORCHES -> "put out their torches";
+            case CHEST -> "rearranged one of their chests";
+            case GIFT -> "left them a gift by their bed";
+            case SWEET -> "whispered something sweet to them";
+            case MARK -> "left your mark near them";
+            case MIMIC -> "mimicked one of their friends";
+            case STARE -> "made the animals around them stare";
+            case FRIEND -> "beckoned to them, wearing a friend's face";
+        };
+    }
+
+    private static boolean run(ServerPlayer player, ScareKind kind, int stage, boolean forced) {
         if (kind.clientSide) {
             com.faceless.network.Net.send(player, new ScarePayload(kind.ordinal()));
             return true;

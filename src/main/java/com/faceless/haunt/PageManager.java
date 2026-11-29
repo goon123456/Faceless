@@ -350,6 +350,7 @@ public final class PageManager {
 
         int index = data.pagesCollected;
         data.pagesCollected++;
+        com.faceless.ai.Events.note(player, "page", "they took one of your pages (" + data.pagesCollected + " of 8 now)");
         // Every page you take brings him a day closer.
         if (data.firstTick >= 0) data.firstTick -= DAY;
         if (!data.hasPage && data.nextPage >= 0 && data.nextPage != Long.MAX_VALUE) {

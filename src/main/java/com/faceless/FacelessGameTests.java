@@ -1163,6 +1163,40 @@ public class FacelessGameTests {
         return pcm;
     }
 
+    /** His mind: new topics read the right way; what he remembers is harmless and never repeated; his actions are gated. */
+    @GameTest(template = "empty")
+    public static void brainRules(GameTestHelper helper) {
+        String[][] topics = {{"wyd", "DOING"}, {"what are you up to", "DOING"}, {"who are you", "NAME"}, {"can you die?", "IMMORTAL"},
+                {"how do i kill you", "IMMORTAL"}, {"i'll kill you", "THREAT"}, {"how do i get out of the dead forest", "ESCAPE"},
+                {"what happens when i get all eight pages", "LORE"}, {"leave my friend alone", "PROTECT"}, {"help me i'm lost", "HELP"},
+                {"tell me a joke", "JOKE"}, {"what's your favourite colour", "FAVORITE"}, {"tell me about yourself", "ABOUT"},
+                {"i hate you", "INSULT"}};
+        for (String[] t : topics) {
+            String got = FallbackReplies.topic(t[0]);
+            helper.assertTrue(got.equals(t[1]), "'" + t[0] + "' should be " + t[1] + ", got " + got);
+        }
+        helper.assertTrue(!FallbackReplies.topic("i hate mondays").equals("INSULT"), "hating mondays isn't hating him");
+
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        helper.assertTrue("pet|biscuit|dog".equals(com.faceless.ai.Memories.learn(player, "my dog is called biscuit")), "learns pets");
+        helper.assertTrue("name|sam".equals(com.faceless.ai.Memories.learn(player, "you can call me sam")), "learns names");
+        helper.assertTrue(com.faceless.ai.Memories.learn(player, "i love your suit") == null, "'your suit' is not about them");
+        helper.assertTrue(com.faceless.ai.Memories.learn(player, "i love 221b baker street lol") == null, "never an address");
+        int before = com.faceless.ai.Memories.of(player).size();
+        com.faceless.ai.Memories.keepFromAI(player, "their dog's name is biscuit");
+        com.faceless.ai.Memories.keepFromAI(player, "they live at 42 elm road");
+        helper.assertTrue(com.faceless.ai.Memories.of(player).size() == before,
+                "no repeats and nothing personal: " + com.faceless.ai.Memories.of(player));
+        com.faceless.ai.Memories.keepFromAI(player, "they collect seashells");
+        helper.assertTrue(com.faceless.ai.Memories.of(player).size() == before + 1, "keeps new things");
+        helper.assertTrue("sam".equals(com.faceless.ai.Memories.preferredName(player)), "calls them what they asked");
+
+        // What he does: only actions he knows, and "none" is nothing.
+        helper.assertTrue(!com.faceless.haunt.TalkActions.run(player, "explode"), "unknown actions do nothing");
+        helper.assertTrue(!com.faceless.haunt.TalkActions.run(player, "none"), "none does nothing");
+        helper.succeed();
+    }
+
     /** Both dead tree features exist and actually grow a bare trunk on coarse dirt. */
     @GameTest(template = "empty")
     public static void deadTreesGrow(GameTestHelper helper) {

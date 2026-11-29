@@ -88,6 +88,8 @@ public class HauntData implements INBTSerializable<CompoundTag> {
     /** What finishing the current quest pays: 0 his usual reward, 1 {@link #questReward}, 2 nothing (an admin chose). */
     public int questRewardMode;
     public net.minecraft.world.item.ItemStack questReward = net.minecraft.world.item.ItemStack.EMPTY;
+    /** What he remembers about them, for good ("kind|text": ai/Memories). */
+    public final java.util.List<String> facts = new java.util.ArrayList<>();
     /** An admin playing as him (see HimMode); kept so a crash can't leave them flying and unkillable. */
     public boolean beingHim;
     public int missionNotes;
@@ -236,6 +238,9 @@ public class HauntData implements INBTSerializable<CompoundTag> {
         if (!questReward.isEmpty()) px.put("reward", questReward.save(provider));
         tag.put("proxy", px);
         tag.putBoolean("beingHim", beingHim);
+        net.minecraft.nbt.ListTag factList = new net.minecraft.nbt.ListTag();
+        for (String f : facts) factList.add(net.minecraft.nbt.StringTag.valueOf(f));
+        tag.put("facts", factList);
         long[] hk = new long[habits.size()];
         int[] hv = new int[habits.size()];
         int i = 0;
@@ -343,6 +348,8 @@ public class HauntData implements INBTSerializable<CompoundTag> {
         questReward = px.contains("reward") ? net.minecraft.world.item.ItemStack.parseOptional(provider, px.getCompound("reward"))
                 : net.minecraft.world.item.ItemStack.EMPTY;
         beingHim = tag.getBoolean("beingHim");
+        facts.clear();
+        for (net.minecraft.nbt.Tag f : tag.getList("facts", net.minecraft.nbt.Tag.TAG_STRING)) facts.add(f.getAsString());
         habits.clear();
         long[] hk = tag.getLongArray("habitCells");
         int[] hv = tag.getIntArray("habitTimes");
