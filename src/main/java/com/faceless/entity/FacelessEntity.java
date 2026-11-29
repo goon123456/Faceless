@@ -489,6 +489,7 @@ public class FacelessEntity extends PathfinderMob {
         super.tick();
         if (level().isClientSide) return;
         if (getHealth() < getMaxHealth()) setHealth(getMaxHealth()); // even if something writes his health directly
+        if (tickCount % 30 == 5) com.faceless.world.Wards.ring((ServerLevel) level(), position()); // wind chimes know
 
         ServerPlayer victim = victimId == null ? null
                 : ((ServerLevel) level()).getServer().getPlayerList().getPlayer(victimId);

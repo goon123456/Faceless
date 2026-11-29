@@ -1067,6 +1067,8 @@ public class FacelessGameTests {
         }
         player.getInventory().items.set(2, new ItemStack(Items.DIAMOND_PICKAXE));
         player.getInventory().armor.set(3, new ItemStack(Items.IRON_HELMET));
+        // (remains holding someone's things are kept with the world: none left over from an earlier run)
+        for (var old : helper.getLevel().getEntitiesOfClass(com.faceless.entity.RemainsEntity.class, player.getBoundingBox().inflate(12))) old.discard();
         helper.assertTrue(com.faceless.haunt.Butcher.tear(player), "he should appear behind them");
         helper.runAfterDelay(40, () -> helper.assertTrue(player.isAlive(), "he takes his time"));
         helper.runAfterDelay(110, () -> {
@@ -2405,5 +2407,74 @@ public class FacelessGameTests {
             for (BlockPos q : BlockPos.betweenClosed(c.offset(-12, -1, -12), c.offset(12, 8, 12))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
             helper.succeed(); // (its chunks stay loaded: tests alongside may be using them too)
         });
+    }
+
+    /**
+     * What people put round their homes (see world/Wards): a lit incense burner, salt and a charm each keep him off the
+     * ground near them, a cold burner doesn't, and all of it is used up by turning him away, so he's never kept out
+     * for good. An incense burner burns down by itself; the recipes are there.
+     */
+    @GameTest(template = "empty", batch = "wards")
+    public static void wardsKeepHimOffForAWhile(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos c = helper.absolutePos(new BlockPos(1, 1, 1)).offset(-800, 0, 400);
+        level.setChunkForced(c.getX() >> 4, c.getZ() >> 4, true);
+        for (BlockPos q : BlockPos.betweenClosed(c.offset(-4, -1, -4), c.offset(4, -1, 4))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2);
+        for (BlockPos q : BlockPos.betweenClosed(c.offset(-4, 0, -4), c.offset(4, 3, 4))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
+        var burner = com.faceless.registry.ModBlocks.INCENSE_BURNER.get();
+        var charges = com.faceless.block.IncenseBurnerBlock.CHARGES;
+
+        // a cold burner keeps nothing out; with incense in it, it does (and a long way off, it doesn't)
+        level.setBlock(c, burner.defaultBlockState(), 3);
+        helper.assertTrue(!com.faceless.world.Wards.covers(level, c.offset(3, 0, 0)), "a cold burner does nothing");
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(com.faceless.registry.ModItems.INCENSE.get(), 3));
+        var hit = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(c), net.minecraft.core.Direction.UP, c, false);
+        level.getBlockState(c).useItemOn(player.getMainHandItem(), level, player, net.minecraft.world.InteractionHand.MAIN_HAND, hit);
+        helper.assertTrue(level.getBlockState(c).getValue(charges) == 2, "incense lights it: " + level.getBlockState(c));
+        helper.assertTrue(com.faceless.world.Wards.covers(level, c.offset(3, 0, 0)), "lit, it keeps him off");
+        helper.assertTrue(com.faceless.world.Wards.covers(level, c.offset(10, 2, 0)), "a good way round it");
+        helper.assertTrue(!com.faceless.world.Wards.covers(level, c.offset(20, 0, 0)), "but not everywhere");
+        // it burns down by itself
+        level.getBlockState(c).tick(level, c, level.getRandom());
+        helper.assertTrue(level.getBlockState(c).getValue(charges) == 1, "it burns down");
+        // he comes to kill: turned away, and that's the last of it
+        helper.assertTrue(com.faceless.world.Wards.turnAway(level, c.offset(2, 0, 0), true), "turned away");
+        helper.assertTrue(level.getBlockState(c).getValue(charges) == 0, "which uses it up");
+        helper.assertTrue(!com.faceless.world.Wards.turnAway(level, c.offset(2, 0, 0), true), "and the next time, nothing stops him");
+        level.setBlock(c, Blocks.AIR.defaultBlockState(), 3);
+
+        // salt: only close by; scattered when he comes to kill
+        var salt = com.faceless.registry.ModBlocks.SALT.get();
+        level.setBlock(c, salt.defaultBlockState(), 3);
+        level.setBlock(c.east(), salt.defaultBlockState(), 3);
+        helper.assertTrue(com.faceless.world.Wards.covers(level, c.offset(0, 0, 2)), "salt keeps him off, close by");
+        helper.assertTrue(!com.faceless.world.Wards.covers(level, c.offset(0, 0, 5)), "only close by");
+        helper.assertTrue(com.faceless.world.Wards.turnAway(level, c.offset(0, 0, 1), true), "salt turns him away");
+        helper.assertTrue(level.getBlockState(c).isAir() && level.getBlockState(c.east()).isAir(), "and is scattered");
+        helper.assertTrue(!com.faceless.world.Wards.covers(level, c.offset(0, 0, 1)), "so it's gone");
+
+        // a charm: frays with each scare it turns away, and in the end comes apart
+        var charm = com.faceless.registry.ModBlocks.WARD_CHARM.get();
+        level.setBlock(c.above(), charm.defaultBlockState(), 3);
+        helper.assertTrue(com.faceless.world.Wards.covers(level, c.offset(5, 0, 0)), "a charm keeps him out of the room");
+        int turned = 0;
+        while (turned < 200 && com.faceless.world.Wards.turnAway(level, c.offset(1, 0, 0), false)) turned++;
+        helper.assertTrue(turned >= 3 && turned < 200, "a charm turns away a few things, not everything: " + turned);
+        helper.assertTrue(level.getBlockState(c.above()).isAir(), "then it comes apart");
+
+        // wind chimes keep nothing out
+        level.setBlock(c.above(2), com.faceless.registry.ModBlocks.WIND_CHIMES.get().defaultBlockState(), 3);
+        helper.assertTrue(!com.faceless.world.Wards.covers(level, c), "chimes only warn");
+        com.faceless.world.Wards.ring(level, net.minecraft.world.phys.Vec3.atCenterOf(c.offset(6, 0, 0)));
+        level.setBlock(c.above(2), Blocks.AIR.defaultBlockState(), 3);
+
+        // and all of it can be made
+        var recipes = level.getServer().getRecipeManager();
+        for (String name : new String[] {"incense_burner", "incense", "salt", "ward_charm", "wind_chimes"}) {
+            helper.assertTrue(recipes.byKey(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("faceless", name)).isPresent(), "recipe: " + name);
+        }
+        for (BlockPos q : BlockPos.betweenClosed(c.offset(-4, -1, -4), c.offset(4, -1, 4))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
+        helper.succeed();
     }
 }

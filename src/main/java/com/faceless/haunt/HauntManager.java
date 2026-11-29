@@ -145,6 +145,7 @@ public final class HauntManager {
         boolean indoors = !player.serverLevel().canSeeSky(player.blockPosition().above());
         if (!forced && indoors && Adapt.countering(player, data, Adapt.Strategy.HIDER, stage) && player.getRandom().nextFloat() < 0.6f) {
             pos = Adapt.darkCorner(player);
+            if (pos != null && com.faceless.world.Wards.covers(player.serverLevel(), BlockPos.containing(pos))) pos = null; // not in a warded room
         }
         // Now and then, at the edge of the trees, he does something with his hands (see Gestures).
         if (pos == null && !forced) {

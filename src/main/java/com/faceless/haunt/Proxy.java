@@ -541,6 +541,12 @@ public final class Proxy {
     public static void progress(ServerPlayer player, HauntData data, Mission m, int amount) {
         if (!data.proxy || Mission.byName(data.missionType) != m) return;
         long now = player.getServer().overworld().getGameTime();
+        if (com.faceless.world.Wards.turnAway(player.serverLevel(), player.blockPosition(), false)) {
+            // someone's burning incense here, or poured salt, or hung a charm: he can't see what you do
+            player.displayClientMessage(net.minecraft.network.chat.Component.literal("Something here keeps him out. It doesn't count.")
+                    .withStyle(net.minecraft.ChatFormatting.DARK_GRAY), true);
+            return;
+        }
         if (!geared(player, data)) {
             scold(player, data, now); // they saw your face: it doesn't count
             return;

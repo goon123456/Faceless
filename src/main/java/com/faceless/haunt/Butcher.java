@@ -87,6 +87,14 @@ public final class Butcher {
         boolean witness = witness(player) != null;
         // With a friend nearby looking the other way: soon. Alone: rarely, some time in the night.
         if (r.nextInt(witness ? 30 : 600) != 0) return;
+        // What they've put round themselves (see Wards) turns him away, once or twice: it costs most of the ward, and he's
+        // back the night after.
+        if (com.faceless.world.Wards.turnAway(player.serverLevel(), player.blockPosition(), true)) {
+            data.nextTear = now + HauntData.DAY * FacelessConfig.rarity() / 2L;
+            player.serverLevel().playSound(null, player.blockPosition(), com.faceless.registry.ModSounds.TELEPORT.get(),
+                    net.minecraft.sounds.SoundSource.HOSTILE, 0.5f, 0.6f);
+            return;
+        }
         if (tear(player)) data.nextTear = now + HauntData.DAY * FacelessConfig.rarity() * 2L;
     }
 

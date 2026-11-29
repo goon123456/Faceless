@@ -105,6 +105,17 @@ Proxies also **lose time**: now and then they black out and wake up somewhere el
 
 **Items and blocks** (all in the mod's own creative tab, and craftable): flashlight, knife (it slashes and stabs in turns; from behind it does double damage, and a player hit in the back with it is killed in a backstab, see below), old camcorder, blank mask and dark hood (wear both to hide your name), marking charcoal (draws marks on trees and walls: the crossed circle, tally marks, a faceless figure, written warnings, a crossed-out eye, a spiral or a scrawl; sneak + right-click to switch), and now and then a mark appears on a tree near a haunted player's home by itself,, mission journal; dead wood (log, planks, stairs, slab, fence, gate, door), an abandoned-house set (rotten planks, stairs, slab, creaky floorboards, peeling wallpaper, boarded-up windows), dark stone bricks (plain, cracked, marked with his sign, stairs, slab), and decorations (a static TV, a hanging mask, nailed pages, stick totems).
 
+**Keeping him off**: four things you can make and put round your home. They weaken him; nothing stops him. Each one is used up by what it turns away, so you have to keep making them.
+
+| What | How to make it | What it does | How it runs out |
+| --- | --- | --- | --- |
+| **Incense burner** + **incense** | Burner: three bricks in a V (two on top, one under). Incense (makes 2): a stick, charcoal and any small flower | Put the burner down and right-click it with incense to light it. While it smokes, he's kept off for about 12 blocks all round | Each incense burns one in-game day (a burner holds two days' worth); turning him away burns it faster. Right-click with an empty hand to see how much is left |
+| **Salt** | Sand + bone meal (makes 6) | Pour it on the ground: he's kept off for two or three blocks round each pinch. For doorways and round a bed | Rain washes it away, and it's scattered when it turns him away |
+| **Warding charm** | Sticks, string and feathers: `stick string stick` / `string feather string` / ` feather ` | Hang it on a wall: it keeps him out of the room (about 8 blocks) | It frays each time it turns something away and comes apart after a few (at once if he came to kill). A frayed one can't be picked back up |
+| **Wind chimes** | A stick over three string over three iron nuggets | Hang them under a block. They keep nothing out: they ring when he's within about 24 blocks, louder the nearer he is | They don't |
+
+Where one of these reaches: he won't stand there (he'll watch from further off instead), about three in four of his scares don't come, his villagers won't walk in after you and their knife is turned away, a proxy's work for him doesn't count, and when he comes to kill you he's turned away. That last one costs most of what was protecting you, and he tries again the next night, so two or three nights of it take a lot of incense and salt. Your nightmares aren't kept out by any of it, and neither is anything an admin makes him do.
+
 Everything escalates over the in-game days. In multiplayer each player is haunted separately, and only the victim sees him.
 
 ## Playing
@@ -176,6 +187,7 @@ All other sounds are synthesized by `tools/GenSounds.java`.
 | `python3 tools/gen_splatters.py` | Regenerate the blood splatter designs (needs Pillow) |
 | `python3 tools/gen_camcorder.py` | Rebuild the camcorder's texture and 3D model (needs Pillow) |
 | `python3 tools/gen_bloodwork.py` | Redraw the meat hook, blood cauldron, bottle and bucket of blood, and the sickness icons (needs Pillow) |
+| `python3 tools/gen_wards.py` | Redraw the salt, warding charm and incense textures (needs Pillow) |
 | `python3 tools/gen_spindly.py` | Redraw his spindly trees' bark and remake their trunk, branch and twig models (needs Pillow) |
 | `powershell -File tools/convert-sounds.ps1` | Re-synthesize all sounds (needs FFmpeg) |
 | `java tools/ImportPage.java <image> <1-8>` | Import a page illustration |

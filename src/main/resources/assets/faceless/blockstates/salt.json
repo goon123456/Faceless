@@ -1,0 +1,21 @@
+{
+  "variants": {
+    "": [
+      {
+        "model": "faceless:block/salt"
+      },
+      {
+        "model": "faceless:block/salt",
+        "y": 90
+      },
+      {
+        "model": "faceless:block/salt",
+        "y": 180
+      },
+      {
+        "model": "faceless:block/salt",
+        "y": 270
+      }
+    ]
+  }
+}

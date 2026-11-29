@@ -1,0 +1,49 @@
+{
+  "variants": {
+    "facing=north,wear=0": {
+      "model": "faceless:block/ward_charm_0"
+    },
+    "facing=east,wear=0": {
+      "model": "faceless:block/ward_charm_0",
+      "y": 90
+    },
+    "facing=south,wear=0": {
+      "model": "faceless:block/ward_charm_0",
+      "y": 180
+    },
+    "facing=west,wear=0": {
+      "model": "faceless:block/ward_charm_0",
+      "y": 270
+    },
+    "facing=north,wear=1": {
+      "model": "faceless:block/ward_charm_1"
+    },
+    "facing=east,wear=1": {
+      "model": "faceless:block/ward_charm_1",
+      "y": 90
+    },
+    "facing=south,wear=1": {
+      "model": "faceless:block/ward_charm_1",
+      "y": 180
+    },
+    "facing=west,wear=1": {
+      "model": "faceless:block/ward_charm_1",
+      "y": 270
+    },
+    "facing=north,wear=2": {
+      "model": "faceless:block/ward_charm_2"
+    },
+    "facing=east,wear=2": {
+      "model": "faceless:block/ward_charm_2",
+      "y": 90
+    },
+    "facing=south,wear=2": {
+      "model": "faceless:block/ward_charm_2",
+      "y": 180
+    },
+    "facing=west,wear=2": {
+      "model": "faceless:block/ward_charm_2",
+      "y": 270
+    }
+  }
+}

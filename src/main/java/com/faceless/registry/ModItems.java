@@ -38,6 +38,8 @@ public final class ModItems {
 
     public static final DeferredItem<MaskItem> MASK = ITEMS.register("mask", () -> new MaskItem(new Item.Properties().stacksTo(1)));
     /** His mask as his villagers wear it at night (shaped for a villager's head). Never in anyone's hands. */
+    /** Incense, for a burner (see block/IncenseBurnerBlock): it keeps him off for a while. */
+    public static final DeferredItem<Item> INCENSE = ITEMS.register("incense", () -> new Item(new Item.Properties()));
     public static final DeferredItem<Item> VILLAGER_MASK = ITEMS.register("villager_mask", () -> new Item(new Item.Properties().stacksTo(1)));
 
     /** Cloth: as protective as leather, worn on the chest. With the mask, it hides your name. */

@@ -97,6 +97,21 @@ public final class ModBlocks {
             BlockBehaviour.Properties.of().mapColor(MapColor.WOOD).noCollission().instabreak().sound(SoundType.SCAFFOLDING)
                     .noOcclusion()));
 
+    // ---- keeping him off (see world/Wards)
+    public static final DeferredBlock<com.faceless.block.IncenseBurnerBlock> INCENSE_BURNER = block("incense_burner",
+            () -> new com.faceless.block.IncenseBurnerBlock(BlockBehaviour.Properties.of().mapColor(MapColor.TERRACOTTA_BROWN).strength(0.4f)
+                    .sound(SoundType.DECORATED_POT).noOcclusion().pushReaction(PushReaction.DESTROY)
+                    .lightLevel(st -> st.getValue(com.faceless.block.IncenseBurnerBlock.CHARGES) > 0 ? 4 : 0)));
+    public static final DeferredBlock<com.faceless.block.SaltBlock> SALT = block("salt", () -> new com.faceless.block.SaltBlock(
+            BlockBehaviour.Properties.of().mapColor(MapColor.SNOW).noCollission().instabreak().sound(SoundType.SAND).randomTicks()
+                    .noOcclusion().pushReaction(PushReaction.DESTROY)));
+    public static final DeferredBlock<com.faceless.block.WardCharmBlock> WARD_CHARM = block("ward_charm", () -> new com.faceless.block.WardCharmBlock(
+            BlockBehaviour.Properties.of().mapColor(MapColor.WOOD).noCollission().instabreak().sound(SoundType.SCAFFOLDING)
+                    .pushReaction(PushReaction.DESTROY)));
+    public static final DeferredBlock<com.faceless.block.WindChimesBlock> WIND_CHIMES = block("wind_chimes", () -> new com.faceless.block.WindChimesBlock(
+            BlockBehaviour.Properties.of().mapColor(MapColor.METAL).noCollission().instabreak().sound(SoundType.CHAIN).noOcclusion()
+                    .pushReaction(PushReaction.DESTROY)));
+
     /** A meat hook on a short chain: hang a body on it (see death/Carrying), and a cauldron under it fills with blood. */
     public static final DeferredBlock<com.faceless.block.MeatHookBlock> MEAT_HOOK = block("meat_hook", () -> new com.faceless.block.MeatHookBlock(
             BlockBehaviour.Properties.of().mapColor(MapColor.METAL).noCollission().strength(1.5f, 3f).sound(SoundType.CHAIN)

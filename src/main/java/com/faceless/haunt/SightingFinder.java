@@ -43,7 +43,7 @@ public final class SightingFinder {
             int z = Mth.floor(player.getZ() + Math.sin(angle) * dist);
 
             BlockPos stand = findStandingSpot(level, x, z, player.getBlockY());
-            if (stand == null) continue;
+            if (stand == null || com.faceless.world.Wards.covers(level, stand)) continue; // (kept out: see Wards)
 
             Vec3 feet = Vec3.atBottomCenterOf(stand);
             boolean headVisible = hasLineOfSight(level, player, eye, feet.add(0, 2.9, 0));

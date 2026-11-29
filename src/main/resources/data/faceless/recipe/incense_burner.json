@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "b b",
+    " b "
+  ],
+  "key": {
+    "b": {
+      "item": "minecraft:brick"
+    }
+  },
+  "result": {
+    "id": "faceless:incense_burner",
+    "count": 1
+  }
+}

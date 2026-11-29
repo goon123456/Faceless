@@ -106,7 +106,18 @@ public final class VillagerHunt {
         }
         if (v.distanceTo(p) < 3.6f) {
             face(v, p);
+            if (!h.forced() && com.faceless.world.Wards.turnAway(level, p.blockPosition(), true)) {
+                forget(v.getUUID()); // what they've put round themselves turns it away, this time
+                return;
+            }
             if (Backstab.start(v, p, true) == null) forget(v.getUUID());
+            return;
+        }
+        // Incense, salt, a charm (see Wards): they won't go in where it reaches. They wait at the edge, watching.
+        if (!h.forced() && com.faceless.world.Wards.covers(level, p.blockPosition())
+                && com.faceless.world.Wards.covers(level, v.blockPosition().relative(net.minecraft.core.Direction.getNearest(
+                        p.getX() - v.getX(), 0, p.getZ() - v.getZ())))) {
+            face(v, p);
             return;
         }
         // to your back, along the way there (round walls, through doors), walking: a little quicker while you're far off

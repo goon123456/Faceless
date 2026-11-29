@@ -114,6 +114,9 @@ public final class Torment {
      * and when there's nothing to use, does the next best thing instead of nothing.
      */
     public static boolean trigger(ServerPlayer player, ScareKind kind, int stage, boolean forced) {
+        // Incense, salt, a charm (see Wards): most of what he'd do to you there doesn't come. Most.
+        if (!forced && player.getRandom().nextFloat() < 0.75f
+                && com.faceless.world.Wards.turnAway(player.serverLevel(), player.blockPosition(), false)) return false;
         boolean done = run(player, kind, stage, forced);
         if (done) com.faceless.ai.Events.note(player, "scare:" + kind.name().toLowerCase(java.util.Locale.ROOT), "you " + did(kind));
         return done;
