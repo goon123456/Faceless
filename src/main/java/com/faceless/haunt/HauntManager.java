@@ -146,6 +146,11 @@ public final class HauntManager {
         if (!forced && indoors && Adapt.countering(player, data, Adapt.Strategy.HIDER, stage) && player.getRandom().nextFloat() < 0.6f) {
             pos = Adapt.darkCorner(player);
         }
+        // Now and then, at the edge of the trees, he does something with his hands (see Gestures).
+        if (pos == null && !forced) {
+            FacelessEntity.Gesture gesture = Gestures.pick(stage, player.getRandom());
+            if (gesture != FacelessEntity.Gesture.NONE && Gestures.show(player, stage, gesture, false)) return true;
+        }
         if (pos == null) pos = SightingFinder.find(player, range[0], range[1], needTrees, false);
         if (pos == null && forced) pos = SightingFinder.find(player, 12, 40, false, true);
         if (pos == null) return false;
@@ -233,6 +238,36 @@ public final class HauntManager {
     }
 
     /**
+     * Him, doing {@code gesture}: where the command's run (execute positioned), or 25 blocks or so in front of you.
+     * {@code demo}: he just keeps at it there for a minute, however close you come (to show someone).
+     */
+    private static int gestureHere(CommandContext<CommandSourceStack> ctx, FacelessEntity.Gesture gesture, boolean demo)
+            throws CommandSyntaxException {
+        ServerPlayer p = ctx.getSource().getPlayerOrException();
+        var src = ctx.getSource().getPosition();
+        Vec3 at = null;
+        if (src.distanceToSqr(p.position()) > 0.25) {
+            at = src;
+        } else {
+            Vec3 ahead = p.getLookAngle().multiply(1, 0, 1).normalize();
+            for (int d = 25; d >= 12 && at == null; d -= 2) {
+                BlockPos stand = SightingFinder.standingSpot(p.serverLevel(), (int) Math.floor(p.getX() + ahead.x * d),
+                        (int) Math.floor(p.getZ() + ahead.z * d), p.getBlockY());
+                if (stand != null) at = Vec3.atBottomCenterOf(stand);
+            }
+        }
+        if (at == null || !Gestures.makeRoom(p, true)) { // (if he's only watching you somewhere, he's here instead)
+            ctx.getSource().sendFailure(Component.literal(at == null ? "Nowhere for him to stand out there."
+                    : "He's busy with you right now (a hunt, a meeting, or worse)."));
+            return 0;
+        }
+        int stage = Math.max(2, p.getData(ModAttachments.HAUNT).stage(p.getServer().overworld().getGameTime()));
+        boolean ok = Gestures.showAt(p, stage, gesture, at, demo);
+        if (ok) ctx.getSource().sendSuccess(() -> Component.literal("He's there (" + gesture.name().toLowerCase() + ")."), false);
+        return ok ? 1 : 0;
+    }
+
+    /**
      * Grows one of his spindly trees where you're looking (or as near as there's room), with someone on it (see
      * {@code /faceless spindly}), facing {@code facing} (or any way).
      */
@@ -309,6 +344,15 @@ public final class HauntManager {
                                 .then(Commands.argument("lie", com.mojang.brigadier.arguments.StringArgumentType.word())
                                         .executes(ctx -> layBody(ctx, com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "skin"),
                                                 com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "lie"))))))
+                // Him at the edge of the trees, waving, beckoning, or holding a child's hand: /faceless gesture <what> (about 25
+                // blocks in front of you, or where it's run: execute positioned).
+                .then(Commands.literal("gesture")
+                        .then(Commands.literal("wave").executes(ctx -> gestureHere(ctx, FacelessEntity.Gesture.WAVE, false))
+                                .then(Commands.literal("demo").executes(ctx -> gestureHere(ctx, FacelessEntity.Gesture.WAVE, true))))
+                        .then(Commands.literal("beckon").executes(ctx -> gestureHere(ctx, FacelessEntity.Gesture.BECKON, false))
+                                .then(Commands.literal("demo").executes(ctx -> gestureHere(ctx, FacelessEntity.Gesture.BECKON, true))))
+                        .then(Commands.literal("child").executes(ctx -> gestureHere(ctx, FacelessEntity.Gesture.CHILD, false))
+                                .then(Commands.literal("demo").executes(ctx -> gestureHere(ctx, FacelessEntity.Gesture.CHILD, true)))))
                 // One of his spindly trees where you're looking (or where it's run: execute positioned), someone on it and their camcorder:
                 // /faceless spindly [who] [facing] (who: random, bare (nobody), villager, mod:hiker, builtin:wide/steve...,
                 // +mask on the end for one of his; facing: north, east, south or west, the way the body faces).
@@ -612,6 +656,7 @@ public final class HauntManager {
             case GIFT -> "No bed of theirs he could find, or they're looking at it.";
             case STICKS -> "No open ground nearby for his stick figure (it's only ever built into empty air).";
             case FRIEND -> "Nowhere for them to stand nearby.";
+            case WAVE, BECKON, CHILD -> hasActiveSighting(player) ? "He's busy with them right now (a hunt, a meeting, or worse)." : "Nowhere for him to stand nearby.";
             case MARK -> "No tree or wall nearby to draw his mark on.";
             default -> "Couldn't do '" + kind.name().toLowerCase() + "' here.";
         };

@@ -157,6 +157,9 @@ public final class HimHud {
             case MIMIC -> Items.PARROT_SPAWN_EGG;
             case STARE -> Items.ENDER_EYE;
             case FRIEND -> Items.PLAYER_HEAD;
+            case WAVE -> Items.WHITE_BANNER;
+            case BECKON -> Items.LEAD;
+            case CHILD -> Items.VILLAGER_SPAWN_EGG;
         });
     }
 

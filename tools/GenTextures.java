@@ -134,7 +134,7 @@ public class GenTextures {
         Face tie = (x, y, w, h) -> noisy(y == 0 ? 0x4a0709 : y == h - 1 ? 0x5a0a0c : 0x6d0d10, 3);
         box(img, 48, 6, 1, 8, 1, tie, tie, tie, tie, tie, tie);
 
-        // Upper arms 2x15x2 @ 0,36 / 8,36; forearms 2x14x2 @ 16,36 / 24,36 with white cuffs.
+        // Upper arms 2x15x2 @ 0,36 / 8,36; forearms 2x14x2 @ 16,36 / 24,36 (drawn shorter now: 12 and 10 long).
         Face sleeve = (x, y, w, h) -> {
             int c = suit().color(x, y, w, h);
             if (y >= h - 2) c = shift(c, 4); // crease at the elbow
@@ -144,9 +144,9 @@ public class GenTextures {
         for (int u : new int[] {0, 8}) box(img, u, 36, 2, 15, 2, suit(), suit(), sleeve, sleeve, sleeve, sleeve);
         for (int u : new int[] {16, 24}) box(img, u, 36, 2, 14, 2, suit(), skin(0xc9c2b9), cuff, cuff, cuff, cuff);
 
-        // Hands 2x4x1 @ 32,36 / 38,36, and finger joints 1x3x1 @ 48,36 (base) and 52,36 (tip).
+        // Hands 3x4x1 @ 32,36 / 40,36 (the knuckles a shade darker), and finger joints 1x3x1 @ 48,36 (base) and 52,36 (tip).
         Face hand = (x, y, w, h) -> noisy(y == h - 1 ? 0xc3bcb3 : y == 0 ? 0xd2ccc3 : 0xcbc4bb, 3);
-        for (int u : new int[] {32, 38}) box(img, u, 36, 2, 4, 1, hand, hand, hand, hand, hand, hand);
+        for (int u : new int[] {32, 40}) box(img, u, 36, 3, 4, 1, hand, hand, hand, hand, hand, hand);
         Face fingerBase = (x, y, w, h) -> noisy(y == h - 1 ? 0xbfb8af : 0xcbc4bb, 3);
         Face fingerTip = (x, y, w, h) -> noisy(y == h - 1 ? 0xa8a199 : 0xc6bfb6, 3); // nails, a little grey
         box(img, 48, 36, 1, 3, 1, fingerBase, fingerBase, fingerBase, fingerBase, fingerBase, fingerBase);
@@ -174,6 +174,10 @@ public class GenTextures {
         // Tendril segment 2x2x4 @ 64,0: pure black, wet-looking.
         Face tendril = (x, y, w, h) -> (x + y * 3) % 7 == 0 ? noisy(0x23232b, 3) : noisy(0x060607, 2);
         box(img, 64, 0, 2, 2, 4, tendril, tendril, tendril, tendril, tendril, tendril);
+
+        // The long forearms below his second elbow, 2x9x2 @ 56,36 / 64,36: the sleeve, then the white cuff at the wrist.
+        // (Painted last, so everything above keeps exactly the same grain.)
+        for (int u : new int[] {56, 64}) box(img, u, 36, 2, 9, 2, suit(), skin(0xc9c2b9), cuff, cuff, cuff, cuff);
 
         write(img, "entity/faceless.png");
     }

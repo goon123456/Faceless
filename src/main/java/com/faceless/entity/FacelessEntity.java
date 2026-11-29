@@ -39,6 +39,17 @@ public class FacelessEntity extends PathfinderMob {
     public int grabbedAt = -1, letGoAt = -1, heldTopId = -1, heldBottomId = -1;
     private static final net.minecraft.network.syncher.EntityDataAccessor<Boolean> CAMERA_ONLY =
             net.minecraft.network.syncher.SynchedEntityData.defineId(FacelessEntity.class, net.minecraft.network.syncher.EntityDataSerializers.BOOLEAN);
+    /** What his hands are doing at the edge of the trees (a Gesture's ordinal): his client draws it. */
+    private static final net.minecraft.network.syncher.EntityDataAccessor<Integer> GESTURE =
+            net.minecraft.network.syncher.SynchedEntityData.defineId(FacelessEntity.class, net.minecraft.network.syncher.EntityDataSerializers.INT);
+    /** He's turned his back on you and is walking (away into the trees, or leading you to his). */
+    private static final net.minecraft.network.syncher.EntityDataAccessor<Boolean> LEAVING =
+            net.minecraft.network.syncher.SynchedEntityData.defineId(FacelessEntity.class, net.minecraft.network.syncher.EntityDataSerializers.BOOLEAN);
+    /** The child with him, by the hand: how they look (see death/BodyLooks), or nothing. */
+    private static final net.minecraft.network.syncher.EntityDataAccessor<net.minecraft.nbt.CompoundTag> CHILD =
+            net.minecraft.network.syncher.SynchedEntityData.defineId(FacelessEntity.class, net.minecraft.network.syncher.EntityDataSerializers.COMPOUND_TAG);
+    /** Client: when (our ticks) he began what he's doing with his hands, and when he stopped (-1 while he's still at it). */
+    public int gestureFrom = -1, gestureTo = -1;
     private int unrecordedTicks;
     /** He called you, and you came: he just stands there with you (see Trust). Server only. */
     private boolean meeting;
@@ -126,6 +137,9 @@ public class FacelessEntity extends PathfinderMob {
         builder.define(CAMERA_ONLY, false);
         builder.define(GRAB_TOP, -1);
         builder.define(GRAB_BOTTOM, -1);
+        builder.define(GESTURE, 0);
+        builder.define(LEAVING, false);
+        builder.define(CHILD, new net.minecraft.nbt.CompoundTag());
     }
 
     /** His tendrils around both halves of someone (or let go, with nulls). */
@@ -161,7 +175,294 @@ public class FacelessEntity extends PathfinderMob {
             }
         } else if (key == GRAB_BOTTOM && entityData.get(GRAB_BOTTOM) >= 0) {
             heldBottomId = entityData.get(GRAB_BOTTOM);
+        } else if (key == GESTURE || key == LEAVING) {
+            boolean busy = handGesture() != 0 && !isLeaving();
+            if (busy && (gestureFrom < 0 || gestureTo >= 0)) {
+                gestureFrom = tickCount;
+                gestureTo = -1;
+            } else if (!busy && gestureFrom >= 0 && gestureTo < 0) {
+                gestureTo = tickCount;
+            }
         }
+    }
+
+    // ================================================================ at the edge of the trees: waving, beckoning, a child
+
+    /**
+     * What he does when you see him at the treeline, instead of only standing there: he waves at you; he beckons you
+     * closer; or he's holding a child by the hand. Then he turns and walks away into the trees, and the moment he's out
+     * of your sight he's gone. Run at him and he's gone at once. Walk to him when he beckons, though, and he leads you,
+     * always just out of reach, to one of his trees, and stands beside it, and then he isn't there.
+     */
+    public enum Gesture { NONE, WAVE, BECKON, CHILD }
+
+    private static final int SHOWING = 0, WALKING_AWAY = 1, LEADING = 2, ARRIVED = 3;
+    private Gesture gestureKind = Gesture.NONE;
+    private int gesturePhase, phaseTicks, seenTicks, outOfSight, waitTicks, stuck, glanceBack;
+    private double startDistance = -1, lastDistance = -1, walked;
+    private Vec3 heading = Vec3.ZERO;
+    /** Where he's taking you (the foot of his tree), and where he'll stand beside it. */
+    @Nullable private net.minecraft.core.BlockPos leadTree;
+    @Nullable private Vec3 leadGoal;
+
+    /** For admins (and checking how he looks): he keeps at it, right there, however close you come, for a minute. */
+    private boolean gestureDemo;
+
+    public void setGestureDemo(boolean demo) {
+        this.gestureDemo = demo;
+    }
+
+    /** He waves, beckons (to {@code tree}, if there is one), or holds {@code child}'s hand (how the child looks). */
+    public void startGesture(Gesture gesture, @Nullable net.minecraft.nbt.CompoundTag child, @Nullable net.minecraft.core.BlockPos tree) {
+        gestureKind = gesture;
+        gesturePhase = SHOWING;
+        phaseTicks = seenTicks = outOfSight = 0;
+        leadTree = tree;
+        maxLife = 20 * 45; // (if you never notice him, he doesn't wait for ever)
+        entityData.set(GESTURE, gesture.ordinal());
+        entityData.set(CHILD, child == null ? new net.minecraft.nbt.CompoundTag() : child.copy());
+    }
+
+    public Gesture gesture() {
+        return Gesture.values()[Math.floorMod(entityData.get(GESTURE), Gesture.values().length)];
+    }
+
+    /** What his right hand's doing, for his model: 1 waving, 2 beckoning, 0 neither. */
+    public int handGesture() {
+        Gesture g = gesture();
+        return g == Gesture.WAVE ? 1 : g == Gesture.BECKON ? 2 : 0;
+    }
+
+    /** Only showing himself (watching you, or one of his gestures): nothing that can't be cut short. */
+    public boolean onlyShowing() {
+        return !executioner && !hunter && !meeting && !nightmare;
+    }
+
+    public boolean isLeaving() {
+        return entityData.get(LEAVING);
+    }
+
+    /** The child he's holding by the hand (how they look), or an empty tag. */
+    public net.minecraft.nbt.CompoundTag child() {
+        return entityData.get(CHILD);
+    }
+
+    /** Server: the tree he's leading you to, if he is. */
+    @Nullable
+    public net.minecraft.core.BlockPos leadingTo() {
+        return gesturePhase == LEADING || gesturePhase == ARRIVED ? leadTree : null;
+    }
+
+    public boolean walkingAway() {
+        return gesturePhase == WALKING_AWAY;
+    }
+
+    private void gestureTick(ServerPlayer victim) {
+        if (tickCount % 4 == 0) animalsSense();
+        life++;
+        if (gestureDemo) {
+            faceTowards(victim);
+            if (life > 20 * 60) discard();
+            return;
+        }
+        double dist = distanceTo(victim);
+        if (startDistance < 0) startDistance = dist;
+        double closing = lastDistance < 0 ? 0 : lastDistance - dist;
+        lastDistance = dist;
+        // Run at him, and he's simply not there. (Or come right up to him.)
+        if ((victim.isSprinting() && closing > 0.12) || closing > 0.45 || dist < vanishDistance() * (gesturePhase == LEADING ? 0.6 : 0.75)) {
+            HauntManager.teleportSound(victim, position());
+            discard();
+            return;
+        }
+        boolean inSight = inSightOf(victim);
+        switch (gesturePhase) {
+            case SHOWING -> {
+                faceTowards(victim);
+                if (isLookedAtBy(victim, this) || (seenTicks > 0 && inSight)) seenTicks++;
+                if (seenTicks > 0 && !inSight) {
+                    // You looked away: he isn't there any more.
+                    if (++outOfSight > 10) discard();
+                    return;
+                }
+                outOfSight = 0;
+                if (gestureKind == Gesture.BECKON && seenTicks > 15 && startDistance - dist > 3 && !victim.isSprinting()) {
+                    // You're coming. He'll show you.
+                    if (leadTree != null) startLeading(victim);
+                    else startWalkingAway(victim);
+                    return;
+                }
+                int show = gestureKind == Gesture.BECKON ? 220 : gestureKind == Gesture.CHILD ? 90 : 100;
+                if (seenTicks > show) startWalkingAway(victim);
+                else if (life > maxLife) discard();
+            }
+            case WALKING_AWAY -> {
+                // The moment he's out of your sight, he's gone.
+                if (!inSight) {
+                    if (++outOfSight >= 2) discard();
+                    return;
+                }
+                outOfSight = 0;
+                if (!step(heading, 0.075) && ++stuck > 30) discard();
+                lookBack(victim);
+                if (walked > 40 || ++phaseTicks > 900) discard();
+            }
+            case LEADING -> leadTick(victim, dist, inSight);
+            case ARRIVED -> {
+                faceTowards(victim);
+                if (++phaseTicks > 70 || (phaseTicks > 15 && !inSight)) {
+                    if (inSight) HauntManager.teleportSound(victim, position());
+                    discard();
+                }
+            }
+            default -> discard();
+        }
+    }
+
+    private void startWalkingAway(ServerPlayer victim) {
+        gesturePhase = WALKING_AWAY;
+        phaseTicks = outOfSight = stuck = 0;
+        glanceBack = 24 + random.nextInt(30);
+        Vec3 away = position().subtract(victim.position()).multiply(1, 0, 1);
+        heading = (away.lengthSqr() < 1e-4 ? Vec3.directionFromRotation(0, getYRot() + 180f) : away.normalize())
+                .yRot((random.nextFloat() - 0.5f) * 0.9f);
+        entityData.set(LEAVING, true);
+    }
+
+    private void startLeading(ServerPlayer victim) {
+        gesturePhase = LEADING;
+        phaseTicks = outOfSight = stuck = waitTicks = 0;
+        glanceBack = 60 + random.nextInt(60);
+        leadGoal = besideTree(leadTree, victim);
+        entityData.set(LEAVING, true);
+    }
+
+    /**
+     * Leading you to his tree: walking ahead, faster when you come close (you never catch up), waiting, facing you and
+     * beckoning again, when you fall behind. Lose him for too long and he's gone. At the tree, he stops.
+     */
+    private void leadTick(ServerPlayer victim, double dist, boolean inSight) {
+        if (leadGoal == null || ++phaseTicks > 20 * 120) {
+            discard();
+            return;
+        }
+        double toGoal = Math.sqrt(Math.pow(leadGoal.x - getX(), 2) + Math.pow(leadGoal.z - getZ(), 2));
+        if (toGoal < 1.3) {
+            gesturePhase = ARRIVED;
+            phaseTicks = 0;
+            entityData.set(LEAVING, false);
+            entityData.set(GESTURE, Gesture.NONE.ordinal());
+            return;
+        }
+        if (!inSight) {
+            if (++outOfSight > 200) discard(); // you lost him
+        } else {
+            outOfSight = 0;
+        }
+        boolean wait = dist > (waitTicks > 0 ? 18 : 26);
+        if (wait) {
+            // You've fallen behind: he turns and waits for you, beckoning.
+            faceTowards(victim);
+            entityData.set(LEAVING, false);
+            entityData.set(GESTURE, Gesture.BECKON.ordinal());
+            if (++waitTicks > 20 * 40) discard();
+            return;
+        }
+        if (waitTicks > 0) {
+            waitTicks = 0;
+            entityData.set(LEAVING, true);
+        }
+        double speed = dist < 12 ? 0.26 : dist < 16 ? 0.17 : 0.11;
+        if (!step(leadGoal.subtract(position()), speed) && ++stuck > 60) discard();
+        lookBack(victim);
+    }
+
+    /** Walking away, he looks back over his shoulder at you (once; leading you, every so often). */
+    private void lookBack(ServerPlayer victim) {
+        float body = getYRot();
+        float at = (float) (Mth.atan2(victim.getZ() - getZ(), victim.getX() - getX()) * (180.0 / Math.PI)) - 90f;
+        int when = gesturePhase == LEADING ? phaseTicks % 200 : phaseTicks;
+        boolean glancing = when >= glanceBack && when < glanceBack + 35;
+        float head = glancing ? body + Mth.clamp(Mth.wrapDegrees(at - body), -80f, 80f) : body;
+        setYHeadRot(Mth.approachDegrees(getYHeadRot(), head, 9f));
+    }
+
+    /** Somewhere to stand beside the foot of his tree, on the side you'll come from. */
+    @Nullable
+    private Vec3 besideTree(@Nullable net.minecraft.core.BlockPos tree, ServerPlayer victim) {
+        if (tree == null) return null;
+        Vec3 toYou = victim.position().subtract(Vec3.atBottomCenterOf(tree)).multiply(1, 0, 1);
+        toYou = toYou.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : toYou.normalize();
+        for (float turn : new float[] {0.9f, -0.9f, 0.4f, -0.4f, 1.5f, -1.5f, 0f}) {
+            Vec3 d = toYou.yRot(turn);
+            double x = tree.getX() + 0.5 + d.x * 2.2, z = tree.getZ() + 0.5 + d.z * 2.2;
+            Double y = groundAt(x, z, tree.getY());
+            if (y != null && fits(x, y, z)) return new Vec3(x, y, z);
+        }
+        return Vec3.atBottomCenterOf(tree).add(toYou.scale(2.2));
+    }
+
+    /**
+     * One step along {@code dir}, {@code speed} blocks: over the ground (up a block, or down a few), around trunks and
+     * walls; facing the way he goes. False if there's no way on.
+     */
+    private boolean step(Vec3 dir, double speed) {
+        Vec3 d = dir.multiply(1, 0, 1);
+        if (d.lengthSqr() < 1e-6) return false;
+        d = d.normalize();
+        for (float turn : new float[] {0f, 0.45f, -0.45f, 0.9f, -0.9f, 1.4f, -1.4f}) {
+            Vec3 h = d.yRot(turn);
+            double nx = getX() + h.x * speed, nz = getZ() + h.z * speed;
+            Double y = groundAt(nx, nz, getY());
+            if (y == null || y - getY() > 1.05 || getY() - y > 3.5) continue;
+            if (!fits(nx, y, nz)) continue;
+            setPos(nx, y, nz);
+            walked += speed;
+            heading = heading.lengthSqr() < 1e-6 ? h : heading.add(h.subtract(heading).scale(0.25)).normalize();
+            float yaw = (float) (Mth.atan2(heading.z, heading.x) * (180.0 / Math.PI)) - 90f;
+            setYRot(Mth.approachDegrees(getYRot(), yaw, 12f));
+            setYBodyRot(getYRot());
+            setXRot(0f);
+            stuck = 0;
+            return true;
+        }
+        return false;
+    }
+
+    /** The ground at {@code (x, z)} near {@code around}: the top of something solid with room above it, or null. */
+    @Nullable
+    private Double groundAt(double x, double z, double around) {
+        int top = Mth.floor(around) + 1;
+        for (int y = top; y >= top - 4; y--) {
+            net.minecraft.core.BlockPos at = net.minecraft.core.BlockPos.containing(x, y, z);
+            if (!level().isLoaded(at)) return null;
+            var below = level().getBlockState(at.below());
+            var shape = below.getCollisionShape(level(), at.below());
+            if (shape.isEmpty() || !below.getFluidState().isEmpty()) continue;
+            if (!level().getBlockState(at).getCollisionShape(level(), at).isEmpty()) continue;
+            return at.getY() - 1 + shape.max(net.minecraft.core.Direction.Axis.Y);
+        }
+        return null;
+    }
+
+    /** Room for him at {@code (x, y, z)}: his legs and body (his head goes through leaves, and he doesn't mind). */
+    private boolean fits(double x, double y, double z) {
+        return level().noCollision(this, new net.minecraft.world.phys.AABB(x - 0.28, y + 0.05, z - 0.28, x + 0.28, y + 2.3, z + 0.28));
+    }
+
+    /** Can they see him: in front of their eyes (not off at the edge), and not hidden behind anything. */
+    private boolean inSightOf(ServerPlayer p) {
+        Vec3 eye = p.getEyePosition();
+        Vec3 look = p.getViewVector(1f);
+        for (double h : new double[] {2.6, 1.4}) {
+            Vec3 at = new Vec3(getX(), getY() + h, getZ());
+            Vec3 to = at.subtract(eye);
+            if (to.normalize().dot(look) < 0.6) continue;
+            var hit = level().clip(new net.minecraft.world.level.ClipContext(eye, at, net.minecraft.world.level.ClipContext.Block.VISUAL,
+                    net.minecraft.world.level.ClipContext.Fluid.NONE, p));
+            if (hit.getType() == net.minecraft.world.phys.HitResult.Type.MISS) return true;
+        }
+        return false;
     }
 
     public void setCameraOnly(boolean cameraOnly) {
@@ -201,6 +502,10 @@ public class FacelessEntity extends PathfinderMob {
             return;
         }
 
+        if (gestureKind != Gesture.NONE) {
+            gestureTick(victim);
+            return;
+        }
         faceTowards(victim);
         if (tickCount % 4 == 0) animalsSense();
         if (meeting) {

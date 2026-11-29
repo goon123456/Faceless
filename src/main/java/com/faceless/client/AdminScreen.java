@@ -686,6 +686,9 @@ public final class AdminScreen extends Screen {
             case "MIMIC" -> "Something mimics " + who + "'s friend's voice or steps.";
             case "STARE" -> "He stares at " + who + " until they look away.";
             case "FRIEND" -> "A fake friend beckons " + who + " from the edge of the trees.";
+            case "WAVE" -> "He waves at " + who + " from the edge of the trees, then walks away into them.";
+            case "BECKON" -> "He beckons " + who + " over; walk to him and he leads them to one of his trees.";
+            case "CHILD" -> "He stands at the edge of the trees holding a child's hand, then they walk away together.";
             default -> "Plays the " + nice(kind).toLowerCase(Locale.ROOT) + " scare on " + who + ".";
         };
     }

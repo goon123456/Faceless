@@ -18,7 +18,8 @@ import net.minecraft.world.entity.Entity;
 /**
  * Roughly 3.4 blocks tall, in a black suit with the jacket hanging open.
  *
- * Jointed arms that hang past the knees and end in long two-jointed fingers that twitch.
+ * Arms that hang past the knees, with a joint too many (two elbows), ending in long three-jointed fingers and a
+ * thumb, that twitch. They wave, slowly and boneless; they beckon, the long fingers curling; one holds a child's hand.
  * His chest rises and falls. Now and then his head snaps to one side and slowly straightens.
  * Six long tapering tendrils drift behind him like seaweed; they curl over his shoulders toward
  * you as you come closer, and lash when he's about to take you.
@@ -33,12 +34,18 @@ public class FacelessModel extends HierarchicalModel<FacelessEntity> {
     private static final float SEGMENT_LENGTH = 3.6f;
     private static final float[] TENDRIL_X = {-2.6f, -1.6f, -0.6f, 0.6f, 1.6f, 2.6f};
     private static final int FINGERS = 4;
-    private static final float[] FINGER_X = {-0.75f, -0.25f, 0.25f, 0.75f};
+    /** Where each finger grows from across the palm (three pixels wide): apart, so you can count them. */
+    private static final float[] FINGER_X = {-1.2f, -0.4f, 0.4f, 1.2f};
+    /** Each finger's three bones, counting from the thumb: index, middle (the longest), ring, little. */
+    private static final float[][] FINGER_BONES = {{2.5f, 2.2f, 2.0f}, {2.8f, 2.4f, 2.15f}, {2.6f, 2.25f, 2.0f}, {2.1f, 1.85f, 1.65f}};
+    /** How thick each bone is: thinner toward the tip. */
+    private static final float[] BONE_WIDTH = {0.56f, 0.5f, 0.44f};
 
     private final ModelPart root;
     private final ModelPart head, torso, leftFlap, rightFlap, tie;
-    private final ModelPart[] upperArm = new ModelPart[2], forearm = new ModelPart[2], hand = new ModelPart[2];
-    private final ModelPart[][] finger = new ModelPart[2][FINGERS], fingerTip = new ModelPart[2][FINGERS];
+    private final ModelPart[] upperArm = new ModelPart[2], forearm = new ModelPart[2], wrist = new ModelPart[2], hand = new ModelPart[2];
+    private final ModelPart[][] finger = new ModelPart[2][FINGERS], fingerMid = new ModelPart[2][FINGERS], fingerTip = new ModelPart[2][FINGERS];
+    private final ModelPart[] thumb = new ModelPart[2], thumbTip = new ModelPart[2];
     private final ModelPart[] thigh = new ModelPart[2], shin = new ModelPart[2];
     private final ModelPart[][] tendrils = new ModelPart[TENDRILS][SEGMENTS];
 
@@ -49,7 +56,21 @@ public class FacelessModel extends HierarchicalModel<FacelessEntity> {
     public final org.joml.Vector3f[] gripAt = {new org.joml.Vector3f(), new org.joml.Vector3f()};
     /** Tendrils (bit i) that are busy holding them: drawn by the renderer instead, reaching from the same root. */
     public int hiddenTendrils;
-    private static final float UPPER_ARM = 15f, FOREARM_TO_GRIP = 19f;
+    /** Each arm's share of {@link #grip} (his right, his left): one hand can hold something while the other doesn't. */
+    public final float[] armGrip = {1f, 1f};
+    /** Whether he looks down at what he's holding (prey does; a child's hand doesn't). */
+    public boolean lookAtHeld = true;
+
+    // ---- his hands, talking to you (set by FacelessRenderer before each frame; none otherwise)
+    public static final int WAVE = 1, BECKON = 2;
+    /** What his right hand is doing (0 nothing, WAVE, BECKON), how long it's been at it (ticks), and how much (0..1). */
+    public int gesture;
+    public float gestureTime, gestureWeight;
+    /** 0..1: he's keeping his hands to himself (luring you: waving, beckoning, a child by the hand), so he doesn't reach for you. */
+    public float calm;
+
+    /** Shoulder to the second elbow (the bone that bends), and on to where the hand closes (held straight when he grips). */
+    private static final float UPPER_ARM = 12f, FOREARM_TO_GRIP = 23f;
     private static final float[] SHOULDER_X = {-4.5f, 4.5f};
     private static final float SHOULDER_Y = -23.5f;
     /** Where his elbows go when he holds someone: well out to his sides, a little down (mirrored for his right arm). */
@@ -73,11 +94,15 @@ public class FacelessModel extends HierarchicalModel<FacelessEntity> {
         for (int s = 0; s < 2; s++) {
             upperArm[s] = root.getChild(sides[s] + "_arm");
             forearm[s] = upperArm[s].getChild("forearm");
-            hand[s] = forearm[s].getChild("hand");
+            wrist[s] = forearm[s].getChild("wrist");
+            hand[s] = wrist[s].getChild("hand");
             for (int f = 0; f < FINGERS; f++) {
                 finger[s][f] = hand[s].getChild("finger_" + f);
-                fingerTip[s][f] = finger[s][f].getChild("tip");
+                fingerMid[s][f] = finger[s][f].getChild("mid");
+                fingerTip[s][f] = fingerMid[s][f].getChild("tip");
             }
+            thumb[s] = hand[s].getChild("thumb");
+            thumbTip[s] = thumb[s].getChild("tip");
             thigh[s] = root.getChild(sides[s] + "_leg");
             shin[s] = thigh[s].getChild("shin");
         }
@@ -111,18 +136,27 @@ public class FacelessModel extends HierarchicalModel<FacelessEntity> {
         for (int s = 0; s < 2; s++) {
             String side = s == 0 ? "right" : "left";
             float x = s == 0 ? -4.5f : 4.5f;
+            // shoulder, elbow, and a second elbow further down the long forearm (a joint too many), then the wrist
             PartDefinition arm = r.addOrReplaceChild(side + "_arm", CubeListBuilder.create().texOffs(s * 8, 36)
-                    .addBox(-1f, 0f, -1f, 2, 15, 2), PartPose.offset(x, -23.5f, 0f));
+                    .addBox(-1f, 0f, -1f, 2, 12, 2), PartPose.offset(x, -23.5f, 0f));
             PartDefinition fore = arm.addOrReplaceChild("forearm", CubeListBuilder.create().texOffs(16 + s * 8, 36)
-                    .addBox(-1f, 0f, -1f, 2, 14, 2, new CubeDeformation(-0.05f)), PartPose.offset(0f, 15f, 0f));
-            PartDefinition hand = fore.addOrReplaceChild("hand", CubeListBuilder.create().texOffs(32 + s * 6, 36)
-                    .addBox(-1f, 0f, -0.5f, 2, 4, 1), PartPose.offset(0f, 14f, 0f));
+                    .addBox(-1f, 0f, -1f, 2, 10, 2, new CubeDeformation(-0.05f)), PartPose.offset(0f, 12f, 0f));
+            PartDefinition low = fore.addOrReplaceChild("wrist", CubeListBuilder.create().texOffs(56 + s * 8, 36)
+                    .addBox(-1f, 0f, -1f, 2, 9, 2, new CubeDeformation(-0.1f)), PartPose.offset(0f, 10f, 0f));
+            // the hand: a long palm, wider than the wrist
+            PartDefinition hand = low.addOrReplaceChild("hand", CubeListBuilder.create().texOffs(32 + s * 8, 36)
+                    .addBox(-1.5f, 0f, -0.5f, 3, 4, 1), PartPose.offset(0f, 9f, 0f));
+            // four long fingers, apart, three joints each (the middle one longest); a thumb on the palm's side
+            float in = s == 0 ? 1f : -1f; // toward his middle: the thumb's side
             for (int f = 0; f < FINGERS; f++) {
-                PartDefinition finger = hand.addOrReplaceChild("finger_" + f, CubeListBuilder.create().texOffs(48, 36)
-                        .addBox(-0.5f, 0f, -0.5f, 1, 3, 1, new CubeDeformation(-0.25f)), PartPose.offset(FINGER_X[f], 3.6f, 0f));
-                finger.addOrReplaceChild("tip", CubeListBuilder.create().texOffs(52, 36)
-                        .addBox(-0.5f, 0f, -0.5f, 1, 3, 1, new CubeDeformation(-0.28f)), PartPose.offset(0f, 2.6f, 0f));
+                float[] bones = FINGER_BONES[fromThumb(s, f)];
+                PartDefinition finger = hand.addOrReplaceChild("finger_" + f, bone(48, bones[0], BONE_WIDTH[0]),
+                        PartPose.offset(FINGER_X[f], 3.7f, 0f));
+                PartDefinition mid = finger.addOrReplaceChild("mid", bone(48, bones[1], BONE_WIDTH[1]), PartPose.offset(0f, bones[0] - 0.1f, 0f));
+                mid.addOrReplaceChild("tip", bone(52, bones[2], BONE_WIDTH[2]), PartPose.offset(0f, bones[1] - 0.1f, 0f));
             }
+            PartDefinition thumb = hand.addOrReplaceChild("thumb", bone(48, 2.2f, 0.6f), PartPose.offset(in * 1.25f, 0.9f, 0.2f));
+            thumb.addOrReplaceChild("tip", bone(52, 2f, 0.48f), PartPose.offset(0f, 2.1f, 0f));
 
             PartDefinition leg = r.addOrReplaceChild(side + "_leg", CubeListBuilder.create().texOffs(s * 12, 56)
                     .addBox(-1.5f, 0f, -1.5f, 3, 14, 3), PartPose.offset(s == 0 ? -1.8f : 1.8f, -6f, 0f));
@@ -154,6 +188,17 @@ public class FacelessModel extends HierarchicalModel<FacelessEntity> {
         return CubeListBuilder.create().texOffs(64, 0).addBox(-w / 2f, -w / 2f, 0f, w, w, SEGMENT_LENGTH + 0.3f);
     }
 
+    /** Which finger {@code f} of hand {@code s} is, counting from the thumb (0 the index finger, 3 the little one). */
+    private static int fromThumb(int s, int f) {
+        return s == 0 ? FINGERS - 1 - f : f;
+    }
+
+    /** One bone of a finger, {@code length} long from its knuckle, reaching a little back into the bone before it (so a bent joint shows no gap). */
+    private static CubeListBuilder bone(int u, float length, float width) {
+        float h = width / 2f;
+        return CubeListBuilder.create().texOffs(u, 36).addBox(-h, -0.2f, -h, width, length + 0.2f, width);
+    }
+
     @Override
     public ModelPart root() {
         return root;
@@ -163,8 +208,148 @@ public class FacelessModel extends HierarchicalModel<FacelessEntity> {
     public void setupAnim(FacelessEntity entity, float limbSwing, float limbSwingAmount, float age,
                           float netHeadYaw, float headPitch) {
         float dist = distanceToCamera(entity);
-        pose(netHeadYaw, headPitch, age, agitation(dist), lash(dist), entity.getId(), 0f, 0f);
+        pose(netHeadYaw, headPitch, age, agitation(dist), lash(dist) * (1f - calm), entity.getId(), limbSwing, limbSwingAmount);
+        applyGesture();
         applyGrip(age);
+    }
+
+    // ================================================================ talking with his hands
+
+    /** His right hand: a slow wave, or beckoning you over. Blended in by {@link #gestureWeight}. */
+    private void applyGesture() {
+        float w = gestureWeight;
+        if (w <= 0f || gesture == 0) return;
+        if (gesture == WAVE) wave(0, gestureTime, w);
+        else if (gesture == BECKON) beckon(0, gestureTime, w);
+    }
+
+    /**
+     * A wave, at you: the long arm up high, out to his side and the forearm straight up, the open hand (palm to you, the
+     * long fingers spread wide, wriggling) swishing side to side from the second elbow, the hand a beat behind. His head
+     * tips toward it. Blended in by {@code w}.
+     */
+    private void wave(int s, float t, float w) {
+        float out = s == 0 ? 1f : -1f; // the way this arm turns to swing out from his side
+        float swing = Mth.sin(t * 0.3f), late = Mth.sin(t * 0.3f - 0.7f);
+        upperArm[s].xRot = Mth.lerp(w, upperArm[s].xRot, -0.25f);
+        upperArm[s].yRot = Mth.lerp(w, upperArm[s].yRot, 0f);
+        upperArm[s].zRot = Mth.lerp(w, upperArm[s].zRot, out * 2.5f);
+        forearm[s].xRot = Mth.lerp(w, forearm[s].xRot, -0.15f);
+        forearm[s].yRot = Mth.lerp(w, forearm[s].yRot, 0f);
+        forearm[s].zRot = Mth.lerp(w, forearm[s].zRot, out * 0.5f);
+        wrist[s].xRot = Mth.lerp(w, wrist[s].xRot, -0.1f);
+        wrist[s].zRot = Mth.lerp(w, wrist[s].zRot, out * 0.34f * swing);
+        // the hand turned round, so it's his palm you see, not the back of it
+        hand[s].yRot = Mth.lerp(w, hand[s].yRot, Mth.PI);
+        hand[s].xRot = Mth.lerp(w, hand[s].xRot, 0.12f);
+        hand[s].zRot = Mth.lerp(w, hand[s].zRot, out * 0.42f * late);
+        float big = Mth.lerp(w, 1f, 1.3f);
+        hand[s].xScale = hand[s].yScale = hand[s].zScale = big;
+        for (int f = 0; f < FINGERS; f++) {
+            finger[s][f].zRot = Mth.lerp(w, finger[s][f].zRot, -(f - 1.5f) * 0.22f); // spread wide
+            float wriggle = 0.12f * Mth.sin(t * 0.55f + f * 1.3f);
+            finger[s][f].xRot = Mth.lerp(w, finger[s][f].xRot, 0.06f + wriggle);
+            fingerMid[s][f].xRot = Mth.lerp(w, fingerMid[s][f].xRot, 0.08f + wriggle * 0.8f);
+            fingerTip[s][f].xRot = Mth.lerp(w, fingerTip[s][f].xRot, 0.08f + wriggle * 0.6f);
+        }
+        thumb[s].zRot = Mth.lerp(w, thumb[s].zRot, (s == 0 ? -1f : 1f) * 0.95f);
+        thumb[s].xRot = Mth.lerp(w, thumb[s].xRot, 0.05f);
+        head.zRot = Mth.lerp(w * 0.5f, head.zRot, head.zRot + out * -0.25f); // his head tips toward the hand
+    }
+
+    /**
+     * Beckoning: the long arm reaches out to his side, the open hand to you; then it sweeps in, flat across, to his
+     * chest, the long fingers curling in after it (come here), and out again. Slow, over and over. It's mostly sideways,
+     * so it reads from the front and from across a clearing.
+     */
+    private void beckon(int s, float t, float w) {
+        float out = s == 0 ? 1f : -1f; // (mirrored for his left arm: x is his left)
+        float fold = beckonFold(t); // 0 reaching out .. 1 drawn in
+        // where the second elbow goes, and which way the long lower arm points from it (round from his front, and up)
+        org.joml.Vector3f elbow2 = new org.joml.Vector3f(-out * Mth.lerp(fold, 14f, 11f), Mth.lerp(fold, -14f, -12f), Mth.lerp(fold, -11f, -9f));
+        float round = Mth.lerp(fold, 65f, -80f), up = Mth.lerp(fold, -12f, 2f); // (in to his chest, not his face)
+        org.joml.Vector3f lower = aim(out * round, up);
+        org.joml.Vector3f palm = aim(out * (round - 90f), 0f); // the palm leads the sweep: to you, then in to him
+        reachTo(s, elbow2, lower, new org.joml.Vector3f(-out, 0.7f, 0.2f), palm, w);
+        hand[s].xRot = Mth.lerp(w, hand[s].xRot, Mth.lerp(fold, -0.1f, 0.5f));
+        float big = Mth.lerp(w, 1f, 1.25f);
+        hand[s].xScale = hand[s].yScale = hand[s].zScale = big;
+        for (int f = 0; f < FINGERS; f++) {
+            // they curl one after another, the first finger first
+            float c = Mth.clamp(fold * 1.25f - fromThumb(s, f) * 0.06f, 0f, 1f);
+            finger[s][f].zRot = Mth.lerp(w, finger[s][f].zRot, -(f - 1.5f) * Mth.lerp(fold, 0.2f, 0.05f));
+            finger[s][f].xRot = Mth.lerp(w, finger[s][f].xRot, Mth.lerp(c, 0.1f, 1f));
+            fingerMid[s][f].xRot = Mth.lerp(w, fingerMid[s][f].xRot, Mth.lerp(c, 0.1f, 1f));
+            fingerTip[s][f].xRot = Mth.lerp(w, fingerTip[s][f].xRot, Mth.lerp(c, 0.1f, 0.9f));
+        }
+        thumb[s].zRot = Mth.lerp(w, thumb[s].zRot, -out * (0.2f + 0.7f * (1f - fold)));
+        thumb[s].xRot = Mth.lerp(w, thumb[s].xRot, Mth.lerp(fold, 0.1f, 0.8f));
+        head.zRot = Mth.lerp(w, head.zRot, head.zRot + out * -0.3f); // his head on one side: come here
+    }
+
+    /** The beckon's rhythm, every 44 ticks: drawn in (16), held (6), out again (14), held (8). 0 out .. 1 in. */
+    private static float beckonFold(float t) {
+        float c = t % 44f;
+        float k = c < 16f ? c / 16f : c < 22f ? 1f : c < 36f ? 1f - (c - 22f) / 14f : 0f;
+        return k * k * (3f - 2f * k);
+    }
+
+    /** A direction in his model space: {@code round} degrees round from his front toward his right, {@code up} degrees up. */
+    private static org.joml.Vector3f aim(float round, float up) {
+        float r = round * Mth.DEG_TO_RAD, u = up * Mth.DEG_TO_RAD;
+        return new org.joml.Vector3f(-Mth.sin(r) * Mth.cos(u), -Mth.sin(u), -Mth.cos(r) * Mth.cos(u));
+    }
+
+    /** Shoulder to elbow, and elbow to the second elbow (the bones {@link #reachTo} bends). */
+    private static final float FOREARM = 10f;
+
+    /**
+     * Arm {@code s} posed by where things go: shoulder and elbow bend so the second elbow lands on {@code elbow2} (the
+     * elbow toward {@code pole}); the long lower arm points along {@code lower} from there; the hand turns its palm to
+     * {@code palm}. Blended in by {@code w}.
+     */
+    private void reachTo(int s, org.joml.Vector3f elbow2, org.joml.Vector3f lower, org.joml.Vector3f pole, org.joml.Vector3f palm, float w) {
+        org.joml.Vector3f dir = new org.joml.Vector3f(elbow2).sub(SHOULDER_X[s], SHOULDER_Y, 0f);
+        float d = dir.length();
+        if (d < 1e-3f) return;
+        dir.div(d);
+        float dc = Mth.clamp(d, Math.abs(UPPER_ARM - FOREARM) + 0.5f, UPPER_ARM + FOREARM - 0.2f);
+        float alpha = (float) Math.acos(Mth.clamp((UPPER_ARM * UPPER_ARM + dc * dc - FOREARM * FOREARM) / (2f * UPPER_ARM * dc), -1f, 1f));
+        org.joml.Vector3f perp = new org.joml.Vector3f(pole).fma(-pole.dot(dir), dir);
+        if (perp.lengthSquared() < 1e-6f) perp.set(0f, 0f, 1f).fma(-dir.z, dir);
+        perp.normalize();
+        org.joml.Vector3f ay = new org.joml.Vector3f(dir).mul(Mth.cos(alpha)).fma(Mth.sin(alpha), perp); // shoulder to elbow
+        org.joml.Vector3f ax = new org.joml.Vector3f(dir).cross(perp).normalize();                       // the elbow's hinge
+        org.joml.Vector3f az = new org.joml.Vector3f(ax).cross(ay);
+        float ux = (float) Math.atan2(ay.z, az.z);
+        float uy = (float) Math.asin(Mth.clamp(-ax.z, -1f, 1f));
+        float uz = (float) Math.atan2(ax.y, ax.x);
+        org.joml.Vector3f toElbow2 = new org.joml.Vector3f(dir).mul(dc).fma(-UPPER_ARM, ay);
+        float fore = (float) Math.atan2(toElbow2.dot(az), toElbow2.dot(ay));
+        float cf = Mth.cos(fore), sf = Mth.sin(fore);
+        org.joml.Vector3f fy = new org.joml.Vector3f(ay).mul(cf).fma(sf, az); // the forearm's own axes (its x is the hinge)
+        org.joml.Vector3f fz = new org.joml.Vector3f(az).mul(cf).fma(-sf, ay);
+        // the second elbow: turned so the lower arm points along `lower` (Rz * Rx, in the forearm's frame)
+        org.joml.Vector3f l = new org.joml.Vector3f(lower).normalize();
+        float lx = l.dot(ax), ly = l.dot(fy), lz = l.dot(fz);
+        float wx = (float) Math.asin(Mth.clamp(lz, -1f, 1f)), wz = (float) Math.atan2(-lx, ly);
+        float swx = Mth.sin(wx), cwx = Mth.cos(wx), swz = Mth.sin(wz), cwz = Mth.cos(wz);
+        org.joml.Vector3f wxAxis = new org.joml.Vector3f(ax).mul(cwz).fma(swz, fy);
+        org.joml.Vector3f wzAxis = new org.joml.Vector3f(ax).mul(swz * swx).fma(-cwz * swx, fy).fma(cwx, fz);
+        // the hand turns about the lower arm so its palm faces `palm`
+        float twist = (float) Math.atan2(palm.dot(wxAxis), palm.dot(wzAxis));
+
+        upperArm[s].xRot = Mth.lerp(w, upperArm[s].xRot, ux);
+        upperArm[s].yRot = Mth.lerp(w, upperArm[s].yRot, uy);
+        upperArm[s].zRot = Mth.lerp(w, upperArm[s].zRot, uz);
+        forearm[s].xRot = Mth.lerp(w, forearm[s].xRot, fore);
+        forearm[s].yRot = Mth.lerp(w, forearm[s].yRot, 0f);
+        forearm[s].zRot = Mth.lerp(w, forearm[s].zRot, 0f);
+        wrist[s].xRot = Mth.lerp(w, wrist[s].xRot, wx);
+        wrist[s].yRot = Mth.lerp(w, wrist[s].yRot, 0f);
+        wrist[s].zRot = Mth.lerp(w, wrist[s].zRot, wz);
+        hand[s].yRot = Mth.lerp(w, hand[s].yRot, twist);
+        hand[s].zRot = Mth.lerp(w, hand[s].zRot, 0f);
     }
 
     /**
@@ -175,8 +360,9 @@ public class FacelessModel extends HierarchicalModel<FacelessEntity> {
      */
     private void applyGrip(float age) {
         if (grip <= 0f) return;
-        float g = grip;
         for (int s = 0; s < 2; s++) {
+            float g = grip * armGrip[s];
+            if (g <= 0f) continue;
             float out = s == 0 ? -1f : 1f; // his right arm is at -x
             org.joml.Vector3f dir = new org.joml.Vector3f(gripAt[s]).sub(SHOULDER_X[s], SHOULDER_Y, 0f);
             float d = dir.length();
@@ -214,20 +400,29 @@ public class FacelessModel extends HierarchicalModel<FacelessEntity> {
             forearm[s].xRot = Mth.lerp(g, forearm[s].xRot, fore);
             forearm[s].yRot = Mth.lerp(g, forearm[s].yRot, 0f);
             forearm[s].zRot = Mth.lerp(g, forearm[s].zRot, 0f);
+            wrist[s].xRot = Mth.lerp(g, wrist[s].xRot, 0f); // (held straight: elbow to hand, one long bone)
+            wrist[s].yRot = Mth.lerp(g, wrist[s].yRot, 0f);
+            wrist[s].zRot = Mth.lerp(g, wrist[s].zRot, 0f);
             hand[s].yRot = Mth.lerp(g, hand[s].yRot, twist);
             hand[s].xRot = Mth.lerp(g, hand[s].xRot, -0.3f); // knuckles arched back
             hand[s].zRot = Mth.lerp(g, hand[s].zRot, 0f);
             for (int f = 0; f < FINGERS; f++) {
                 // closed tight, the knuckles working
                 float knead = 0.08f * Mth.sin(age * 0.7f + f * 1.3f + s * 2f);
-                finger[s][f].xRot = Mth.lerp(g, finger[s][f].xRot, 1.05f + knead);
-                fingerTip[s][f].xRot = Mth.lerp(g, fingerTip[s][f].xRot, 1.3f + knead);
+                finger[s][f].xRot = Mth.lerp(g, finger[s][f].xRot, 0.85f + knead);
+                fingerMid[s][f].xRot = Mth.lerp(g, fingerMid[s][f].xRot, 0.8f + knead);
+                fingerTip[s][f].xRot = Mth.lerp(g, fingerTip[s][f].xRot, 0.9f + knead);
                 finger[s][f].zRot = Mth.lerp(g, finger[s][f].zRot, (f - 1.5f) * 0.12f);
             }
+            thumb[s].xRot = Mth.lerp(g, thumb[s].xRot, 0.9f);
+            thumbTip[s].xRot = Mth.lerp(g, thumbTip[s].xRot, 0.6f);
         }
         // He looks down at what he's holding.
-        head.xRot = Mth.lerp(g, head.xRot, 0.65f);
-        head.yRot = Mth.lerp(g, head.yRot, 0f);
+        if (lookAtHeld) {
+            float g = grip * Math.max(armGrip[0], armGrip[1]);
+            head.xRot = Mth.lerp(g, head.xRot, 0.65f);
+            head.yRot = Mth.lerp(g, head.yRot, 0f);
+        }
     }
 
     /**
@@ -281,17 +476,23 @@ public class FacelessModel extends HierarchicalModel<FacelessEntity> {
             float sway = Mth.sin(age * 0.045f + s * 3.1f) * 0.035f;
             upperArm[s].xRot = sway - 1.1f * lash;
             upperArm[s].zRot = (s == 0 ? 0.05f : -0.05f) * (1f + 0.5f * lash);
-            forearm[s].xRot = -0.14f - 0.05f * Mth.sin(age * 0.03f + s) - 0.35f * lash;
+            forearm[s].xRot = -0.1f - 0.04f * Mth.sin(age * 0.03f + s) - 0.25f * lash;
+            // the second elbow bends a little too, the wrong way now and then
+            wrist[s].xRot = -0.08f - 0.06f * Mth.sin(age * 0.021f + s * 2.3f + phase) - 0.2f * lash;
             hand[s].xRot = -0.05f;
             for (int f = 0; f < FINGERS; f++) {
                 // A twitch: a sharp curl that only happens now and then.
                 float t = Mth.sin(age * 0.37f + f * 1.9f + s * 4.3f + phase);
                 float twitch = (float) Math.pow(Math.max(0f, t), 24);
                 float slow = 0.08f * Mth.sin(age * 0.06f + f * 0.8f + s);
-                finger[s][f].xRot = -0.12f - slow - 0.9f * twitch - 0.3f * lash;
-                fingerTip[s][f].xRot = -0.18f - slow - 1.0f * twitch - 0.4f * lash;
-                finger[s][f].zRot = (f - 1.5f) * 0.06f * (1f + lash);
+                finger[s][f].xRot = -0.1f - slow - 0.7f * twitch - 0.25f * lash;
+                fingerMid[s][f].xRot = -0.08f - slow * 0.8f - 0.6f * twitch - 0.25f * lash;
+                fingerTip[s][f].xRot = -0.12f - slow - 0.8f * twitch - 0.3f * lash;
+                finger[s][f].zRot = -(f - 1.5f) * 0.09f * (1f + lash); // fanned a little
             }
+            thumb[s].zRot = (s == 0 ? -1f : 1f) * 0.3f;
+            thumb[s].xRot = -0.1f - 0.05f * Mth.sin(age * 0.05f + s);
+            thumbTip[s].xRot = -0.15f;
         }
 
         // ---- legs: still, unless a Faceless player is walking

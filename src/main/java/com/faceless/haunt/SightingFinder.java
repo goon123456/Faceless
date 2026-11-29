@@ -68,6 +68,17 @@ public final class SightingFinder {
         return best;
     }
 
+    /** Somewhere he can stand in the column at {@code (x, z)}, near {@code playerY}: the ground, or a ledge. */
+    @Nullable
+    public static BlockPos standingSpot(ServerLevel level, int x, int z, int playerY) {
+        return findStandingSpot(level, x, z, playerY);
+    }
+
+    /** Can {@code player} see a point (nothing solid in the way)? */
+    public static boolean canSee(ServerPlayer player, Vec3 point) {
+        return hasLineOfSight(player.serverLevel(), player, player.getEyePosition(), point);
+    }
+
     @Nullable
     private static BlockPos findStandingSpot(ServerLevel level, int x, int z, int playerY) {
         BlockPos column = new BlockPos(x, playerY, z);

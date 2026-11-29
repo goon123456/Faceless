@@ -25,8 +25,11 @@ public class FacelessRenderer extends MobRenderer<FacelessEntity, FacelessModel>
     /** His own tendrils' thickness at the root and the tip (blocks), so the drawn ones take over without a seam. */
     private static final float ROOT_WIDTH = FacelessModel.segmentWidth(0) / 16f, TIP_WIDTH = FacelessModel.segmentWidth(FacelessModel.SEGMENTS - 1) / 16f;
 
+    private final HisChild child;
+
     public FacelessRenderer(EntityRendererProvider.Context context) {
         super(context, new FacelessModel(context.bakeLayer(FacelessModel.LAYER)), 0.35f);
+        child = new HisChild(context);
     }
 
     @Override
@@ -57,10 +60,36 @@ public class FacelessRenderer extends MobRenderer<FacelessEntity, FacelessModel>
         m.hiddenTendrils = 0;
         m.squeeze[0].set(0f, 1f, 0f);
         m.squeeze[1].set(0f, 1f, 0f);
+        m.armGrip[0] = m.armGrip[1] = 1f;
+        m.lookAtHeld = true;
+        // his right hand: waving, or beckoning (raised over a moment, lowered again when he turns away)
+        int hand = entity.handGesture();
+        float now = entity.tickCount + partial;
+        m.gesture = hand;
+        m.gestureWeight = 0f;
+        m.calm = entity.gesture() != FacelessEntity.Gesture.NONE ? 1f : 0f; // (luring you, he doesn't reach for you)
+        if (hand != 0 && entity.gestureFrom >= 0) {
+            float t = now - entity.gestureFrom;
+            float w = smooth(Mth.clamp(t / 14f, 0f, 1f));
+            if (entity.gestureTo >= 0) w *= 1f - smooth(Mth.clamp((now - entity.gestureTo) / 10f, 0f, 1f));
+            m.gestureTime = t;
+            m.gestureWeight = w;
+        }
+        // his left hand: holding a child's
+        net.minecraft.nbt.CompoundTag kid = entity.child();
+        float bodyYawNow = Mth.rotLerp(partial, entity.yBodyRotO, entity.yBodyRot);
+        if (!kid.isEmpty()) {
+            m.gripAt[1].set(toModel(bodyYawNow, child.hand(entity, kid, bodyYawNow, partial)));
+            m.armGrip[0] = 0f;
+            m.armGrip[1] = 1f;
+            m.grip = 1f;
+            m.lookAtHeld = false;
+        }
         RemainsEntity top = entity.heldTopId >= 0 && entity.level().getEntity(entity.heldTopId) instanceof RemainsEntity a ? a : null;
         RemainsEntity bottom = entity.heldBottomId >= 0 && entity.level().getEntity(entity.heldBottomId) instanceof RemainsEntity b ? b : null;
         if (entity.grabbedAt < 0 || top == null || bottom == null) {
             super.render(entity, yaw, partial, pose, buffers, light);
+            if (!kid.isEmpty()) child.draw(entity, kid, bodyYawNow, partial, pose, buffers, light);
             return;
         }
 
@@ -234,7 +263,7 @@ public class FacelessRenderer extends MobRenderer<FacelessEntity, FacelessModel>
     }
 
     /** His model pixels to the world, relative to his position (as LivingEntityRenderer draws him). */
-    private static Vec3 toWorld(float bodyYaw, float px, float py, float pz) {
+    static Vec3 toWorld(float bodyYaw, float px, float py, float pz) {
         Vector3f v = new Vector3f(-px / 16f, 1.501f - py / 16f, pz / 16f);
         new Quaternionf().rotationY((float) Math.toRadians(180f - bodyYaw)).transform(v);
         return new Vec3(v.x, v.y, v.z);
@@ -248,7 +277,7 @@ public class FacelessRenderer extends MobRenderer<FacelessEntity, FacelessModel>
     }
 
     /** The other way: a point relative to his position, in his model pixels. */
-    private static Vector3f toModel(float bodyYaw, Vec3 rel) {
+    static Vector3f toModel(float bodyYaw, Vec3 rel) {
         Vector3f v = new Vector3f((float) rel.x, (float) rel.y, (float) rel.z);
         new Quaternionf().rotationY((float) Math.toRadians(-(180f - bodyYaw))).transform(v);
         return new Vector3f(-v.x * 16f, (1.501f - v.y) * 16f, v.z * 16f);

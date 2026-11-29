@@ -1,6 +1,7 @@
 package com.faceless.haunt;
 
 import com.faceless.Faceless;
+import com.faceless.entity.FacelessEntity;
 import com.faceless.network.ScarePayload;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -89,6 +90,7 @@ public final class Torment {
         List<ScareKind> options = new ArrayList<>();
         for (ScareKind kind : ScareKind.values()) {
             if (kind == ScareKind.GIFT) continue; // (his favorite's gifts come on their own: see Favorite)
+            if (kind == ScareKind.WAVE || kind == ScareKind.BECKON || kind == ScareKind.CHILD) continue; // (those are sightings)
             if (lighter && kind == ScareKind.TORCHES) {
                 options.add(kind);
                 options.add(kind);
@@ -137,6 +139,9 @@ public final class Torment {
             case MIMIC -> "mimicked one of their friends";
             case STARE -> "made the animals around them stare";
             case FRIEND -> "beckoned to them, wearing a friend's face";
+            case WAVE -> "waved to them from the edge of the trees";
+            case BECKON -> "beckoned them into the woods";
+            case CHILD -> "let them see you holding a child by the hand";
         };
     }
 
@@ -156,6 +161,9 @@ public final class Torment {
             case MIMIC -> mimic(player, forced);
             case STARE -> Watchers.start(player, forced);
             case FRIEND -> FakeFriend.appear(player, forced);
+            case WAVE -> Gestures.makeRoom(player, forced) && Gestures.show(player, stage, FacelessEntity.Gesture.WAVE, forced);
+            case BECKON -> Gestures.makeRoom(player, forced) && Gestures.show(player, stage, FacelessEntity.Gesture.BECKON, forced);
+            case CHILD -> Gestures.makeRoom(player, forced) && Gestures.show(player, stage, FacelessEntity.Gesture.CHILD, forced);
             default -> false;
         };
     }

@@ -1732,4 +1732,102 @@ public class FacelessGameTests {
             });
         });
     }
+
+    /**
+     * His gestures at the edge of the trees. A wave: once you've watched it a while he turns and walks off, and the
+     * moment he's out of your sight he's gone. Walk toward him and he stays; run at him and he isn't there. A beckon:
+     * walk toward him (don't run) and he leads you, always ahead, to one of his trees, and stops beside it.
+     */
+    @GameTest(template = "empty", batch = "gestures", timeoutTicks = 760)
+    public static void gestures(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos c = helper.absolutePos(new BlockPos(0, 0, 0)).offset(-400, 30, -400); // (well away from every other test)
+        var chunks = new java.util.HashSet<net.minecraft.world.level.ChunkPos>();
+        for (BlockPos p : BlockPos.betweenClosed(c.offset(-16, 0, -16), c.offset(16, 0, 90))) chunks.add(new net.minecraft.world.level.ChunkPos(p));
+        for (var ch : chunks) level.setChunkForced(ch.x, ch.z, true);
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        level.setDayTime(6000);
+        final int[] t = {0};
+        final com.faceless.entity.FacelessEntity[] him = {null};
+        final boolean[] lookAway = {false}, sprint = {false}, follow = {false};
+        final double[] walk = {0};
+        final BlockPos[] tree = {null};
+        java.util.function.Function<com.faceless.entity.FacelessEntity.Gesture, com.faceless.entity.FacelessEntity> show = g -> {
+            net.minecraft.world.phys.Vec3 at = player.position().add(0, 0, 20);
+            helper.assertTrue(com.faceless.haunt.Gestures.showAt(player, 2, g, at), "he's there: " + g);
+            var found = level.getEntitiesOfClass(com.faceless.entity.FacelessEntity.class, new net.minecraft.world.phys.AABB(at, at).inflate(1));
+            helper.assertTrue(found.size() == 1, "one of him: " + found.size());
+            return found.get(0);
+        };
+        helper.onEachTick(() -> {
+            t[0]++;
+            if (t[0] == 20) {
+                // open grass, a long strip of it
+                for (BlockPos p : BlockPos.betweenClosed(c.offset(-14, -1, -8), c.offset(14, 22, 88))) {
+                    level.setBlock(p, p.getY() == c.getY() - 1 ? Blocks.GRASS_BLOCK.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
+                }
+                player.moveTo(c.getX() + 0.5, c.getY(), c.getZ() + 0.5, 0f, 0f);
+                him[0] = show.apply(com.faceless.entity.FacelessEntity.Gesture.WAVE);
+            } else if (t[0] == 150) {
+                helper.assertTrue(him[0].isAlive() && him[0].walkingAway() && him[0].isLeaving(), "he's waved; now he walks away");
+                lookAway[0] = true;
+            } else if (t[0] == 156) {
+                helper.assertTrue(!him[0].isAlive(), "you looked away: he's gone");
+                lookAway[0] = false;
+                him[0] = show.apply(com.faceless.entity.FacelessEntity.Gesture.WAVE);
+                walk[0] = 0.3;
+            } else if (t[0] == 170) {
+                helper.assertTrue(him[0].isAlive(), "walking toward him, he's still there");
+                sprint[0] = true;
+            } else if (t[0] == 175) {
+                helper.assertTrue(!him[0].isAlive(), "run at him: he isn't there");
+                sprint[0] = false;
+                walk[0] = 0;
+                player.moveTo(c.getX() + 0.5, c.getY(), c.getZ() + 0.5, 0f, 0f);
+                // one of his trees, off past where he'll stand
+                var grown = com.faceless.world.SpindlyTree.grow(level, c.offset(0, 0, 62), net.minecraft.util.RandomSource.create(3), false);
+                helper.assertTrue(grown != null, "a tree for him to lead them to");
+                tree[0] = grown.base();
+                com.faceless.world.SpindlyTrees.remember(level, tree[0]);
+                him[0] = show.apply(com.faceless.entity.FacelessEntity.Gesture.BECKON);
+            } else if (t[0] == 205) {
+                helper.assertTrue(him[0].isAlive() && him[0].gesture() == com.faceless.entity.FacelessEntity.Gesture.BECKON, "he beckons");
+                walk[0] = 0.2; // (walking, not running)
+            } else if (t[0] > 205 && !follow[0] && him[0].isAlive() && him[0].leadingTo() != null) {
+                helper.assertTrue(tree[0].equals(him[0].leadingTo()) && him[0].isLeaving(), "you came: he's leading you to his tree");
+                walk[0] = 0;
+                follow[0] = true;
+            } else if (follow[0] && him[0].isAlive() && him[0].gesture() == com.faceless.entity.FacelessEntity.Gesture.NONE) {
+                double dx = him[0].getX() - (tree[0].getX() + 0.5), dz = him[0].getZ() - (tree[0].getZ() + 0.5);
+                helper.assertTrue(Math.sqrt(dx * dx + dz * dz) < 3.5, "he stops beside it: " + him[0].position() + " tree " + tree[0]);
+                him[0].discard();
+                com.faceless.world.SpindlyTrees.forget(level, tree[0]);
+                for (BlockPos p : BlockPos.betweenClosed(c.offset(-14, 0, -8), c.offset(14, 22, 88))) level.setBlock(p, Blocks.AIR.defaultBlockState(), 2);
+                helper.succeed(); // (its chunks stay loaded: tests alongside may be using them too)
+                return;
+            } else if (t[0] > 205 && !him[0].isAlive()) {
+                helper.fail("he went before he got there (tick " + t[0] + ", leading " + follow[0] + ")");
+            }
+            // you: watching him (or not), walking up to him, or following on behind
+            var h = him[0];
+            if (h == null || !h.isAlive()) return;
+            double dx = h.getX() - player.getX(), dz = h.getZ() - player.getZ(), d = Math.sqrt(dx * dx + dz * dz);
+            double x = player.getX(), z = player.getZ();
+            if (follow[0] && d > 13) {
+                double go = Math.min(0.3, d - 13);
+                x += dx / d * go;
+                z += dz / d * go;
+            } else if (walk[0] > 0) {
+                x += dx / d * walk[0];
+                z += dz / d * walk[0];
+            }
+            player.setSprinting(sprint[0]);
+            float yaw = (float) Math.toDegrees(Math.atan2(dz, dx)) - 90f;
+            float pitch = (float) -Math.toDegrees(Math.atan2(h.getY() + 2.2 - player.getEyeY(), d));
+            player.moveTo(x, player.getY(), z, lookAway[0] ? yaw + 180f : yaw, lookAway[0] ? 0f : pitch);
+            player.setYHeadRot(player.getYRot()); // (where a player looks is where their head turns)
+            player.yHeadRotO = player.getYRot();
+        });
+    }
 }

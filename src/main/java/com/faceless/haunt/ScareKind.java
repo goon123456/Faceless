@@ -25,7 +25,12 @@ public enum ScareKind {
     // Every animal and villager nearby stops, turns, and stares at you.
     STARE(false, 2),
     // At night, at the edge of the trees: a friend waving you over (someone far away, or not even online).
-    FRIEND(false, 2);
+    FRIEND(false, 2),
+    // Him at the edge of the trees: waving at you; beckoning you to follow; holding a child by the hand. (These are his
+    // sightings, never picked as scares: see Gestures.)
+    WAVE(false, 1),
+    BECKON(false, 2),
+    CHILD(false, 2);
 
     /** True if the client performs it; false if the server does. */
     public final boolean clientSide;

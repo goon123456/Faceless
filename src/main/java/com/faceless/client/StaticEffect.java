@@ -136,7 +136,10 @@ public final class StaticEffect {
             float distFactor = (float) Mth.clamp(1.25 - dist / 70.0, 0.5, 1.0);
             // First glance: a faint crackle. Keep looking and it swallows the screen.
             float stareFactor = 0.12f + 0.88f * stareProgress * stareProgress;
-            target = Math.max(target, near + lookFactor * distFactor * stareFactor);
+            float seen = lookFactor * distFactor * stareFactor;
+            // (waving at you, beckoning, with a child by the hand: he wants you to see; only a crackle, then)
+            if (f instanceof FacelessEntity him && him.gesture() != FacelessEntity.Gesture.NONE) seen = Math.min(seen, 0.22f);
+            target = Math.max(target, near + seen);
         }
 
         if (blackoutTicks > 0) blackoutTicks--;
