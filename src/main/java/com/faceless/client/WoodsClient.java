@@ -20,7 +20,7 @@ public final class WoodsClient {
         long tick = mc.level.getGameTime();
         if (tick != lastTick) {
             lastTick = tick;
-            boolean in = mc.level.getBiome(mc.player.blockPosition()).is(Woods.BIOME) && mc.level.canSeeSky(mc.player.blockPosition().above(3));
+            boolean in = (mc.level.getBiome(mc.player.blockPosition()).is(Woods.BIOME) || mc.level.getBiome(mc.player.blockPosition()).is(Woods.FROZEN)) && mc.level.canSeeSky(mc.player.blockPosition().above(3));
             deep += ((in ? 1f : 0f) - deep) * 0.02f;
             if (deep < 0.002f) deep = 0f;
         }

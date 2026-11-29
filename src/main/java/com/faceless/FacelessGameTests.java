@@ -2673,6 +2673,22 @@ public class FacelessGameTests {
             } else if (is != was) wrong++;
         }
         helper.assertTrue(wrong == 0, "only forest and taiga change, and only into his woods: " + wrong);
+        // and where it's cold, his woods are the frozen ones: snowy taiga and groves, nothing else
+        var frozen = biomes.getHolderOrThrow(com.faceless.world.Woods.FROZEN);
+        helper.assertTrue(frozen.value().coldEnoughToSnow(new BlockPos(0, 70, 0)), "it snows there");
+        var both = new com.faceless.world.WoodsBiomeSource(plain, java.util.List.of(
+                new com.faceless.world.WoodsBiomeSource.Kind(woods, com.faceless.world.Woods.BECOMES),
+                new com.faceless.world.WoodsBiomeSource.Kind(frozen, com.faceless.world.Woods.BECOMES_FROZEN)), seed);
+        net.minecraft.world.level.biome.FeatureSorter.buildFeaturesPerStep(java.util.List.copyOf(both.possibleBiomes()),
+                b -> b.value().getGenerationSettings().features(), true);
+        int cold = 0, coldWrong = 0;
+        for (int x = -3000; x < 3000; x += 12) for (int z = -3000; z < 3000; z += 12) {
+            var is = both.getNoiseBiome(x, 20, z, random.sampler());
+            if (!is.is(com.faceless.world.Woods.FROZEN)) continue;
+            cold++;
+            if (!plain.getNoiseBiome(x, 20, z, random.sampler()).is(com.faceless.world.Woods.BECOMES_FROZEN)) coldWrong++;
+        }
+        helper.assertTrue(cold > 0 && coldWrong == 0, "the frozen woods grow where it was snowy taiga or grove, and only there: " + cold + ", " + coldWrong);
         helper.assertTrue(forest > 0 && his > 0 && his * 100 / forest >= 3 && his * 100 / forest <= 30,
                 "some of the forest is his: " + his + " of " + forest + " (of " + all + ")");
         helper.succeed();

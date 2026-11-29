@@ -15,26 +15,33 @@ import net.minecraft.world.level.biome.MultiNoiseBiomeSource;
 public class WoodsBiomeSource extends MultiNoiseBiomeSource {
     /** How much of the forest is his (the patches are where the noise is above this): about a ninth. */
     public static final double THRESHOLD = 0.72;
-    private final Holder<Biome> woods;
-    private final TagKey<Biome> becomes;
+    /** His woods, and what they take the place of: forest and taiga become the one; snowy taiga and groves, the frozen one. */
+    public record Kind(Holder<Biome> woods, TagKey<Biome> becomes) {}
+
+    private final java.util.List<Kind> kinds;
     private final long seed;
 
-    public WoodsBiomeSource(MultiNoiseBiomeSource original, Holder<Biome> woods, TagKey<Biome> becomes, long seed) {
+    public WoodsBiomeSource(MultiNoiseBiomeSource original, java.util.List<Kind> kinds, long seed) {
         super(original.parameters);
-        this.woods = woods;
-        this.becomes = becomes;
+        this.kinds = java.util.List.copyOf(kinds);
         this.seed = seed;
+    }
+
+    public WoodsBiomeSource(MultiNoiseBiomeSource original, Holder<Biome> woods, TagKey<Biome> becomes, long seed) {
+        this(original, java.util.List.of(new Kind(woods, becomes)), seed);
     }
 
     @Override
     protected Stream<Holder<Biome>> collectPossibleBiomes() {
-        return Stream.concat(super.collectPossibleBiomes(), Stream.of(woods));
+        return Stream.concat(super.collectPossibleBiomes(), kinds.stream().map(Kind::woods));
     }
 
     @Override
     public Holder<Biome> getNoiseBiome(int x, int y, int z, Climate.Sampler sampler) {
         Holder<Biome> there = super.getNoiseBiome(x, y, z, sampler);
-        return inPatch(seed, x, z) && there.is(becomes) ? woods : there;
+        if (!inPatch(seed, x, z)) return there;
+        for (Kind kind : kinds) if (there.is(kind.becomes())) return kind.woods();
+        return there;
     }
 
     /** Is the column at these biome coordinates (blocks / 4) inside one of his patches? */

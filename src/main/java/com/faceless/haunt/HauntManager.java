@@ -695,7 +695,7 @@ public final class HauntManager {
     private static int cmdWoods(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         ServerPlayer p = ctx.getSource().getPlayerOrException();
         ServerLevel level = p.serverLevel();
-        var found = level.findClosestBiome3d(b -> b.is(com.faceless.world.Woods.BIOME), p.blockPosition(), 6400, 32, 64);
+        var found = level.findClosestBiome3d(b -> b.is(com.faceless.world.Woods.BIOME) || b.is(com.faceless.world.Woods.FROZEN), p.blockPosition(), 6400, 32, 64);
         if (found == null) {
             ctx.getSource().sendFailure(Component.literal("None of his woods within 6 km of here (they only grow in newly made forest and taiga)."));
             return 0;

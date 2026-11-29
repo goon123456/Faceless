@@ -26,6 +26,9 @@ public final class Woods {
     public static final ResourceKey<Biome> BIOME = ResourceKey.create(Registries.BIOME, ResourceLocation.fromNamespaceAndPath(Faceless.MODID, "slender_woods"));
     /** The biomes that are his woods instead, inside his patches. */
     public static final TagKey<Biome> BECOMES = TagKey.create(Registries.BIOME, ResourceLocation.fromNamespaceAndPath(Faceless.MODID, "becomes_slender_woods"));
+    /** His woods where it's cold: the same dead trees, under snow. */
+    public static final ResourceKey<Biome> FROZEN = ResourceKey.create(Registries.BIOME, ResourceLocation.fromNamespaceAndPath(Faceless.MODID, "frozen_slender_woods"));
+    public static final TagKey<Biome> BECOMES_FROZEN = TagKey.create(Registries.BIOME, ResourceLocation.fromNamespaceAndPath(Faceless.MODID, "becomes_frozen_slender_woods"));
     /** How much more he's at you in there. */
     public static final double PRESSURE = 1.5;
 
@@ -47,9 +50,11 @@ public final class Woods {
         ChunkGenerator generator = stem.generator();
         // only the ordinary kind of world (not flat, not one another mod has already swapped out)
         if (generator.getBiomeSource().getClass() != MultiNoiseBiomeSource.class) return;
-        Holder<Biome> woods = server.registryAccess().registryOrThrow(Registries.BIOME).getHolderOrThrow(BIOME);
+        var biomes = server.registryAccess().registryOrThrow(Registries.BIOME);
         long seed = server.getWorldData().worldGenOptions().seed();
-        WoodsBiomeSource source = new WoodsBiomeSource((MultiNoiseBiomeSource) generator.getBiomeSource(), woods, BECOMES, seed);
+        WoodsBiomeSource source = new WoodsBiomeSource((MultiNoiseBiomeSource) generator.getBiomeSource(), List.of(
+                new WoodsBiomeSource.Kind(biomes.getHolderOrThrow(BIOME), BECOMES),
+                new WoodsBiomeSource.Kind(biomes.getHolderOrThrow(FROZEN), BECOMES_FROZEN)), seed);
         generator.biomeSource = source;
         // (what gets generated where is worked out from the biomes there can be: again, now there's one more)
         generator.featuresPerStep = Suppliers.memoize(() -> FeatureSorter.buildFeaturesPerStep(List.copyOf(source.possibleBiomes()),
@@ -58,7 +63,8 @@ public final class Woods {
 
     /** Is {@code player} in his woods? */
     public static boolean in(ServerPlayer player) {
-        return player.serverLevel().getBiome(player.blockPosition()).is(BIOME);
+        Holder<Biome> here = player.serverLevel().getBiome(player.blockPosition());
+        return here.is(BIOME) || here.is(FROZEN);
     }
 
     /** How much more he's at {@code player} for where they are: half again as much in his woods. */

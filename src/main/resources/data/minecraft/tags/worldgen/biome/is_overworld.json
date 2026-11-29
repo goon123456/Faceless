@@ -1,6 +1,7 @@
 {
   "replace": false,
   "values": [
-    "faceless:slender_woods"
+    "faceless:slender_woods",
+    "faceless:frozen_slender_woods"
   ]
 }

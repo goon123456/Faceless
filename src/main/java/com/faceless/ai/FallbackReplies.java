@@ -633,7 +633,8 @@ public final class FallbackReplies {
             Events.Event e = recent.get(i);
             if (now - e.at() > 20 * 60 * 5) break; // only the last few minutes
             if (mem != null && e.at() <= mem.mentioned) break; // already talked about
-            String[] lines = HAPPENED.get(e.key().startsWith("scare:") ? "scare" : e.key());
+            String key = e.key().startsWith("scare:") ? "scare" : e.key();
+            String[] lines = HAPPENED.containsKey(key) ? HAPPENED.get(key) : HAPPENED_TOO.get(key);
             if (lines == null) continue;
             if (r.nextInt(2) == 0) return null; // not every time
             if (mem != null) mem.mentioned = e.at();
@@ -641,6 +642,17 @@ public final class FallbackReplies {
         }
         return null;
     }
+
+    /** (More of the same: the things he's done to you since.) */
+    private static final Map<String, String[]> HAPPENED_TOO = Map.of(
+            "lured", l("you came when it called. that wasn't your friend.", "you walked out into the dark for a voice. i'd have warned you, once."),
+            "stranger", l("who were you talking to? there was nobody there.", "you saw someone today. nobody else did."),
+            "stranger_body", l("you found them, then. the one who left.", "i put that one where you'd find it."),
+            "real_name", l("i know what they call you now.", "i heard your name. your real one."),
+            "mind", l("you're starting to see things. good.", "it's getting harder to tell, isn't it. what's there and what isn't."),
+            "quest_failed", l("you failed me.", "you were too slow. i haven't forgotten."),
+            "quest_done", l("you did what i asked.", "the work was done properly. i noticed."),
+            "cast_out", l("you were mine. you aren't any more.", "i gave you everything and you gave me nothing back."));
 
     private static final Map<String, String[]> HAPPENED = Map.of(
             "ran", l("you ran from me.", "you ran earlier. why?"),
@@ -717,6 +729,22 @@ public final class FallbackReplies {
 
     private static void say(Intent intent, String[] cold, String[] curious) {
         LINES.put(intent, new String[][] {cold, curious});
+    }
+
+    /** More lines for a topic that already has some (the same two moods). */
+    private static void more(Intent intent, String[] cold, String[] curious) {
+        String[][] had = LINES.get(intent);
+        if (had == null) {
+            LINES.put(intent, new String[][] {cold, curious});
+            return;
+        }
+        LINES.put(intent, new String[][] {join(had[0], cold), join(had[Math.min(1, had.length - 1)], curious)});
+    }
+
+    private static String[] join(String[] a, String[] b) {
+        String[] out = java.util.Arrays.copyOf(a, a.length + b.length);
+        System.arraycopy(b, 0, out, a.length, b.length);
+        return out;
     }
 
     private static String[] l(String... lines) {
@@ -934,5 +962,104 @@ public final class FallbackReplies {
                 l("...it changes nothing.", "then you're stranger than the others.", "i don't know what to do with that. i'll keep it anyway."),
                 l("then don't say it.", "...oh.", "that was cruel."),
                 l("find out, then. and tell me.", "say it again when you're sure.")});
+    
+        // ---- more to say (plain words: what he sees, what he'll do; never riddles)
+        more(Intent.GREET,
+                l("hello. you look tired.", "you again. i counted how long you were gone.", "i heard you coming before you spoke.",
+                        "hello. don't look for me. you won't like where i am.", "you say that like you can see me. you can't."),
+                l("hello, {name}. you've been busy. i watched.", "there you are. i have something for you to do.", "hello. you're late."));
+        more(Intent.BYE,
+                l("go on. i'll walk behind you.", "leave the door open.", "you'll talk to me again. everyone does.", "i'll be at the window."),
+                l("go. rest. there's work tomorrow.", "goodbye, {name}. don't lose the mask."));
+        more(Intent.HOW_ARE_YOU,
+                l("patient.", "hungry. not for food.", "the same as yesterday. closer than yesterday.", "i don't sleep, so: awake."),
+                l("better, since you started working.", "pleased with you. don't make me say it twice."));
+        more(Intent.NAME,
+                l("you don't need my name. you need to run.", "the villagers have a word for me. they don't say it at night.",
+                        "call me whatever you like. it won't make me leave."),
+                l("you may call me what you like. you've earned that much.", "i had a name once. nobody alive knows it."));
+        more(Intent.SLENDER,
+                l("that's a name from a story. i was here before the story.", "say it three times if you like. i'm already here.",
+                        "they drew me thin so they'd feel safer."),
+                l("it's a poor name. i let you use it.", "the others call me that. you can do better."));
+        more(Intent.META,
+                l("touch the tree nearest you. that's how real i am.", "you saw me. your eyes work.", "ask your friend what they heard last night."),
+                l("you've carried bodies for me. don't ask me that.", "i'm real enough to have given you that mask."));
+        more(Intent.FACE,
+                l("there's skin where it should be. nothing else.", "you looked for my eyes. that's when the noise started, wasn't it.",
+                        "you'd stop asking if you'd seen it up close."),
+                l("you wear my face already. the mask is all there is.", "no. and you don't need yours either, when you work."));
+        more(Intent.WHERE,
+                l("count the trees to your left. i'm behind the fourth.", "close enough to hear you breathing.", "where you were standing a minute ago.",
+                        "outside. i don't come in. yet."),
+                l("near. i'm always near my own.", "watching you work. keep going."));
+        more(Intent.WHY,
+                l("because you took the page.", "you looked at me. most people look away.", "there doesn't have to be a reason. you were there.",
+                        "you came into the trees alone."),
+                l("because you're useful.", "i chose you. don't ask me to explain it."));
+        more(Intent.COME,
+                l("i'm coming. put the light out first.", "stand by the trees and wait.", "i was already on my way.", "not while you're watching."),
+                l("come to me. you know where the trees are.", "when the work's done, i'll come."));
+        more(Intent.THANKS,
+                l("don't thank me. i haven't finished.", "you're thanking the wrong thing.", "you won't be grateful for long."),
+                l("thank me by working.", "i gave it because you earned it. nothing more."));
+        more(Intent.FRIEND,
+                l("i watched {friend} too. they sleep with the door unlocked.", "your friends don't see me yet. that can change.",
+                        "which of them would you send out first?", "i don't have friends. i have people i haven't taken."),
+                l("{friend} doesn't know what you are. keep it that way.", "you have me. you don't need them."));
+        more(Intent.GIFT,
+                l("i don't want your things.", "keep it. you'll need it in the woods.", "leave it at the trees. i'll decide."),
+                l("pour it out under my mark. that's the only gift i take.", "blood, or nothing."));
+        more(Intent.PAGES,
+                l("each one you take, i stand a little nearer.", "you could stop taking them. you won't.", "there are eight. you know what happens at eight.",
+                        "they're mine. i put them where you'd look."),
+                l("nail them where people sleep. that's what they're for.", "the pages are done with you. now you put them up for others."));
+        more(Intent.COMPLIMENT,
+                l("that won't keep you alive.", "you say kind things when you're scared.", "i heard you. it changes nothing."),
+                l("good. remember who you said it to.", "flattery. i'll allow it, from you."));
+        more(Intent.LAUGH,
+                l("laugh now. it's still daylight.", "i've heard that laugh. it stops when the torches go out.", "keep laughing. it tells me where you are."),
+                l("laugh. you've worked hard enough.", "something amuses you. good. back to work."));
+        more(Intent.GAME,
+                l("i don't play. i wait.", "we're already playing. you're losing slowly.", "you hide. i'll count."),
+                l("the only game is the work.", "finish what i gave you. then ask."));
+        more(Intent.FEAR,
+                l("good. stay scared. it keeps you interesting.", "you should be. i'm close.", "being scared won't help. neither will the door."),
+                l("you don't need to be afraid of me. only of failing me.", "nothing out there will touch you while you wear my mask."));
+        more(Intent.SADNESS,
+                l("i noticed. you've been slower today.", "sad people stand still. that makes it easy.", "i don't feel that. i only watch it."),
+                l("be sad later. there's work.", "i don't comfort. but nothing will hurt you tonight."));
+        more(Intent.SLEEP,
+                l("sleep. i'll stand at the foot of the bed.", "i like it when you sleep. you don't move.", "leave the window. i want to watch."),
+                l("sleep. you'll dream of the work.", "rest. i'll wake you if i need you."));
+        more(Intent.INSULT,
+                l("say it to my face. come outside and say it.", "i've been called worse by people who are in the ground now.",
+                        "that's one. i'm keeping count.", "you're braver in chat than you are in the trees."),
+                l("careful. you're mine, not my equal.", "i'll forget that. once."));
+        more(Intent.GO_AWAY,
+                l("no.", "you don't decide that.", "i'll go when you've nothing left to take.", "i was here first. you leave."),
+                l("you wear my mask. where would i go?", "you asked for this. i don't leave my own."));
+        more(Intent.THREAT,
+                l("try. bring the sword. bring all of them.", "others tried. i still have what's left of them.", "you can't hurt me. you've seen that.",
+                        "come and do it, then. i'm by the trees."),
+                l("you'd raise a hand to me? after what i've given you?", "put it down. you know how that ends."));
+        more(Intent.QUESTION,
+                l("ask it plainly and i'll answer.", "i don't know. i only know about you.", "why do you want to know?", "ask me something about yourself."),
+                l("that isn't your concern. the work is.", "i'll tell you when you need to know."));
+        more(Intent.SHORT,
+                l("say more.", "go on.", "i'm listening.", "that's all?"),
+                l("speak up, {name}.", "say what you mean."));
+        more(Intent.OTHER,
+                l("i heard you.", "keep talking. i like to know where you are.", "that's what you want to tell me?", "i don't care about that. i care where you sleep.",
+                        "say that again when it's dark.", "you talk a lot for someone being followed."),
+                l("i heard. now the work.", "tell me when it's done.", "you talk to me more than the others did."));
+        more(Intent.ABOUT,
+                l("i'm older than the village. older than the road to it.", "i can't die. you've seen people try.", "i don't eat. i don't sleep. i watch.",
+                        "i've always been in the trees. the trees came later."),
+                l("i've had other proxies. you've lasted longer than most.", "i am what you work for. that's enough to know."));
+        more(Intent.LORE,
+                l("take all eight and i take you to my woods. find eight more there and a door opens.", "three times there's a door. the fourth time there isn't.",
+                        "salt and smoke keep me out for a night or two. they run out.", "the light hurts. that's why your torches go out."),
+                l("you know the rules. you're past them now.", "the pages are for the others. you already belong to me."));
     }
 }
