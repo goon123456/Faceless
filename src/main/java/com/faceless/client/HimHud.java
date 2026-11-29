@@ -92,8 +92,10 @@ public final class HimHud {
         List<Slot> s = new ArrayList<>();
         switch (menu) {
             case "scares" -> {
+                // his face first, then every scare there is
                 ScareKind[] kinds = ScareKind.values();
-                pageOf(s, kinds.length, i -> Slot.use(nice(kinds[i].name()), scareIcon(kinds[i]), "scare", kinds[i].name(), true));
+                pageOf(s, kinds.length + 1, i -> i == 0 ? Slot.use("Show them your face", icon(Items.SKELETON_SKULL), "stare", "", true)
+                        : Slot.use(nice(kinds[i - 1].name()), scareIcon(kinds[i - 1]), "scare", kinds[i - 1].name(), true));
             }
             case "cheese" -> {
                 s.add(Slot.use("Tear them in half", icon(Items.SHEARS), "cheese", "WAIST", true));
@@ -113,8 +115,8 @@ public final class HimHud {
             default -> {
                 s.add(Slot.use("Vanish / appear", PotionContents.createItemStack(Items.POTION, Potions.INVISIBILITY), "vanish", "", false));
                 s.add(Slot.use("Step forward (while nobody's looking)", icon(Items.ENDER_PEARL), "step", "", false));
-                s.add(Slot.use("Show them your face", icon(ModItems.MASK.get()), "stare", "", true));
-                s.add(Slot.open("Scares", icon(Items.ECHO_SHARD), "scares"));
+                s.add(Slot.use("Offer them the job (his mask, left behind them)", icon(ModItems.MASK.get()), "offer", "", true));
+                s.add(Slot.open("Scares (and your face)", icon(Items.ECHO_SHARD), "scares"));
                 s.add(Slot.use("Whisper to them...", icon(Items.WRITABLE_BOOK), "whisper", "", true));
                 s.add(Slot.open("Give them a quest", icon(ModItems.JOURNAL.get()), "quests"));
                 s.add(Slot.open("Tear them apart", icon(Items.SHEARS), "cheese"));

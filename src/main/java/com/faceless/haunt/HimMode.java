@@ -130,6 +130,12 @@ public final class HimMode {
             case "stare":
                 Net.send(t, new JumpscarePayload(4));
                 return "Your face, on " + who + "'s screen.";
+            case "offer":
+                // the proxy job: your mask, left on the ground behind them ("i left you a face. turn around. put it on.")
+                if (d.proxy) return who + " already works for you.";
+                if (t.isSpectator() || d.forest.active || d.ending.stopsHaunting()) return who + " can't take the job right now.";
+                Proxy.offerMask(t, d);
+                return "Your mask is on the ground behind " + who + ". If they put it on, they're yours.";
             case "scare":
                 return Torment.trigger(t, ScareKind.valueOf(arg), stage, true) ? "Scared " + who + "." : "That couldn't happen where " + who + " is.";
             case "whisper":
