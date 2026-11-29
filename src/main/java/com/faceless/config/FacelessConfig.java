@@ -18,6 +18,8 @@ public final class FacelessConfig {
     public static final ModConfigSpec.BooleanValue ENDINGS;
     public static final ModConfigSpec.BooleanValue BONDING;
     public static final ModConfigSpec.BooleanValue VILLAGER_TALK;
+    public static final ModConfigSpec.BooleanValue CORPSES;
+    public static final ModConfigSpec.BooleanValue BLOOD;
     public static final ModConfigSpec.IntValue RARITY;
     public static final ModConfigSpec.IntValue QUIET_DAYS;
     public static final ModConfigSpec.BooleanValue SUBTLE;
@@ -63,11 +65,31 @@ public final class FacelessConfig {
                 .define("minimalHints", true);
         VILLAGER_TALK = b.comment("Villagers chat with you before trading (right-click opens a talk screen with a Trade button).")
                 .define("villagerChat", true);
+        CORPSES = b.comment("Creatures and players leave a body when they die (their drops stay in it until searched).")
+                .define("bodies", true);
+        BLOOD = b.comment("Hits draw blood, which stains the ground for a while.")
+                .define("blood", true);
         b.pop();
         SPEC = b.build();
     }
 
     private FacelessConfig() {}
+
+    public static boolean corpses() {
+        try {
+            return !SPEC.isLoaded() || CORPSES.get();
+        } catch (IllegalStateException e) {
+            return true;
+        }
+    }
+
+    public static boolean blood() {
+        try {
+            return !SPEC.isLoaded() || BLOOD.get();
+        } catch (IllegalStateException e) {
+            return true;
+        }
+    }
 
     public static boolean villagerTalk() {
         try {

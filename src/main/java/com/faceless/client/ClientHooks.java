@@ -51,6 +51,14 @@ public final class ClientHooks {
         Minecraft.getInstance().setScreen(new DialogueScreen(line, options));
     }
 
+    public static void deathSettings(boolean corpses, boolean blood) {
+        DeathClient.settings(corpses, blood);
+    }
+
+    public static void folderSkin(String name, byte[] png) {
+        BodySkins.addFolderSkin(name, png);
+    }
+
     /** A villager talking: a new conversation, or their answer in the one already open. */
     public static void openVillagerTalk(int villager, String who, String line, List<String> options) {
         Minecraft mc = Minecraft.getInstance();

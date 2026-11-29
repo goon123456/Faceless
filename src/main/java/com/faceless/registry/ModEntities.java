@@ -51,5 +51,14 @@ public final class ModEntities {
                     .updateInterval(1)
                     .build("remains"));
 
+    /** A body: whatever died, lying where it fell (or hanging, or hooked, or impaled). */
+    public static final DeferredHolder<EntityType<?>, EntityType<com.faceless.entity.CorpseEntity>> CORPSE =
+            ENTITIES.register("corpse", () -> EntityType.Builder
+                    .<com.faceless.entity.CorpseEntity>of(com.faceless.entity.CorpseEntity::new, MobCategory.MISC)
+                    .sized(0.9f, 0.45f)
+                    .clientTrackingRange(8)
+                    .updateInterval(10)
+                    .build("corpse"));
+
     private ModEntities() {}
 }

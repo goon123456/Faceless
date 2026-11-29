@@ -1304,4 +1304,67 @@ public class FacelessGameTests {
         }
         helper.succeed();
     }
+    /**
+     * Blood: a big splatter lies across every block it reaches (each knowing where its middle is), it sits on the wall
+     * it hit, it goes with the floor under it, a pool lands where blood already is, and it's never in the way: nothing
+     * to bump into or aim at, nothing on maps.
+     */
+    @GameTest(template = "empty")
+    public static void bloodSplatters(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos c = helper.absolutePos(new BlockPos(0, 0, 0)).above(24);
+        for (BlockPos p : BlockPos.betweenClosed(c.offset(-5, -1, -5), c.offset(5, 4, 5))) {
+            level.setBlock(p, p.getY() == c.getY() - 1 ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
+        }
+        for (int dx = -5; dx <= 5; dx++) for (int dy = 0; dy <= 3; dy++) level.setBlock(c.offset(dx, dy, -4), Blocks.STONE_BRICKS.defaultBlockState(), 2);
+        var r = net.minecraft.util.RandomSource.create(5);
+
+        helper.assertTrue(com.faceless.block.BloodBlock.floor(level, c, r, com.faceless.block.BloodBlockEntity.POOL, 0.5f, 0.5f, 0.3f, 3f,
+                com.faceless.block.BloodBlockEntity.AS_IS), "the pool landed");
+        int blocks = 0;
+        for (BlockPos p : BlockPos.betweenClosed(c.offset(-3, 0, -3), c.offset(3, 0, 3))) {
+            var be = com.faceless.block.BloodBlock.at(level, p);
+            if (be == null) continue;
+            blocks++;
+            var s = be.splats().get(0);
+            helper.assertTrue(s.kind() == com.faceless.block.BloodBlockEntity.POOL && s.onFloor(), "a pool, on the floor");
+            helper.assertTrue(Math.abs(s.cx() - (0.5f - (p.getX() - c.getX()))) < 1e-4 && Math.abs(s.cy() - (0.5f - (p.getZ() - c.getZ()))) < 1e-4,
+                    "each block knows where the middle of it is: " + p.subtract(c) + " " + s);
+        }
+        helper.assertTrue(blocks >= 4 && blocks <= 16, "a pool three blocks across lies over several blocks: " + blocks);
+
+        var blood = level.getBlockState(c);
+        helper.assertTrue(blood.is(com.faceless.registry.ModBlocks.BLOOD.get()), "blood where the pool's middle is");
+        helper.assertTrue(blood.getShape(level, c).isEmpty() && blood.getCollisionShape(level, c).isEmpty()
+                && blood.getVisualShape(level, c, net.minecraft.world.phys.shapes.CollisionContext.empty()).isEmpty(), "nothing to bump into or aim at");
+        helper.assertTrue(blood.getMapColor(level, c) == net.minecraft.world.level.material.MapColor.NONE, "nothing on maps");
+        helper.assertTrue(blood.getRenderShape() == net.minecraft.world.level.block.RenderShape.INVISIBLE, "no block model for map mods to draw");
+        helper.assertTrue(blood.canBeReplaced(), "anything can be built over it");
+
+        BlockPos front = c.offset(0, 2, -3);
+        helper.assertTrue(com.faceless.block.BloodBlock.wall(level, front, net.minecraft.core.Direction.SOUTH, r, com.faceless.block.BloodBlockEntity.WALL,
+                0.5f, 0.5f, 0.9f, com.faceless.block.BloodBlockEntity.MIRROR), "blood on the wall");
+        var onWall = com.faceless.block.BloodBlock.at(level, front);
+        helper.assertTrue(onWall != null && onWall.hasWall(net.minecraft.core.Direction.SOUTH), "it's on the wall's south face");
+        helper.assertFalse(com.faceless.block.BloodBlock.wall(level, c.offset(0, 2, 0), net.minecraft.core.Direction.SOUTH, r,
+                com.faceless.block.BloodBlockEntity.WALL, 0.5f, 0.5f, 0.6f, com.faceless.block.BloodBlockEntity.AS_IS), "no wall, no blood on it");
+
+        // the floor goes: so does the blood that was on it
+        level.setBlockAndUpdate(c.below(), Blocks.AIR.defaultBlockState());
+        helper.assertTrue(level.getBlockState(c).isAir(), "blood with nothing under it goes");
+        level.setBlockAndUpdate(c.below(), Blocks.STONE.defaultBlockState());
+
+        // a body falls where it was hit: its pool lands on the blood already there
+        BlockPos spot = c.offset(2, 0, 2);
+        com.faceless.block.BloodBlock.floor(level, spot, r, com.faceless.block.BloodBlockEntity.SPRAY, 0.5f, 0.5f, 0f, 1f,
+                com.faceless.block.BloodBlockEntity.AS_IS);
+        var cow = net.minecraft.world.entity.EntityType.COW.create(level);
+        helper.assertTrue(cow != null, "a cow");
+        cow.moveTo(spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5, 0f, 0f);
+        com.faceless.death.Bleeding.pool(level, cow);
+        var here = com.faceless.block.BloodBlock.at(level, spot);
+        helper.assertTrue(here != null && here.has(com.faceless.block.BloodBlockEntity.POOL, com.faceless.block.BloodBlockEntity.FLOOR),
+                "the pool lands on the spray already there");
+        helper.succeed();
+    }
 }

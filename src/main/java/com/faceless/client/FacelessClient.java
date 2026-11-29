@@ -20,6 +20,8 @@ public class FacelessClient {
         modBus.addListener(FacelessClient::onRegisterLayers);
         modBus.addListener(FacelessClient::onRegisterGuiLayers);
         modBus.addListener(FacelessClient::onRegisterDimensionEffects);
+        modBus.addListener((net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent e) ->
+                e.registerSpriteSet(com.faceless.registry.ModParticles.BLOOD_DROP.get(), BloodDropParticle.Provider::new));
         modBus.addListener(FacelessPlayers::onRegisterKeys);
         modBus.addListener(MaskLift::onAddLayers);
         modBus.addListener(VillagerKnife::onAddLayers);
@@ -30,6 +32,8 @@ public class FacelessClient {
                     e.registerItem(KnifeView.HAND, com.faceless.registry.ModItems.KNIFE.get());
                 });
         NeoForge.EVENT_BUS.addListener(MaskView::onClientTick);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, DeathClient::onRenderPre);
+        NeoForge.EVENT_BUS.addListener(DeathClient::onRenderPost);
         NeoForge.EVENT_BUS.addListener(VillagerKnife::onRenderPre);
         NeoForge.EVENT_BUS.addListener(VillagerKnife::onRenderPost);
         NeoForge.EVENT_BUS.addListener(MaskView::onRightClickEmpty);
@@ -76,8 +80,10 @@ public class FacelessClient {
     private static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(ModEntities.FACELESS.get(), FacelessRenderer::new);
         event.registerBlockEntityRenderer(com.faceless.registry.ModBlocks.MISSING_POSTER_ENTITY.get(), MissingPosterRenderer::new);
+        event.registerBlockEntityRenderer(com.faceless.registry.ModBlocks.BLOOD_ENTITY.get(), BloodRenderer::new);
         event.registerEntityRenderer(ModEntities.PAGE.get(), PageRenderer::new);
         event.registerEntityRenderer(ModEntities.DOPPELGANGER.get(), DoppelgangerRenderer::new);
+        event.registerEntityRenderer(ModEntities.CORPSE.get(), CorpseRenderer::new);
         event.registerEntityRenderer(ModEntities.REMAINS.get(), RemainsRenderer::new);
     }
 

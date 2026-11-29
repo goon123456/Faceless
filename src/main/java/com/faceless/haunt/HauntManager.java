@@ -199,6 +199,36 @@ public final class HauntManager {
         return 0;
     }
 
+    /** A body a few steps in front of you: a person (or a villager), lying (or hanging, or impaled) as asked. */
+    private static int layBody(CommandContext<CommandSourceStack> ctx, String skin, String lieName) throws CommandSyntaxException {
+        ServerPlayer p = ctx.getSource().getPlayerOrException();
+        var r = p.getRandom();
+        com.faceless.entity.CorpseEntity.Lie lie;
+        try {
+            lie = com.faceless.entity.CorpseEntity.Lie.valueOf(lieName.toUpperCase(java.util.Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            ctx.getSource().sendFailure(Component.literal("Lie: back, face, side, hanging, hooked or impaled."));
+            return 0;
+        }
+        boolean masked = skin.endsWith("+mask");
+        String key = masked ? skin.substring(0, skin.length() - 5) : skin;
+        var looks = key.equals("villager") ? com.faceless.death.BodyLooks.villager(r, false)
+                : com.faceless.death.BodyLooks.person(key.equals("random") ? com.faceless.death.BodyLooks.randomSkin(r) : key, masked, "");
+        var body = com.faceless.entity.CorpseEntity.create(p.level());
+        body.setLooks(looks);
+        var at = p.position().add(p.getLookAngle().multiply(1, 0, 1).normalize().scale(2.5));
+        double y = lie.anchored() ? p.getY() + (lie == com.faceless.entity.CorpseEntity.Lie.IMPALED ? 1.5 : 0.6) : p.getY();
+        body.moveTo(at.x, y, at.z, p.getYRot() + 180f, 0f);
+        body.setLie(lie);
+        body.setPreserved(lie.anchored());
+        if (lie.anchored()) body.setAnchor(null);
+        body.setDied(p.level().getGameTime());
+        p.level().addFreshEntity(body);
+        ctx.getSource().sendSuccess(() -> Component.literal("A body (" + looks.getString("skin") + looks.getString("kind").replace("faceless:person", "")
+                + ", " + lie.name().toLowerCase(java.util.Locale.ROOT) + ")."), false);
+        return 1;
+    }
+
     private static int runTear(ServerPlayer player, boolean demo, Butcher.Kind kind) {
         return (demo ? Butcher.demo(player, kind) : Butcher.tear(player, kind)) ? 1 : 0;
     }
@@ -227,6 +257,14 @@ public final class HauntManager {
                 .requires(src -> src.hasPermission(2))
                 // Everything below, and more, from one panel.
                 .then(Commands.literal("admin").executes(ctx -> AdminPanel.open(ctx.getSource().getPlayerOrException())))
+                // A body where you're looking: /faceless body [skin] [lie] (skin: random, villager, mod:hiker, builtin:wide/steve...).
+                .then(Commands.literal("body")
+                        .executes(ctx -> layBody(ctx, "random", "back"))
+                        .then(Commands.argument("skin", com.mojang.brigadier.arguments.StringArgumentType.string())
+                                .executes(ctx -> layBody(ctx, com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "skin"), "back"))
+                                .then(Commands.argument("lie", com.mojang.brigadier.arguments.StringArgumentType.word())
+                                        .executes(ctx -> layBody(ctx, com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "skin"),
+                                                com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "lie"))))))
                 // Villagers: make the one you're looking at his (or not), have him take one, set how much they suspect you.
                 .then(Commands.literal("villager")
                         .then(Commands.literal("his").executes(ctx -> {

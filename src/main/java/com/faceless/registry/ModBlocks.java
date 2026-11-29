@@ -99,10 +99,11 @@ public final class ModBlocks {
             () -> new com.faceless.block.MissingPosterBlock(BlockBehaviour.Properties.of().mapColor(MapColor.SNOW)
                     .noCollission().instabreak().sound(SoundType.GRASS).pushReaction(PushReaction.DESTROY)));
 
-    /** Blood on the ground. No item: it only comes from him. */
+    /** Blood on the ground (or a wall). No item, no outline, no colour on maps: only something you see. */
     public static final DeferredBlock<com.faceless.block.BloodBlock> BLOOD = BLOCKS.register("blood", () -> new com.faceless.block.BloodBlock(
-            BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_RED).noCollission().instabreak().sound(SoundType.SLIME_BLOCK)
-                    .noOcclusion().pushReaction(PushReaction.DESTROY).replaceable()));
+            BlockBehaviour.Properties.of().mapColor(MapColor.NONE).noCollission().instabreak().sound(SoundType.SLIME_BLOCK)
+                    .noOcclusion().noLootTable().pushReaction(PushReaction.DESTROY).replaceable().isViewBlocking((s, l, p) -> false)
+                    .isSuffocating((s, l, p) -> false)));
 
     public static final DeferredRegister<net.minecraft.world.level.block.entity.BlockEntityType<?>> BLOCK_ENTITIES =
             DeferredRegister.create(net.minecraft.core.registries.Registries.BLOCK_ENTITY_TYPE, Faceless.MODID);
@@ -111,6 +112,12 @@ public final class ModBlocks {
             net.minecraft.world.level.block.entity.BlockEntityType<com.faceless.block.MissingPosterBlockEntity>> MISSING_POSTER_ENTITY =
             BLOCK_ENTITIES.register("missing_poster", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
                     .of(com.faceless.block.MissingPosterBlockEntity::new, MISSING_POSTER.get()).build(null));
+
+    @SuppressWarnings("DataFlowIssue")
+    public static final net.neoforged.neoforge.registries.DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>,
+            net.minecraft.world.level.block.entity.BlockEntityType<com.faceless.block.BloodBlockEntity>> BLOOD_ENTITY =
+            BLOCK_ENTITIES.register("blood", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
+                    .of(com.faceless.block.BloodBlockEntity::new, BLOOD.get()).build(null));
 
     private static <B extends Block> DeferredBlock<B> block(String name, Supplier<B> factory) {
         DeferredBlock<B> block = BLOCKS.register(name, factory);

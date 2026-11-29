@@ -32,6 +32,7 @@ public class Faceless {
         modBus.addListener(com.faceless.compat.TopCompat::onEnqueue); // hidden from The One Probe
         ModAttachments.ATTACHMENTS.register(modBus);
         ModSounds.SOUNDS.register(modBus);
+        com.faceless.registry.ModParticles.PARTICLES.register(modBus);
         com.faceless.registry.ModBlocks.BLOCKS.register(modBus);
         com.faceless.registry.ModBlocks.BLOCK_ENTITIES.register(modBus);
         com.faceless.registry.ModItems.ITEMS.register(modBus);
@@ -74,6 +75,11 @@ public class Faceless {
         if (!net.neoforged.fml.loading.FMLEnvironment.production) NeoForge.EVENT_BUS.addListener(DevTools::onServerTick);
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.HimMode::onLogin);
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.HimMode::onLogout);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, com.faceless.death.Corpses::onDeath);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, com.faceless.death.Corpses::onDrops);
+        NeoForge.EVENT_BUS.addListener(com.faceless.death.Corpses::onServerTick);
+        NeoForge.EVENT_BUS.addListener(com.faceless.death.Bleeding::onDamage);
+        NeoForge.EVENT_BUS.addListener(com.faceless.death.DeathSync::onLogin);
         NeoForge.EVENT_BUS.addListener(com.faceless.village.VillagerTalk::onInteract);
         NeoForge.EVENT_BUS.addListener(com.faceless.village.VillagerTalk::onLogout);
         NeoForge.EVENT_BUS.addListener(com.faceless.village.VillagerTalk::onServerStopped);
@@ -123,6 +129,10 @@ public class Faceless {
         registrar.playToClient(com.faceless.network.FacelessPlayersPayload.TYPE, com.faceless.network.FacelessPlayersPayload.CODEC,
                 (payload, context) -> context.enqueueWork(
                         () -> com.faceless.client.ClientHooks.setFacelessPlayers(payload.players())));
+        registrar.playToClient(com.faceless.network.DeathSettingsPayload.TYPE, com.faceless.network.DeathSettingsPayload.CODEC,
+                (payload, context) -> context.enqueueWork(() -> com.faceless.client.ClientHooks.deathSettings(payload.corpses(), payload.blood())));
+        registrar.playToClient(com.faceless.network.FolderSkinPayload.TYPE, com.faceless.network.FolderSkinPayload.CODEC,
+                (payload, context) -> context.enqueueWork(() -> com.faceless.client.ClientHooks.folderSkin(payload.name(), payload.png())));
         registrar.playToClient(com.faceless.network.VillagerTalkPayload.TYPE, com.faceless.network.VillagerTalkPayload.CODEC,
                 (payload, context) -> context.enqueueWork(() -> com.faceless.client.ClientHooks.openVillagerTalk(
                         payload.villager(), payload.who(), payload.line(), payload.options())));

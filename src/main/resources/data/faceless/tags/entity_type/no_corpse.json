@@ -1,0 +1,8 @@
+{
+  "values": [
+    "minecraft:slime", "minecraft:magma_cube", "minecraft:blaze", "minecraft:breeze", "minecraft:vex", "minecraft:allay",
+    "minecraft:ghast", "minecraft:wither", "minecraft:ender_dragon", "minecraft:shulker", "minecraft:armor_stand",
+    "minecraft:phantom", "minecraft:snow_golem", "minecraft:silverfish", "minecraft:endermite", "minecraft:bee",
+    "faceless:faceless", "faceless:doppelganger"
+  ]
+}

@@ -1,0 +1,206 @@
+package com.faceless.death;
+
+import com.faceless.Faceless;
+import com.faceless.config.FacelessConfig;
+import com.faceless.entity.CorpseEntity;
+import com.faceless.haunt.Backstab;
+import com.faceless.haunt.Butcher;
+import com.faceless.item.MaskItem;
+import com.faceless.registry.ModAttachments;
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.npc.AbstractVillager;
+import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.ResolvableProfile;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+
+/**
+ * Nothing vanishes when it dies any more: it leaves a body (see {@link CorpseEntity}) with its drops
+ * inside, a pool of blood under it, and no red flash or puff of smoke. Only things with no real body
+ * (slimes, blazes, ghosts, him) still vanish. Mob farms don't fill up with bodies: past a limit in one
+ * place, the oldest bodies go first, and in a place where many died very recently things just drop.
+ */
+public final class Corpses {
+    private Corpses() {}
+
+    public static final TagKey<EntityType<?>> NO_CORPSE = TagKey.create(Registries.ENTITY_TYPE, Faceless.id("no_corpse"));
+    /** At most this many bodies within 32 blocks of each other (the oldest go first). */
+    private static final int AREA_LIMIT = 24;
+    /** More deaths than this nearby in the last minute: a farm. Things just drop. */
+    private static final int FARM_DEATHS = 8;
+
+    /** The body each dying thing left, until its drops have gone into it (this same tick). */
+    private static final Map<UUID, CorpseEntity> FRESH = new ConcurrentHashMap<>();
+    /** Mobs that died this tick, to take away at the end of it (before the game's own puff of smoke). */
+    private static final List<LivingEntity> DYING = new ArrayList<>();
+
+    public static boolean enabled() {
+        return FacelessConfig.corpses();
+    }
+
+    // ================================================================ dying
+
+    public static void onDeath(LivingDeathEvent event) {
+        if (event.isCanceled() || !enabled()) return;
+        LivingEntity dead = event.getEntity();
+        if (!(dead.level() instanceof ServerLevel level) || !leavesBody(dead)) return;
+        var source = event.getSource();
+        if (source.is(Butcher.TORN) || source.is(Butcher.BEHEADED)) return; // he tore them apart: their remains are already there
+        if (farmed(level, dead)) return;
+        CorpseEntity body = bodyOf(dead);
+        boolean backstab = source.is(Backstab.BACKSTAB);
+        body.setLie(lieFor(dead, backstab));
+        makeRoom(level, dead);
+        level.addFreshEntity(body);
+        FRESH.put(dead.getUUID(), body);
+        Bleeding.pool(level, dead);
+        if (!(dead instanceof Player)) DYING.add(dead);
+    }
+
+    /** Their drops go into their body, as far as it has room. */
+    public static void onDrops(LivingDropsEvent event) {
+        CorpseEntity body = FRESH.remove(event.getEntity().getUUID());
+        if (body == null || event.isCanceled()) return;
+        for (Iterator<ItemEntity> it = event.getDrops().iterator(); it.hasNext(); ) {
+            ItemEntity drop = it.next();
+            ItemStack left = body.items.addItem(drop.getItem().copy());
+            if (left.isEmpty()) it.remove();
+            else drop.setItem(left);
+        }
+        if (event.getEntity() instanceof Player && body.items.countItem(com.faceless.registry.ModItems.MASK.get()) > 0) {
+            CompoundTag l = body.looks().copy();
+            l.putBoolean("maskInside", true);
+            body.setLooks(l);
+        }
+    }
+
+    /** The end of every tick: the mobs that died go (their body's already there), with no puff of smoke. */
+    public static void onServerTick(ServerTickEvent.Post event) {
+        FRESH.clear();
+        if (DYING.isEmpty()) return;
+        for (LivingEntity e : DYING) {
+            if (!e.isRemoved() && e.isDeadOrDying()) e.remove(Entity.RemovalReason.KILLED);
+        }
+        DYING.clear();
+    }
+
+    public static boolean leavesBody(LivingEntity e) {
+        if (e.getType().is(NO_CORPSE)) return false;
+        if (e instanceof Player p) return !p.isSpectator();
+        return true;
+    }
+
+    /** How they fall: people mostly on their backs, face down if stabbed in the back; animals on their side. */
+    private static CorpseEntity.Lie lieFor(LivingEntity dead, boolean backstab) {
+        if (backstab) return CorpseEntity.Lie.FACE;
+        boolean humanish = dead instanceof Player || dead instanceof AbstractVillager || dead instanceof net.minecraft.world.entity.monster.AbstractIllager
+                || dead instanceof net.minecraft.world.entity.monster.Zombie || dead instanceof net.minecraft.world.entity.monster.AbstractSkeleton
+                || dead instanceof net.minecraft.world.entity.monster.piglin.AbstractPiglin || dead instanceof net.minecraft.world.entity.monster.Witch;
+        if (!humanish) return CorpseEntity.Lie.SIDE;
+        return dead.getRandom().nextInt(4) == 0 ? CorpseEntity.Lie.FACE : CorpseEntity.Lie.BACK;
+    }
+
+    // ================================================================ what the body looks like
+
+    /** A body that looks like {@code dead}, where it fell. (Not yet in the world.) */
+    public static CorpseEntity bodyOf(LivingEntity dead) {
+        CorpseEntity body = CorpseEntity.create(dead.level());
+        CompoundTag looks = new CompoundTag();
+        if (dead instanceof Player p) {
+            looks.putString("kind", "faceless:person");
+            looks.putString("skin", "player:" + p.getUUID());
+            ResolvableProfile.CODEC.encodeStart(NbtOps.INSTANCE, new ResolvableProfile(p.getGameProfile()))
+                    .resultOrPartial(e -> {}).ifPresent(t -> looks.put("profile", t));
+            looks.putBoolean("masked", MaskItem.wearing(p));
+            looks.putString("name", p.getGameProfile().getName());
+        } else {
+            looks.putString("kind", EntityType.getKey(dead.getType()).toString());
+            CompoundTag data = new CompoundTag();
+            dead.saveWithoutId(data);
+            for (String k : STRIP) data.remove(k);
+            looks.put("data", data);
+            if (dead instanceof Villager v && v.getData(ModAttachments.VILLAGER).decided()) {
+                looks.putString("name", com.faceless.village.Villagers.title(v, v.getData(ModAttachments.VILLAGER)));
+            } else if (dead.hasCustomName()) {
+                looks.putString("name", dead.getCustomName().getString());
+            }
+        }
+        body.setLooks(looks);
+        body.moveTo(dead.getX(), dead.getY(), dead.getZ(), dead.yBodyRot, 0f);
+        body.setDied(dead.level().getGameTime());
+        return body;
+    }
+
+    /** What a body doesn't need to look like what it was. */
+    private static final String[] STRIP = {"Brain", "Offers", "Gossips", "Inventory", "Attributes", "active_effects", "Leash",
+            "Passengers", "UUID", "Pos", "Motion", "Rotation", "Health", "HurtTime", "HurtByTimestamp", "DeathTime", "AbsorptionAmount",
+            "FallFlying", "FallDistance", "Fire", "Air", "OnGround", "Invulnerable", "PortalCooldown", "neoforge:attachments",
+            "NeoForgeData", "CustomName", "CustomNameVisible", "LastRestock", "RestocksToday", "Xp", "FoodLevel", "LastGossipDecay",
+            "AngerTime", "AngryAt", "listener", "sleeping_pos", "Paper", "Bukkit"};
+
+    // ================================================================ keeping it reasonable
+
+    /** Many deaths here in the last minute (a mob farm): no bodies, things just drop. */
+    private static boolean farmed(ServerLevel level, LivingEntity dead) {
+        if (dead instanceof Player) return false;
+        long now = level.getGameTime();
+        int recent = 0;
+        for (CorpseEntity c : level.getEntitiesOfClass(CorpseEntity.class, dead.getBoundingBox().inflate(16))) {
+            if (now - c.died() < 1200 && ++recent >= FARM_DEATHS) return true;
+        }
+        return false;
+    }
+
+    /** No more than so many bodies in one place: the oldest go (spilling what they held). */
+    private static void makeRoom(ServerLevel level, LivingEntity dead) {
+        List<CorpseEntity> near = level.getEntitiesOfClass(CorpseEntity.class, dead.getBoundingBox().inflate(32), c -> !c.preserved());
+        if (near.size() < AREA_LIMIT) return;
+        near.sort((a, b) -> Integer.compare(b.age(), a.age()));
+        for (int i = 0; i <= near.size() - AREA_LIMIT; i++) near.get(i).rotAway();
+    }
+
+    // ================================================================ every second, per body
+
+    /** Hooks and branches: still there? Hooked bodies bleed into a cauldron below. */
+    public static void everySecond(CorpseEntity body, ServerLevel level) {
+        if (body.lie().anchored()) {
+            var anchor = body.anchor();
+            if (anchor == null) {
+                if (!body.preserved()) body.letFall(); // (an admin's hanging body needs nothing to hang from)
+                return;
+            }
+            if (!Anchors.holds(level, anchor, body.lie())) {
+                body.letFall();
+                return;
+            }
+            if (body.lie() == CorpseEntity.Lie.HOOKED) BloodWork.drip(body, level, anchor);
+            // a fresh body hanging in the open drips onto the ground below it
+            else if (body.stage() == CorpseEntity.FRESH && !body.drained() && body.getRandom().nextInt(25) == 0) {
+                Bleeding.drip(level, body.position().add(0, body.lie() == CorpseEntity.Lie.IMPALED ? 0.2 : 0.1, 0), body.getRandom());
+            }
+        }
+    }
+
+    /** Right-click on a body: true if something other than searching it happened (a proxy picking it up). */
+    public static boolean interact(ServerPlayer player, CorpseEntity body) {
+        return Carrying.tryPickUp(player, body);
+    }
+}

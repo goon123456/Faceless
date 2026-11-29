@@ -64,7 +64,7 @@ public final class Butcher {
             }
             if (level.getBlockState(p).isAir() && !level.getBlockState(p.below()).isAir()
                     && !level.getBlockState(p.below()).is(ModBlocks.BLOOD.get())) {
-                BloodBlock.splash(level, p.immutable(), r, blood, kind, facing);
+                BloodBlock.splash(level, p.immutable(), r, kind, facing);
                 return;
             }
         }
