@@ -153,7 +153,7 @@ Proxies also **lose time**: now and then they black out and wake up somewhere el
 - **He's at the edge of your screen**, standing between the trees. Turn to look and nobody's there.
 - **Your footsteps come back a moment late**, from just behind you.
 - **What you're carrying is called something else** when you look at it ("he's behind you", "it isn't yours").
-- **Someone who isn't there**: a player you've never heard of "joins the game" (only you see the message, and their name in the player list). A while later they're standing a way off in a skin you don't know, their name over their head, watching you. Walk toward them, or stare, and they turn, walk away and are gone, and they've "left the game". One in four lets you come right up, and turns round. Names are made up fresh each time, the kind real players pick. Works in single player too.
+- **Someone who isn't there**: a player you've never heard of "joins the game" (only you see the message, and their name in the player list). A while later they're standing a way off in a skin you don't know (one of thirty-six made for the mod: hoodies, stripes, plaid, shirts, vests, outdoor gear), their name over their head, watching you. Walk toward them, or stare, and they turn, walk away and are gone, and they've "left the game". One in four lets you come right up, and turns round. Names are made up fresh each time, the kind real players pick. Works in single player too.
 - **The names over your friends' heads are wrong** ("not them", "run", your own name).
 
 Ops can try each with `/faceless mind flicker|fake|steps|items|names|stranger|crows`.
@@ -248,6 +248,7 @@ All other sounds are synthesized by `tools/GenSounds.java`.
 | `python3 tools/gen_splatters.py` | Regenerate the blood splatter designs (needs Pillow) |
 | `python3 tools/gen_camcorder.py` | Rebuild the camcorder's texture and 3D model (needs Pillow) |
 | `python3 tools/gen_bloodwork.py` | Redraw the meat hook, blood cauldron, bottle and bucket of blood, and the sickness icons (needs Pillow) |
+| `python3 tools/gen_player_skins.py [preview.png]` | Redraw the thirty-six skins of the players who aren't there (needs Pillow) |
 | `python3 tools/gen_wards.py` | Redraw the salt, warding charm and incense textures (needs Pillow) |
 | `python3 tools/gen_spindly.py` | Redraw his spindly trees' bark and remake their trunk, branch and twig models (needs Pillow) |
 | `powershell -File tools/convert-sounds.ps1` | Re-synthesize all sounds (needs FFmpeg) |

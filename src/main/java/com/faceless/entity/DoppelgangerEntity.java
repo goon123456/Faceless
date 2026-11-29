@@ -33,6 +33,9 @@ public class DoppelgangerEntity extends PathfinderMob {
     private static final EntityDataAccessor<Optional<UUID>> IMITATED =
             SynchedEntityData.defineId(DoppelgangerEntity.class, EntityDataSerializers.OPTIONAL_UUID);
     /** Client: waving you over. */
+    /** Which of the mod's own player skins it wears (a stranger: see haunt/Strangers); -1: whoever it's pretending to be. */
+    private static final EntityDataAccessor<Integer> SKIN =
+            SynchedEntityData.defineId(DoppelgangerEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Boolean> BECKONING =
             SynchedEntityData.defineId(DoppelgangerEntity.class, EntityDataSerializers.BOOLEAN);
     private static final String[] CALLS = {"come here", "over here", "why are you just standing there", "this way",
@@ -72,6 +75,14 @@ public class DoppelgangerEntity extends PathfinderMob {
     /** Nobody you know: a stranger, with a name you've never seen, who only stands and watches (see haunt/Strangers). */
     private boolean stranger;
     private int leaving = -1;
+
+    public int skin() {
+        return entityData.get(SKIN);
+    }
+
+    public void setSkin(int skin) {
+        entityData.set(SKIN, skin);
+    }
 
     public void setStranger() {
         this.stranger = true;
@@ -152,6 +163,7 @@ public class DoppelgangerEntity extends PathfinderMob {
 
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        builder.define(SKIN, -1);
         super.defineSynchedData(builder);
         builder.define(IMITATED, Optional.empty());
         builder.define(BECKONING, false);

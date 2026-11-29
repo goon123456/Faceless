@@ -27,6 +27,8 @@ import net.minecraft.world.phys.Vec3;
 public final class Strangers {
     private Strangers() {}
 
+    /** How many skins there are for them (assets/faceless/textures/entity/players). */
+    public static final int SKINS = 36;
     private static final String[] FIRST = {"Shadow", "Pixel", "Mossy", "Ender", "Ghost", "Toast", "Pickle", "Nova", "Frost", "Ember", "Rusty", "Lunar",
             "Sleepy", "Quiet", "Cobalt", "Maple", "Onyx", "Dusty", "Hollow", "Velvet", "Kai", "Leo", "Mia", "Sam", "Jay", "Zoe", "Finn", "Ivy", "Max", "Noah",
             "Its", "The", "Not", "Lil", "Big", "Mr", "Just", "Real"};
@@ -80,6 +82,7 @@ public final class Strangers {
         them.moveTo(pos.x, pos.y, pos.z, r.nextFloat() * 360f, 0f);
         them.init(player, id, name);
         them.setStranger();
+        them.setSkin(r.nextInt(SKINS));
         level.addFreshEntity(them);
         com.faceless.ai.Events.note(player, "stranger", "they saw a player called " + name + " who was never on the server");
         return true;

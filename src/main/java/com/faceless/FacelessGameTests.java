@@ -2821,6 +2821,10 @@ public class FacelessGameTests {
         helper.assertTrue(com.faceless.haunt.Strangers.appear(player, true), "someone joins, for them");
         var them = level.getEntitiesOfClass(com.faceless.entity.DoppelgangerEntity.class, player.getBoundingBox().inflate(64), d -> d.isVictim(player));
         helper.assertTrue(them.size() == 1 && them.get(0).isStranger() && them.get(0).hasCustomName(), "standing out there, with a name");
+        helper.assertTrue(them.get(0).skin() >= 0 && them.get(0).skin() < com.faceless.haunt.Strangers.SKINS, "in a skin of their own: " + them.get(0).skin());
+        for (int i = 0; i < com.faceless.haunt.Strangers.SKINS; i++) {
+            helper.assertTrue(FacelessGameTests.class.getResource(String.format("/assets/faceless/textures/entity/players/p%02d.png", i)) != null, "skin " + i + " is there");
+        }
         helper.assertTrue(them.get(0).distanceTo(player) > 8, "a way off: " + them.get(0).distanceTo(player));
         helper.assertTrue(them.get(0).broadcastToPlayer(player) && !them.get(0).broadcastToPlayer(other), "and nobody else can see them");
         them.get(0).discard();

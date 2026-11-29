@@ -23,6 +23,14 @@ public class DoppelgangerRenderer extends LivingEntityRenderer<DoppelgangerEntit
     /** Skins of people who aren't online, looked up once (null while it's still coming). */
     private static final Map<UUID, PlayerSkin> SKINS = new ConcurrentHashMap<>();
     private static final Map<UUID, Boolean> ASKED = new ConcurrentHashMap<>();
+    /** The skins of people who were never here (tools/gen_player_skins.py). */
+    private static final ResourceLocation[] PLAYERS = new ResourceLocation[com.faceless.haunt.Strangers.SKINS];
+
+    static {
+        for (int i = 0; i < PLAYERS.length; i++) {
+            PLAYERS[i] = ResourceLocation.fromNamespaceAndPath(com.faceless.Faceless.MODID, String.format("textures/entity/players/p%02d.png", i));
+        }
+    }
 
     public DoppelgangerRenderer(EntityRendererProvider.Context context) {
         super(context, new PlayerModel<>(context.bakeLayer(ModelLayers.PLAYER), false) {
@@ -42,6 +50,8 @@ public class DoppelgangerRenderer extends LivingEntityRenderer<DoppelgangerEntit
 
     @Override
     public ResourceLocation getTextureLocation(DoppelgangerEntity entity) {
+        int own = entity.skin();
+        if (own >= 0) return PLAYERS[own % PLAYERS.length]; // (a stranger: one of the mod's own skins)
         UUID id = entity.getImitated();
         if (id == null) return DefaultPlayerSkin.get(entity.getUUID()).texture();
         ClientPacketListener connection = Minecraft.getInstance().getConnection();
