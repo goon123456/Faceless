@@ -1864,4 +1864,25 @@ public class FacelessGameTests {
             player.yHeadRotO = player.getYRot();
         });
     }
+
+    /** The admin panel's "Call to the trees": he's out at the edge of the trees, beckoning them over (it used to do nothing). */
+    @GameTest(template = "empty", batch = "adminpanel", timeoutTicks = 60)
+    public static void adminCallToTheTrees(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        BlockPos here = helper.absolutePos(new BlockPos(2, 1, 2));
+        player.moveTo(here.getX() + 0.5, here.getY(), here.getZ() + 0.5, 0f, 0f);
+        for (int dx = -12; dx <= 12; dx++) for (int dz = -12; dz <= 12; dz++) {
+            helper.getLevel().setBlockAndUpdate(here.offset(dx, -1, dz), Blocks.STONE.defaultBlockState());
+        }
+        helper.getLevel().setDayTime(6000);
+        String status = com.faceless.haunt.AdminPanel.run(player, "call", player.getStringUUID(), "");
+        helper.assertTrue(status != null && !status.startsWith("Unknown button"), "the button does something: " + status);
+        var out = helper.getLevel().getEntitiesOfClass(com.faceless.entity.FacelessEntity.class, player.getBoundingBox().inflate(160),
+                f -> f.isVictim(player));
+        helper.assertTrue(out.size() == 1 && out.get(0).gesture() == com.faceless.entity.FacelessEntity.Gesture.BECKON,
+                "he's out there, beckoning them over: " + status);
+        out.forEach(net.minecraft.world.entity.Entity::discard);
+        helper.succeed();
+    }
 }

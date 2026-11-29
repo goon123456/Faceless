@@ -242,7 +242,8 @@ public final class AdminScreen extends Screen {
         }
         him.button("Jumpscare", "His face fills " + who + "'s screen, with a scream.", act("jumpscare", ""));
         him.button("Nightmare", "Puts " + who + " into one of his nightmares (they wake up after).", act("nightmare", ""));
-        him.button("Call to the trees", "He waits in the trees near " + who + " and calls them over.", act("call", ""));
+        him.button("Call to the trees", "He stands at the edge of the trees near " + who + ", beckoning them over (\"come to the trees.\"). "
+                + "If they walk to him (not run), he leads them to one of his trees.", act("call", ""));
         int stage = sel == null ? -1 : sel.getInt("stage");
         him.spinner("Stage  ◀ " + (stage < 0 ? "auto" : String.valueOf(stage)) + " ▶",
                 "How bold he is with " + who + ": 0 only signs, 1 far off in the trees, 2 closer, 3 punishes staring. "

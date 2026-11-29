@@ -65,8 +65,9 @@ public final class AdminPanel {
         Net.send(admin, new AdminStatePayload(state(admin, status == null ? "" : status)));
     }
 
+    /** What a button does (no operator check, no reply sent: see {@link #handle}; public for the game tests). Its status line. */
     @Nullable
-    private static String run(ServerPlayer admin, String action, String target, String arg) {
+    public static String run(ServerPlayer admin, String action, String target, String arg) {
         MinecraftServer server = admin.getServer();
         long now = server.overworld().getGameTime();
         switch (action) {
@@ -139,6 +140,14 @@ public final class AdminPanel {
                 return "His face, on " + who + "'s screen.";
             case "nightmare":
                 return Nightmare.begin(p) ? who + " is dreaming of him." : "No room for him near " + who + ".";
+            case "call":
+                // at the edge of the trees, beckoning them over: walk to him and he leads them to one of his trees
+                if (!Torment.trigger(p, ScareKind.BECKON, Math.max(2, stage), true)) {
+                    return HauntManager.hasActiveSighting(p) ? "He's busy with " + who + " right now (a hunt, a meeting, or worse)."
+                            : "Nowhere for him to stand near " + who + ". Somewhere more open?";
+                }
+                Him.whisper(p, "come to the trees.");
+                return "He's at the edge of the trees, calling " + who + " over.";
             case "calm":
                 d.nextSighting = now + DAY;
                 d.nextScare = now + DAY;
