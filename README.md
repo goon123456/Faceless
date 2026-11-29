@@ -234,6 +234,17 @@ The in-game settings screen only opens inside your own singleplayer world; anywh
 
 Things that can still give it away to someone who goes looking: the F3 debug screen, advanced tooltips (F3+H) and the mod's details in the mods list show the id `faceless`. Players on a modded server always have to install the mod's file to join.
 
+## Settings, in the game
+
+While you're in a world: **Mods > Ambient Woods > Config** (or the command `/faceless settings`). Two pages:
+
+- **Settings**: every switch and number (how rare his visits are, the dark, voices, bodies, world generation and so on). Click to change; it's saved at once. Hold Shift to change numbers by ten.
+- **Service keys**: the Groq, ChatGPT (OpenAI) and AssemblyAI keys, **typed like passwords**. What you type shows as dots, and once saved a key is never shown again: only "set" or "not set". Remove takes one out.
+
+Who can open it: the owner of a single-player world, and operators on a server. Anyone else sees "This mod has no settings", as before. From the title screen, with no world open, it says the same: settings and keys belong to a world.
+
+**Where the keys are kept.** Not in the config file any more (that file gets handed round with a modpack, and anyone could open it). They're stored inside the world's own save, scrambled, which on a server the players never receive. A key found in the config file is moved into the world and wiped from the file the next time the world starts. Each world has its own keys. The scrambling stops someone browsing the save's files from reading a key; it would not stop someone who has both your save and the mod's code, so don't hand out a world save with keys in it.
+
 ## Optional AI replies
 
 A second key is optional: `services.openaiApiKey` (an OpenAI / ChatGPT key, with `services.openaiModel`, default `gpt-4o-mini`). When Groq is busy, fails, or has no key set, the same request goes to OpenAI instead, so there are fewer gaps where he falls back to his built-in lines.

@@ -3214,4 +3214,45 @@ public class FacelessGameTests {
             });
         });
     }
+
+    /**
+     * The service keys are kept like passwords: scrambled where they're stored, used by the mod, and never told to
+     * anyone (the settings screen is only ever told whether each is set). And the settings can be changed by name, by
+     * whoever runs the world and nobody else.
+     */
+    @GameTest(template = "empty", batch = "settings")
+    public static void keysAreKeptLikePasswords(GameTestHelper helper) {
+        var S = com.faceless.config.Secrets.class;
+        helper.assertTrue(com.faceless.config.Secrets.roundTrips("gsk_test_0123456789abcdef"), "scrambled where it's kept, and read back whole");
+        String had = com.faceless.config.Secrets.get(com.faceless.config.Secrets.OPENAI);
+        com.faceless.config.Secrets.set(com.faceless.config.Secrets.OPENAI, "sk-test-SECRET-VALUE");
+        helper.assertTrue("sk-test-SECRET-VALUE".equals(com.faceless.config.FacelessConfig.openaiKey()), "the mod can use it");
+        var state = com.faceless.config.Settings.state("");
+        helper.assertTrue(state.getCompound("keys").getBoolean("openai"), "the screen is told it's set");
+        helper.assertTrue(!state.toString().contains("SECRET-VALUE"), "and never what it is");
+        // in the world's own save, too, it isn't written plainly
+        var saved = new net.minecraft.nbt.CompoundTag();
+        helper.getLevel().getServer().overworld().getDataStorage().computeIfAbsent(
+                new net.minecraft.world.level.saveddata.SavedData.Factory<>(() -> null, (t, p) -> null, null), "ambientwoods_keys")
+                .save(saved, helper.getLevel().registryAccess());
+        helper.assertTrue(saved.contains("openai") && !saved.toString().contains("SECRET-VALUE"), "not written plainly in the save: " + saved.getAllKeys());
+        com.faceless.config.Secrets.set(com.faceless.config.Secrets.OPENAI, had);
+        helper.assertTrue(had.isEmpty() == !com.faceless.config.Secrets.has(com.faceless.config.Secrets.OPENAI), "and it can be taken out again");
+
+        // settings by name
+        int was = com.faceless.config.FacelessConfig.RARITY.get();
+        helper.assertTrue(com.faceless.config.Settings.set("eventSpacing", "7") && com.faceless.config.FacelessConfig.RARITY.get() == 7, "a number");
+        helper.assertTrue(!com.faceless.config.Settings.set("eventSpacing", "99") && !com.faceless.config.Settings.set("eventSpacing", "lots"), "only a sensible one");
+        helper.assertTrue(com.faceless.config.Settings.set("eventSpacing", String.valueOf(was)), "put back");
+        boolean blood = com.faceless.config.FacelessConfig.BLOOD.get();
+        helper.assertTrue(com.faceless.config.Settings.set("blood", String.valueOf(!blood)) && com.faceless.config.FacelessConfig.BLOOD.get() == !blood, "a switch");
+        com.faceless.config.Settings.set("blood", String.valueOf(blood));
+        helper.assertTrue(!com.faceless.config.Settings.set("groqApiKey", "x") && !com.faceless.config.Settings.set("nonsense", "true"), "nothing that isn't a setting");
+        // someone who doesn't run the world is told there are none
+        ServerPlayer nobody = survivalPlayer(helper.getLevel(), "Nobody", helper.absolutePos(new BlockPos(1, 1, 1)));
+        var told = com.faceless.config.Settings.handle(nobody, "set:blood", "false");
+        helper.assertTrue(told.getBoolean("denied") && !told.contains("opts") && com.faceless.config.FacelessConfig.BLOOD.get() == blood, "nobody else: nothing shown, nothing changed");
+        helper.getLevel().getServer().getPlayerList().remove(nobody);
+        helper.succeed();
+    }
 }

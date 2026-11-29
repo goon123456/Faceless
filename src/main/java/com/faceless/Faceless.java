@@ -48,6 +48,8 @@ public class Faceless {
         NeoForge.EVENT_BUS.addListener(HauntManager::onPlayerTick);
         NeoForge.EVENT_BUS.addListener(HauntManager::onRegisterCommands);
         NeoForge.EVENT_BUS.addListener(HauntManager::onBreak);
+        NeoForge.EVENT_BUS.addListener(com.faceless.config.Secrets::onStarted);
+        NeoForge.EVENT_BUS.addListener(com.faceless.config.Secrets::onStopped);
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.CarriedLight::onPlayerTick);
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.CarriedLight::onLogout);
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.CarriedLight::onStopping);

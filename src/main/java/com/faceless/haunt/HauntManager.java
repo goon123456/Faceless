@@ -494,6 +494,14 @@ public final class HauntManager {
                                         .executes(HauntManager::cmdBackstab))))
                 // Takes you to the nearest of his woods (the Slender Woods biome), if there are any within a few km.
                 .then(Commands.literal("woods").executes(HauntManager::cmdWoods))
+                // The settings screen (the same one as Mods > this mod > Config).
+                .then(Commands.literal("settings").executes(ctx -> {
+                    ServerPlayer p = ctx.getSource().getPlayerOrException();
+                    var state = com.faceless.config.Settings.allowed(p) ? com.faceless.config.Settings.state("") : com.faceless.config.Settings.nothing();
+                    state.putBoolean("open", true);
+                    com.faceless.network.Net.send(p, new com.faceless.network.AdminStatePayload(state));
+                    return 1;
+                }))
                 // A missing person's trail, starting just ahead of you: poster, boot prints, backpack, nailed pages, his tree.
                 .then(forPlayer("trail", (ctx, p) -> {
                     String who = MissingTrail.lay(p, true);

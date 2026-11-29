@@ -6,25 +6,23 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.neoforged.fml.ModContainer;
-import net.neoforged.neoforge.client.gui.ConfigurationScreen;
 
 /**
- * Hides the settings from curious players. The real settings screen only opens inside your own
- * singleplayer world; anywhere else (on a server, or from the title screen) it just says the mod
- * has no settings. A server owner edits config/ambientwoods-common.toml instead (see the README).
+ * What the Mods list's "Config" button opens. Inside a world it's the settings screen (see {@link SettingsScreen}),
+ * which shows the settings to whoever runs that world (its owner in single player, an operator on a server) and
+ * tells anyone else the mod has none. With no world open there's nothing to set: the settings, and the service keys,
+ * belong to a world.
  */
 public final class SettingsGate {
     private SettingsGate() {}
 
     public static Screen open(ModContainer container, Screen parent) {
         Minecraft mc = Minecraft.getInstance();
-        boolean ownWorld = mc.hasSingleplayerServer() && mc.getSingleplayerServer() != null
-                && !mc.getSingleplayerServer().isPublished() && mc.player != null;
-        return ownWorld ? new ConfigurationScreen(container, parent) : new NoSettings(parent);
+        return mc.player != null && mc.getConnection() != null ? new SettingsScreen(parent) : new NoSettings(parent);
     }
 
     /** "This mod has no settings." Nothing to see here. */
-    private static final class NoSettings extends Screen {
+    static final class NoSettings extends Screen {
         private final Screen parent;
 
         NoSettings(Screen parent) {

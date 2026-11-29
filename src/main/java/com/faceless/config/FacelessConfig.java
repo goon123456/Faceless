@@ -42,7 +42,8 @@ public final class FacelessConfig {
         // The README explains every option in full.
         ModConfigSpec.Builder b = new ModConfigSpec.Builder();
         b.comment("Optional online services. Leave the keys empty to keep everything offline.").push("services");
-        GROQ_API_KEY = b.comment("Groq API key (console.groq.com/keys). Enables generated text replies.")
+        GROQ_API_KEY = b.comment("Groq API key. Set it in game (Mods > this mod > Config, inside a world): it is kept with the world, hidden.",
+                        "Anything typed here is moved there, and wiped from this file, the next time the world starts.")
                 .define("groqApiKey", "");
         GROQ_MODEL = b.comment("Groq model name (console.groq.com/docs/models), or \"auto\" to use the best one Groq offers.",
                         "A model Groq has retired is skipped automatically.")
@@ -174,11 +175,13 @@ public final class FacelessConfig {
     }
 
     public static String openaiKey() {
-        return SPEC.isLoaded() ? OPENAI_API_KEY.get().trim() : "";
+        String kept = Secrets.get(Secrets.OPENAI);
+        return !kept.isEmpty() ? kept : SPEC.isLoaded() ? OPENAI_API_KEY.get().trim() : "";
     }
 
     public static String groqKey() {
-        return SPEC.isLoaded() ? GROQ_API_KEY.get().trim() : "";
+        String kept = Secrets.get(Secrets.GROQ);
+        return !kept.isEmpty() ? kept : SPEC.isLoaded() ? GROQ_API_KEY.get().trim() : "";
     }
 
     /** From the admin panel: changed on the spot, and written to the config file. */
@@ -215,6 +218,7 @@ public final class FacelessConfig {
     }
 
     public static String assemblyKey() {
-        return SPEC.isLoaded() ? ASSEMBLYAI_API_KEY.get().trim() : "";
+        String kept = Secrets.get(Secrets.ASSEMBLY);
+        return !kept.isEmpty() ? kept : SPEC.isLoaded() ? ASSEMBLYAI_API_KEY.get().trim() : "";
     }
 }

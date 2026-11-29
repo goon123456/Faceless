@@ -48,6 +48,11 @@ public final class AdminPanel {
 
     /** A button was pressed. */
     public static void handle(ServerPlayer admin, String action, String target, String arg) {
+        if (action.equals("settings")) {
+            // the settings screen (see config/Settings): whoever runs the world; anyone else is told there are none
+            Net.send(admin, new AdminStatePayload(com.faceless.config.Settings.handle(admin, target, arg == null ? "" : arg)));
+            return;
+        }
         if (!admin.hasPermissions(2)) {
             // (no one's details for someone who isn't an operator: just why nothing happens)
             CompoundTag denied = new CompoundTag();

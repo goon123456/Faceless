@@ -54,6 +54,10 @@ public final class ClientHooks {
     }
 
     public static void adminPanel(net.minecraft.nbt.CompoundTag state) {
+        if (state.getBoolean("settings")) {
+            SettingsScreen.update(state);
+            return;
+        }
         AdminScreen.show(state);
     }
 
