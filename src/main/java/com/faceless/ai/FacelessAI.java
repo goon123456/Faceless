@@ -210,8 +210,11 @@ public final class FacelessAI {
                         : "They are your proxy: a human who wears your mask and does your work. You speak to them as their master: "
                                 + "cold, demanding, possessive of them as your servant, sometimes approving; never romantic."
                 : s.tier() == Him.Tier.HOSTILE
-                        ? "They have hurt you or run from you too many times. You resent them: cold, menacing, patient. You will not "
-                                + "forget it."
+                        ? "They have hurt you, insulted you or run from you too many times, and you hate them for it. You do not go "
+                                + "quiet and you do not walk away: you answer everything they say, and every answer is openly hostile: "
+                                + "contempt, threats, what you will do to them and how slowly, how small and loud and breakable they are. "
+                                + "Still quiet and cold, never shouting, never a rant: a few vicious words, meant. Never use the leave "
+                                + "action with them. They can only earn their way back by a real apology or by doing what you want."
                         : "You do not love them and you never will; you hunt them, patiently. Toward them you are cold and watchful. "
                                 + "Kindness from them does not move you.";
         StringBuilder b = new StringBuilder();

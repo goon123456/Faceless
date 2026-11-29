@@ -1065,6 +1065,8 @@ public class FacelessGameTests {
             BlockPos f = floor.offset(dx, 0, dz);
             if (helper.getLevel().getBlockState(f).isAir()) helper.getLevel().setBlockAndUpdate(f, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
         }
+        player.getInventory().items.set(2, new ItemStack(Items.DIAMOND_PICKAXE));
+        player.getInventory().armor.set(3, new ItemStack(Items.IRON_HELMET));
         helper.assertTrue(com.faceless.haunt.Butcher.tear(player), "he should appear behind them");
         helper.runAfterDelay(40, () -> helper.assertTrue(player.isAlive(), "he takes his time"));
         helper.runAfterDelay(110, () -> {
@@ -1072,6 +1074,13 @@ public class FacelessGameTests {
             var area = player.getBoundingBox().inflate(8);
             int halves = helper.getLevel().getEntitiesOfClass(com.faceless.entity.RemainsEntity.class, area).size();
             helper.assertTrue(halves == 2, "two halves: " + halves);
+            // what they had is on what's left of them, where they had it (not scattered on the ground)
+            boolean pick = false, helmet = false;
+            for (var piece : helper.getLevel().getEntitiesOfClass(com.faceless.entity.RemainsEntity.class, area)) {
+                if (piece.items.getItem(com.faceless.death.Corpses.bodySlot(2)).is(Items.DIAMOND_PICKAXE)) pick = true;
+                if (piece.items.getItem(com.faceless.death.Corpses.bodySlot(39)).is(Items.IRON_HELMET)) helmet = true;
+            }
+            helper.assertTrue(pick && helmet, "their things are in their remains, as they had them: " + pick + " " + helmet);
             int stains = 0;
             for (BlockPos p : BlockPos.betweenClosed(floor.offset(-6, -2, -6), floor.offset(6, 3, 6))) {
                 if (helper.getLevel().getBlockState(p).is(com.faceless.registry.ModBlocks.BLOOD.get())) stains++;
@@ -1079,6 +1088,23 @@ public class FacelessGameTests {
             helper.assertTrue(stains >= 5, "blood on the ground: " + stains);
             helper.succeed();
         });
+    }
+
+    /** Someone he hates still gets answered (he doesn't go quiet on them), and it's ugly; a real apology he hears out. */
+    @GameTest(template = "empty")
+    public static void hatedStillAnswered(GameTestHelper helper) {
+        var r = net.minecraft.util.RandomSource.create(5);
+        java.util.Set<String> said = new java.util.HashSet<>();
+        for (String m : new String[] {"hello", "what do you want", "you're pathetic", "fuck you slender", "leave me alone", "nice weather"}) {
+            String a = FallbackReplies.reply(m, Him.Tier.HOSTILE, "Sam", r);
+            helper.assertTrue(a != null && !a.isBlank() && a.equals(a.toLowerCase(java.util.Locale.ROOT)), "an answer to '" + m + "': " + a);
+            said.add(a);
+        }
+        helper.assertTrue(said.size() >= 5, "not the same line over and over: " + said.size());
+        helper.assertTrue(said.stream().anyMatch(a -> a.contains("you")), "aimed at them");
+        String cold = FallbackReplies.reply("hello", Him.Tier.values()[0] == Him.Tier.HOSTILE ? Him.Tier.values()[1] : Him.Tier.values()[0], "Sam", r);
+        helper.assertTrue(cold != null && !cold.isBlank(), "and others get their usual answers");
+        helper.succeed();
     }
 
     /** His words are a plain grey chat line; after he speaks, what you type goes only to him for a while. */

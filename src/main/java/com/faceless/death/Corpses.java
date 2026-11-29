@@ -65,7 +65,11 @@ public final class Corpses {
         LivingEntity dead = event.getEntity();
         if (!(dead.level() instanceof ServerLevel level) || !leavesBody(dead)) return;
         var source = event.getSource();
-        if (source.is(Butcher.TORN) || source.is(Butcher.BEHEADED)) return; // he tore them apart: their remains are already there
+        if (source.is(Butcher.TORN) || source.is(Butcher.BEHEADED)) {
+            // he tore them apart: their remains are already there (and what a player had goes in with them: see onDrops)
+            if (dead instanceof Player p) HAD.put(p.getUUID(), had(p));
+            return;
+        }
         if (farmed(level, dead)) return;
         CorpseEntity body = bodyOf(dead);
         if (source.getEntity() instanceof net.minecraft.server.level.ServerPlayer killer) body.setKiller(killer.getUUID());
@@ -105,26 +109,39 @@ public final class Corpses {
     public static void onDrops(LivingDropsEvent event) {
         CorpseEntity body = FRESH.remove(event.getEntity().getUUID());
         ItemStack[] had = HAD.remove(event.getEntity().getUUID());
-        if (body == null || event.isCanceled()) return;
-        if (event.getEntity() instanceof Player) {
-            boolean[] placed = new boolean[PLAYER_SLOTS];
-            for (Iterator<ItemEntity> it = event.getDrops().iterator(); it.hasNext(); ) {
-                ItemStack st = it.next().getItem();
-                int at = -1;
-                for (int k = 0; had != null && k < PLAYER_SLOTS && at < 0; k++) {
-                    if (!placed[k] && !had[k].isEmpty() && ItemStack.matches(had[k], st) && body.items.getItem(bodySlot(k)).isEmpty()) {
-                        placed[k] = true;
-                        at = bodySlot(k);
-                    }
-                }
-                for (int i = 0; i < SPARE.length && at < 0; i++) if (body.items.getItem(SPARE[i]).isEmpty()) at = SPARE[i];
-                if (at < 0) continue; // (no room: it stays on the ground)
-                body.items.setItem(at, st.copy());
-                it.remove();
+        if (event.isCanceled() || !(event.getEntity() instanceof Player)) return;
+        net.minecraft.world.Container into = body != null ? body.items : null;
+        if (into == null && (event.getSource().is(Butcher.TORN) || event.getSource().is(Butcher.BEHEADED))) {
+            // torn apart: what they had is on what's left of them (the piece with their chest and back on it)
+            com.faceless.entity.RemainsEntity best = null;
+            for (var piece : event.getEntity().level().getEntitiesOfClass(com.faceless.entity.RemainsEntity.class,
+                    event.getEntity().getBoundingBox().inflate(24), r -> event.getEntity().getUUID().equals(r.owner()))) {
+                var part = piece.part();
+                boolean chest = part == com.faceless.entity.RemainsEntity.Part.TOP || part == com.faceless.entity.RemainsEntity.Part.LEFT
+                        || part == com.faceless.entity.RemainsEntity.Part.BODY;
+                if (best == null || chest) best = piece;
             }
+            if (best != null) into = best.items;
         }
+        if (into == null) return;
+        boolean[] placed = new boolean[PLAYER_SLOTS];
+        for (Iterator<ItemEntity> it = event.getDrops().iterator(); it.hasNext(); ) {
+            ItemStack st = it.next().getItem();
+            int at = -1;
+            for (int k = 0; had != null && k < PLAYER_SLOTS && at < 0; k++) {
+                if (!placed[k] && !had[k].isEmpty() && ItemStack.matches(had[k], st) && into.getItem(bodySlot(k)).isEmpty()) {
+                    placed[k] = true;
+                    at = bodySlot(k);
+                }
+            }
+            for (int i = 0; i < SPARE.length && at < 0; i++) if (into.getItem(SPARE[i]).isEmpty()) at = SPARE[i];
+            if (at < 0) continue; // (no room: it stays on the ground)
+            into.setItem(at, st.copy());
+            it.remove();
+        }
+        if (body == null) return;
         // (a creature's drops just fall on the ground by it, as they always have: only people carry things on their bodies)
-        if (event.getEntity() instanceof Player && body.items.countItem(com.faceless.registry.ModItems.MASK.get()) > 0) {
+        if (body.items.countItem(com.faceless.registry.ModItems.MASK.get()) > 0) {
             CompoundTag l = body.looks().copy();
             l.putBoolean("maskInside", true);
             body.setLooks(l);
@@ -317,26 +334,31 @@ public final class Corpses {
      * is still free; the rest wherever there's room. What won't fit stays in the body. How many things they took back.
      */
     public static int takeBack(ServerPlayer owner, CorpseEntity body) {
+        return takeBack(owner, body.items);
+    }
+
+    /** As above, out of whatever holds their things (their body, or what's left of it). */
+    public static int takeBack(ServerPlayer owner, net.minecraft.world.Container items) {
         var inv = owner.getInventory();
         int took = 0;
         for (int k = 0; k < PLAYER_SLOTS; k++) {
             int at = bodySlot(k);
-            ItemStack st = body.items.getItem(at);
+            ItemStack st = items.getItem(at);
             if (st.isEmpty() || !slot(inv, k).isEmpty()) continue;
             setSlot(inv, k, st);
-            body.items.setItem(at, ItemStack.EMPTY);
+            items.setItem(at, ItemStack.EMPTY);
             took++;
         }
-        for (int i = 0; i < body.items.getContainerSize(); i++) {
-            ItemStack st = body.items.getItem(i);
+        for (int i = 0; i < items.getContainerSize(); i++) {
+            ItemStack st = items.getItem(i);
             if (st.isEmpty()) continue;
             int before = st.getCount();
             inv.add(st);
             if (st.getCount() < before) took++;
-            body.items.setItem(i, st.isEmpty() ? ItemStack.EMPTY : st);
+            items.setItem(i, st.isEmpty() ? ItemStack.EMPTY : st);
         }
         inv.setChanged();
-        body.items.setChanged();
+        items.setChanged();
         return took;
     }
 }

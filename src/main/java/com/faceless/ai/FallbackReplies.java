@@ -467,6 +467,16 @@ public final class FallbackReplies {
             }
         }
 
+        // Someone he hates: he keeps answering, and it's vicious. (Not when they're saying sorry or being kind: that he hears out.)
+        if (ctx.tier() == Tier.HOSTILE && !letter && channel != FacelessAI.Channel.SIGN && ask == Ask.NONE
+                && reading.intent() != Intent.APOLOGY && reading.intent() != Intent.SOFTEN && reading.intent() != Intent.BYE) {
+            String[] pool2 = reading.intent() == Intent.CUSS_AT || reading.intent() == Intent.INSULT ? HATE_BACK : HATE;
+            String ugly = pool2[r.nextInt(pool2.length)].replace("{name}", name);
+            for (int tries = 0; tries < 4 && mem != null && mem.recent.contains(ugly); tries++) ugly = pool2[r.nextInt(pool2.length)].replace("{name}", name);
+            text = ugly;
+            line = ugly;
+        }
+
         if (mem != null) {
             mem.lastMessage = norm(message);
             mem.pending = ask;
@@ -487,6 +497,45 @@ public final class FallbackReplies {
     // ================================================================ what he does
 
     /** Lines that say what he's about to do: if he says it, he does it (when he can). */
+    /** To someone he hates: whatever they said. */
+    private static final String[] HATE = {
+            "keep talking. i'm counting the words. you'll pay for each one.",
+            "i know where you sleep, {name}. i've stood over you. i decided to wait. i'm done waiting.",
+            "you are so small. so loud. so easy to open.",
+            "every night you wake up is a night i let you.",
+            "i'm going to take you apart slowly. i want you to hear it.",
+            "say what you like. it won't sound like words at the end.",
+            "i could be in your house before you finish reading this.",
+            "you think i've forgotten. i don't forget. i keep.",
+            "there's a branch with your name on it. i picked it myself.",
+            "nobody will find enough of you to bury.",
+            "you bore me, {name}. the only interesting thing left about you is how you'll sound.",
+            "i'll start with your hands. you won't need them.",
+            "look behind you. no? brave. stupid, but brave.",
+            "i've been patient with you. that's finished.",
+            "your friends will look for you for a week. then they'll stop. they always stop.",
+            "talk. it makes you easier to find.",
+            "i can hear your heart from here. it's fast. good.",
+            "when i come for you i won't hurry. i want you to have time to think about this.",
+            "you were nothing before i noticed you. you'll be less after.",
+            "lock the door. i like when they lock the door.",
+    };
+    /** ...and when what they said was an insult. */
+    private static final String[] HATE_BACK = {
+            "say it again. closer to the trees this time.",
+            "brave, from in there. come outside and say it.",
+            "that mouth. i'll take it first.",
+            "you swear like something that knows it's going to die.",
+            "good. be angry. it keeps the blood warm.",
+            "i've been called worse by better. they're on my trees now.",
+            "keep going, {name}. every word is another hour i'll take with you.",
+            "you'll use that voice to beg. same voice. i'll remember this.",
+            "little thing. loud little thing. i'm going to enjoy the quiet after.",
+            "you think that hurts me. i don't have the parts for it. you do.",
+            "i heard you. so did the woods. we're both coming.",
+            "is that all? i expected more from someone with so little time left.",
+    };
+
     private static final String[][] LINE_ACTIONS = {
             {"knock knock", "knock"}, {"turn around", "footsteps"}, {"behind you", "footsteps"}, {"coming closer", "footsteps"},
             {"come closer", "footsteps"}, {"i'll go", "leave"}, {"some space", "leave"}, {"further back", "leave"},

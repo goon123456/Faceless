@@ -74,6 +74,30 @@ public class RemainsEntity extends Entity {
         super(type, level);
     }
 
+    /** What they had on them (a player's): laid out as in their body (see Corpses). While there's anything in it, the piece stays. */
+    public final net.minecraft.world.SimpleContainer items = new net.minecraft.world.SimpleContainer(54) {
+        @Override
+        public boolean stillValid(net.minecraft.world.entity.player.Player player) {
+            return isAlive() && player.distanceToSqr(RemainsEntity.this) < 8 * 8;
+        }
+    };
+
+    @Override
+    public net.minecraft.world.InteractionResult interact(net.minecraft.world.entity.player.Player player, net.minecraft.world.InteractionHand hand) {
+        if (hand != net.minecraft.world.InteractionHand.MAIN_HAND || isHeld()) return net.minecraft.world.InteractionResult.PASS;
+        if (level().isClientSide) return net.minecraft.world.InteractionResult.SUCCESS; // (only the server knows what's on it)
+        if (items.isEmpty()) return net.minecraft.world.InteractionResult.PASS;
+        if (player.getUUID().equals(owner()) && com.faceless.death.Corpses.takeBack((net.minecraft.server.level.ServerPlayer) player, items) > 0) {
+            if (items.isEmpty()) {
+                player.displayClientMessage(net.minecraft.network.chat.Component.literal("You take back your things, just as you had them."), true);
+                return net.minecraft.world.InteractionResult.CONSUME;
+            }
+        }
+        player.openMenu(new net.minecraft.world.SimpleMenuProvider((id, inv, p) -> net.minecraft.world.inventory.ChestMenu.sixRows(id, inv, items),
+                net.minecraft.network.chat.Component.literal("What's left of them")));
+        return net.minecraft.world.InteractionResult.CONSUME;
+    }
+
     public void setup(UUID owner, Part part) {
         entityData.set(OWNER, Optional.of(owner));
         entityData.set(PART, part.ordinal());
@@ -224,7 +248,14 @@ public class RemainsEntity extends Entity {
             if (since < 300 && random.nextFloat() < (since < 60 ? 0.9f : 0.25f)) {
                 level().addParticle(BLOOD, getX() + random.nextGaussian() * 0.25, getY() + 0.2, getZ() + random.nextGaussian() * 0.25, 0, 0, 0);
             }
-        } else if (tickCount > LIFE) {
+        } else if (tickCount > LIFE && items.isEmpty()) {
+            discard();
+        } else if (tickCount > com.faceless.config.FacelessConfig.bodyTicks(true)) {
+            // as long as a body would lie there; then what's still on it falls out
+            for (int i = 0; i < items.getContainerSize(); i++) {
+                var st = items.removeItemNoUpdate(i);
+                if (!st.isEmpty()) net.minecraft.world.Containers.dropItemStack(level(), getX(), getY() + 0.3, getZ(), st);
+            }
             discard();
         }
     }
@@ -239,8 +270,27 @@ public class RemainsEntity extends Entity {
         return true;
     }
 
-    @Override public boolean shouldBeSaved() { return false; }
-    @Override public boolean isPickable() { return false; }
-    @Override protected void readAdditionalSaveData(CompoundTag tag) {}
-    @Override protected void addAdditionalSaveData(CompoundTag tag) {}
+    /** Kept with the world only while it holds someone's things (and can be clicked on then, to search it). */
+    @Override public boolean shouldBeSaved() { return !items.isEmpty(); }
+    @Override public boolean isPickable() { return !isRemoved() && !isHeld() && (level().isClientSide || !items.isEmpty()); }
+
+    @Override
+    protected void readAdditionalSaveData(CompoundTag tag) {
+        if (tag.hasUUID("Owner")) entityData.set(OWNER, Optional.of(tag.getUUID("Owner")));
+        entityData.set(PART, tag.getInt("Part"));
+        tickCount = tag.getInt("Age");
+        var list = net.minecraft.core.NonNullList.withSize(items.getContainerSize(), net.minecraft.world.item.ItemStack.EMPTY);
+        net.minecraft.world.ContainerHelper.loadAllItems(tag, list, registryAccess());
+        for (int i = 0; i < list.size(); i++) items.setItem(i, list.get(i));
+    }
+
+    @Override
+    protected void addAdditionalSaveData(CompoundTag tag) {
+        if (owner() != null) tag.putUUID("Owner", owner());
+        tag.putInt("Part", part().ordinal());
+        tag.putInt("Age", tickCount);
+        var list = net.minecraft.core.NonNullList.withSize(items.getContainerSize(), net.minecraft.world.item.ItemStack.EMPTY);
+        for (int i = 0; i < list.size(); i++) list.set(i, items.getItem(i));
+        net.minecraft.world.ContainerHelper.saveAllItems(tag, list, registryAccess());
+    }
 }

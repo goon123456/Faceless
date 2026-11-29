@@ -153,13 +153,13 @@ public final class Correspondence {
     }
 
     /**
-     * Someone he doesn't know yet (the first few days), or who's hurt him: they get one short, cold line, never a
-     * conversation. His proxies he always talks to.
+     * Someone he doesn't know yet (the first few days): they get one short, cold line, never a conversation. His
+     * proxies he always talks to; and the ones he hates he doesn't go quiet on: he answers them, and it's ugly.
      */
     public static boolean stranger(ServerPlayer player) {
         HauntData data = player.getData(com.faceless.registry.ModAttachments.HAUNT);
-        if (data.proxy) return false;
-        return Him.tier(player) == Him.Tier.HOSTILE || data.stage(player.getServer().overworld().getGameTime()) < 2;
+        if (data.proxy || Him.tier(player) == Him.Tier.HOSTILE) return false;
+        return data.stage(player.getServer().overworld().getGameTime()) < 2;
     }
 
     /** The gentle out-of-character message: plain white text, clearly not him. */
@@ -439,7 +439,8 @@ public final class Correspondence {
                 Him.whisper(q, reply.text());
                 act(q, reply);
                 HauntData qd = q.getData(ModAttachments.HAUNT);
-                if (farewell || "leave".equals(reply.action())) qd.conversationUntil = 0; // goodbye: chat goes back to normal
+                // goodbye: chat goes back to normal (he never walks out on someone he hates: he isn't done with them)
+                if (farewell || ("leave".equals(reply.action()) && Him.tier(q) != Him.Tier.HOSTILE)) qd.conversationUntil = 0;
                 else openConversation(q, qd, q.getServer().overworld().getGameTime());
             });
         }));
@@ -481,7 +482,7 @@ public final class Correspondence {
         // now and then one cold line. He answers the ones he cares about far more.
         boolean stranger = stranger(player);
         float chance = stranger ? (mentionsHim(message) ? strangerChance(data.stage(now)) : 0f)
-                : Him.tier(player) == Him.Tier.FAVORITE ? 0.85f : 0.5f;
+                : Him.tier(player) == Him.Tier.FAVORITE || Him.tier(player) == Him.Tier.HOSTILE ? 0.85f : 0.5f;
         if (player.getRandom().nextFloat() >= chance) {
             data.nextChatReply = now + 20 * 8; // he heard you. he doesn't answer.
             return;
