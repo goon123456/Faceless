@@ -3,7 +3,7 @@ package com.faceless;
 import com.faceless.ai.FallbackReplies;
 import com.faceless.haunt.Correspondence;
 import com.faceless.haunt.Ending;
-import com.faceless.haunt.Romance;
+import com.faceless.haunt.Him;
 import net.minecraft.server.level.ServerPlayer;
 import com.faceless.voice.VoiceAudio;
 import com.faceless.voice.VoiceHandler;
@@ -58,19 +58,32 @@ public class FacelessGameTests {
         helper.succeed();
     }
 
-    /** Affection tiers and gift tastes behave as designed. */
+    /** He's never warmer than wary; his favorite is the one who did a hundred and fifty jobs; old endings load safely. */
     @GameTest(template = "empty")
-    public static void romanceRules(GameTestHelper helper) {
-        helper.assertTrue(Romance.Tier.of(-100) == Romance.Tier.HOSTILE, "-100 should be hostile");
-        helper.assertTrue(Romance.Tier.of(0) == Romance.Tier.WARY, "0 should be wary");
-        helper.assertTrue(Romance.Tier.of(10) == Romance.Tier.CURIOUS, "10 should be curious");
-        helper.assertTrue(Romance.Tier.of(40) == Romance.Tier.FOND, "40 should be fond");
-        helper.assertTrue(Romance.Tier.of(70) == Romance.Tier.OBSESSED, "70 should be obsessed");
-        helper.assertTrue(Romance.giftValue(new ItemStack(Items.WITHER_ROSE)) > 0, "he should love wither roses");
-        helper.assertTrue(Romance.giftValue(new ItemStack(Items.POPPY)) > 0, "flowers should please him");
-        helper.assertTrue(Romance.giftValue(new ItemStack(Items.TORCH)) < 0, "he should hate torches");
-        helper.assertTrue(Romance.giftValue(new ItemStack(Items.IRON_SWORD)) < 0, "he should hate swords");
-        helper.assertTrue(Romance.giftValue(new ItemStack(Items.COBBLESTONE)) == 0, "he should ignore cobblestone");
+    public static void regardRules(GameTestHelper helper) {
+        helper.assertTrue(Him.Tier.of(-100) == Him.Tier.HOSTILE, "-100 should be hostile");
+        helper.assertTrue(Him.Tier.of(0) == Him.Tier.WARY, "0 should be wary");
+        helper.assertTrue(Him.Tier.of(100) == Him.Tier.WARY, "he's never warmer than wary");
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        var data = player.getData(com.faceless.registry.ModAttachments.HAUNT);
+        for (int i = 0; i < 50; i++) Him.add(player, 10, null);
+        helper.assertTrue(data.affection <= Him.CEILING, "kindness never takes him past wary: " + data.affection);
+        Him.set(player, 80);
+        helper.assertTrue(data.affection == Him.CEILING, "not even by command: " + data.affection);
+        data.missionsDone = com.faceless.haunt.Favorite.JOBS - 1;
+        helper.assertTrue(!com.faceless.haunt.Favorite.is(data), "149 jobs: not yet");
+        data.missionsDone = com.faceless.haunt.Favorite.JOBS;
+        helper.assertTrue(com.faceless.haunt.Favorite.is(data) && Him.tier(player) == Him.Tier.FAVORITE, "150: his favorite");
+        helper.assertTrue(com.faceless.haunt.Favorite.lighter(data, 1000) == 500, "his favorite is punished half as long");
+        for (int i = 0; i < 20; i++) {
+            var gift = com.faceless.haunt.Favorite.gift(player);
+            helper.assertTrue(!gift.isEmpty() && gift.has(net.minecraft.core.component.DataComponents.CUSTOM_NAME), "his gifts are named");
+        }
+        // old saves: the romance endings are gone, the killed one is "on his tree"
+        helper.assertTrue(Ending.byName("KILLED") == Ending.PUT_ON_TREE, "killed: on his tree now");
+        for (String old : new String[] {"HOME", "FAMILY", "MATCHMAKER", "TAKEN", "HEARTBROKEN", "ERASED", "FACELESS"}) {
+            helper.assertTrue(Ending.byName(old) == Ending.NONE, old + " is gone");
+        }
         helper.succeed();
     }
 
@@ -101,7 +114,7 @@ public class FacelessGameTests {
         helper.assertTrue(FallbackReplies.affectionDelta("this fucking creeper blew up my house") == 0, "swearing about creepers isn't at him");
 
         java.util.UUID id = java.util.UUID.randomUUID();
-        var ctx = new FallbackReplies.Context(id, "Alex", Romance.Tier.FOND, com.faceless.ai.FacelessAI.Channel.CHAT,
+        var ctx = new FallbackReplies.Context(id, "Alex", Him.Tier.WARY, com.faceless.ai.FacelessAI.Channel.CHAT,
                 true, false, false, false, false, java.util.List.of("Steve"));
         // Saying the same thing twice: he notices, and it doesn't count twice.
         helper.assertTrue(FallbackReplies.respond("i love you", ctx, r).affectionDelta() > 0, "love counts once");
@@ -126,7 +139,7 @@ public class FacelessGameTests {
         helper.assertTrue(named, "he should know your friend's name");
 
         // He asks a question, and understands your yes.
-        var curious = new FallbackReplies.Context(id, "Alex", Romance.Tier.CURIOUS, com.faceless.ai.FacelessAI.Channel.CHAT,
+        var curious = new FallbackReplies.Context(id, "Alex", Him.Tier.FAVORITE, com.faceless.ai.FacelessAI.Channel.CHAT,
                 false, false, false, false, false, java.util.List.of());
         boolean asked = false;
         for (int i = 0; i < 40 && !asked; i++) {
@@ -139,16 +152,16 @@ public class FacelessGameTests {
         helper.assertTrue(FallbackReplies.pendingQuestion(id).equals("NONE"), "answered");
 
         // Signs stay short; letters are letters.
-        var sign = new FallbackReplies.Context(null, "Alex", Romance.Tier.OBSESSED, com.faceless.ai.FacelessAI.Channel.SIGN,
+        var sign = new FallbackReplies.Context(null, "Alex", Him.Tier.WARY, com.faceless.ai.FacelessAI.Channel.SIGN,
                 true, true, true, true, false, java.util.List.of());
         for (String m : new String[] {"hello", "i love you", "who are you?", "i'm scared", "nice suit", "why me", "i'm so tired"}) {
             String t = FallbackReplies.respond(m, sign, r).text();
             helper.assertTrue(t.length() <= 56, "sign reply too long: " + t);
         }
-        var book = new FallbackReplies.Context(null, "Alex", Romance.Tier.FOND, com.faceless.ai.FacelessAI.Channel.BOOK,
+        var book = new FallbackReplies.Context(null, "Alex", Him.Tier.FAVORITE, com.faceless.ai.FacelessAI.Channel.BOOK,
                 false, false, false, false, false, java.util.List.of());
         String letter = FallbackReplies.respond("dear you, i left you flowers", book, r).text();
-        helper.assertTrue(letter.startsWith("dear alex,") && letter.contains("- yours, in the woods"), "a proper letter: " + letter);
+        helper.assertTrue(letter.startsWith("alex,") && letter.contains("- the one in the trees"), "a proper letter: " + letter);
         FallbackReplies.forget(id);
         helper.succeed();
     }
@@ -157,7 +170,7 @@ public class FacelessGameTests {
     @GameTest(template = "empty")
     public static void fallbackReplies(GameTestHelper helper) {
         net.minecraft.util.RandomSource r = net.minecraft.util.RandomSource.create(42);
-        for (Romance.Tier tier : Romance.Tier.values()) {
+        for (Him.Tier tier : Him.Tier.values()) {
             for (String msg : new String[] {"i love you", "i hate you, go away", "are you there?", "hello"}) {
                 String reply = FallbackReplies.reply(msg, tier, "Alex", r);
                 helper.assertTrue(reply != null && !reply.isBlank(), "no reply to '" + msg + "' at " + tier);
@@ -175,7 +188,7 @@ public class FacelessGameTests {
                 "i want to hurt myself", "self-harm"}) {
             helper.assertTrue(FallbackReplies.isDistress(msg), "'" + msg + "' should count as distress");
             helper.assertTrue(FallbackReplies.affectionDelta(msg) == 0, "distress must not change affection");
-            for (Romance.Tier tier : Romance.Tier.values()) {
+            for (Him.Tier tier : Him.Tier.values()) {
                 helper.assertTrue(FallbackReplies.reply(msg, tier, "Alex", r).equals(FallbackReplies.GENTLE),
                         "'" + msg + "' at " + tier + " should get the gentle reply");
             }
@@ -194,10 +207,10 @@ public class FacelessGameTests {
                 "long words should be broken");
 
         String letter = "i ".repeat(300).trim();
-        var pages = Romance.splitPages(letter, 220);
+        var pages = Him.splitPages(letter, 220);
         helper.assertTrue(pages.size() >= 3, "a long letter should take several pages");
         for (String page : pages) helper.assertTrue(page.length() <= 220, "letter page too long");
-        helper.assertTrue(Romance.splitPages("short", 220).size() == 1, "short letter is one page");
+        helper.assertTrue(Him.splitPages("short", 220).size() == 1, "short letter is one page");
 
         helper.assertTrue(Correspondence.mentionsHim("hey Faceless are you out there"), "should notice his name");
         helper.assertTrue(Correspondence.mentionsHim("is someone there?"), "should notice 'is someone there'");
@@ -206,7 +219,6 @@ public class FacelessGameTests {
         helper.assertTrue(!Correspondence.isLetter(new ItemStack(Items.BOOK)), "a plain book is not a letter");
         helper.assertTrue(Correspondence.isLetter(new ItemStack(Items.WRITABLE_BOOK)), "book and quill is a letter");
         helper.assertTrue(Correspondence.bookText(new ItemStack(Items.WRITABLE_BOOK)).isEmpty(), "blank book has no text");
-        helper.assertTrue(Romance.giftValue(new ItemStack(Items.WRITABLE_BOOK)) == 0, "books are letters, not gifts");
 
         // Answered signs survive a save and load.
         com.faceless.haunt.HauntData data = new com.faceless.haunt.HauntData();
@@ -222,7 +234,7 @@ public class FacelessGameTests {
         helper.succeed();
     }
 
-    /** A real sign near the shrine is found and read, front and back. */
+    /** A real sign near where they sleep is found and read, front and back. */
     @GameTest(template = "empty")
     public static void signsAreRead(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
@@ -319,88 +331,47 @@ public class FacelessGameTests {
         helper.succeed();
     }
 
-    /** The agreed ending map, and which endings are real, gentle, or end the haunting. */
-    @GameTest(template = "empty")
-    public static void endingMap(GameTestHelper helper) {
-        helper.assertTrue(Ending.choose(Romance.Tier.OBSESSED, true) == Ending.FACELESS, "obsessed + yes = become Faceless");
-        helper.assertTrue(Ending.choose(Romance.Tier.FOND, true) == Ending.HOME, "fond + yes = home in the forest");
-        helper.assertTrue(Ending.choose(Romance.Tier.OBSESSED, false) == Ending.TAKEN, "obsessed + no = taken");
-        helper.assertTrue(Ending.choose(Romance.Tier.FOND, false) == Ending.HEARTBROKEN, "fond + no = heartbroken");
-        for (boolean yes : new boolean[] {true, false}) {
-            helper.assertTrue(Ending.choose(Romance.Tier.CURIOUS, yes) == Ending.ERASED, "curious = erased");
-            helper.assertTrue(Ending.choose(Romance.Tier.WARY, yes) == Ending.ERASED, "wary = erased");
-            helper.assertTrue(Ending.choose(Romance.Tier.HOSTILE, yes) == Ending.KILLED, "hostile = killed");
-        }
-        for (Ending e : new Ending[] {Ending.KILLED, Ending.ERASED, Ending.TAKEN, Ending.HEARTBROKEN}) {
-            helper.assertTrue(e.real, e + " should be a real ending");
-        }
-        for (Ending e : new Ending[] {Ending.FACELESS, Ending.HOME, Ending.FAMILY, Ending.MATCHMAKER, Ending.NONE}) {
-            helper.assertTrue(!e.real, e + " should be story only");
-        }
-        helper.assertTrue(Ending.HOME.gentle() && Ending.FAMILY.gentle() && Ending.MATCHMAKER.gentle(), "happy endings are gentle");
-        helper.assertTrue(Ending.HEARTBROKEN.stopsHaunting() && Ending.KILLED.stopsHaunting() && Ending.FACELESS.stopsHaunting(),
-                "these endings stop the haunting");
-        helper.assertTrue(!Ending.ERASED.stopsHaunting(), "erased starts over instead");
-        // Wary players: a coin flip between erased and let go. Both must actually happen.
-        net.minecraft.util.RandomSource coin = net.minecraft.util.RandomSource.create(7);
-        int letGo = 0;
-        for (int i = 0; i < 200; i++) if (com.faceless.haunt.Endings.waryLetsGo(coin)) letGo++;
-        helper.assertTrue(letGo > 60 && letGo < 140, "wary should be about half let go, half erased (got " + letGo + "/200)");
-        helper.assertTrue(Ending.byName("taken") == Ending.TAKEN && Ending.byName("???") == Ending.NONE, "names should load safely");
 
-        // Everything about an ending survives a save and load.
-        var reg = helper.getLevel().registryAccess();
-        com.faceless.haunt.HauntData data = new com.faceless.haunt.HauntData();
-        java.util.UUID friend = java.util.UUID.randomUUID();
-        data.ending = Ending.ERASED;
-        data.endingPartner = "Alex";
-        data.erasedBackup = new net.minecraft.nbt.CompoundTag();
-        data.erasedBackup.putString("marker", "kept");
-        data.killedFromMode = 2;
-        data.hasRescueSpot = true;
-        data.rescueX = 10; data.rescueY = 64; data.rescueZ = -5;
-        data.friendCredit.put(friend, 12);
-        data.closeness.put(friend, 1300);
-        com.faceless.haunt.HauntData loaded = new com.faceless.haunt.HauntData();
-        loaded.deserializeNBT(reg, data.serializeNBT(reg));
-        helper.assertTrue(loaded.ending == Ending.ERASED && loaded.endingPartner.equals("Alex"), "ending should be saved");
-        helper.assertTrue(loaded.erasedBackup != null && loaded.erasedBackup.getString("marker").equals("kept"), "backup should be saved");
-        helper.assertTrue(loaded.hasRescueSpot && loaded.rescueX == 10 && loaded.rescueY == 64 && loaded.rescueZ == -5, "rescue spot saved");
-        helper.assertTrue(loaded.friendCredit.getOrDefault(friend, 0) == 12, "friend credit saved");
-        helper.assertTrue(loaded.closeness.getOrDefault(friend, 0) == 1300, "closeness saved");
-        helper.assertTrue(loaded.killedFromMode == 2, "game mode to restore saved");
-        helper.assertTrue(com.faceless.haunt.Endings.FAMILY_SECONDS == 1200, "family needs 20 minutes together");
-        helper.succeed();
-    }
-
-    /** Real endings really can be undone: erased gives back every item; killed gives back your game mode. */
+    /**
+     * The fourth trip has no door (for those who aren't his already); on his tree means watching, and is undone; his
+     * mask, once he binds it on, doesn't come off until it's undone.
+     */
     @GameTest(template = "empty", timeoutTicks = 200)
     public static void endingsUndo(GameTestHelper helper) {
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
-        player.getInventory().add(new ItemStack(Items.DIAMOND, 5));
-        player.getEnderChestInventory().setItem(3, new ItemStack(Items.EMERALD, 7));
-
-        com.faceless.haunt.Endings.play(player, Ending.ERASED, "");
         com.faceless.haunt.HauntData data = player.getData(com.faceless.registry.ModAttachments.HAUNT);
-        helper.assertTrue(data.ending == Ending.ERASED, "should be erased");
-        helper.assertTrue(player.getInventory().countItem(Items.DIAMOND) == 0, "inventory should be wiped");
-        helper.assertTrue(player.getEnderChestInventory().isEmpty(), "ender chest should be wiped");
-        helper.assertTrue(data.erasedBackup != null, "a backup should be kept");
+        data.escapes = 2;
+        helper.assertTrue(!com.faceless.haunt.Endings.noDoor(data), "the third trip still has a door");
+        data.escapes = 3;
+        helper.assertTrue(com.faceless.haunt.Endings.noDoor(data), "the fourth doesn't");
+        data.proxy = true;
+        helper.assertTrue(!com.faceless.haunt.Endings.noDoor(data), "his proxies are his already");
+        data.proxy = false;
 
+        // On his tree (applied directly: in the game he's there first).
+        com.faceless.haunt.Endings.play(player, Ending.PUT_ON_TREE);
+        // (test players always say they aren't spectating: ask the game mode itself)
+        helper.assertTrue(data.ending == Ending.PUT_ON_TREE
+                && player.gameMode.getGameModeForPlayer() == net.minecraft.world.level.GameType.SPECTATOR, "on his tree, watching");
+        helper.assertTrue(!com.faceless.haunt.Endings.noDoor(data), "it's over: no more trips");
         helper.assertTrue(com.faceless.haunt.Endings.undo(player), "undo should work");
-        int emeralds = player.getInventory().countItem(Items.EMERALD) + player.getEnderChestInventory().countItem(Items.EMERALD);
-        helper.assertTrue(player.getInventory().countItem(Items.DIAMOND) == 5, "diamonds should come back");
-        helper.assertTrue(emeralds == 7, "emeralds should come back, got " + emeralds);
-        helper.assertTrue(data.ending == Ending.NONE && data.erasedBackup == null, "ending should be cleared");
+        helper.assertTrue(player.gameMode.getGameModeForPlayer() == net.minecraft.world.level.GameType.SURVIVAL, "back in survival");
+        helper.assertTrue(data.ending == Ending.NONE && data.escapes < 3, "and one more ordinary trip before the last");
 
-        // Killed (applied directly here; in the game a jumpscare plays first).
-        data.ending = Ending.KILLED;
-        data.killedFromMode = net.minecraft.world.level.GameType.SURVIVAL.getId();
-        player.setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
-        helper.assertTrue(com.faceless.haunt.Endings.undo(player), "undo killed should work");
-        helper.assertTrue(player.gameMode.getGameModeForPlayer() == net.minecraft.world.level.GameType.SURVIVAL,
-                "should be back in survival");
+        // Becoming his: his mask, bound on, and his work.
+        player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
+        com.faceless.haunt.Endings.play(player, Ending.BECOMING_HIS);
+        ItemStack head = player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD);
+        helper.assertTrue(head.is(com.faceless.registry.ModItems.MASK.get()), "his mask on their face");
+        helper.assertTrue(net.minecraft.world.item.enchantment.EnchantmentHelper.has(head,
+                net.minecraft.world.item.enchantment.EnchantmentEffectComponents.PREVENT_ARMOR_CHANGE), "and it doesn't come off");
+        helper.assertTrue(player.getInventory().countItem(Items.IRON_HELMET) == 1, "their helmet went in their pack");
+        helper.assertTrue(data.proxy, "they work for him now");
+        helper.assertTrue(com.faceless.haunt.Endings.undo(player), "undo should work");
+        helper.assertTrue(!data.proxy && !net.minecraft.world.item.enchantment.EnchantmentHelper.has(
+                player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD),
+                net.minecraft.world.item.enchantment.EnchantmentEffectComponents.PREVENT_ARMOR_CHANGE), "free of it");
         helper.assertTrue(!com.faceless.haunt.Endings.undo(player), "nothing left to undo");
         helper.succeed();
     }
@@ -443,35 +414,11 @@ public class FacelessGameTests {
         // Sending the teleport sound to a player works (it plays wherever he moved to).
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         com.faceless.haunt.HauntManager.teleportSound(player, player.position().add(20, 0, 0));
-        com.faceless.haunt.Romance.musicBox(player, player.position().add(30, 0, 0));
-        com.faceless.haunt.Romance.whisper(player, "test");
+        com.faceless.haunt.Him.musicBox(player, player.position().add(30, 0, 0));
+        com.faceless.haunt.Him.whisper(player, "test");
         helper.succeed();
     }
 
-    /** Romance is hard: a third for kindness (fractions carried over), double for cruelty, one gift of a kind a day. */
-    @GameTest(template = "empty")
-    public static void romanceIsHard(GameTestHelper helper) {
-        float carry = 0f;
-        int total = 0;
-        for (int i = 0; i < 3; i++) {
-            float[] r = Romance.scaled(1, carry);
-            total += (int) r[0];
-            carry = r[1];
-        }
-        helper.assertTrue(total == 1, "three small kindnesses should add up to 1, got " + total);
-        helper.assertTrue(Romance.scaled(3, 0f)[0] == 1f, "+3 should become +1");
-        helper.assertTrue(Romance.scaled(-4, 0f)[0] == -8f, "-4 should become -8");
-
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
-        com.faceless.haunt.HauntData data = player.getData(com.faceless.registry.ModAttachments.HAUNT);
-        Romance.set(player, 20);
-        helper.assertTrue(data.affection == 20, "set should be exact");
-        Romance.add(player, 9, null);
-        helper.assertTrue(data.affection == 23, "+9 should only give +3, got " + data.affection);
-        Romance.add(player, -5, null);
-        helper.assertTrue(data.affection == 13, "-5 should cost 10, got " + data.affection);
-        helper.succeed();
-    }
 
     /** Becoming a proxy, getting and finishing a mission, the reward, and the journal. */
     @GameTest(template = "empty", timeoutTicks = 100)
@@ -483,8 +430,8 @@ public class FacelessGameTests {
         data.pagesCollected = 3;
         data.firstTick = 50;
         helper.assertTrue(com.faceless.haunt.Proxy.eligible(data, now), "a wary player with pages should be eligible");
-        data.affection = 60;
-        helper.assertTrue(!com.faceless.haunt.Proxy.eligible(data, now), "someone he loves is not a proxy");
+        data.affection = -60;
+        helper.assertTrue(!com.faceless.haunt.Proxy.eligible(data, now), "someone he hates is not a proxy");
         data.affection = 0;
 
         // Wearing a mask he didn't offer does nothing.
@@ -836,7 +783,7 @@ public class FacelessGameTests {
         var rand = net.minecraft.util.RandomSource.create(5);
         var last = com.faceless.haunt.ScareKind.FOOTSTEPS;
         for (int i = 0; i < 40; i++) {
-            var kind = com.faceless.haunt.Torment.pickForTest(data, 3, Romance.Tier.WARY, false, rand);
+            var kind = com.faceless.haunt.Torment.pickForTest(data, 3, Him.Tier.WARY, false, rand);
             helper.assertTrue(kind != last, "the same scare came twice in a row: " + kind);
             helper.assertTrue(kind.clientSide, "while calm, only sounds: " + kind);
             com.faceless.haunt.Dread.remember(data, kind);
@@ -880,64 +827,7 @@ public class FacelessGameTests {
         helper.succeed();
     }
 
-    /** Romance through trust: gestures only go so far, trust goes further, and he pulls back if you push too hard. */
-    @GameTest(template = "empty")
-    public static void trustRomance(GameTestHelper helper) {
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
-        var data = player.getData(com.faceless.registry.ModAttachments.HAUNT);
-        Romance.set(player, 37);
-        for (int i = 0; i < 3; i++) Romance.add(player, 30, null);
-        helper.assertTrue(data.affection == Romance.GESTURE_CAP, "gifts and kind words stop at curious, got " + data.affection);
-        helper.assertTrue(Romance.tier(player) == Romance.Tier.CURIOUS, "gestures alone never make him fond");
 
-        com.faceless.haunt.Trust.gain(player, 12, "you came. you stayed.");
-        helper.assertTrue(data.affection == Romance.GESTURE_CAP + 12, "trust goes past the cap");
-        helper.assertTrue(Romance.tier(player) == Romance.Tier.FOND, "trust can make him fond");
-
-        // Too many gestures in one day: he pulls back.
-        long now = helper.getLevel().getServer().overworld().getGameTime();
-        data.withdrawnUntil = 0;
-        data.paceDay = now / com.faceless.haunt.HauntData.DAY;
-        data.gesturesToday = 0;
-        for (int i = 0; i <= com.faceless.haunt.Trust.TOO_MANY_GESTURES; i++) com.faceless.haunt.Trust.gesture(player, data, now);
-        helper.assertTrue(com.faceless.haunt.Trust.withdrawn(data, now + 1), "too much, too fast: he withdraws");
-        int before = data.affection;
-        com.faceless.haunt.Trust.gain(player, 12, "...");
-        helper.assertTrue(data.affection == before + 6, "while withdrawn, trust counts for half");
-
-        // Rebuilding his broken shrine is trust; so is it saved.
-        var reg = helper.getLevel().registryAccess();
-        data.shrineLostAt = now;
-        var loaded = new com.faceless.haunt.HauntData();
-        loaded.deserializeNBT(reg, data.serializeNBT(reg));
-        helper.assertTrue(loaded.withdrawnUntil == data.withdrawnUntil && loaded.shrineLostAt == now, "trust state is saved");
-        helper.succeed();
-    }
-
-    /** Romance switched off: kindness does nothing, and anyone he already liked goes cold. */
-    @GameTest(template = "empty")
-    public static void romanceSwitch(GameTestHelper helper) {
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
-        var data = player.getData(com.faceless.registry.ModAttachments.HAUNT);
-        var config = com.faceless.config.FacelessConfig.BONDING;
-        config.set(false);
-        try {
-            Romance.set(player, 0);
-            Romance.add(player, 9, null);
-            helper.assertTrue(data.affection == 0, "kindness should do nothing with romance off: " + data.affection);
-            Romance.add(player, -5, null);
-            helper.assertTrue(data.affection < 0, "cruelty still counts");
-            data.affection = 60;
-            Romance.enforceCeiling(data);
-            helper.assertTrue(Romance.tier(player) == Romance.Tier.WARY, "he goes cold: " + Romance.tier(player));
-        } finally {
-            config.set(true);
-        }
-        Romance.set(player, 0);
-        Romance.add(player, 9, null);
-        helper.assertTrue(data.affection > 0, "back on: kindness counts again");
-        helper.succeed();
-    }
 
     /** The animals stop, turn and stare, then go back to normal. */
     @GameTest(template = "empty", timeoutTicks = 220)
@@ -1155,7 +1045,7 @@ public class FacelessGameTests {
     /** His words are a plain grey chat line; after he speaks, what you type goes only to him for a while. */
     @GameTest(template = "empty")
     public static void talkingInChat(GameTestHelper helper) {
-        var line = Romance.line("you came back.");
+        var line = Him.line("you came back.");
         helper.assertTrue(line.getString().equals("you came back."), "just his words, no name, no 'whispers to you'");
         helper.assertTrue(line.getStyle().getColor() != null && line.getStyle().getColor().getValue() == 0xAAAAAA, "in grey");
         ServerPlayer player = helper.makeMockServerPlayerInLevel();

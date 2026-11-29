@@ -48,17 +48,13 @@ public class HauntData implements INBTSerializable<CompoundTag> {
     /** Times this player has escaped. Each escape makes the next haunting escalate faster. */
     public int escapes;
 
-    // ---- romance
-    /** -100 (he hates you) .. 100 (he will never let you go). */
+    // ---- what he thinks of you (see Him)
+    /** His regard: -100 (he hates you) up to {@link Him#CEILING} (wary: as warm as he ever gets). */
     public int affection;
-    /** The little shrine he builds you once he's curious: a stump, a candle, and a barrel for offerings. */
-    public boolean hasShrine;
-    public int shrineX, shrineY, shrineZ;
+    /** Times you've hurt him. Fight him even once, and the last trip ends on his tree (see Endings). */
+    public int foughtHim;
     // Not saved: pacing.
-    public long nextShrineVisit;
     public long nextDialogue;
-    public long nextProtect;
-    public long nextShrineTry;
     public long nextSignScan;
     public long nextChatReply;
     public long nextVoiceReply;
@@ -66,15 +62,13 @@ public class HauntData implements INBTSerializable<CompoundTag> {
     public long lastWhisper = -100000;
 
     /**
-     * Signs near the shrine that have already been answered (his own included), as "x,y,z#texthash".
+     * Signs near where they sleep that have already been answered (his own included), as "x,y,z#texthash".
      * Saved, so old signs are never answered twice. Oldest are forgotten past 256.
      */
     public final Set<String> answeredSigns = new LinkedHashSet<>();
 
-    /** Romance is hard: leftover fractions of affection, the last kind thing you did, and when each kind of gift last counted. */
+    /** Leftover fractions of a change in his regard (so small things still add up, slowly). */
     public float affectionCarry;
-    public long lastKindness;
-    public final Map<String, Long> giftDay = new HashMap<>();
 
     // ---- proxy (see Proxy)
     public boolean proxy, maskOffered;
@@ -83,6 +77,8 @@ public class HauntData implements INBTSerializable<CompoundTag> {
     public String missionType = "", missionTarget = "";
     public int missionGoal, missionProgress, missionsDone;
     public long missionDeadline, nextMission, sickUntil, huntedUntil, nextLostTime;
+    /** His favorite (see Favorite): when he next leaves them something. */
+    public long nextFavoriteGift;
     /** When the current mission was given; what he has already said about it (bits, see ProxyTalk); when he next speaks. */
     public long missionStart, nextProxyTalk;
     /** What finishing the current quest pays: 0 his usual reward, 1 {@link #questReward}, 2 nothing (an admin chose). */
@@ -111,17 +107,9 @@ public class HauntData implements INBTSerializable<CompoundTag> {
     public int proxyAnger;
     /** Not saved: the last time he scolded them (so one bad moment isn't punished five times over). */
     public long lastScold;
-    // ---- trust (see Trust): his pace, his secret, his calls, his things
-    public long withdrawnUntil, paceDay, secretSince, nextCall, shrineLostAt, lastDefended;
     public long nextNightmare, nextTear;
-    public int gesturesToday, chasesToday;
-    public boolean secretWitnessed;
-    /** Not saved: a call in progress, and whoever just broke the shrine. */
-    public long callUntil, wreckerUntil;
     /** A conversation with him in progress: until then, what you type goes only to him. Not saved. */
     public long conversationUntil;
-    public int callX, callY, callZ, meetSeconds;
-    @javax.annotation.Nullable public UUID wrecker;
 
     // ---- the dread director, his counters, and noise (see Dread, Adapt, Noise)
     public float tension;
@@ -144,22 +132,13 @@ public class HauntData implements INBTSerializable<CompoundTag> {
     // ---- endings
     /** Which ending this player got (see {@link Ending}); NONE while the story is still going. */
     public Ending ending = Ending.NONE;
-    /** The other player in a two-player ending (family, matchmaker), for the ending card. */
+    /** Whoever else the ending card names (who took your mask, when you were set free). */
     public String endingPartner = "";
-    /** Erased: everything he took, kept so it can be given back. Null when nothing is held. */
+    /** An ending from before (erased): everything he took, kept so it can be given back. Null when nothing is held. */
     @javax.annotation.Nullable public CompoundTag erasedBackup;
-    /** Killed: the game mode to give back if it's undone. */
+    /** Put on his tree: the game mode to give back if it's undone, and their body on the tree. */
     public int killedFromMode;
-    /** Where your shrine was when the ending happened; a Totem of Undying left there undoes it. */
-    public boolean hasRescueSpot;
-    public int rescueX, rescueY, rescueZ;
-    /** How much each friend raised his affection for you by writing or talking about you (matchmaker). */
-    public final Map<UUID, Integer> friendCredit = new HashMap<>();
-    /** Seconds spent near each other player (family ending, jealousy). */
-    public final Map<UUID, Integer> closeness = new HashMap<>();
-    /** Seconds spent close to another player while he's obsessed with you. */
-    public int jealousy;
-    public int jealousyStage;
+    @javax.annotation.Nullable public UUID treeBody;
 
     public void markSignAnswered(String key) {
         answeredSigns.add(key);
@@ -214,8 +193,7 @@ public class HauntData implements INBTSerializable<CompoundTag> {
         tag.put("forest", forest.save());
         tag.putInt("escapes", escapes);
         tag.putInt("affection", affection);
-        tag.putBoolean("hasShrine", hasShrine);
-        tag.putIntArray("shrine", new int[] {shrineX, shrineY, shrineZ});
+        tag.putInt("foughtHim", foughtHim);
         ListTag signs = new ListTag();
         for (String key : answeredSigns) signs.add(StringTag.valueOf(key));
         tag.put("answeredSigns", signs);
@@ -223,12 +201,7 @@ public class HauntData implements INBTSerializable<CompoundTag> {
         tag.putString("endingPartner", endingPartner);
         if (erasedBackup != null) tag.put("erasedBackup", erasedBackup);
         tag.putInt("killedFromMode", killedFromMode);
-        tag.putBoolean("hasRescueSpot", hasRescueSpot);
-        tag.putIntArray("rescue", new int[] {rescueX, rescueY, rescueZ});
-        tag.put("friendCredit", saveMap(friendCredit));
-        tag.put("closeness", saveMap(closeness));
-        tag.putInt("jealousy", jealousy);
-        tag.putInt("jealousyStage", jealousyStage);
+        if (treeBody != null) tag.putUUID("treeBody", treeBody);
         tag.putFloat("affectionCarry", affectionCarry);
         CompoundTag px = new CompoundTag();
         px.putBoolean("proxy", proxy);
@@ -249,6 +222,7 @@ public class HauntData implements INBTSerializable<CompoundTag> {
         px.putInt("notes", missionNotes);
         px.putInt("anger", proxyAnger);
         px.putInt("rewardMode", questRewardMode);
+        px.putLong("nextFavoriteGift", nextFavoriteGift);
         if (!questReward.isEmpty()) px.put("reward", questReward.save(provider));
         tag.put("proxy", px);
         tag.putBoolean("beingHim", beingHim);
@@ -290,22 +264,9 @@ public class HauntData implements INBTSerializable<CompoundTag> {
         dr.putInt("announced", countersAnnounced);
         tag.put("dread", dr);
         CompoundTag tr = new CompoundTag();
-        tr.putLong("withdrawnUntil", withdrawnUntil);
-        tr.putLong("paceDay", paceDay);
-        tr.putLong("secretSince", secretSince);
-        tr.putLong("nextCall", nextCall);
-        tr.putLong("shrineLostAt", shrineLostAt);
-        tr.putLong("lastDefended", lastDefended);
         tr.putLong("nextNightmare", nextNightmare);
         tr.putLong("nextTear", nextTear);
-        tr.putInt("gestures", gesturesToday);
-        tr.putInt("chases", chasesToday);
-        tr.putBoolean("secretWitnessed", secretWitnessed);
-        tag.put("trust", tr);
-        tag.putLong("lastKindness", lastKindness);
-        CompoundTag gifts = new CompoundTag();
-        giftDay.forEach(gifts::putLong);
-        tag.put("giftDay", gifts);
+        tag.put("trust", tr); // (the name from before: only his timers in it now)
         return tag;
     }
 
@@ -330,13 +291,8 @@ public class HauntData implements INBTSerializable<CompoundTag> {
         forest.load(tag.getCompound("forest"));
         escapes = tag.getInt("escapes");
         affection = tag.getInt("affection");
-        hasShrine = tag.getBoolean("hasShrine");
-        int[] shrine = tag.getIntArray("shrine");
-        if (shrine.length == 3) {
-            shrineX = shrine[0]; shrineY = shrine[1]; shrineZ = shrine[2];
-        } else {
-            hasShrine = false;
-        }
+        Him.enforceCeiling(this); // (from when he could be won over)
+        foughtHim = tag.getInt("foughtHim");
         answeredSigns.clear();
         ListTag signs = tag.getList("answeredSigns", Tag.TAG_STRING);
         for (int i = 0; i < signs.size(); i++) answeredSigns.add(signs.getString(i));
@@ -344,15 +300,7 @@ public class HauntData implements INBTSerializable<CompoundTag> {
         endingPartner = tag.getString("endingPartner");
         erasedBackup = tag.contains("erasedBackup") ? tag.getCompound("erasedBackup") : null;
         killedFromMode = tag.getInt("killedFromMode");
-        int[] rescue = tag.getIntArray("rescue");
-        hasRescueSpot = tag.getBoolean("hasRescueSpot") && rescue.length == 3;
-        if (hasRescueSpot) {
-            rescueX = rescue[0]; rescueY = rescue[1]; rescueZ = rescue[2];
-        }
-        loadMap(tag.getCompound("friendCredit"), friendCredit);
-        loadMap(tag.getCompound("closeness"), closeness);
-        jealousy = tag.getInt("jealousy");
-        jealousyStage = tag.getInt("jealousyStage");
+        treeBody = tag.hasUUID("treeBody") ? tag.getUUID("treeBody") : null;
         affectionCarry = tag.getFloat("affectionCarry");
         CompoundTag px = tag.getCompound("proxy");
         proxy = px.getBoolean("proxy");
@@ -373,6 +321,7 @@ public class HauntData implements INBTSerializable<CompoundTag> {
         missionNotes = px.getInt("notes");
         proxyAnger = px.getInt("anger");
         questRewardMode = px.getInt("rewardMode");
+        nextFavoriteGift = px.getLong("nextFavoriteGift");
         questReward = px.contains("reward") ? net.minecraft.world.item.ItemStack.parseOptional(provider, px.getCompound("reward"))
                 : net.minecraft.world.item.ItemStack.EMPTY;
         beingHim = tag.getBoolean("beingHim");
@@ -410,37 +359,8 @@ public class HauntData implements INBTSerializable<CompoundTag> {
         }
         countersAnnounced = dr.getInt("announced");
         CompoundTag tr = tag.getCompound("trust");
-        withdrawnUntil = tr.getLong("withdrawnUntil");
-        paceDay = tr.getLong("paceDay");
-        secretSince = tr.getLong("secretSince");
-        nextCall = tr.getLong("nextCall");
-        shrineLostAt = tr.getLong("shrineLostAt");
-        lastDefended = tr.getLong("lastDefended");
         nextNightmare = tr.getLong("nextNightmare");
         nextTear = tr.getLong("nextTear");
-        gesturesToday = tr.getInt("gestures");
-        chasesToday = tr.getInt("chases");
-        secretWitnessed = tr.getBoolean("secretWitnessed");
-        lastKindness = tag.getLong("lastKindness");
-        giftDay.clear();
-        CompoundTag gifts = tag.getCompound("giftDay");
-        for (String k : gifts.getAllKeys()) giftDay.put(k, gifts.getLong(k));
     }
 
-    private static CompoundTag saveMap(Map<UUID, Integer> map) {
-        CompoundTag tag = new CompoundTag();
-        map.forEach((id, v) -> tag.putInt(id.toString(), v));
-        return tag;
-    }
-
-    private static void loadMap(CompoundTag tag, Map<UUID, Integer> map) {
-        map.clear();
-        for (String key : tag.getAllKeys()) {
-            try {
-                map.put(UUID.fromString(key), tag.getInt(key));
-            } catch (IllegalArgumentException ignored) {
-                // not a player id; skip it
-            }
-        }
-    }
 }

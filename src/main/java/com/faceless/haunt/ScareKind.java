@@ -16,9 +16,8 @@ public enum ScareKind {
     STICKS(false, 1),
     TORCHES(false, 2),
     CHEST(false, 2),
-    // Romance: only once he's curious about you (affection decides, not the stage).
+    // His favorite proxy: something left by their bed (rarely, on its own: see Favorite; never picked as a scare).
     GIFT(false, 0),
-    SWEET(false, 0),
     // A mark drawn on a tree near your home while you weren't looking.
     MARK(false, 1),
     // On servers: a friend who isn't there (their words in chat, or their footsteps behind you).

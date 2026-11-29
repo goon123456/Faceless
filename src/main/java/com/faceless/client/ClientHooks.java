@@ -14,8 +14,8 @@ public final class ClientHooks {
         NightmareClient.set(ticks);
     }
 
-    public static void openPage(int index, boolean love) {
-        Minecraft.getInstance().setScreen(new PageScreen(index, love));
+    public static void openPage(int index) {
+        Minecraft.getInstance().setScreen(new PageScreen(index));
     }
 
     /** A page with his own handwriting on it (a reply to something you wrote). */

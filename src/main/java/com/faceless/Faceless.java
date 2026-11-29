@@ -56,10 +56,6 @@ public class Faceless {
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Proxy::onPlace);
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Proxy::onToss);
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Noise::onBreak);
-        NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Trust::onPlace);
-        NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Trust::onBreak);
-        NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Trust::onDamage);
-        NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Trust::onKill);
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Noise::onUse);
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Noise::onFight);
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Proxy::onDeath);
@@ -81,6 +77,7 @@ public class Faceless {
         NeoForge.EVENT_BUS.addListener(com.faceless.death.Bleeding::onDamage);
         NeoForge.EVENT_BUS.addListener(com.faceless.death.DeathSync::onLogin);
         NeoForge.EVENT_BUS.addListener(com.faceless.village.VillagerTalk::onInteract);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGH, com.faceless.haunt.Proxy::onInteract); // (before the villager talk window)
         NeoForge.EVENT_BUS.addListener(com.faceless.village.VillagerTalk::onLogout);
         NeoForge.EVENT_BUS.addListener(com.faceless.village.VillagerTalk::onServerStopped);
         NeoForge.EVENT_BUS.addListener(com.faceless.village.VillageLife::onServerTick);
@@ -116,7 +113,7 @@ public class Faceless {
                         () -> com.faceless.client.ScareClient.play(payload.kind())));
         registrar.playToClient(OpenPagePayload.TYPE, OpenPagePayload.CODEC,
                 (payload, context) -> context.enqueueWork(
-                        () -> com.faceless.client.ClientHooks.openPage(payload.index(), payload.love())));
+                        () -> com.faceless.client.ClientHooks.openPage(payload.index())));
         registrar.playToClient(com.faceless.network.NotePayload.TYPE, com.faceless.network.NotePayload.CODEC,
                 (payload, context) -> context.enqueueWork(
                         () -> com.faceless.client.ClientHooks.openNote(payload.text())));
@@ -158,7 +155,7 @@ public class Faceless {
         registrar.playToServer(com.faceless.network.DialogueChoicePayload.TYPE, com.faceless.network.DialogueChoicePayload.CODEC,
                 (payload, context) -> context.enqueueWork(() -> {
                     if (context.player() instanceof net.minecraft.server.level.ServerPlayer sp) {
-                        com.faceless.haunt.Romance.onChoice(sp, payload.choice());
+                        com.faceless.haunt.Him.onChoice(sp, payload.choice());
                     }
                 }));
         registrar.playToClient(PageCountPayload.TYPE, PageCountPayload.CODEC,

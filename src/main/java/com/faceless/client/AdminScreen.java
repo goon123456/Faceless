@@ -363,25 +363,28 @@ public final class AdminScreen extends Screen {
         settings.button("Hints: " + (subtle ? "minimal" : "shown"), "Whether players see small hints on screen (like \"a door has opened\" and the page counter).",
                 () -> send("set_subtle", String.valueOf(!subtle)));
 
-        Panel love = panel("romance", "ROMANCE & ENDINGS", 0xFFFF7EB6);
+        Panel regard = panel("regard", "HIM & ENDINGS", 0xFFB0B0C0);
         int affection = sel == null ? 0 : sel.getInt("affection");
-        love.spinner("Affection ◀ " + affection + " ▶", "How he feels about " + who + ", from -100 (hates them) to 100 (obsessed): "
-                        + "below -40 hostile, then wary, curious (10+), fond (40+), obsessed. Steps of 10; click the left or right side.",
-                act("affection", String.valueOf(Math.max(-100, affection - 10))), act("affection", String.valueOf(Math.min(100, affection + 10))));
-        love.button("Talk to them", "He starts one of his conversations with " + who + " (they pick their answers).", act("talk", ""));
-        love.button("Ask his question now", "He asks " + who + " the question that decides their ending, right now.", act("confess", ""));
-        love.button("Gift by their bed", "He leaves " + who + " a gift by their bed (what kind depends on how he feels).", act("gift", ""));
-        love.button("Build their shrine", "He builds " + who + " his little shrine nearby (where they can leave him letters).", act("shrine", ""));
-        love.expand("endings", "Play an ending", "Open the endings. Click one to give it to " + who + " right now.");
+        regard.spinner("Regard ◀ " + affection + " ▶", "What he thinks of " + who + ", from -100 (hates them) to " + com.faceless.haunt.Him.CEILING
+                        + " (wary: as warm as he ever gets). Below -40 he's hostile. Steps of 10; click the left or right side.",
+                act("affection", String.valueOf(Math.max(-100, affection - 10))), act("affection", String.valueOf(Math.min(9, affection + 10))));
+        regard.button("Talk to them", "He starts one of his conversations with " + who + " (they pick their answers).", act("talk", ""));
+        regard.button("Make them his favorite", "Counts " + who + " as having done " + com.faceless.haunt.Favorite.JOBS + " jobs for him (they become"
+                + " his proxy if they aren't): rare gifts by their bed, and lighter punishments.", act("favorite", ""));
+        regard.button("A gift by their bed", "Leaves " + who + " one of his favorite's gifts by their bed (or in their pocket).", act("gift", ""));
+        regard.button("Fought him: yes / no", "Whether " + who + " has ever hurt him. If they have, the last trip ends on his tree;"
+                + " if not, they wake up wearing his mask.", act("fought", ""));
+        regard.button("Next trip: no door", "Counts " + who + " as having escaped three times: the next trip into his woods has no door.", act("lasttrip", ""));
+        regard.expand("endings", "Play an ending", "Open the endings. Click one to give it to " + who + " right now.");
         if (expanded.contains("endings")) {
             for (Tag t : state.getList("endings", Tag.TAG_STRING)) {
                 String e = t.getAsString();
-                boolean real = e.equals("TAKEN") || e.equals("HEARTBROKEN") || e.equals("ERASED") || e.equals("KILLED");
-                if (real) love.danger("    " + nice(e), endingTip(e), act("ending", e));
-                else love.button("    " + nice(e), endingTip(e), act("ending", e));
+                boolean real = e.equals("PUT_ON_TREE") || e.equals("BECOMING_HIS");
+                if (real) regard.danger("    " + nice(e), endingTip(e), act("ending", e));
+                else regard.button("    " + nice(e), endingTip(e), act("ending", e));
             }
         }
-        love.button("Undo their ending", "Takes back " + who + "'s ending: whatever it took away comes back, and the story goes on.", act("undo_ending", ""));
+        regard.button("Undo their ending", "Takes back " + who + "'s ending: whatever it took away comes back, and the story goes on.", act("undo_ending", ""));
 
         Panel village = panel("villages", "VILLAGES", 0xFFC8A060);
         village.button("Make this villager his", "The villager you're looking at becomes one of his (click again to undo): an ordinary "
@@ -407,14 +410,10 @@ public final class AdminScreen extends Screen {
 
     private static String endingTip(String e) {
         return switch (e) {
-            case "FACELESS" -> "They become one of his kind: drawn as him, and they can step forward while nobody's looking.";
-            case "HOME" -> "The gentle one: he's kind now, and lives near them.";
-            case "FAMILY" -> "The two-player happy ending, with another player on the server.";
-            case "MATCHMAKER" -> "They're the friend who brought someone and him together.";
-            case "TAKEN" -> "The door is gone: they live in the Dead Forest now. Takes things away (Undo brings them back).";
-            case "HEARTBROKEN" -> "He leaves them forever: no more of him, no more pages. Undo brings him back.";
-            case "ERASED" -> "Everything they had is gone, and they wake somewhere strange. Undo brings it back.";
-            case "KILLED" -> "They become a spectator. Undo brings them back.";
+            case "PUT_ON_TREE" -> "Their body goes on his tree near their bed, and they become a spectator. Undo (or a Totem of Undying put in"
+                    + " their body) brings them back.";
+            case "BECOMING_HIS" -> "They wake at home with his mask bound to their face, and work for him now. Undo frees them.";
+            case "SET_FREE" -> "They stop being his proxy, as if someone took the mask from them: he leaves them alone after.";
             default -> "Plays this ending.";
         };
     }

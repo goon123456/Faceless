@@ -47,7 +47,6 @@ public final class HimMode {
 
     public static String enter(ServerPlayer p) {
         HauntData d = p.getData(ModAttachments.HAUNT);
-        if (d.ending == Ending.FACELESS) return "You're already one of them (that's your ending).";
         if (p.isSpectator()) return "Not in spectator mode.";
         ACTIVE.add(p.getUUID());
         d.beingHim = true;
@@ -135,7 +134,7 @@ public final class HimMode {
                 return Torment.trigger(t, ScareKind.valueOf(arg), stage, true) ? "Scared " + who + "." : "That couldn't happen where " + who + " is.";
             case "whisper":
                 if (arg.isBlank()) return null;
-                Romance.whisper(t, arg);
+                Him.whisper(t, arg);
                 return "Whispered to " + who + ".";
             case "quest": {
                 var list = QuestBook.get(admin.getServer()).entries();

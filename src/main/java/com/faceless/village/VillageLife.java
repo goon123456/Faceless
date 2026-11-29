@@ -8,7 +8,7 @@ import com.faceless.haunt.HauntManager;
 import com.faceless.haunt.HimMode;
 import com.faceless.haunt.Posters;
 import com.faceless.haunt.Proxy;
-import com.faceless.haunt.Romance;
+import com.faceless.haunt.Him;
 import com.faceless.haunt.ScareKind;
 import com.faceless.haunt.Torment;
 import com.faceless.item.MaskItem;
@@ -198,7 +198,7 @@ public final class VillageLife {
         v.spawnAtLocation(new ItemStack(ModItems.MASK.get()));
         killer.sendSystemMessage(Component.literal(s.name + "'s white mask falls to the ground.")
                 .withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
-        Romance.add(killer, -20, "he saw what you did.");
+        Him.add(killer, -20, "he saw what you did.");
         d.vengeance = true;
         com.faceless.ai.Events.note(killer, "killed_his", "they killed " + s.name + ", one of your villagers");
         // The village is grateful: no grudge for the killing, and better prices.

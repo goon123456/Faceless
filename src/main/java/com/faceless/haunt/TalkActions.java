@@ -31,7 +31,6 @@ public final class TalkActions {
         ALL.put("stare", "make the animals around them turn and stare at them");
         ALL.put("mark", "leave your mark on a tree near them");
         ALL.put("music", "stop the music they can hear");
-        ALL.put("gift", "leave a gift by their bed");
         ALL.put("leave", "back off and leave them alone for a while (they asked, and you let them)");
     }
 
@@ -57,8 +56,6 @@ public final class TalkActions {
             out.add("mark");
             if (!d.proxy && now - LAST_APPEAR.getOrDefault(id, -APPEAR_GAP) >= APPEAR_GAP) out.add("appear");
         }
-        if (com.faceless.config.FacelessConfig.romance() && Romance.tier(p).ordinal() >= Romance.Tier.FOND.ordinal()
-                && now - LAST_GIFT.getOrDefault(id, -HauntData.DAY) >= HauntData.DAY) out.add("gift");
         if (now - LAST_LEAVE.getOrDefault(id, -LEAVE_GAP) >= LEAVE_GAP) out.add("leave");
         return out;
     }
@@ -84,7 +81,6 @@ public final class TalkActions {
             case "stare" -> Torment.trigger(p, ScareKind.STARE, stage, true);
             case "mark" -> Torment.trigger(p, ScareKind.MARK, stage, true);
             case "music" -> Torment.trigger(p, ScareKind.MUSIC_CUT, stage, true);
-            case "gift" -> Torment.trigger(p, ScareKind.GIFT, stage, true);
             case "leave" -> {
                 d.nextSighting = Math.max(d.nextSighting, now + HauntData.DAY / 2);
                 d.nextScare = Math.max(d.nextScare, now + HauntData.DAY / 2);
@@ -100,7 +96,6 @@ public final class TalkActions {
             UUID id = p.getUUID();
             LAST.put(id, now);
             if (a.equals("appear")) LAST_APPEAR.put(id, now);
-            if (a.equals("gift")) LAST_GIFT.put(id, now);
             if (a.equals("leave")) LAST_LEAVE.put(id, now);
         }
         return done;

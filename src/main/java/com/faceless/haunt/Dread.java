@@ -59,7 +59,7 @@ public final class Dread {
         return 1.3 - 0.6 * (data.tension / 100.0);
     }
 
-    /** Which scares fit this much tension (ignoring the romance ones, which follow their own rules). */
+    /** Which scares fit this much tension (ignoring his favorite's gifts, which follow their own rules). */
     public static boolean allowed(ScareKind kind, float tension) {
         if (tension < SUBTLE) return kind.clientSide;          // only sounds you could explain away
         if (tension < BOLD) return kind.clientSide || kind.minStage <= 1;

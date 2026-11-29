@@ -3,29 +3,20 @@ package com.faceless.haunt;
 import java.util.Locale;
 
 /**
- * How the story ended for one player. Decided at the Dead Forest door by how he feels about you
- * and what you answer. Some are real (they take something away), and all of those can be undone.
+ * How the story ended for one player. Three trips into his forest, you find the door and get out. The fourth time,
+ * there is no door (see {@link Endings}). A proxy has one way out of their own: someone to take the mask from them.
+ * The real ones take something away, and can be undone.
  */
 public enum Ending {
     NONE(false),
-    /** Obsessed, and you said yes: you become one of them. */
-    FACELESS(false),
-    /** Fond, and you said yes: he's gentle now, and lives near you. */
-    HOME(false),
-    /** Two fond players both said yes. */
-    FAMILY(false),
-    /** You were the friend who brought someone and him together. */
-    MATCHMAKER(false),
-    /** Obsessed, and you said no: the door is gone, you live in the Dead Forest. Real. */
-    TAKEN(true),
-    /** Fond, and you said no: he leaves forever. Real. */
-    HEARTBROKEN(true),
-    /** He barely knew you: everything you had is gone, and you wake somewhere strange. Real. */
-    ERASED(true),
-    /** He hated you: you become a spectator. Real. */
-    KILLED(true);
+    /** No door the fourth time, and you'd fought him: your body hangs on his tree, and you can only watch. Real. */
+    PUT_ON_TREE(true),
+    /** No door the fourth time: you woke at home with his mask on. It doesn't come off, and you work for him. Real. */
+    BECOMING_HIS(true),
+    /** His proxy, until someone else put on the mask in your place. He has no more use for you. */
+    SET_FREE(false);
 
-    /** Takes something away (and can be undone by an op, or a Totem of Undying in your shrine). */
+    /** Takes something away (and can be undone: by an op, or a Totem of Undying put in your body). */
     public final boolean real;
 
     Ending(boolean real) {
@@ -34,29 +25,17 @@ public enum Ending {
 
     /** He no longer haunts you at all. */
     public boolean stopsHaunting() {
-        return this == FACELESS || this == HEARTBROKEN || this == KILLED;
-    }
-
-    /** He stays, but only the sweet parts: gifts, the shrine, protection. No scares, no pages. */
-    public boolean gentle() {
-        return this == HOME || this == FAMILY || this == MATCHMAKER;
+        return this == PUT_ON_TREE || this == SET_FREE;
     }
 
     public static Ending byName(String name) {
+        if (name == null || name.isEmpty()) return NONE;
+        String n = name.toUpperCase(Locale.ROOT);
+        if (n.equals("KILLED")) return PUT_ON_TREE; // (an ending from before: still a spectator, still undoable)
         try {
-            return name == null || name.isEmpty() ? NONE : valueOf(name.toUpperCase(Locale.ROOT));
+            return valueOf(n);
         } catch (IllegalArgumentException e) {
-            return NONE;
+            return NONE; // (the old ones: home, family, taken, heartbroken, erased, faceless, matchmaker)
         }
-    }
-
-    /** The agreed map: how he feels about you, plus your answer at the door. */
-    public static Ending choose(Romance.Tier tier, boolean yes) {
-        return switch (tier) {
-            case OBSESSED -> yes ? FACELESS : TAKEN;
-            case FOND -> yes ? HOME : HEARTBROKEN;
-            case CURIOUS, WARY -> ERASED;
-            case HOSTILE -> KILLED;
-        };
     }
 }

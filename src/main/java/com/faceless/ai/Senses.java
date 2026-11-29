@@ -4,7 +4,7 @@ import com.faceless.entity.FacelessEntity;
 import com.faceless.haunt.Ending;
 import com.faceless.haunt.HauntData;
 import com.faceless.haunt.Proxy;
-import com.faceless.haunt.Romance;
+import com.faceless.haunt.Him;
 import com.faceless.item.MaskItem;
 import com.faceless.registry.ModAttachments;
 import java.util.ArrayList;
@@ -27,7 +27,7 @@ import net.minecraft.world.level.Level;
 public final class Senses {
     private Senses() {}
 
-    public record Snapshot(String name, String calledName, Romance.Tier tier, boolean romance, boolean proxy, String order,
+    public record Snapshot(String name, String calledName, Him.Tier tier, boolean proxy, String order,
                            int stage, long days, int pages, boolean pageNear, int escapes, String ending,
                            String dimension, String time, String weather, String biome, String place, boolean home, boolean village,
                            boolean hurt, boolean hungry, String holding, boolean light, boolean masked,
@@ -101,15 +101,10 @@ public final class Senses {
             order = m == null ? "nothing yet; they are waiting for your next order"
                     : Proxy.orderFor(d) + (m == Proxy.Mission.CUSTOM ? "" : " (" + d.missionProgress + " of " + d.missionGoal + " done)");
         }
-        String ending = d.ending == Ending.NONE ? "" : switch (d.ending) {
-            case FACELESS -> "they have become one of your kind";
-            case HOME -> "you are gentle with them now, and live near them";
-            case FAMILY -> "you are their family now";
-            case MATCHMAKER -> "they brought you someone to love";
-            case TAKEN -> "you took them to live in your woods";
-            case HEARTBROKEN -> "they broke your heart";
-            case ERASED -> "you erased everything they had";
-            case KILLED -> "you killed them; they are a ghost now";
+        String ending = switch (d.ending) {
+            case PUT_ON_TREE -> "they fought you, so you put them on your tree; they can only watch now";
+            case BECOMING_HIS -> "they had no way out of your woods the fourth time; they wear your mask now, and it doesn't come off";
+            case SET_FREE -> "they were your proxy until someone else took the mask from them; you have no more use for them";
             default -> "";
         };
 
@@ -117,8 +112,8 @@ public final class Senses {
         for (Events.Event e : Events.recent(p)) events.add(e.text() + " (" + Events.ago(now - e.at()) + ")");
         String called = Memories.preferredName(p);
 
-        return new Snapshot(p.getGameProfile().getName(), called == null ? "" : called, Romance.tier(p),
-                com.faceless.config.FacelessConfig.romance(), d.proxy, order, d.stage(now), d.daysHaunted(now), d.pagesCollected,
+        return new Snapshot(p.getGameProfile().getName(), called == null ? "" : called, Him.tier(p),
+                d.proxy, order, d.stage(now), d.daysHaunted(now), d.pagesCollected,
                 d.hasPage && pos.distSqr(new BlockPos(d.pageX, d.pageY, d.pageZ)) < 48 * 48, d.escapes, ending,
                 dimension, time, weather, biome, place, home, village,
                 p.getHealth() <= 6f, p.getFoodData().getFoodLevel() <= 6, holding, light, MaskItem.wearing(p),

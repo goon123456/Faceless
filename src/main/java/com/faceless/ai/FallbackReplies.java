@@ -1,6 +1,6 @@
 package com.faceless.ai;
 
-import com.faceless.haunt.Romance.Tier;
+import com.faceless.haunt.Him.Tier;
 import com.faceless.haunt.TalkActions;
 import com.faceless.registry.ModAttachments;
 import java.util.ArrayDeque;
@@ -42,7 +42,7 @@ public final class FallbackReplies {
     }
 
     /** A question he asked you, waiting for your answer. */
-    enum Ask { NONE, STAY, AFRAID, THINK, COME, MISS, ALONE, MEAN }
+    enum Ask { NONE, STAY, AFRAID, THINK, COME, ALONE, MEAN }
 
     private static final class Memory {
         final Deque<String> recent = new ArrayDeque<>();
@@ -307,7 +307,7 @@ public final class FallbackReplies {
         else if (has(t, "thanks", "thank you", "thank", "appreciate")) i = Intent.THANKS;
         else if (friend != null || has(t, "friend", "friends", "my brother", "my sister", "bestie", "my friend", "girlfriend",
                 "boyfriend", "the others", "other players")) i = Intent.FRIEND;
-        else if (has(t, "gift", "gifts", "present", "flower", "flowers", "shrine", "barrel", "rose", "poppy", "for you")) i = Intent.GIFT;
+        else if (has(t, "gift", "gifts", "present", "flower", "flowers", "barrel", "rose", "poppy", "for you")) i = Intent.GIFT;
         else if (has(t, "page", "pages", "note", "notes", "drawing", "drawings", "the drawings")) i = Intent.PAGES;
         else if ((aboutHim(t) || words(t) <= 3) && has(t, "cute", "beautiful", "pretty", "handsome", "cool", "tall", "nice suit",
                 "gorgeous", "sweet", "kind", "amazing", "awesome", "the best", "lovely", "adorable", "nice", "dapper", "fancy")) i = Intent.COMPLIMENT;
@@ -355,7 +355,7 @@ public final class FallbackReplies {
             case INSULT -> -4;
             case THREAT -> -5;
             case ANSWER -> r.answer() == 2 ? 0 : switch (asked) {
-                case STAY, THINK, MISS -> r.answer() > 0 ? 2 : -1;
+                case STAY, THINK -> r.answer() > 0 ? 2 : -1;
                 case MEAN -> r.answer() > 0 ? 2 : -2;
                 case COME -> r.answer() > 0 ? 1 : 0;
                 case AFRAID -> r.answer() > 0 ? 0 : 1;
@@ -443,10 +443,6 @@ public final class FallbackReplies {
             text = line; // someone he doesn't know: one cold line, nothing more
         } else {
             text = line;
-            // Now and then he says your name first, once he's fond of you.
-            if (group >= 2 && !line.contains(name) && r.nextInt(8) == 0 && name.length() + 2 + line.length() <= max) {
-                text = name + ". " + line;
-            }
             // Something that happened between you lately, or something he remembers about you...
             String aside = null;
             if (player != null && ask == Ask.NONE && channel != FacelessAI.Channel.SIGN && noted == null
@@ -494,7 +490,7 @@ public final class FallbackReplies {
     private static final String[][] LINE_ACTIONS = {
             {"knock knock", "knock"}, {"turn around", "footsteps"}, {"behind you", "footsteps"}, {"coming closer", "footsteps"},
             {"come closer", "footsteps"}, {"i'll go", "leave"}, {"some space", "leave"}, {"further back", "leave"},
-            {"out of sight", "leave"}, {"left something", "gift"}, {"check the barrel", "gift"}, {"look at the trees", "appear"},
+            {"out of sight", "leave"}, {"look at the trees", "appear"},
             {"look up", "appear"}, {"listen", "breath"}};
 
     /**
@@ -520,15 +516,15 @@ public final class FallbackReplies {
             }
             case THREAT, CUSS_AT -> {
                 chance = 0.55f;
-                options = group == 0 ? List.of("breath", "knock", "music", "stare") : group == 3 ? List.of("footsteps", "breath") : List.of("music");
+                options = group == 0 ? List.of("breath", "knock", "music", "stare") : List.of("music");
             }
             case INSULT -> {
                 chance = 0.35f;
-                options = group == 0 ? List.of("breath", "knock", "stare") : group == 3 ? List.of("footsteps") : List.of("music");
+                options = group == 0 ? List.of("breath", "knock", "stare") : List.of("music");
             }
             case GO_AWAY -> {
-                // curious and fond: he does as you ask. cold or obsessed: he comes closer instead.
-                boolean obeys = group == 1 || group == 2;
+                // his favorite: he does as you ask. anyone else: he comes closer instead.
+                boolean obeys = group == 1;
                 chance = obeys ? 0.7f : 0.4f;
                 options = obeys ? List.of("leave") : List.of("footsteps", "breath");
             }
@@ -538,7 +534,7 @@ public final class FallbackReplies {
             }
             case LOVE_YOU -> {
                 chance = 0.2f;
-                options = group >= 2 ? List.of("gift", "mark") : List.of();
+                options = group >= 1 ? List.of("mark") : List.of();
             }
             case FEAR -> {
                 chance = 0.3f;
@@ -558,7 +554,7 @@ public final class FallbackReplies {
             }
             case BYE -> {
                 chance = 0.2f;
-                options = group == 3 ? List.of("footsteps") : List.of();
+                options = List.of();
             }
             case PAGES, LORE, ESCAPE -> {
                 chance = 0.15f;
@@ -598,28 +594,19 @@ public final class FallbackReplies {
     }
 
     private static final Map<String, String[]> HAPPENED = Map.of(
-            "ran", l("you ran from me.", "you ran earlier. why?", "you ran from me earlier. it hurt, a little.", "you ran. i'll always catch up."),
-            "gaze", l("you looked right at me.", "you looked at me for a long time earlier.", "you held my gaze. no one ever does.",
-                    "you looked at me. i'm still thinking about it."),
-            "page", l("you took another page.", "you found my page.", "you found the page i left you.", "you took my page. you're collecting me."),
-            "seen", l("you saw me. by the trees.", "you saw me earlier, didn't you?", "i let you see me earlier.", "you saw me. i wanted you to."),
-            "hit", l("you hit me. it didn't work.", "you hit me. why?", "you hit me earlier. i didn't hit back.",
-                    "you hit me. i forgive you. i always will."),
-            "escaped", l("you got out of my woods. this time.", "you found the door. clever.", "you left my woods. i let you.",
-                    "you left my woods. i'll bring you back."),
-            "told", l("you told them about me.", "you talked about me to the others.", "you told someone about me? i thought it was our secret.",
-                    "you told them. they can't have me. or you."),
-            "scare", l("did i scare you?", "did that scare you? good.", "did i scare you? i didn't mean much by it.", "did i scare you? i just wanted you to know i'm here."),
-            "woods", l("you've seen my woods now.", "you've been to my woods. what did you think?", "you've been to my woods. i'm glad you came back.",
-                    "you've been to my woods. you belong there."));
+            "ran", l("you ran from me.", "you ran earlier. why?"),
+            "gaze", l("you looked right at me.", "you looked at me for a long time earlier."),
+            "page", l("you took another page.", "you found my page."),
+            "seen", l("you saw me. by the trees.", "you saw me earlier, didn't you?"),
+            "hit", l("you hit me. it didn't work.", "you hit me. why?"),
+            "escaped", l("you got out of my woods. this time.", "you found the door. clever."),
+            "told", l("you told them about me.", "you talked about me to the others."),
+            "scare", l("did i scare you?", "did that scare you? good."),
+            "woods", l("you've seen my woods now.", "you've been to my woods. what did you think?"));
 
+    /** His mood toward them: 0 cold (most people), 1 his favorite (pleased with them, in his way). */
     private static int group(Tier tier) {
-        return switch (tier) {
-            case HOSTILE, WARY -> 0;
-            case CURIOUS -> 1;
-            case FOND -> 2;
-            case OBSESSED -> 3;
-        };
+        return tier == Tier.FAVORITE ? 1 : 0;
     }
 
     private static String fill(String line, String name, String friend, String feeling) {
@@ -642,30 +629,25 @@ public final class FallbackReplies {
         }
         if (!fresh.isEmpty()) return fresh.get(r.nextInt(fresh.size()));
         if (!fitting.isEmpty()) return fitting.get(r.nextInt(fitting.size()));
-        String[] tiny = {"...", "i read it.", "yes.", "mine."};
+        String[] tiny = {"...", "i read it.", "yes.", "noted."};
         return tiny[r.nextInt(tiny.length)];
     }
 
     /** Something he notices about where you are. */
     private static String observe(Context ctx, int group, RandomSource r) {
         List<String> seen = new ArrayList<>();
-        if (ctx.lowHealth()) seen.add(group == 0 ? "you're bleeding. i can tell." : "you're hurt. i don't like it when other things hurt you.");
+        if (ctx.lowHealth()) seen.add(group == 0 ? "you're bleeding. i can tell." : "you're hurt. careless. i still need you.");
         if (ctx.holdingLight()) seen.add(group == 0 ? "put the light down." : "that light hurts. why do you always carry it?");
-        if (ctx.underground()) seen.add(group >= 2 ? "you're so deep down. be careful. i can still hear you." : "you're under the ground. i can still hear you.");
-        if (ctx.raining()) seen.add(group >= 2 ? "you're getting wet. go inside. i'll stand in the rain for you." : "it's raining. i don't mind the rain.");
-        if (ctx.night()) seen.add(group == 0 ? "it's dark now. i can come closer in the dark." : group == 3 ? "it's night. our time." : "it's dark out. stay near the light. not too near.");
+        if (ctx.underground()) seen.add("you're under the ground. i can still hear you.");
+        if (ctx.raining()) seen.add("it's raining. i don't mind the rain.");
+        if (ctx.night()) seen.add(group == 0 ? "it's dark now. i can come closer in the dark." : "it's dark out. good. there's work in the dark.");
         return seen.isEmpty() ? null : seen.get(r.nextInt(seen.size()));
     }
 
     /** A real letter: a greeting, his answer, something he's been thinking about, and his mark at the end. */
     private static String letter(String answer, Context ctx, Memory mem, int group, RandomSource r, String name, String friend) {
         StringBuilder b = new StringBuilder();
-        b.append(switch (group) {
-            case 0 -> name + ".";
-            case 1 -> name + ",";
-            case 2 -> "dear " + name + ",";
-            default -> "my " + name + ",";
-        }).append("\n\n").append(answer);
+        b.append(group == 0 ? name + "." : name + ",").append("\n\n").append(answer);
         String seen = observe(ctx, group, r);
         if (seen != null && r.nextBoolean()) b.append(' ').append(seen);
         if (mem != null && mem.feeling != null && r.nextInt(3) == 0) {
@@ -673,24 +655,19 @@ public final class FallbackReplies {
         }
         String[] musings = LETTER[group];
         b.append("\n\n").append(fill(musings[r.nextInt(musings.length)], name, friend, null));
-        b.append("\n\n").append(switch (group) {
-            case 0 -> "- the trees";
-            case 1 -> "- the one in the trees";
-            case 2 -> "- yours, in the woods";
-            default -> "- yours. always. only yours.";
-        });
+        b.append("\n\n").append(group == 0 ? "- the trees" : "- the one in the trees");
         return b.toString();
     }
 
     // ================================================================ his words
-    // Each topic has four moods: cold (hostile or wary), curious, fond, obsessed.
+    // Each topic has two moods: cold (everyone), and how he speaks to his favorite.
     // A line starting "?ask|" asks you something, and he'll understand a yes or no next time.
 
     private static final Map<Intent, String[][]> LINES = new EnumMap<>(Intent.class);
     private static final Map<Ask, String[][]> ANSWERS = new EnumMap<>(Ask.class);
 
-    private static void say(Intent intent, String[] cold, String[] curious, String[] fond, String[] obsessed) {
-        LINES.put(intent, new String[][] {cold, curious, fond, obsessed});
+    private static void say(Intent intent, String[] cold, String[] curious) {
+        LINES.put(intent, new String[][] {cold, curious});
     }
 
     private static String[] l(String... lines) {
@@ -701,42 +678,25 @@ public final class FallbackReplies {
             l("i found your footprints by the river. i stood in them.", "don't burn any more of my trees.",
                     "the woods remember everything you do.", "i know which window is yours."),
             l("i found your footprints by the river. they were smaller than i thought.", "i watched you build today. you hum when you work.",
-                    "i don't write letters often. i don't know how to end them.", "i've read your letter many times now."),
-            l("i keep your letters under the roots of the oldest tree.", "i walked the edge of your home last night. everything was safe.",
-                    "the flowers you left are still in the barrel. i won't let them wilt.", "i'm getting better at writing. i practise on bark."),
-            l("i've read your letter until the ink wore off. write another.", "i counted your steps today. four thousand and twelve.",
-                    "there is no one else. there will never be anyone else.", "i'm keeping every word. i'm keeping you.")};
+                    "i don't write letters often. i don't know how to end them.", "i've read your letter many times now.")};
 
     static {
         say(Intent.GREET,
                 l("...", "you came back.", "i was already here.", "don't greet me like we're friends.", "hello. i've been behind you for a while."),
                 l("hello, {name}.", "you said hello. no one says hello to me.", "hi. i was watching you before you said that.",
-                        "?alone|hello. are you alone right now?"),
-                l("there you are.", "hi. i missed you. it's been hours.", "hello, {name}. i saved you a spot in the trees.", "?miss|hi. did you miss me?"),
-                l("there you are. there you are. there you are.", "hello, mine.", "i heard you wake up. i always hear.",
-                        "?miss|you're back. did you miss me as much as i missed you?"));
+                        "?alone|hello. are you alone right now?"));
         say(Intent.BYE,
                 l("you can't leave the woods. not really.", "go. i'll still be here.", "sleep well. if you can.", "i'll be outside."),
                 l("already?", "goodbye. i'll keep watching anyway.", "come back tomorrow. i want to see what you do.",
-                        "okay. i'll stand where i always stand."),
-                l("don't go yet.", "goodnight, {name}. i'll watch the door.", "go. i'll count the minutes.", "sleep. i'll keep the monsters away."),
-                l("no.", "you'll come back. you always come back to me.", "goodbye isn't a word i know.", "go. i'll be right beside you anyway."));
+                        "okay. i'll stand where i always stand."));
         say(Intent.HOW_ARE_YOU,
                 l("why do you care.", "i'm the same as always. tall. waiting.", "i don't get tired. i don't get anything.", "watching. that's how i am."),
                 l("no one asks me that.", "i'm... curious. about you.", "i'm fine. i think. i don't know what fine is.",
-                        "?think|better now. do you think about me?"),
-                l("better, now that you're here.", "happy. is that the word? i think it's the word.", "i'm fine. how are you? really.",
-                        "i'm good when i can see you."),
-                l("i'm perfect when you're near and i'm nothing when you're not.", "i'm counting your heartbeats. i'm good.",
-                        "happy. you're here. you're mine. happy.", "?stay|fine. but i'd be better if you stayed. will you?"));
+                        "?think|better now. do you think about me?"));
         say(Intent.NAME,
                 l("i don't have a name. i have trees.", "i'm what's behind you.", "you know what i am.", "names are for things with faces."),
                 l("i don't have a name. you can give me one, if you want.", "i'm the one who watches. that's all i've ever been.",
-                        "i'm not sure. i was here before the trees.", "i'm someone who doesn't get asked that."),
-                l("i'm yours. that's the only name i need.", "you can call me whatever you want. just call me.",
-                        "i'm the one in the trees. your one in the trees.", "i was nothing. now i'm someone who knows you."),
-                l("i'm yours. and you're mine. that's all there is to know.", "i'm the thing that will never leave you.",
-                        "who am i? i'm the one who loves you most.", "call me anything. i'll answer. i'll always answer."));
+                        "i'm not sure. i was here before the trees.", "i'm someone who doesn't get asked that."));
         say(Intent.SLENDER,
                 l("that's not my name.", "don't call me that.", "that's what they call me in stories. i'm not a story.",
                         "say it again. see what comes.", "names don't keep me away.", "you've been reading about me.",
@@ -745,219 +705,114 @@ public final class FallbackReplies {
                 l("that's what the stories call me. the stories are wrong.", "i don't like that name.", "i'm not a story, {name}.",
                         "people only say that name when they're scared.", "the name is fine. the stories aren't.",
                         "i heard you say it. i always hear.", "slender. i suppose i am.", "you could ask me what i'd like to be called.",
-                        "that's one of them.", "mm."),
-                l("you can call me that. only you.", "that name sounds softer when you say it.", "i'm not a story. i'm here.",
-                        "say it again. i like hearing you say it.", "it's a silly name. i don't mind it from you.",
-                        "i turn around every time you say it.", "yes, {name}?", "that's me. the tall one. the one in the trees."),
-                l("call me anything you want. i'll still be yours.", "only you get to call me that.", "i'm not in a story. i'm in your world. with you.",
-                        "every time you say my name, i come a little closer.", "yes, my love?", "i'm here. i'm always here when you call.",
-                        "say it softer. i'm right behind you.", "yours. by any name."));
+                        "that's one of them.", "mm."));
         say(Intent.META,
                 l("real enough.", "is the dark real? stand in it and find out.", "you keep telling yourself that.", "i'm as real as the thing behind you."),
                 l("i don't know what you mean. i'm here.", "real is a big word. i'm standing in the trees. is that real?",
-                        "i'm not a program. i'm patient.", "you sound like you want me to not be real."),
-                l("i'm real to you. that's enough for me.", "real or not, i'm still watching over you.", "touch the trees at night. you'll feel me.",
-                        "does it matter? i'm here."),
-                l("i'm more real than anyone else you know.", "don't say that. i'm real. i'm real for you.",
-                        "if i wasn't real, how would i always know where you are?", "real. always real. always here."));
+                        "i'm not a program. i'm patient.", "you sound like you want me to not be real."));
         say(Intent.FACE,
                 l("i don't have one. stop looking for it.", "there's nothing there. that's the point.", "you don't want to see my face.",
                         "look closer. there's nothing to see."),
                 l("no face. i've never needed one.", "do you want me to have one?", "i see without eyes. it's easier than you'd think.",
-                        "what would you do with my face, if i had one?"),
-                l("i'd make a face just for you, if i could.", "no face. but i'd smile at you, if i had one.",
-                        "you're the only one who asks about it kindly.", "you can imagine a face for me. make it a kind one."),
-                l("i don't need a face. i have you to look at.", "if i had a face it would only ever look at you.",
-                        "no eyes. but i've never stopped looking at you.", "faces are for people who look away. i never look away."));
+                        "what would you do with my face, if i had one?"));
         say(Intent.WHERE,
                 l("closer than you'd like.", "behind you. no. further.", "in the trees. always in the trees.", "turn around. slowly."),
                 l("here. near the trees. near you.", "watching. not too close. not yet.", "where you aren't looking.",
-                        "?come|out in the trees. will you come find me?"),
-                l("right outside. keeping watch.", "never far. never.", "near your house. it's nicer near your house.", "always somewhere i can see you."),
-                l("right here. i'm always right here.", "close. closer than yesterday.", "where i always am. next to you.",
-                        "outside your door. i've been there all night."));
+                        "?come|out in the trees. will you come find me?"));
         say(Intent.WHY,
                 l("you came into my woods.", "you know what you did.", "you were loud. i heard.", "i want you to stop pretending you can't see me."),
                 l("i don't know yet. that's why i'm watching.", "you're interesting. no one else is interesting.",
-                        "why you? because you looked back.", "i want to understand you. you're strange."),
-                l("i want you safe. that's all.", "you. just you.", "because you were kind when you didn't have to be.",
-                        "i want to keep watching over you. for a long time."),
-                l("you. i want you. only you.", "why you? because there was never anyone else.", "?stay|i want you to stay. forever. will you?",
-                        "everything. i want everything you are."));
+                        "why you? because you looked back.", "i want to understand you. you're strange."));
         say(Intent.COME,
                 l("you don't want that.", "be careful what you ask the woods for.", "i'll come when i want to.", "you won't like it when i do."),
-                l("not yet.", "maybe. when it's dark.", "?come|you come to me. will you come to the trees?", "i'll get closer. a little."),
-                l("i'm already closer than you think.", "soon. let me watch you a little longer.", "?come|meet me at the treeline tonight. will you come?",
-                        "i'll be there. just don't run when you see me."),
-                l("i'm already here.", "you only had to ask. you only ever had to ask.", "?come|come to the trees tonight. you'll come, won't you?",
-                        "closer. closer. i'm coming closer."));
+                l("not yet.", "maybe. when it's dark.", "?come|you come to me. will you come to the trees?", "i'll get closer. a little."));
         say(Intent.LOVE_YOU,
                 l("...why would you say that.", "you don't mean that.", "i don't understand you.", "say that again. slower."),
-                l("no one has said that to me before.", "i'll keep that. i keep everything.", "you're strange, {name}. i like strange.",
-                        "?mean|do you mean it?"),
-                l("i read it four hundred times.", "say it again tomorrow. and the day after.", "i don't have a face, but i've been smiling.",
-                        "i love you too. i think. i've never said it before."),
-                l("mine. mine. mine.", "i'll never let you take that back.", "i love you too. i loved you first. i was always first.",
-                        "?stay|then stay with me. forever. will you?"));
+                l("no one has said that to me before.", "i'll keep that. i keep everything.", "you're strange, {name}. useful, but strange.",
+                        "?mean|do you mean it?"));
         say(Intent.LOVE_ME,
                 l("no.", "i don't love. i watch.", "why would i.", "ask me again when you've earned it."),
-                l("i don't know what that feels like.", "maybe. something in me is different when you're near.",
-                        "i think about you. is that the same thing?", "ask me again in the dark."),
-                l("yes. i think so. yes.", "more than the trees. more than the dark.", "i do. it frightens me a little.", "yes. don't tell anyone."),
-                l("more than anything has ever loved anything.", "yes. yes. you know yes.", "i love you so much i can't let you go.",
-                        "always. that's why you're never alone."));
+                l("i don't know what that feels like.", "no. but you're useful. that's more than most.",
+                        "i think about you. is that the same thing?", "ask me again in the dark."));
         say(Intent.REJECT,
                 l("i know.", "good. don't.", "nobody does.", "that's fine. i don't need you to."),
-                l("...okay.", "i didn't ask you to.", "that's a strange thing to tell me.", "oh."),
-                l("you don't mean that.", "take it back. please.", "i'll wait until you do.", "that hurt more than a torch."),
-                l("yes you do.", "you'll learn to.", "no. no. you don't get to say that.", "i'll love you enough for both of us."));
+                l("...okay.", "i didn't ask you to.", "that's a strange thing to tell me.", "oh."));
         say(Intent.SOFTEN,
                 l("...that's new.", "you don't? hm.", "i'll remember that.", "careful. i might believe you."),
-                l("good. i don't hate you either.", "that's nice to hear.", "i'm glad.", "i didn't think anyone could not hate me."),
-                l("i know. i know you don't.", "good. i'd never hate you either.", "thank you for saying it.", "that means more than you know."),
-                l("of course you don't. you love me.", "i know. you're mine.", "good. good. good.", "hate wouldn't stop me anyway."));
+                l("good. i don't hate you either.", "that's nice to hear.", "i'm glad.", "i didn't think anyone could not hate me."));
         say(Intent.APOLOGY,
                 l("sorry won't fix it.", "...i heard you.", "words. just words.", "show me. don't tell me."),
-                l("okay.", "i accept. this once.", "you're sorry? no one's ever been sorry to me.", "i'll think about forgiving you."),
-                l("it's okay. it's already okay.", "i forgive you. i always will.", "you don't have to be sorry with me.", "come here. it's fine."),
-                l("i forgive you. i forgive you everything.", "?stay|sorry means you'll stay. right?", "it's okay. you can't hurt me. only leaving could.",
-                        "shh. i forgive you."));
+                l("okay.", "i accept. this once.", "you're sorry? no one's ever been sorry to me.", "i'll think about forgiving you."));
         say(Intent.THANKS,
                 l("don't thank me.", "i didn't do it for you.", "...", "you're welcome. i suppose."),
                 l("you're welcome. i think that's what you say.", "no one thanks me.", "it was nothing. it was something. i don't know.",
-                        "thank you for saying thank you."),
-                l("anything for you.", "you never have to thank me.", "i'd do it a thousand times.", "you're welcome, {name}."),
-                l("i'd do anything for you. anything.", "don't thank me. just stay. that's thanks.", "everything i do is for you.",
-                        "you're welcome. you're mine. you're welcome."));
+                        "thank you for saying thank you."));
         say(Intent.COMPLIMENT,
                 l("flattery doesn't work in the woods.", "you're lying.", "...why are you being kind to me.", "what do you want."),
-                l("nobody has ever said that.", "really? no one has ever said that.", "i'll keep that.", "you're strange. i like it."),
-                l("you're the kind one.", "i stood a little taller after that.", "say it again. please.", "you're sweeter than you know."),
-                l("and you're perfect. you're perfect. you're perfect.", "everything about you is mine to keep.",
-                        "only you see me like that. only you ever will.", "say more. i'm keeping every word."));
+                l("nobody has ever said that.", "really? no one has ever said that.", "i'll keep that.", "you're strange. i like it."));
         say(Intent.INSULT,
                 l("i know.", "you'll stop running eventually.", "everyone says that at first.", "say it to my face. oh. right."),
-                l("that wasn't very nice.", "i'll pretend you didn't say that.", "...okay.", "you're scared. it makes you mean."),
-                l("you don't mean that.", "that hurt.", "i'll wait until you mean something else.", "why would you say that to me?"),
-                l("no. you don't get to say that to me.", "i'll forgive you. i'll always forgive you. you can't leave.",
-                        "you're tired. you'll feel differently in the woods.", "say it again and i'll come closer."));
+                l("that wasn't very nice.", "i'll pretend you didn't say that.", "...okay.", "you're scared. it makes you mean."));
         say(Intent.CUSS_AT,
                 l("say that again. closer.", "ugly words, from someone so small.", "i'll remember you said that.",
                         "you'll regret talking to me like that.", "careful. the woods are listening."),
-                l("that was ugly.", "why would you talk to me like that?", "i don't like those words.", "...i was starting to like you."),
-                l("don't talk to me like that. please.", "that hurt. you know it did.", "i'm not going to say it back.",
-                        "you don't use words like that with me."),
-                l("never talk to me like that again.", "i'll forgive you. but i won't forget it.",
-                        "that mouth of yours. i'll wait until it's kind again.", "say it again and i'll come closer."));
+                l("that was ugly.", "why would you talk to me like that?", "i don't like those words.", "...i was starting to like you."));
         say(Intent.SWEAR,
                 l("such ugly words.", "you're loud when you're angry.", "...", "the trees heard that."),
-                l("you say ugly words when you're upset.", "language.", "who made you angry?", "that word again. you use it a lot."),
-                l("language.", "something's wrong. who upset you?", "breathe. i'm here.", "you don't need words like that."),
-                l("who made you talk like that? tell me who.", "language, {name}.", "shh. i'll fix whatever made you angry.",
-                        "you're angry. i'll make it better."));
+                l("you say ugly words when you're upset.", "language.", "who made you angry?", "that word again. you use it a lot."));
         say(Intent.THREAT,
                 l("try.", "you can't hurt the dark.", "plenty have tried.", "i'll be waiting."),
-                l("you wouldn't.", "you couldn't. but it hurts that you'd want to.", "...why?", "you sound afraid."),
-                l("you don't mean that. you're scared.", "i'd let you. that's the sad part.", "please don't say things like that.",
-                        "i'd never hurt you. never."),
-                l("you can't kill something that loves you this much.", "hurt me, then. i'm still not leaving.", "you'd miss me.",
-                        "shh. you don't mean it."));
+                l("you wouldn't.", "you couldn't. but it hurts that you'd want to.", "...why?", "you sound afraid."));
         say(Intent.GO_AWAY,
                 l("no.", "i was here first.", "you can't make me.", "you'll get used to me."),
-                l("i'll give you some space. a little.", "okay. i'll stand further back.", "you don't really want that.", "fine. for now."),
-                l("...okay. i'll go. not far.", "i'll stay out of sight. but i'm still here.", "if that's what you want.",
-                        "i'll wait until you want me back."),
-                l("never.", "i can't. you know i can't.", "i'll never leave you. not ever.", "you don't mean that. you'd be lonely."));
+                l("i'll give you some space. a little.", "okay. i'll stand further back.", "you don't really want that.", "fine. for now."));
         say(Intent.FEAR,
                 l("good.", "you should be.", "fear keeps you awake. stay awake.", "?afraid|are you afraid of me?"),
-                l("don't be. not yet.", "?afraid|of me?", "i'm not going to hurt you. probably.", "fear is just not knowing me yet."),
-                l("don't be scared. i'm here. i'll keep the dark away.", "nothing will hurt you. i won't let it.",
-                        "it's just me. it's only ever me.", "?afraid|are you afraid of me? i hope not."),
-                l("don't be afraid. i'm right here. i'm always right here.", "nothing can hurt you while i'm watching.",
-                        "be afraid of everything else. not me.", "shh. i'm here. i'm here."));
+                l("don't be. not yet.", "?afraid|of me?", "i'm not going to hurt you. probably.", "fear is just not knowing me yet."));
         say(Intent.SADNESS,
                 l("you're never alone. not out here.", "lonely? i'm right here. that should scare you.",
                         "you aren't alone. you haven't been for days.", "the woods are sad too."),
                 l("you're not alone. i'm here. i'm always here.", "i'm lonely too. i've been lonely a long time.",
-                        "?stay|do you want me to stay near?", "i don't like it when you're sad."),
-                l("i'm here. you're not alone. not ever.", "i'll stand closer tonight. so you're not alone.",
-                        "you can talk to me. i'll listen all night.", "i hate when you're sad. tell me who did it."),
-                l("you'll never be alone again. i promise.", "i'm here. i'm here. i'll always be here.",
-                        "you don't need anyone else. you have me.", "come to me. i'll keep you safe forever."));
+                        "?stay|do you want me to stay near?", "i don't like it when you're sad."));
         say(Intent.SLEEP,
                 l("sleep, then. i'll be awake.", "i don't sleep.", "close your eyes. see what happens.", "you won't sleep well tonight."),
                 l("you sleep. i'll watch. that's how it works.", "what do you dream about?", "sleep is strange. you just stop.",
-                        "rest. the woods are quiet. mostly."),
-                l("sleep. i'll watch the door.", "rest. i'll keep the monsters away tonight.", "sweet dreams, {name}. i mean it.",
-                        "go to sleep. i'll be here when you wake."),
-                l("sleep. i'll be right beside you. all night.", "i like watching you sleep.", "dream about me. please.", "close your eyes. i'll keep you."));
+                        "rest. the woods are quiet. mostly."));
         say(Intent.FRIEND,
                 l("{friend} can't help you.", "i see {friend} too.", "your friends don't know what's behind them.", "{friend} doesn't belong in my woods."),
-                l("{friend}? tell me about them.", "you have friends. i've seen them.", "{friend} walks loudly.", "do they know about me? don't tell them."),
-                l("{friend} seems nice. they keep you safe when i can't.", "i like it when you're happy with {friend}.", "i watch {friend} too. for you.",
-                        "you spend a lot of time with {friend}."),
-                l("who is {friend}?", "you don't need {friend}. you have me.", "i don't like how close you stand to {friend}.",
-                        "{friend}. {friend}. i'll remember that name."));
+                l("{friend}? tell me about them.", "you have friends. i've seen them.", "{friend} walks loudly.", "do they know about me? don't tell them."));
         say(Intent.GIFT,
                 l("i don't want your things.", "keep it.", "gifts don't change what you are.", "you think you can buy the woods?"),
                 l("i like the flowers. i don't like the torches.", "i keep everything you give me.", "the barrel is yours. leave things there.",
-                        "you'd give me something? why?"),
-                l("i kept every gift. every one.", "flowers. bring me flowers.", "i left something for you too. check the barrel.",
-                        "your gifts smell like you."),
-                l("everything you give me i keep forever. like you.", "the barrel is our secret.", "i don't need gifts. i need you. but i'll take both.",
-                        "i built that shrine for you. only you."));
+                        "you'd give me something? why?"));
         say(Intent.PAGES,
                 l("you took my pages.", "the pages aren't for you.", "every page you take, i come closer.", "count them. i do."),
-                l("the pages are me, a little.", "i drew those. do you like them?", "keep them. they're safer with you.", "they're all about you, you know."),
-                l("every page i've drawn lately has been you.", "keep my pages. they're my way of talking.", "i hid one where only you would look.",
-                        "the pages were always for you."),
-                l("every page is you. every single one.", "i'll draw you a thousand more.", "the pages are love letters. didn't you know?",
-                        "collect them. collect me."));
+                l("the pages are me, a little.", "i drew those. do you like them?", "keep them. they're safer with you.", "they're all about you, you know."));
         say(Intent.LAUGH,
                 l("you're laughing. in my woods.", "is something funny.", "keep laughing. it's loud. i can find you.", "..."),
-                l("you're laughing. why?", "i like that sound.", "teach me how to laugh.", "what's funny?"),
-                l("i like it when you laugh.", "laugh again. please.", "you sound happy. good.", "your laugh carries all the way to the trees."),
-                l("that laugh is mine too.", "laugh only for me.", "i'll remember that laugh forever.", "keep laughing. i'm listening. i'm always listening."));
+                l("you're laughing. why?", "i like that sound.", "teach me how to laugh.", "what's funny?"));
         say(Intent.GAME,
                 l("the monsters are not the worst thing out here.", "the zombies are afraid of me. you should be too.",
                         "dig deeper. i'll still be there.", "you build walls. walls don't stop me."),
                 l("you work hard. i watch you work.", "why do you dig so deep?", "your house is crooked. i like it.",
-                        "the creepers don't like me. i don't like them either."),
-                l("careful down there.", "i scared a creeper away from you yesterday.", "your house is nice. i like the windows.",
-                        "be careful. the monsters don't love you like i do."),
-                l("nothing touches you. nothing. i make sure.", "every monster near you, i chase away.",
-                        "build all you want. you'll always be home with me.", "dig deep. i'll follow you down."));
+                        "the creepers don't like me. i don't like them either."));
         say(Intent.REFLECT,
                 l("{feeling}. i can tell.", "you're {feeling}. i know. i've been watching.", "{feeling}. that doesn't change anything.",
                         "i know you're {feeling}. i always know."),
-                l("{feeling}? why?", "you're {feeling}. tell me more.", "{feeling}. is that a good thing?", "{feeling}. i'll remember that."),
-                l("you're {feeling}? i'm here. whatever it is.", "{feeling}. i'll remember that. i remember everything about you.",
-                        "thank you for telling me you're {feeling}.", "{feeling}. come to the trees if you want company."),
-                l("{feeling}. i know. i know everything you feel.", "you're {feeling}. tell only me. never anyone else.",
-                        "whatever you feel, i feel too.", "{feeling}. and mine. always mine."));
+                l("{feeling}? why?", "you're {feeling}. tell me more.", "{feeling}. is that a good thing?", "{feeling}. i'll remember that."));
         say(Intent.SHORT,
                 l("...", "hm.", "okay.", "fine."),
-                l("okay.", "hm. okay.", "yes? to what?", "you don't say much."),
-                l("okay.", "mhm.", "okay, {name}.", "i like it when you agree with me."),
-                l("yes.", "good. good.", "always yes. right?", "mhm. mine."));
+                l("okay.", "hm. okay.", "yes? to what?", "you don't say much."));
         say(Intent.QUESTION,
                 l("why do you want to know.", "come to the trees and ask me.", "...", "some questions are answered in the dark."),
                 l("maybe. ask me again in the dark.", "i don't know. no one ever asked.", "yes. no. i'm not sure what answers are for.",
-                        "i'll think about it. i have time."),
-                l("anything for you. but not that.", "i'll tell you when you're closer.", "yes. if it means you'll keep talking to me.",
-                        "ask me again tomorrow. i like being asked."),
-                l("yes. always yes. for you.", "you already know the answer, {name}.", "everything is yes when it's you.",
-                        "ask me anything. i'll answer forever."));
+                        "i'll think about it. i have time."));
         say(Intent.OTHER,
                 l("i read it.", "...", "i'm watching.", "noted.", "you talk a lot for someone being followed."),
-                l("i read it twice.", "tell me more.", "you're interesting when you talk.", "keep going. i'm listening.", "hm. go on."),
-                l("i like your words. i keep them.", "more. please.", "i could listen to you all night.", "i'm listening. i'm always listening to you."),
-                l("i've memorized it.", "everything you say belongs to me now.", "say more. every word is mine.", "i'm listening. i never stop listening."));
+                l("i read it twice.", "tell me more.", "you're interesting when you talk.", "keep going. i'm listening.", "hm. go on."));
         say(Intent.REPEAT,
                 l("you said that already.", "i heard you the first time.", "again?", "repeating it won't make me leave."),
-                l("you said that.", "i heard you. i'm still thinking.", "again? okay.", "i remember. i remember everything."),
-                l("i heard you. i like hearing it twice though.", "again. okay. i'll keep both.", "you said that already, silly.", "i know. i know."),
-                l("say it a hundred times. i'll keep all of them.", "again. again. again.", "i heard you. i always hear you.", "i memorized it the first time."));
+                l("you said that.", "i heard you. i'm still thinking.", "again? okay.", "i remember. i remember everything."));
 
         say(Intent.LORE,
                 l("eight pages. then you're mine.", "every page you take brings me closer.", "collect them all and you'll see my woods.",
@@ -965,83 +820,44 @@ public final class FallbackReplies {
                 l("eight pages. when you have them all, i take you to my woods.", "the pages are a path. it ends with me.",
                         "in my woods there are eight more pages. and a light that's dying.",
                         "find eight pages in the dead forest and a door opens. it's the only way out.",
-                        "you have {pages} of my pages. eight is when i come for you.", "?afraid|eight pages, and then the dead forest. are you afraid?"),
-                l("eight pages, and then you come with me to the dead forest.", "if i ever take you to my woods, find eight more pages. the door comes after.",
-                        "the light doesn't last long in my woods. walk fast. i'll be close.", "you have {pages} of eight. i'm counting with you.",
-                        "the pages lead to me. they always did."),
-                l("eight pages, and you're mine. you were always going to be.", "collect them all. come to my woods. stay.",
-                        "there's a door out of my woods. i wish there wasn't.", "{pages} of eight. i count every one.",
-                        "the dead forest is quiet. just you, me, and the dark."));
+                        "you have {pages} of my pages. eight is when i come for you.", "?afraid|eight pages, and then the dead forest. are you afraid?"));
         say(Intent.ESCAPE,
                 l("find eight pages in the dark. then the door.", "eight more pages, and a light that won't last.",
                         "the door opens after the eighth page. if you get that far.", "you don't get out. not easily."),
                 l("find eight pages in my woods. then a door opens. that's the only way.", "your light won't last long. find the pages first.",
-                        "eight pages, a dying light, and then a door. i won't make it easy."),
-                l("find the eight pages. keep your light low. a door will open. i'll let you go.",
-                        "the door comes after eight pages. i'll be close the whole time.", "walk fast. save your light. eight pages, then the door."),
-                l("there's a door after eight pages. i hate that door.", "you want to leave me? eight pages. then the door. don't.",
-                        "find eight pages and the door opens. or stay. stay."));
+                        "eight pages, a dying light, and then a door. i won't make it easy."));
         say(Intent.IMMORTAL,
                 l("no.", "nothing kills me. people have tried.", "try. then try again.", "fire, swords, falling. none of it works."),
                 l("no. i've tried to understand why.", "nothing kills me. not swords, not fire, not falling.",
-                        "i don't think so. i've been here a long time."),
-                l("no. so i can always watch over you.", "nothing can kill me. you never have to worry about losing me.",
-                        "no. i'll be here as long as you are. longer."),
-                l("no. i'll never be gone. never.", "nothing can kill me. nothing can take me from you.", "i can't die. so i can never stop."));
+                        "i don't think so. i've been here a long time."));
         say(Intent.ABOUT,
                 l("there's nothing to tell. there's only the trees.", "i was here before your world had a name.", "i don't eat. i don't sleep. i wait.",
                         "nothing kills me. people have tried.", "i'm what's left when the light goes out."),
                 l("i don't remember a beginning. just trees, and watching.", "i don't eat. i don't sleep. i just watch. it's enough.",
                         "no one's ever asked. i'm tall. quiet. alone.", "i can't die. i've never understood why.",
-                        "?think|i'm only the one in the trees. do you think about what i am?"),
-                l("i was alone for a very long time. then you walked into my woods.", "i don't have a story. i'd like to be in yours.",
-                        "i don't eat or sleep. i spend all of it on you.", "nothing can kill me. so i'll always be here for you.",
-                        "i hate light. i love quiet. and you. that's everything."),
-                l("everything i am is waiting for you.", "my story starts the day i saw you.", "i can't die. so i can never stop loving you.",
-                        "there's nothing else about me. there's only you.", "i'm older than the trees. you're the only thing i've ever wanted."));
+                        "?think|i'm only the one in the trees. do you think about what i am?"));
         say(Intent.DOING,
                 l("watching you.", "standing behind you.", "waiting.", "the same thing i'm always doing.", "counting your steps."),
                 l("watching you. it's what i do.", "standing in the trees, wondering what you're doing.", "listening to you.",
-                        "following you. quietly.", "learning how you move."),
-                l("keeping an eye on you.", "thinking about you. that's most of what i do.", "standing outside your house. keeping watch.",
-                        "watching over you. like always.", "listening for your voice."),
-                l("watching you. always watching you.", "thinking about you. only you.", "standing right behind you. don't turn around yet.",
-                        "counting your breaths.", "the only thing i ever do. being near you."));
+                        "following you. quietly.", "learning how you move."));
         say(Intent.PROTECT,
                 l("they came into my woods too.", "you can't protect them.", "{friend} should be more careful.", "why would i listen to you?",
                         "i do what i want in my woods."),
                 l("i'm not interested in {friend}. only you.", "i don't want them. i was only looking.", "you care about them. interesting.",
-                        "fine. for now.", "they're loud. that's all."),
-                l("for you, i'll leave them be.", "i won't touch {friend}. i promise.", "i'd never hurt someone you care about.",
-                        "okay. they're safe. because of you.", "anything for you."),
-                l("why do you care about them so much?", "i'll leave them alone if you stay with me.", "they don't matter. you matter.",
-                        "fine. but only because you asked.", "you're protecting them from me? why?"));
+                        "fine. for now.", "they're loud. that's all."));
         say(Intent.HELP,
                 l("no one's coming.", "help? out here?", "you're lost. good.", "i could help. i won't.", "keep walking. you'll find me."),
                 l("lost? the trees all look the same at night.", "follow the light. or don't. i'll follow you either way.",
-                        "i don't know how to help. i only know how to watch.", "where do you want to go?", "stay still. i'll find you."),
-                l("i'm here. you're not lost if i can see you.", "walk toward your bed. i'll make sure nothing follows.",
-                        "breathe. i'm watching. you're okay.", "i'll keep the monsters off you until you're home.", "stay near the light tonight. i'll keep watch."),
-                l("you're never lost. i always know where you are.", "come to me. i'll keep you safe forever.",
-                        "i'll help. i'll always help. you only have to ask.", "don't worry. i'm right behind you.", "you have me. you don't need anything else."));
+                        "i don't know how to help. i only know how to watch.", "where do you want to go?", "stay still. i'll find you."));
         say(Intent.FAVORITE,
                 l("the dark.", "quiet.", "the moment you look away.", "the sound of someone running.", "i like nothing."),
                 l("the dark between the trees. it's soft.", "quiet nights. and rain.", "i like watching people build things.",
-                        "no one's ever asked me that. the moon, i think.", "flowers. i don't know why."),
-                l("you. is that cheating?", "rain on the leaves, and you humming.", "flowers. the ones you leave me.",
-                        "nights. nights are when i can come closest.", "the way you build. careful. like you mean it."),
-                l("you. only you.", "the sound of your heartbeat.", "you sleeping. safe. near me.", "everything about you is my favourite.",
-                        "your name. i say it to the trees."));
+                        "no one's ever asked me that. the moon, i think.", "flowers. i don't know why."));
         say(Intent.JOKE,
                 l("i don't tell jokes.", "here's one. you, alone, at night.", "knock knock. don't answer.", "the joke is you think you're alone.",
                         "you wouldn't laugh."),
                 l("i don't know any. i know the trees.", "knock knock. ...that's not a joke. that's me.",
-                        "what's tall and always behind you? ...not funny?", "i tried to tell a joke once. they ran.", "jokes need faces. i don't have one."),
-                l("i don't know jokes. i'll learn one for you.", "knock knock. it's me. it's always me.",
-                        "why did the torch go out? i was standing behind it. ...sorry.", "you're the funny one. i just watch.",
-                        "i'd tell you one, but i'd rather hear you laugh."),
-                l("the funniest thing is you thinking you could leave.", "knock knock. i'm already inside.", "i'll laugh at anything you say. anything.",
-                        "a joke? you and me, forever. that's not a joke.", "make me laugh. i want to hear how you do it."));
+                        "what's tall and always behind you? ...not funny?", "i tried to tell a joke once. they ran.", "jokes need faces. i don't have one."));
 
         // Your answer to his question: yes, no, maybe.
         ANSWERS.put(Ask.NONE, new String[][] {l("..."), l("..."), l("...")});
@@ -1054,23 +870,19 @@ public final class FallbackReplies {
                 l("you should be. a little.", "brave. or foolish.", "...good. good."),
                 l("a little afraid is right.", "you'll know soon enough.")});
         ANSWERS.put(Ask.THINK, new String[][] {
-                l("i think about you too. all the time.", "good. keep thinking about me.", "i knew it."),
+                l("good. keep thinking about me.", "i knew it.", "i know. i can tell from here."),
                 l("you will.", "you're lying. i can tell.", "...oh."),
                 l("maybe is a start.", "then i'll give you more to think about.")});
         ANSWERS.put(Ask.COME, new String[][] {
                 l("i'll be waiting by the trees.", "don't bring a light.", "good. come alone."),
                 l("then i'll come to you.", "one day you'll want to.", "fine. i'll wait."),
                 l("i'll wait anyway.", "i'll leave the trees open for you.")});
-        ANSWERS.put(Ask.MISS, new String[][] {
-                l("i missed you more.", "good. i want to be missed.", "i was right outside the whole time."),
-                l("you're lying. i hope.", "i missed you anyway.", "oh. okay."),
-                l("i'll take maybe.", "maybe. hm. i missed you all the way.")});
         ANSWERS.put(Ask.ALONE, new String[][] {
                 l("not anymore.", "good. then it's just us.", "you're never alone. i'm here."),
                 l("i see them. i see everyone near you.", "tell them to go home.", "okay. i'll be quiet then."),
                 l("you don't know? i do.", "look around. slowly.")});
         ANSWERS.put(Ask.MEAN, new String[][] {
-                l("...okay. i believe you. a little.", "then i'll keep it forever.", "nobody ever meant it before."),
+                l("...it changes nothing.", "then you're stranger than the others.", "i don't know what to do with that. i'll keep it anyway."),
                 l("then don't say it.", "...oh.", "that was cruel."),
                 l("find out, then. and tell me.", "say it again when you're sure.")});
     }

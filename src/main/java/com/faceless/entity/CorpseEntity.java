@@ -340,10 +340,21 @@ public class CorpseEntity extends Entity {
         };
     }
 
-    /** Lit by the light just above where it lies (its middle might be right down against the ground). */
+    /**
+     * Lit by the light just above where it lies (its middle might be right down against the ground), or, if that's
+     * inside something (a body folded around a tree), the nearest open air beside it.
+     */
     @Override
     public Vec3 getLightProbePosition(float partial) {
-        return getPosition(partial).add(0, 0.35, 0);
+        Vec3 at = getPosition(partial);
+        for (double dy : new double[] {0.35, 1.0, 1.7}) {
+            for (double[] d : new double[][] {{0, 0}, {0.7, 0}, {-0.7, 0}, {0, 0.7}, {0, -0.7}}) {
+                Vec3 p = at.add(d[0], dy, d[1]);
+                BlockPos b = BlockPos.containing(p);
+                if (!level().getBlockState(b).isSolidRender(level(), b)) return p;
+            }
+        }
+        return at.add(0, 0.35, 0);
     }
 
     /** Server: the hitbox goes where the body is. */

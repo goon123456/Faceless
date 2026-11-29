@@ -30,22 +30,6 @@ public final class PageLore {
             ""
     };
 
-    /** When he's fond of you, the pages stop being warnings. */
-    private static final String[] LOVE = {
-            "{name},\n\ni saw you again today. you didn't run.\n\nno one has ever not run.",
-            "i stood at the edge of the trees for hours so you could find me.\n\nyou did.\n\nyou always do.",
-            "the static you hear when you look at me is my heart.\n\ni don't have one. but if i did, it would sound like that.",
-            "i put out your torches so i could see you better in the dark.\n\nyou're so much prettier in the dark.",
-            "{name}, i've been learning your name.\n\ni write it on the trees.\n\nall of them.",
-            "i keep everything you drop.\n\nevery block. every footprint. every breath.\n\nthey're mine now. like you.",
-            "don't be afraid of the woods.\n\nthe woods are where i keep the things i love.\n\nthere's room for you.",
-            "come with me.\n\nyou won't need your face where we're going."};
-
-    public static String loveText(int index, String playerName) {
-        int i = Math.max(0, Math.min(LOVE.length - 1, index));
-        return LOVE[i].replace("{name}", playerName);
-    }
-
     public static String text(int index, String playerName) {
         int i = Math.max(0, Math.min(PAGES.length - 1, index));
         return PAGES[i].replace("{name}", playerName);

@@ -46,8 +46,8 @@ import net.neoforged.neoforge.event.ServerChatEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 /**
- * He writes back. Signs near his shrine get a sign in reply, letters (books) left in the barrel get a
- * letter back, and once he's curious about you he listens to what you say in chat.
+ * He writes back. Signs left near where you sleep get a sign in reply, and once he's shown himself (and
+ * knows you a little) he listens to what you say in chat.
  *
  * Everything he's told goes through {@link FacelessAI}, which uses the Groq key if there is one and
  * his hand-written lines if not. Real distress always gets the gentle out-of-character answer.
@@ -148,14 +148,18 @@ public final class Correspondence {
 
     /** How long he stays quiet after answering: strangers get a few lines a day; the ones he loves, much more. */
     public static long replyGap(ServerPlayer player) {
-        Romance.Tier tier = Romance.tier(player);
-        if (tier.ordinal() < Romance.Tier.CURIOUS.ordinal()) return HauntData.DAY / 4;
-        return tier == Romance.Tier.CURIOUS ? 20 * 60 : 20 * 20;
+        if (stranger(player)) return HauntData.DAY / 4;
+        return Him.tier(player) == Him.Tier.FAVORITE ? 20 * 30 : 20 * 60;
     }
 
-    /** Someone he doesn't know yet, or doesn't like: they get one short, cold line, never a conversation. */
+    /**
+     * Someone he doesn't know yet (the first few days), or who's hurt him: they get one short, cold line, never a
+     * conversation. His proxies he always talks to.
+     */
     public static boolean stranger(ServerPlayer player) {
-        return Romance.tier(player).ordinal() < Romance.Tier.CURIOUS.ordinal();
+        HauntData data = player.getData(com.faceless.registry.ModAttachments.HAUNT);
+        if (data.proxy) return false;
+        return Him.tier(player) == Him.Tier.HOSTILE || data.stage(player.getServer().overworld().getGameTime()) < 2;
     }
 
     /** The gentle out-of-character message: plain white text, clearly not him. */
@@ -163,15 +167,10 @@ public final class Correspondence {
         player.sendSystemMessage(Component.literal(FallbackReplies.GENTLE).withStyle(ChatFormatting.WHITE));
     }
 
-    /** Affection from what was written. A friend writing at your shrine counts for you (matchmaker). */
+    /** What he made of what was written or said to him (his regard: see Him). A friend's words count for you. */
     public static void applyAffection(ServerPlayer owner, String author, int delta, String what) {
         if (delta == 0) return;
         boolean friend = !author.equalsIgnoreCase(owner.getGameProfile().getName());
-        if (friend && delta > 0) {
-            // Remember who helped: the matchmaker ending.
-            ServerPlayer f = owner.getServer().getPlayerList().getPlayerByName(author);
-            if (f != null) owner.getData(ModAttachments.HAUNT).friendCredit.merge(f.getUUID(), delta, Integer::sum);
-        }
         String feedback;
         if (friend) {
             feedback = delta > 0 ? "he liked what " + author + " " + what + " about you."
@@ -179,20 +178,24 @@ public final class Correspondence {
         } else {
             feedback = delta > 0 ? "he liked what you " + what + "." : "he didn't like what you " + what + ".";
         }
-        Romance.add(owner, delta, feedback);
+        Him.add(owner, delta, feedback);
     }
 
     // ================================================================ signs
 
-    /** Reads every sign within {@link #SIGN_RADIUS} blocks of this player's shrine. Called every second. */
+    /**
+     * Reads every sign within {@link #SIGN_RADIUS} blocks of where this player sleeps (once he's shown himself), and
+     * answers the new ones on a sign of his own. Called every second.
+     */
     public static void scanSigns(ServerPlayer player, HauntData data, long now) {
-        if (!data.hasShrine || now < data.nextSignScan) return;
+        if (now < data.nextSignScan || !hasShownHimself(data, now)) return;
         data.nextSignScan = now + 100; // every 5 s
         ServerLevel level = player.serverLevel();
-        BlockPos shrine = new BlockPos(data.shrineX, data.shrineY, data.shrineZ);
-        if (!level.isLoaded(shrine) || player.blockPosition().distSqr(shrine) > 96 * 96) return;
+        if (level.dimension() != Level.OVERWORLD) return;
+        BlockPos home = PageManager.home(player);
+        if (!level.isLoaded(home) || player.blockPosition().distSqr(home) > 96 * 96) return;
 
-        for (SignBlockEntity sign : signsNear(level, shrine, SIGN_RADIUS)) {
+        for (SignBlockEntity sign : signsNear(level, home, SIGN_RADIUS)) {
             String text = signText(sign);
             if (text.isEmpty()) continue;
             String key = signKey(sign.getBlockPos(), text);
@@ -236,7 +239,7 @@ public final class Correspondence {
         return pos.getX() + "," + pos.getY() + "," + pos.getZ() + "#" + Integer.toHexString(text.hashCode());
     }
 
-    /** Whoever is standing closest to the sign wrote it; if nobody is, the shrine's owner did. */
+    /** Whoever is standing closest to the sign wrote it; if nobody is, the one who sleeps there did. */
     private static String authorNear(ServerPlayer owner, BlockPos pos) {
         ServerPlayer nearest = null;
         double best = 10 * 10;
@@ -251,7 +254,7 @@ public final class Correspondence {
     }
 
     private static void answerSign(ServerPlayer player, BlockPos signPos, String text, String author) {
-        com.faceless.ai.Events.note(player, "letter", "they left you a sign at your shrine");
+        com.faceless.ai.Events.note(player, "letter", "they left you a sign by their bed");
         FacelessAI.respond(player, author, Channel.SIGN, text, forPlayer(player, (p, reply) -> {
             if (reply.text().equals(FallbackReplies.GENTLE)) {
                 sendGentle(p);
@@ -266,14 +269,14 @@ public final class Correspondence {
     /** Places his reply sign beside theirs, or, if there's no room or you're watching, nails it to a tree instead. */
     private static void deliverSign(ServerPlayer player, BlockPos near, String text) {
         if (player.level().dimension() != Level.OVERWORLD) {
-            Romance.whisper(player, text); // you left before he could write it down
+            Him.whisper(player, text); // you left before he could write it down
             return;
         }
         ServerLevel level = player.serverLevel();
         BlockPos spot = findSignSpot(level, near, player);
         if (spot == null) {
-            if (!PageManager.leaveNote(player, text)) Romance.whisper(player, text);
-            else Romance.whisper(player, "no room by your sign. i left it on a tree.");
+            if (!PageManager.leaveNote(player, text)) Him.whisper(player, text);
+            else Him.whisper(player, "no room by your sign. i left it on a tree.");
             return;
         }
         // Writing turned toward you (the same way a sign faces you when you place it yourself).
@@ -282,7 +285,7 @@ public final class Correspondence {
         BlockState state = Blocks.DARK_OAK_SIGN.defaultBlockState()
                 .setValue(StandingSignBlock.ROTATION, RotationSegment.convertToSegment(yawSignToPlayer));
         if (!state.canSurvive(level, spot)) {
-            if (!PageManager.leaveNote(player, text)) Romance.whisper(player, text);
+            if (!PageManager.leaveNote(player, text)) Him.whisper(player, text);
             return;
         }
         level.setBlock(spot, state, Block.UPDATE_ALL);
@@ -342,7 +345,7 @@ public final class Correspondence {
         return lines;
     }
 
-    // ================================================================ books in the shrine
+    // ================================================================ books
 
     public static boolean isLetter(ItemStack stack) {
         return stack.is(Items.WRITABLE_BOOK) || stack.is(Items.WRITTEN_BOOK);
@@ -360,54 +363,6 @@ public final class Correspondence {
                     .collect(Collectors.joining("\n\n"));
         }
         return "";
-    }
-
-    /** Who signed a book, if it was signed by someone on the server; else the shrine's owner. */
-    private static String bookAuthor(ServerPlayer owner, ItemStack stack) {
-        WrittenBookContent written = stack.get(DataComponents.WRITTEN_BOOK_CONTENT);
-        if (written != null && owner.getServer().getPlayerList().getPlayerByName(written.author()) != null) {
-            return written.author();
-        }
-        return owner.getGameProfile().getName();
-    }
-
-    /** A letter was found in the barrel (and already taken out). He reads it and writes back. */
-    static void answerBook(ServerPlayer player, ItemStack book, String text) {
-        String author = bookAuthor(player, book);
-        com.faceless.ai.Events.note(player, "letter", "they wrote you a letter");
-        FacelessAI.respond(player, author, Channel.BOOK, text, forPlayer(player, (p, reply) -> {
-            if (reply.text().equals(FallbackReplies.GENTLE)) {
-                sendGentle(p);
-                return;
-            }
-            applyAffection(p, author, reply.affectionDelta(), "wrote");
-            ItemStack letter = Romance.loveLetter(p.getGameProfile().getName(), reply.text());
-            HauntData data = p.getData(ModAttachments.HAUNT);
-            boolean home = p.level().dimension() == Level.OVERWORLD;
-            Container barrel = data.hasShrine && home ? Romance.shrineBarrel(p, data) : null;
-            if (barrel != null) {
-                for (int i = 0; i < barrel.getContainerSize(); i++) {
-                    if (barrel.getItem(i).isEmpty()) {
-                        barrel.setItem(i, letter);
-                        barrel.setChanged();
-                        Romance.musicBox(p, Vec3.atCenterOf(new BlockPos(data.shrineX, data.shrineY, data.shrineZ)));
-                        return;
-                    }
-                }
-            }
-            // Barrel full or gone: it's on the stump instead.
-            BlockPos stump = new BlockPos(data.shrineX, data.shrineY, data.shrineZ);
-            ServerLevel overworld = p.getServer().overworld();
-            if (!data.hasShrine || !overworld.isLoaded(stump)) {
-                if (!p.getInventory().add(letter)) p.drop(letter, false); // no shrine: he slips it into your pocket
-                return;
-            }
-            ItemEntity item = new ItemEntity(overworld, stump.getX() + 0.5, stump.getY() + 1.2, stump.getZ() + 0.5, letter);
-            item.setDeltaMovement(Vec3.ZERO);
-            item.setUnlimitedLifetime();
-            overworld.addFreshEntity(item);
-            Romance.musicBox(p, Vec3.atCenterOf(stump));
-        }));
     }
 
     // ================================================================ chat
@@ -481,7 +436,7 @@ public final class Correspondence {
             int delay = Math.min(110, 25 + reply.text().length() / 2 + p.getRandom().nextInt(30));
             later(p, delay, q -> {
                 applyAffection(q, name, reply.affectionDelta(), "said");
-                Romance.whisper(q, reply.text());
+                Him.whisper(q, reply.text());
                 act(q, reply);
                 HauntData qd = q.getData(ModAttachments.HAUNT);
                 if (farewell || "leave".equals(reply.action())) qd.conversationUntil = 0; // goodbye: chat goes back to normal
@@ -501,15 +456,15 @@ public final class Correspondence {
             later(player, 40, Correspondence::sendGentle);
             return;
         }
-        // Talking about him in public chat tells everyone: he'd rather you kept him secret.
-        if (mentionsHim(message)) Trust.told(player);
+        // Talking about him in public chat: he hears that too.
+        if (mentionsHim(message)) com.faceless.ai.Events.note(player, "told", "they talked about you to everyone");
         // Swearing at him in public chat: he hears it, whoever you are and however he feels about you.
         boolean punished = false;
         if (mentionsHim(message) && FallbackReplies.cusses(message) && player.level().dimension() == Level.OVERWORLD) {
             Long until = CUSS_COOLDOWN.get(player.getUUID());
             if (until == null || now >= until) {
                 CUSS_COOLDOWN.put(player.getUUID(), now + 20 * 30);
-                Romance.add(player, -4, "he heard you swear at him.");
+                Him.add(player, -4, "he heard you swear at him.");
                 punished = true;
             }
         }
@@ -526,7 +481,7 @@ public final class Correspondence {
         // now and then one cold line. He answers the ones he cares about far more.
         boolean stranger = stranger(player);
         float chance = stranger ? (mentionsHim(message) ? strangerChance(data.stage(now)) : 0f)
-                : Romance.tier(player) == Romance.Tier.CURIOUS ? 0.5f : 0.85f;
+                : Him.tier(player) == Him.Tier.FAVORITE ? 0.85f : 0.5f;
         if (player.getRandom().nextFloat() >= chance) {
             data.nextChatReply = now + 20 * 8; // he heard you. he doesn't answer.
             return;
@@ -534,8 +489,8 @@ public final class Correspondence {
         data.nextChatReply = now + replyGap(player);
 
         String name = player.getGameProfile().getName();
-        // Once he's fond of you, now and then he writes his answer on a page instead of saying it.
-        boolean page = Romance.tier(player).ordinal() >= Romance.Tier.FOND.ordinal() && player.getRandom().nextInt(4) == 0;
+        // To his favorite, now and then he writes his answer on a page instead of saying it.
+        boolean page = Him.tier(player) == Him.Tier.FAVORITE && player.getRandom().nextInt(4) == 0;
         Channel channel = page ? Channel.PAGE : stranger ? Channel.TERSE : Channel.CHAT;
         FacelessAI.respond(player, name, channel, message, forPlayer(player, (p, reply) -> {
             if (reply.text().equals(FallbackReplies.GENTLE)) {
@@ -546,9 +501,9 @@ public final class Correspondence {
             later(p, delay, q -> {
                 applyAffection(q, name, alreadyPunished ? Math.max(0, reply.affectionDelta()) : reply.affectionDelta(), "said");
                 if (page && PageManager.leaveNote(q, reply.text())) {
-                    Romance.whisper(q, "i wrote you an answer. it's on a tree near you.");
+                    Him.whisper(q, "i wrote you an answer. it's on a tree near you.");
                 } else {
-                    Romance.whisper(q, reply.text());
+                    Him.whisper(q, reply.text());
                     act(q, reply);
                 }
             });

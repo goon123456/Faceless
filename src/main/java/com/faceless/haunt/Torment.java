@@ -50,7 +50,7 @@ public final class Torment {
 
         // Try a few kinds; world tampering can fail if there is nothing nearby to tamper with.
         // Withdrawn: no gifts or sweet nothings for now.
-        Romance.Tier tier = Trust.withdrawn(data, now) ? Romance.Tier.WARY : Romance.tier(player);
+        Him.Tier tier = Him.tier(player);
         boolean lighter = Adapt.countering(player, data, Adapt.Strategy.LIGHTER, stage);
         for (int attempt = 0; attempt < 4; attempt++) {
             ScareKind kind = pick(data, stage, tier, lighter, rand);
@@ -76,27 +76,19 @@ public final class Torment {
         };
     }
 
-    /** What he does depends on how he feels about you: the fonder he is, the more gifts and sweet nothings. */
     /**
-     * What he does depends on how he feels about you (the fonder, the more gifts and sweet nothings),
-     * on the tension (faint sounds when calm, bolder things when it's high), and never the same thing
-     * twice in a row. If you light everything up, your lights go out more often.
+     * What he does depends on the tension (faint sounds when calm, bolder things when it's high), and never the same
+     * thing twice in a row. If you light everything up, your lights go out more often.
      */
     /** For the automated tests. */
-    public static ScareKind pickForTest(HauntData data, int stage, Romance.Tier tier, boolean lighter, RandomSource rand) {
+    public static ScareKind pickForTest(HauntData data, int stage, Him.Tier tier, boolean lighter, RandomSource rand) {
         return pick(data, stage, tier, lighter, rand);
     }
 
-    static ScareKind pick(HauntData data, int stage, Romance.Tier tier, boolean lighter, RandomSource rand) {
+    static ScareKind pick(HauntData data, int stage, Him.Tier tier, boolean lighter, RandomSource rand) {
         List<ScareKind> options = new ArrayList<>();
-        boolean fond = tier.ordinal() >= Romance.Tier.FOND.ordinal();
-        boolean curious = tier.ordinal() >= Romance.Tier.CURIOUS.ordinal();
         for (ScareKind kind : ScareKind.values()) {
-            if (kind == ScareKind.GIFT || kind == ScareKind.SWEET) {
-                if (curious) for (int i = 0; i < tier.ordinal() - 1; i++) options.add(kind); // weight grows with affection
-                continue;
-            }
-            if (fond && kind == ScareKind.CHEST) continue; // he wouldn't mess with your things anymore
+            if (kind == ScareKind.GIFT) continue; // (his favorite's gifts come on their own: see Favorite)
             if (lighter && kind == ScareKind.TORCHES) {
                 options.add(kind);
                 options.add(kind);
@@ -140,8 +132,7 @@ public final class Torment {
             case STICKS -> "built them a figure of sticks";
             case TORCHES -> "put out their torches";
             case CHEST -> "rearranged one of their chests";
-            case GIFT -> "left them a gift by their bed";
-            case SWEET -> "whispered something sweet to them";
+            case GIFT -> "left them something by their bed";
             case MARK -> "left your mark near them";
             case MIMIC -> "mimicked one of their friends";
             case STARE -> "made the animals around them stare";
@@ -160,8 +151,7 @@ public final class Torment {
             case STICKS -> buildEffigy(player, forced);
             case TORCHES -> snuffTorches(player, stage, forced);
             case CHEST -> shuffleChest(player, forced);
-            case GIFT -> Romance.leaveGiftByBed(player, forced);
-            case SWEET -> sweetNothing(player, forced);
+            case GIFT -> (forced || Favorite.is(player.getData(com.faceless.registry.ModAttachments.HAUNT))) && Favorite.leaveGift(player);
             case MARK -> leaveMark(player, forced);
             case MIMIC -> mimic(player, forced);
             case STARE -> Watchers.start(player, forced);
@@ -268,33 +258,6 @@ public final class Torment {
 
     // ---------------------------------------------------------------- sweet nothings
 
-    private static final String[] CURIOUS_LINES = {
-            "you hum when you think no one is listening.", "i like your little house.", "you missed a spot. by the door.",
-            "you're very small from up here.", "goodnight."};
-    private static final String[] FOND_LINES = {
-            "you looked so tired today. sleep. i'll watch.", "i moved closer while you were mining. you didn't notice.",
-            "i keep all of your footprints.", "you're the only one who looks back.", "i like it when you say my name. say it more.",
-            "your torches are too bright. i can't see you properly."};
-    private static final String[] OBSESSED_LINES = {
-            "mine.", "i counted your heartbeats again.", "don't go too far. i don't like it when you go too far.",
-            "everyone else is so loud. you're quiet. you're perfect.", "i will always find you. always. always.",
-            "there's no one else. there was never anyone else."};
-
-    private static boolean sweetNothing(ServerPlayer player, boolean forced) {
-        RandomSource r = player.getRandom();
-        if (!com.faceless.config.FacelessConfig.romance()) return false; // the server turned romance off
-        String[] pool = switch (Romance.tier(player)) {
-            case OBSESSED -> OBSESSED_LINES;
-            case FOND -> FOND_LINES;
-            case CURIOUS -> CURIOUS_LINES;
-            default -> forced ? CURIOUS_LINES : null;
-        };
-        if (pool == null) return false;
-        Romance.whisper(player, pool[r.nextInt(pool.length)]);
-        com.faceless.network.Net.send(player, new ScarePayload(ScareKind.WHISPER.ordinal()));
-        return true;
-    }
-
     // ---------------------------------------------------------------- fake chat
 
     private static final String[] WHISPERS = {
@@ -313,7 +276,7 @@ public final class Torment {
         Component message = switch (roll) {
             case 0 -> Component.translatable("multiplayer.player.left", Component.literal(someone))
                     .withStyle(ChatFormatting.YELLOW);
-            case 1 -> Romance.line(WHISPERS[r.nextInt(WHISPERS.length)]);
+            case 1 -> Him.line(WHISPERS[r.nextInt(WHISPERS.length)]);
             case 2 -> Component.literal("<" + name + "> " + OWN_WORDS[r.nextInt(OWN_WORDS.length)]);
             case 3 -> Component.translatable("multiplayer.player.joined", glitchName(r))
                     .withStyle(ChatFormatting.YELLOW);

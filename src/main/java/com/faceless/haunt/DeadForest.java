@@ -159,17 +159,11 @@ public final class DeadForest {
         }
         if (!f.active) return;
 
-        boolean taken = data.ending == Ending.TAKEN;
         if (!isForest(player.level())) {
-            if (taken) {
-                returnTaken(player, f); // there's no leaving any more
-                return;
-            }
             // Left without the door (died, or was moved out some other way): counts as caught, quietly.
-            if (f.pendingExit == 0) finish(player, data, false);
+            if (f.pendingExit == 0 && !f.cornered) finish(player, data, false);
             return;
         }
-        if (taken) f.battery = MAX_BATTERY; // he keeps your light on for you
 
         wrapAround(player);
         // The battery only drains while the flashlight is on and in your hand.
@@ -184,7 +178,7 @@ public final class DeadForest {
         tendPages(player, f);
         ensureHunter(player, f, now);
         ambience(player, f, now);
-        if (!taken) maybeDoppelganger(player, f, now);
+        if (!f.cornered) maybeDoppelganger(player, f, now);
         if (f.exitOpen) humFromExit(player, f, now);
         if (player.isCreative()) guide(player, f);
         FlashlightItem.showBattery(player, f.battery, MAX_BATTERY);
@@ -266,7 +260,11 @@ public final class DeadForest {
             hunterStep(hunter, player, f.pages, hunter.distanceTo(player)); // every page draws him closer
         }
 
-        if (f.pages >= ForestState.PAGES) openExit(player, f);
+        if (f.pages >= ForestState.PAGES) {
+            // the fourth time, there's no door
+            if (Endings.noDoor(data)) Endings.noWayOut(player, data);
+            else openExit(player, f);
+        }
         syncHud(player, f);
     }
 
@@ -355,52 +353,10 @@ public final class DeadForest {
     private static void checkExit(ServerPlayer player, ForestState f, long now) {
         double dx = player.getX() - (f.exitX + 0.5), dz = player.getZ() - (f.exitZ + 0.5);
         if (dx * dx + dz * dz < 1.0 && Math.abs(player.getY() - f.exitY) < 2.5) {
-            // He's waiting at the door.
-            if (Endings.atDoor(player, player.getData(ModAttachments.HAUNT))) return;
             f.pendingExit = 2;
             f.pendingAt = now + 8;
             com.faceless.network.Net.send(player, new BlackoutPayload(90));
         }
-    }
-
-    // ================================================================ taken
-
-    /** Taken: the door is gone for good, and every page is already found. */
-    public static void closeDoor(ServerPlayer player, ForestState f) {
-        if (f.exitOpen) {
-            ServerLevel level = level(player.getServer());
-            if (level != null) {
-                BlockPos door = new BlockPos(f.exitX, f.exitY, f.exitZ);
-                for (int y = 0; y < 3; y++) {
-                    if (level.getBlockState(door.above(y)).is(Blocks.LIGHT)) {
-                        level.setBlock(door.above(y), Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
-                    }
-                }
-            }
-        }
-        f.exitOpen = false;
-        f.pages = ForestState.PAGES;
-        f.takenMask = 0xFF;
-        f.pendingExit = 0;
-        f.confessing = false;
-        f.battery = MAX_BATTERY;
-        level(player.getServer()).getEntitiesOfClass(PageEntity.class,
-                new AABB(-HALF - 64, 0, -HALF - 64, HALF + 64, 128, HALF + 64), p -> p.isOwner(player)).forEach(PageEntity::discard);
-        syncHud(player, f);
-    }
-
-    /** A taken player who left somehow (died, mostly) is brought straight back, with a fresh light. */
-    private static void returnTaken(ServerPlayer player, ForestState f) {
-        ServerLevel forest = level(player.getServer());
-        if (forest == null || !player.isAlive()) return;
-        if (!player.getInventory().hasAnyMatching(s -> s.is(ModItems.FLASHLIGHT.get()))) {
-            ItemStack light = new ItemStack(ModItems.FLASHLIGHT.get());
-            FlashlightItem.setOn(light, true);
-            if (!player.getInventory().add(light)) player.drop(light, false);
-        }
-        BlockPos start = randomStandingSpot(forest, player.getRandom());
-        player.teleportTo(forest, start.getX() + 0.5, start.getY(), start.getZ() + 0.5, player.getRandom().nextFloat() * 360f, 0f);
-        player.displayClientMessage(Component.literal("welcome home.").withStyle(ChatFormatting.DARK_RED, ChatFormatting.ITALIC), true);
     }
 
     // ================================================================ caught / escaped
@@ -408,7 +364,12 @@ public final class DeadForest {
     public static void caught(ServerPlayer player) {
         HauntData data = player.getData(ModAttachments.HAUNT);
         ForestState f = data.forest;
-        if (!f.active || f.pendingExit != 0 || f.confessing || data.ending == Ending.TAKEN) return;
+        if (!f.active || f.pendingExit != 0 || f.cornered) return;
+        // the fourth time, being caught is the end of it
+        if (Endings.noDoor(data)) {
+            Endings.noWayOut(player, data);
+            return;
+        }
         f.pendingExit = 1;
         f.pendingAt = player.getServer().overworld().getGameTime() + 35;
         com.faceless.network.Net.send(player, new JumpscarePayload(5));
@@ -473,7 +434,7 @@ public final class DeadForest {
     }
 
     private static void ensureHunter(ServerPlayer player, ForestState f, long now) {
-        if (now < f.hunterAt || f.pendingExit != 0 || f.confessing || hunterFor(player) != null) return;
+        if (now < f.hunterAt || f.pendingExit != 0 || f.cornered || hunterFor(player) != null) return;
         Vec3 pos = SightingFinder.find(player, 24, 34, false, false, false);
         if (pos == null) return;
         FacelessEntity hunter = ModEntities.FACELESS.get().create(player.serverLevel());
@@ -499,7 +460,7 @@ public final class DeadForest {
 
     /** Running is loud: every few seconds of sprinting, he steps closer (if you're not looking at him). */
     private static void sprintNoise(ServerPlayer player, ForestState f) {
-        if (!player.isSprinting() || f.pendingExit != 0 || f.confessing) {
+        if (!player.isSprinting() || f.pendingExit != 0 || f.cornered) {
             f.sprintSeconds = Math.max(0, f.sprintSeconds - 1);
             return;
         }
@@ -521,7 +482,7 @@ public final class DeadForest {
      * stands toward you, now and then a twig snapping. Look at him and the steps stop.
      */
     private static void footsteps(ServerPlayer player, ForestState f, long now) {
-        if (f.pendingExit != 0 || f.confessing) {
+        if (f.pendingExit != 0 || f.cornered) {
             f.stepsLeft = 0;
             return;
         }

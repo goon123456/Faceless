@@ -255,7 +255,7 @@ public final class Ragdoll {
             dz = rz * Math.signum(side);
             // just enough to carry its middle over the edge it tips on (a little more, so it goes): it falls, it doesn't roll
             double lift = Math.sqrt(boxW * boxW + boxH * boxH) / 2 - boxH / 2;
-            double spin = Math.sqrt(2 * GRAVITY * lift / ((boxW * boxW + boxH * boxH) / 3)) * 1.5;
+            double spin = Math.sqrt(2 * GRAVITY * lift / ((boxW * boxW + boxH * boxH) / 3)) * 2.2;
             for (int i = 0; i < 8; i++) {
                 double f = (i & 2) != 0 ? spin * boxH : 0;
                 push(i, dx * f + (r.nextDouble() - 0.5) * 0.01, 0, dz * f + (r.nextDouble() - 0.5) * 0.01);
@@ -400,8 +400,9 @@ public final class Ragdoll {
             px[i] = x[i] - (x[i] - px[i]) * (1 - FRICTION);
             pz[i] = z[i] - (z[i] - pz[i]) * (1 - FRICTION);
         }
-        // a creature that's come down on the ground (tipped well over) stays down: it thuds, it doesn't roll on
-        if (shape == Shape.BOX && down >= 2 && tilt() < 0.7) {
+        // a creature that's come down flat on the ground (a whole side down, tipped well over) stays down: it thuds, it
+        // doesn't roll on (but one still tipping over on an edge falls freely, or it could stop balanced on the edge)
+        if (shape == Shape.BOX && down >= 4 && tilt() < 0.5) {
             for (int i = 0; i < n; i++) {
                 px[i] = x[i] - (x[i] - px[i]) * 0.8;
                 py[i] = y[i] - (y[i] - py[i]) * 0.8;

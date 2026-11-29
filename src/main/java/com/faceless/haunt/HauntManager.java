@@ -33,14 +33,13 @@ public final class HauntManager {
         if (data.forest.active || data.forest.pendingExit != 0) {
             DeadForest.tick(player, data, now);
             if (data.forest.active) {
-                if (player.tickCount % 20 == 0) Endings.tick(player, data, now); // rescues and waiting answers
+                if (player.tickCount % 20 == 0) Endings.tick(player, data, now);
                 return;
             }
         }
 
         if (player.tickCount % 20 != 0) return;
         Endings.tick(player, data, now);
-        if (!data.ending.gentle()) Romance.enforceCeiling(data); // romance switched off: he goes cold
         if (player.isSpectator() || data.forest.active || HimMode.active(player)) return; // (an admin playing him isn't haunted)
         if (data.firstTick < 0) data.firstTick = now;
         Habits.tick(player, data, now); // he's always learning where you go
@@ -51,28 +50,25 @@ public final class HauntManager {
         if (data.ending.stopsHaunting()) return;
         // Newcomers get a few days of complete quiet.
         if (data.stageOverride < 0 && !data.proxy && now - data.firstTick < FacelessConfig.quietDays() * HauntData.DAY) return;
-        // His proxies aren't haunted: they work for him.
-        if (player.level().dimension() == Level.OVERWORLD && Proxy.tick(player, data, now)) return;
+        // His proxies aren't haunted: they work for him (and his favorite, now and then, finds something by their bed).
+        if (player.level().dimension() == Level.OVERWORLD) Correspondence.scanSigns(player, data, now);
+        if (player.level().dimension() == Level.OVERWORLD && Proxy.tick(player, data, now)) {
+            Favorite.tick(player, data, now);
+            return;
+        }
 
         int stage = data.stage(now);
         if (player.level().dimension() != Level.OVERWORLD) return;
 
-        if (data.ending.gentle()) {
-            // A happy ending: only the sweet parts are left.
-            Romance.tick(player, data, now);
-            return;
-        }
         com.faceless.voice.VoiceHandler.maybeEcho(player, data, now, stage);
         Dread.tick(player, data, stage, now);
         Noise.tick(player, data, stage, now);
-        Trust.tick(player, data, now);
         Butcher.tick(player, data, stage, now);
         Notes.tick(player, data, stage, now);
 
         // Sounds, messages and tampering start on day one. He himself waits.
         Torment.tick(player, data, stage, now);
         PageManager.tick(player, data, now);
-        Romance.tick(player, data, now);
         if (stage <= 0) return;
 
         RandomSource rand = player.getRandom();
@@ -313,37 +309,30 @@ public final class HauntManager {
                         .executes(HauntManager::cmdForest)
                         .then(Commands.literal("leave").executes(HauntManager::cmdForestLeave))
                         .then(Commands.literal("exit").executes(HauntManager::cmdForestExit)))
-                .then(Commands.literal("affection")
+                .then(Commands.literal("regard")
                         .executes(HauntManager::cmdAffection)
-                        .then(Commands.argument("value", IntegerArgumentType.integer(-100, 100))
+                        .then(Commands.argument("value", IntegerArgumentType.integer(-100, Him.CEILING))
                                 .executes(HauntManager::cmdSetAffection)))
                 .then(Commands.literal("talk").executes(ctx -> {
-                    Romance.startDialogue(ctx.getSource().getPlayerOrException());
+                    Him.startDialogue(ctx.getSource().getPlayerOrException());
                     return 1;
                 }))
-                .then(Commands.literal("shrine").executes(HauntManager::cmdShrine))
+                .then(forPlayer("favoritegift", (ctx, p) -> {
+                    Favorite.leaveGiftNow(p);
+                    return 1;
+                }))
                 .then(Commands.literal("page").executes(HauntManager::cmdPage))
                 .then(Commands.literal("pages")
                         .then(Commands.argument("count", IntegerArgumentType.integer(0, PageManager.TOTAL - 1))
                                 .executes(HauntManager::cmdPages)))
                 .then(Commands.literal("info").executes(HauntManager::cmdInfo))
-                // Endings: ask his question right now, play one directly, or undo one.
-                .then(forPlayer("call", (ctx, p) -> {
-                    if (Trust.startCall(p, p.getData(ModAttachments.HAUNT), now(p))) return 1;
-                    ctx.getSource().sendFailure(Component.literal("Nowhere for him to wait nearby."));
-                    return 0;
-                }))
+                // Endings: play one directly, or undo one.
                 .then(tearCommand("tear", false))
                 .then(tearCommand("teardemo", true))
                 .then(forPlayer("nightmare", (ctx, p) -> {
                     if (Nightmare.begin(p)) return 1;
                     ctx.getSource().sendFailure(Component.literal("Nowhere for him to stand nearby."));
                     return 0;
-                }))
-                .then(Commands.literal("confess").executes(ctx -> {
-                    ServerPlayer p = ctx.getSource().getPlayerOrException();
-                    Endings.confess(p, p.getData(ModAttachments.HAUNT));
-                    return 1;
                 }))
                 .then(endingArgs())
                 .then(proxyArgs())
@@ -420,7 +409,9 @@ public final class HauntManager {
         for (Ending e : Ending.values()) {
             if (e == Ending.NONE) continue;
             root.then(Commands.literal(e.name().toLowerCase()).executes(ctx -> {
-                Endings.play(ctx.getSource().getPlayerOrException(), e, e == Ending.FAMILY || e == Ending.MATCHMAKER ? "a friend" : "");
+                ServerPlayer p = ctx.getSource().getPlayerOrException();
+                if (e == Ending.SET_FREE) Endings.setFree(p, "someone");
+                else Endings.play(p, e);
                 return 1;
             }));
         }
@@ -524,7 +515,7 @@ public final class HauntManager {
         int stage = Math.max(2, player.getData(ModAttachments.HAUNT).stage(player.getServer().overworld().getGameTime()));
         if (Torment.trigger(player, kind, stage, true)) return 1;
         String why = switch (kind) {
-            case GIFT, SWEET -> "Romance is turned off in the server's config, so he doesn't do that.";
+            case GIFT -> "No bed of theirs he could find, or they're looking at it.";
             case STICKS -> "No open ground nearby for his stick figure (it's only ever built into empty air).";
             case FRIEND -> "Nowhere for them to stand nearby.";
             case MARK -> "No tree or wall nearby to draw his mark on.";
@@ -537,9 +528,9 @@ public final class HauntManager {
     private static int cmdAffection(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         ServerPlayer player = ctx.getSource().getPlayerOrException();
         HauntData data = player.getData(ModAttachments.HAUNT);
-        ctx.getSource().sendSuccess(() -> Component.literal("Affection: " + data.affection + " ("
-                + Romance.Tier.of(data.affection).name().toLowerCase() + ")"
-                + (data.hasShrine ? String.format(" | shrine at %d %d %d", data.shrineX, data.shrineY, data.shrineZ) : "")), false);
+        ctx.getSource().sendSuccess(() -> Component.literal("His regard: " + data.affection + " ("
+                + Him.tier(player).name().toLowerCase() + ")" + (data.foughtHim > 0 ? " | fought him " + data.foughtHim + "x" : "")
+                + " | jobs done " + data.missionsDone + "/" + Favorite.JOBS), false);
         return 1;
     }
 
@@ -547,28 +538,11 @@ public final class HauntManager {
         ServerPlayer player = ctx.getSource().getPlayerOrException();
         HauntData data = player.getData(ModAttachments.HAUNT);
         int value = IntegerArgumentType.getInteger(ctx, "value");
-        Romance.set(player, value);
+        Him.set(player, value);
         data.nextDialogue = 0;
-        ctx.getSource().sendSuccess(() -> Component.literal("Affection set to " + data.affection + " ("
-                + Romance.Tier.of(data.affection).name().toLowerCase() + ")."), false);
+        ctx.getSource().sendSuccess(() -> Component.literal("His regard set to " + data.affection + " ("
+                + Him.Tier.of(data.affection).name().toLowerCase() + ")."), false);
         return 1;
-    }
-
-    private static int cmdShrine(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
-        ServerPlayer player = ctx.getSource().getPlayerOrException();
-        HauntData data = player.getData(ModAttachments.HAUNT);
-        if (data.hasShrine && Romance.shrineBarrel(player, data) != null) {
-            ctx.getSource().sendSuccess(() -> Component.literal(String.format(
-                    "You already have a shrine at %d %d %d (barrel on its east side).", data.shrineX, data.shrineY, data.shrineZ)), false);
-            return 1;
-        }
-        if (Romance.buildShrine(player, data)) {
-            ctx.getSource().sendSuccess(() -> Component.literal(String.format(
-                    "Shrine built at %d %d %d (near your bed/spawn).", data.shrineX, data.shrineY, data.shrineZ)), false);
-            return 1;
-        }
-        ctx.getSource().sendFailure(Component.literal("Couldn't find a spot near your bed out of your view. Look away and try again."));
-        return 0;
     }
 
     private static int cmdForest(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {

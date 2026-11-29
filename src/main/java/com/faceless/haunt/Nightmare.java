@@ -46,7 +46,7 @@ public final class Nightmare {
 
     private static boolean eligible(ServerPlayer player, HauntData data, long now) {
         return player.level().dimension() == Level.OVERWORLD && !player.isSpectator() && !data.proxy
-                && !data.forest.active && !data.ending.stopsHaunting() && !data.ending.gentle()
+                && !data.forest.active && !data.ending.stopsHaunting()
                 && data.stage(now) >= 1 && !Dread.resting(data, now) && !HauntManager.hasActiveSighting(player);
     }
 
@@ -74,8 +74,8 @@ public final class Nightmare {
             Net.send(p, new BlackoutPayload(60));
             Net.send(p, new NightmarePayload(0));
             p.removeEffect(MobEffects.DARKNESS);
-            if (Romance.tier(p).ordinal() >= Romance.Tier.FOND.ordinal()) {
-                Correspondence.later(p, 100, q -> Romance.whisper(q, "bad dream. i was watching over you."));
+            if (Him.tier(p) == Him.Tier.FAVORITE) {
+                Correspondence.later(p, 100, q -> Him.whisper(q, "bad dream. get up. there's work."));
             }
         });
     }

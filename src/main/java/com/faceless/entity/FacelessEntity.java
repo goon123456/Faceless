@@ -3,7 +3,7 @@ package com.faceless.entity;
 import com.faceless.haunt.DeadForest;
 import com.faceless.haunt.ForestState;
 import com.faceless.haunt.HauntManager;
-import com.faceless.haunt.Romance;
+import com.faceless.haunt.Him;
 import com.faceless.registry.ModAttachments;
 import com.faceless.network.JumpscarePayload;
 import java.util.UUID;
@@ -236,8 +236,7 @@ public class FacelessEntity extends PathfinderMob {
         }
 
         if (distanceTo(victim) < vanishDistance()) {
-            // You got too close. He was never there. (Chase him too often and he pulls back.)
-            if (seen) com.faceless.haunt.Trust.chased(victim);
+            // You got too close. He was never there.
             discard();
             return;
         }
@@ -252,14 +251,14 @@ public class FacelessEntity extends PathfinderMob {
             }
             if (++stareTicks == 40 && !calmCounted) {
                 calmCounted = true; // you didn't run. you looked back.
-                Romance.add(victim, 2, "you held his gaze.");
+                Him.add(victim, 2, "you held his gaze.");
                 com.faceless.ai.Events.note(victim, "gaze", "they held your gaze");
             }
             if (stareTicks > stareLimit()) {
                 long now = victim.getServer().overworld().getGameTime();
-                if (Romance.tier(victim).ordinal() >= Romance.Tier.CURIOUS.ordinal() && Romance.canTalk(victim, now)) {
-                    // He likes you enough to talk instead.
-                    Romance.startDialogue(victim);
+                if (Him.canTalk(victim, now) && random.nextInt(Him.tier(victim) == Him.Tier.HOSTILE ? 5 : 3) == 0) {
+                    // Sometimes, instead, he speaks.
+                    Him.startDialogue(victim);
                     discard();
                 } else {
                     punishStare(victim);
@@ -269,7 +268,7 @@ public class FacelessEntity extends PathfinderMob {
             if (seen && !fledCounted && victim.isSprinting()
                     && victim.getDeltaMovement().dot(victim.position().subtract(position())) > 0) {
                 fledCounted = true;
-                Romance.add(victim, -1, "he watched you run.");
+                Him.add(victim, -1, "he watched you run.");
                 com.faceless.ai.Events.note(victim, "ran", "they ran when they saw you");
             }
             stareTicks = Math.max(0, stareTicks - 2);
@@ -332,17 +331,8 @@ public class FacelessEntity extends PathfinderMob {
         }
         com.faceless.haunt.HauntData vd = victim.getData(ModAttachments.HAUNT);
         ForestState f = vd.forest;
-        if (!f.active || f.pendingExit != 0 || f.confessing) {
+        if (!f.active || f.pendingExit != 0 || f.cornered) {
             discard();
-            return;
-        }
-        if (vd.ending == com.faceless.haunt.Ending.TAKEN) {
-            // He has you now. He doesn't hunt you; he visits, and stands nearby, watching.
-            if (--moveCooldown <= 0) {
-                moveCooldown = 200 + random.nextInt(200);
-                double d = distanceTo(victim);
-                if (d > 14 && !isLookedAtBy(victim, this)) DeadForest.hunterStep(this, victim, 0, Math.min(d, 20));
-            }
             return;
         }
         int pages = f.pages;
@@ -446,6 +436,9 @@ public class FacelessEntity extends PathfinderMob {
     @Override
     public boolean hurt(DamageSource source, float amount) {
         if (executioner) return false; // nothing interrupts that
+        if (!level().isClientSide && source.getEntity() instanceof ServerPlayer attacker && isVictim(attacker)) {
+            attacker.getData(ModAttachments.HAUNT).foughtHim++; // he remembers: the last trip ends on his tree
+        }
         if (!level().isClientSide && hunter && source.getEntity() instanceof ServerPlayer attacker && isVictim(attacker)) {
             DeadForest.caught(attacker);
             discard();
@@ -457,7 +450,7 @@ public class FacelessEntity extends PathfinderMob {
             return false;
         }
         if (!level().isClientSide && source.getEntity() instanceof ServerPlayer attacker && isVictim(attacker)) {
-            Romance.add(attacker, -15, "you hurt him.");
+            Him.add(attacker, -15, "you hurt him.");
             com.faceless.ai.Events.note(attacker, "hit", "they hit you");
             // You should not have touched him.
             if (stage >= 2) com.faceless.network.Net.send(attacker, new JumpscarePayload(stage + 1));

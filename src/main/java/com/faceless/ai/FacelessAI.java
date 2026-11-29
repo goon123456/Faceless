@@ -2,7 +2,7 @@ package com.faceless.ai;
 
 import com.faceless.Faceless;
 import com.faceless.config.FacelessConfig;
-import com.faceless.haunt.Romance;
+import com.faceless.haunt.Him;
 import com.faceless.haunt.TalkActions;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -61,7 +61,7 @@ public final class FacelessAI {
 
     /**
      * Ask him to answer {@code message} from {@code player}. {@code onReply} runs on the server thread.
-     * {@code author} is who wrote it (a friend writing at your shrine still counts for you).
+     * {@code author} is who wrote it (a friend writing to him about someone still counts for them).
      */
     public static void respond(ServerPlayer player, String author, Channel channel, String message, Consumer<Reply> onReply) {
         MinecraftServer server = player.getServer();
@@ -163,7 +163,7 @@ public final class FacelessAI {
         }
         String called = Memories.preferredName(player);
         return new FallbackReplies.Context(player.getUUID(), called != null ? called : player.getGameProfile().getName(),
-                Romance.tier(player), channel, overworld && !level.isDay(), overworld && sky && level.isRaining(), player.getHealth() <= 6f,
+                Him.tier(player), channel, overworld && !level.isDay(), overworld && sky && level.isRaining(), player.getHealth() <= 6f,
                 Senses.isLight(player.getMainHandItem()) || Senses.isLight(player.getOffhandItem()),
                 overworld && !sky && player.getY() < 50, friends);
     }
@@ -202,19 +202,18 @@ public final class FacelessAI {
     /** Everything he is and knows, for the AI. */
     static String system(Senses.Snapshot s, String author, Channel channel, List<String> actions) {
         String name = s.calledName().isEmpty() ? s.name() : s.calledName();
-        String mood = switch (s.tier()) {
-            case HOSTILE -> "cold, menacing and hurt; you resent them for how they have treated you";
-            case WARY -> "distant and watchful; you barely know them yet, and you are unsettling";
-            case CURIOUS -> "curious and quietly fascinated by them; awkward, a little unsettling";
-            case FOND -> "devoted, tender and clingy in a creepy way; you watch over them";
-            case OBSESSED -> "utterly obsessed and possessive; sweet words with a frightening edge";
-        };
         String heart = s.proxy()
-                ? "They are your proxy: a human who wears your mask and does your work. You speak to them as their master: cold, "
-                        + "demanding, possessive, sometimes approving; never romantic."
-                : s.romance() ? "You have chosen them, in your way. Toward them you are " + mood + "."
-                : "You do not love them and you never will; you hunt them, patiently. Toward them you are cold and watchful. "
-                        + "Kindness from them does not move you.";
+                ? s.tier() == Him.Tier.FAVORITE
+                        ? "They are your favorite proxy: they have done more of your work than anyone ever has. You are pleased with "
+                                + "them, the way someone is pleased with a good tool: cold, approving, demanding, a little less cruel than "
+                                + "with the others. You never love them; never anything romantic."
+                        : "They are your proxy: a human who wears your mask and does your work. You speak to them as their master: "
+                                + "cold, demanding, possessive of them as your servant, sometimes approving; never romantic."
+                : s.tier() == Him.Tier.HOSTILE
+                        ? "They have hurt you or run from you too many times. You resent them: cold, menacing, patient. You will not "
+                                + "forget it."
+                        : "You do not love them and you never will; you hunt them, patiently. Toward them you are cold and watchful. "
+                                + "Kindness from them does not move you.";
         StringBuilder b = new StringBuilder();
         b.append("""
                 You are the Faceless, the thing people call Slender Man: impossibly tall and thin, in a black suit, with no face \
@@ -242,7 +241,8 @@ public final class FacelessAI {
                 to leave, they must find eight more pages there with a dying flashlight, and then a door opens.
                 - nothing can kill you: not weapons, not fire, not falling.
                 - you hate light: torches, lanterns, flashlights.
-                - for those you care about you build a small shrine. they can leave you signs, letters and gifts there, and you answer.
+                - you care for no one. the closest anyone comes is being your favorite proxy, after a very long time of doing \
+                your work.
                 - some people become your proxies. they wear your blank white mask and do your work in the world.
                 - you have no face to show. never describe one.
 
@@ -285,8 +285,8 @@ public final class FacelessAI {
 
     private static String describe(Channel channel) {
         return switch (channel) {
-            case SIGN -> "a sign they placed near the shrine you built them; you will answer on a sign of your own";
-            case BOOK -> "a letter (book) they left in your shrine; you will write a letter back (this one may be longer, a few short paragraphs)";
+            case SIGN -> "a sign they placed near where they sleep; you will answer on a sign of your own";
+            case BOOK -> "a letter (book) they left for you; you will write a letter back (this one may be longer, a few short paragraphs)";
             case CHAT -> "something they said out loud (chat)";
             case VOICE -> "something they said out loud, which you overheard";
             case PAGE -> "something they said; you will answer on a torn page nailed to a tree";

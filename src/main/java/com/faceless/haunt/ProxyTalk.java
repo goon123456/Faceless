@@ -32,7 +32,7 @@ public final class ProxyTalk {
         if (!Proxy.geared(player, data)) {
             String what = !MaskItem.wearing(player) && Proxy.needsHood(data) && !Proxy.wearingHood(player) ? "your mask and your hood"
                     : !MaskItem.wearing(player) ? "your mask" : "your hood";
-            Correspondence.later(player, 60, p -> Romance.whisper(p, "and put on " + what + " before you start. no one sees your face."));
+            Correspondence.later(player, 60, p -> Him.whisper(p, "and put on " + what + " before you start. no one sees your face."));
         }
     }
 
@@ -95,7 +95,7 @@ public final class ProxyTalk {
         List<String> lines = new ArrayList<>();
         // what's going on around you comes first
         if (player.getHealth() < player.getMaxHealth() * 0.35f) {
-            say(player, r, "don't die. you're mine.", "careful. i still need you.", "you're bleeding. stop being careless.");
+            say(player, r, "don't die. i'm not finished with you.", "careful. i still need you.", "you're bleeding. stop being careless.");
             return;
         }
         if (now < data.sickUntil) {
@@ -149,7 +149,7 @@ public final class ProxyTalk {
         if (level.isRaining() && outside) lines.add("the rain hides your footsteps. use it.");
         if (!outside && player.getY() < 40) lines.add("come up. i can't see you down there.");
         if (MaskItem.wearing(player)) lines.add("i like you better with my face on.");
-        Romance.whisper(player, lines.get(r.nextInt(lines.size())));
+        Him.whisper(player, lines.get(r.nextInt(lines.size())));
     }
 
     // ================================================================ when they speak to him
@@ -204,6 +204,6 @@ public final class ProxyTalk {
     }
 
     private static void say(ServerPlayer player, RandomSource r, String... lines) {
-        Romance.whisper(player, pick(r, lines));
+        Him.whisper(player, pick(r, lines));
     }
 }

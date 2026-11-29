@@ -77,7 +77,7 @@ public final class Adapt {
         int bit = 1 << s.ordinal();
         if ((data.countersAnnounced & bit) == 0) {
             data.countersAnnounced |= bit;
-            Romance.whisper(player, switch (s) {
+            Him.whisper(player, switch (s) {
                 case HIDER -> "walls don't keep me out.";
                 case LIGHTER -> "your little lights won't save you.";
                 case AVOIDER -> "you stopped coming to the trees. so i came to you.";

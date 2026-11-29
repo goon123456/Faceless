@@ -35,8 +35,8 @@ public class ForestState {
     public long nextNoise;
     public int talkTicks;
     public int syncedNoise;
-    /** He's at the door asking you to stay: the hunt is paused. */
-    public boolean confessing;
+    /** The last trip, with no door: he's come for them, and the hunt has stopped (see Endings). */
+    public boolean cornered;
     /** His footsteps: when the next walk may start, steps left in this one, and where the next lands. */
     public long nextWalk, nextStepAt;
     public int stepsLeft;
@@ -61,7 +61,7 @@ public class ForestState {
         stash = null;
         pendingExit = 0;
         syncedHud = -1;
-        confessing = false;
+        cornered = false;
         stepsLeft = 0;
         nextWalk = 0;
         nextNoise = 0;

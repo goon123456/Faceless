@@ -139,33 +139,26 @@ public final class Memories {
         return out;
     }
 
-    /** What he says when he's just learned it (built-in brain), or null. group: 0 cold .. 3 obsessed. */
+    /** What he says when he's just learned it (built-in brain), or null. group: 0 cold, 1 his favorite. */
     @Nullable
     public static String acknowledge(String fact, int group) {
         String[] p = fact.split("\\|");
         if (p.length < 2) return null;
         String x = p[1];
         String[] lines = switch (p[0]) {
-            case "name" -> new String[] {x + ". i'll remember that.", x + ". i'll call you that.", x + ". it's a lovely name. i'll say it softly.",
-                    x + ". " + x + ". i'll never call you anything else."};
-            case "like" -> new String[] {"you like " + x + ". noted.", "you like " + x + "? i'll remember that.", x + ". i'll remember you like it.",
-                    "you like " + x + ". then i'll learn to like it too."};
-            case "dislike" -> new String[] {"you hate " + x + ". good to know.", "you hate " + x + ". i'll remember.",
-                    "then i'll keep " + x + " away from you.", "if you hate " + x + ", so do i."};
-            case "pet" -> new String[] {x + ". i've seen it watching the trees.", "a " + (p.length > 2 ? p[2] : "pet") + " called " + x + ". i'll watch it too.",
-                    x + ". i'll make sure nothing happens to it.", x + ". it's mine now too. like you."};
-            case "fear" -> new String[] {"scared of " + x + ". i'll remember that.", x + "? i'll remember.",
-                    "you're scared of " + x + "? i'll keep it away from you.", "nothing gets to scare you but me. not even " + x + "."};
-            case "fav" -> p.length < 3 ? null : new String[] {p[2] + ". noted.", "your favourite " + x + " is " + p[2] + ". i'll remember.",
-                    p[2] + ". i'll remember that forever.", p[2] + ". i'm carving it into every tree."};
-            case "doing" -> new String[] {"a " + x + ". i'll come and look at it at night.", "a " + x + "? i'll watch you build it.",
-                    "a " + x + ". i'll keep watch while you build.", "i'll watch every block of your " + x + " go down."};
+            case "name" -> new String[] {x + ". i'll remember that.", x + ". i'll call you that."};
+            case "like" -> new String[] {"you like " + x + ". noted.", "you like " + x + "? i'll remember that."};
+            case "dislike" -> new String[] {"you hate " + x + ". good to know.", "you hate " + x + ". i'll remember."};
+            case "pet" -> new String[] {x + ". i've seen it watching the trees.", "a " + (p.length > 2 ? p[2] : "pet") + " called " + x + ". i'll watch it too."};
+            case "fear" -> new String[] {"scared of " + x + ". i'll remember that.", x + "? i'll remember."};
+            case "fav" -> p.length < 3 ? null : new String[] {p[2] + ". noted.", "your favourite " + x + " is " + p[2] + ". i'll remember."};
+            case "doing" -> new String[] {"a " + x + ". i'll come and look at it at night.", "a " + x + "? i'll watch you build it."};
             default -> null;
         };
         return lines == null ? null : lines[Math.min(group, lines.length - 1)];
     }
 
-    /** One of his lines about something he remembers (built-in brain), or null. group: 0 cold .. 3 obsessed. */
+    /** One of his lines about something he remembers (built-in brain), or null. group: 0 cold, 1 his favorite. */
     @Nullable
     public static String recall(ServerPlayer player, int group, RandomSource r) {
         List<String> usable = new ArrayList<>();
@@ -174,18 +167,12 @@ public final class Memories {
         String[] p = usable.get(r.nextInt(usable.size())).split("\\|");
         String x = p[1];
         String[] lines = switch (p[0]) {
-            case "like" -> new String[] {"you like " + x + ". i remember everything you say.", "you said you like " + x + ". i've been thinking about that.",
-                    "i saw something today that made me think of " + x + ". and you.", "you love " + x + ". you should love me more than " + x + "."};
-            case "dislike" -> new String[] {"you hate " + x + ". good to know.", "you hate " + x + ". i don't think i like it either.",
-                    "you hate " + x + ". i'll keep it away from you.", "anything you hate, i hate. " + x + " too."};
-            case "pet" -> new String[] {x + " looks at the trees at night. it knows i'm there.", "how is " + x + "?",
-                    "say hello to " + x + " for me. it's the only one who notices me.", x + " sleeps by your door. so do i, sometimes."};
-            case "fear" -> new String[] {"you're scared of " + x + ". i'm worse.", "you're scared of " + x + "? not of me?",
-                    "you're scared of " + x + ". i'd never let it near you.", "nothing gets to be scary to you but me. not even " + x + "."};
-            case "fav" -> new String[] {"your favourite " + x + " is " + p[2] + ". i didn't forget.", "your favourite " + x + " is " + p[2] + ". is it still?",
-                    "i remember your favourite " + x + ". " + p[2] + ".", "i remember your favourite " + x + ". i remember everything about you."};
-            case "doing" -> new String[] {"how's the " + x + " coming along? i've been watching it.", "you're still building that " + x + ".",
-                    "i stood by your " + x + " last night. it's getting big.", "your " + x + " is beautiful. i watched every block go down."};
+            case "like" -> new String[] {"you like " + x + ". i remember everything you say.", "you said you like " + x + ". i've been thinking about that."};
+            case "dislike" -> new String[] {"you hate " + x + ". good to know.", "you hate " + x + ". i don't think i like it either."};
+            case "pet" -> new String[] {x + " looks at the trees at night. it knows i'm there.", "how is " + x + "?"};
+            case "fear" -> new String[] {"you're scared of " + x + ". i'm worse.", "you're scared of " + x + "? not of me?"};
+            case "fav" -> new String[] {"your favourite " + x + " is " + p[2] + ". i didn't forget.", "your favourite " + x + " is " + p[2] + ". is it still?"};
+            case "doing" -> new String[] {"how's the " + x + " coming along? i've been watching it.", "you're still building that " + x + "."};
             default -> null;
         };
         return lines == null ? null : lines[Math.min(group, lines.length - 1)];

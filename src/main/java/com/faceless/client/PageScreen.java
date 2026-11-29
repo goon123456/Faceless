@@ -31,7 +31,7 @@ public class PageScreen extends Screen {
     private static final ResourceLocation SCRIBBLE = Faceless.id("textures/gui/page_scribble.png");
     private static final int PAPER_W = 144, PAPER_H = 192;
     private static final int INK = 0xFF1E1916;
-    private static final int LOVE_INK = 0xFF6A0E0E;
+    private static final int RED_INK = 0xFF6A0E0E;
 
     private record Art(ResourceLocation location, int width, int height) {}
 
@@ -42,30 +42,26 @@ public class PageScreen extends Screen {
     private final RandomSource rand = RandomSource.create();
     private boolean opened;
 
-    private final boolean love;
+    /** In his own hand: dark red ink on plain paper, no drawing (his replies). */
+    private final boolean his;
     /** A reply note: his words, no drawing and no page number. */
     private final boolean note;
 
     public PageScreen(int index) {
-        this(index, false);
-    }
-
-    /** @param love a love letter: written in dark red on plain paper, no drawing. */
-    public PageScreen(int index, boolean love) {
         super(Component.literal("Page"));
         this.index = index;
-        this.love = love;
+        this.his = false;
         this.note = false;
         String name = Minecraft.getInstance().player != null
                 ? Minecraft.getInstance().player.getGameProfile().getName() : "you";
-        this.text = love ? PageLore.loveText(index, name) : PageLore.text(index, name);
+        this.text = PageLore.text(index, name);
     }
 
     /** A note he wrote back to you: dark red ink on plain paper, no page number. */
     public PageScreen(String noteText) {
         super(Component.literal("Page"));
         this.index = -1;
-        this.love = true;
+        this.his = true;
         this.note = true;
         this.text = noteText;
     }
@@ -114,11 +110,11 @@ public class PageScreen extends Screen {
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
 
-        boolean last = !love && PageLore.isScribbles(index);
+        boolean last = !his && PageLore.isScribbles(index);
         int shake = last ? 1 : 0; // the last page won't hold still
         int jx = shake == 0 ? 0 : rand.nextInt(3) - 1, jy = shake == 0 ? 0 : rand.nextInt(3) - 1;
 
-        Art art = love ? null : art(index);
+        Art art = his ? null : art(index);
         boolean hasText = !text.isBlank();
         if (art != null && hasText && width >= height * 1.2f) {
             // Drawing on the left, the written page on the right.
@@ -176,7 +172,7 @@ public class PageScreen extends Screen {
         for (FormattedCharSequence line : lines) {
             seed = seed * 6364136223846793005L + 1442695040888963407L;
             int jitter = (int) (seed >>> 62) - 1; // handwriting never lines up
-            g.drawString(font, line, jitter, ty, love ? LOVE_INK : INK, false);
+            g.drawString(font, line, jitter, ty, his ? RED_INK : INK, false);
             ty += font.lineHeight + 1;
         }
         g.pose().popPose();

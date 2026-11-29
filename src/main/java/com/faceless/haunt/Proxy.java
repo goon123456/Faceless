@@ -119,6 +119,7 @@ public final class Proxy {
     public static boolean tick(ServerPlayer player, HauntData data, long now) {
         if (!data.proxy) {
             maybeOfferMask(player, data, now);
+            if (MaskItem.wearing(player) && takesSomeonesPlace(player, data, now)) return true;
             if (data.maskOffered && MaskItem.wearing(player)) become(player, data, now);
             return data.proxy;
         }
@@ -136,9 +137,9 @@ public final class Proxy {
 
     /** Wary or curious, a few pages taken, no ending: he might choose you. */
     public static boolean eligible(HauntData data, long now) {
-        Romance.Tier tier = Romance.Tier.of(data.affection);
+        Him.Tier tier = Him.Tier.of(data.affection);
         return data.ending == Ending.NONE && !data.forest.active
-                && (tier == Romance.Tier.WARY || tier == Romance.Tier.CURIOUS)
+                && tier == Him.Tier.WARY
                 && (data.pagesCollected >= 2 || data.escapes > 0) && data.storyDays(now) >= 2;
     }
 
@@ -163,14 +164,14 @@ public final class Proxy {
         item.setUnlimitedLifetime();
         player.serverLevel().addFreshEntity(item);
         data.maskOffered = true;
-        Romance.whisper(player, "i left you a face. turn around. put it on.");
+        Him.whisper(player, "i left you a face. turn around. put it on.");
     }
 
     public static void become(ServerPlayer player, HauntData data, long now) {
         data.proxy = true;
         data.hasPage = false;
         PageManager.forget(player, data);
-        Romance.whisper(player, "good. you belong to me now. not like that. you work for me.");
+        Him.whisper(player, "good. you work for me now.");
         player.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 160, 0, false, false));
         Net.send(player, new JumpscarePayload(1));
         if (!player.getInventory().hasAnyMatching(st -> st.is(ModItems.JOURNAL.get()))) give(player, new ItemStack(ModItems.JOURNAL.get()));
@@ -189,6 +190,76 @@ public final class Proxy {
         data.huntedUntil = 0;
         if (data.nextPage == Long.MAX_VALUE) data.nextPage = -1;
         data.firstTick = now;
+    }
+
+    // ================================================================ someone to take your place
+
+    private static final String FROM = "faceless_from";
+    /** When each player last handed a mask over. */
+    private static final java.util.Map<java.util.UUID, Long> HANDED = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * A proxy's only way out: someone to wear the mask in their place. Holding a mask, they put it on a villager (it's
+     * one of his now), or hold it out to another player: whoever puts on a mask handed over by a proxy takes their place.
+     */
+    public static void onInteract(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.EntityInteract event) {
+        if (!(event.getEntity() instanceof ServerPlayer player) || event.getHand() != net.minecraft.world.InteractionHand.MAIN_HAND) return;
+        long now = player.getServer().overworld().getGameTime();
+        Long handed = HANDED.get(player.getUUID());
+        if (handed != null && now - handed < 30) {
+            // (the same click, held: not straight into a conversation with whoever just took the mask)
+            event.setCanceled(true);
+            event.setCancellationResult(net.minecraft.world.InteractionResult.SUCCESS);
+            return;
+        }
+        HauntData data = player.getData(com.faceless.registry.ModAttachments.HAUNT);
+        ItemStack held = player.getMainHandItem();
+        if (!data.proxy || !held.is(ModItems.MASK.get())) return;
+        if (event.getTarget() instanceof net.minecraft.world.entity.npc.Villager v && !v.isBaby()) {
+            var soul = com.faceless.village.Villagers.soul(v);
+            if (soul.his()) return; // (already his)
+            soul.kind = com.faceless.village.VillagerSoul.HIS;
+            soul.edge = null;
+            com.faceless.village.VillageLife.mask(v, true);
+            held.shrink(1);
+            v.level().playSound(null, v.blockPosition(), SoundEvents.ARMOR_EQUIP_LEATHER.value(), SoundSource.NEUTRAL, 1f, 0.6f);
+            HANDED.put(player.getUUID(), now);
+            Endings.setFree(player, com.faceless.village.Villagers.title(v, soul));
+        } else if (event.getTarget() instanceof ServerPlayer other) {
+            HauntData od = other.getData(com.faceless.registry.ModAttachments.HAUNT);
+            if (od.proxy || od.ending != Ending.NONE) {
+                player.displayClientMessage(Component.literal(other.getGameProfile().getName() + " can't take your place.")
+                        .withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC), true);
+            } else {
+                ItemStack mask = held.split(1);
+                net.minecraft.world.item.component.CustomData.update(DataComponents.CUSTOM_DATA, mask,
+                        t -> t.putUUID(FROM, player.getUUID()));
+                give(other, mask);
+                HANDED.put(player.getUUID(), now);
+                other.sendSystemMessage(Component.literal(player.getGameProfile().getName() + " holds out a pale mask to you.")
+                        .withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
+                player.displayClientMessage(Component.literal("you gave it to " + other.getGameProfile().getName()
+                        + ". if they wear it, you're free.").withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC), true);
+            }
+        } else {
+            return;
+        }
+        event.setCanceled(true);
+        event.setCancellationResult(net.minecraft.world.InteractionResult.SUCCESS);
+    }
+
+    /** They've put on a mask a proxy handed them: they're his now, and the one who gave it to them is free. */
+    private static boolean takesSomeonesPlace(ServerPlayer player, HauntData data, long now) {
+        ItemStack head = player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD);
+        var custom = head.get(DataComponents.CUSTOM_DATA);
+        if (custom == null || !custom.contains(FROM)) return false;
+        java.util.UUID from = custom.copyTag().getUUID(FROM);
+        net.minecraft.world.item.component.CustomData.update(DataComponents.CUSTOM_DATA, head, t -> t.remove(FROM));
+        ServerPlayer giver = player.getServer().getPlayerList().getPlayer(from);
+        if (giver == null || !giver.getData(com.faceless.registry.ModAttachments.HAUNT).proxy) return false;
+        become(player, data, now);
+        Endings.setFree(giver, player.getGameProfile().getName());
+        return true;
     }
 
     // ================================================================ from the admin panel
@@ -217,7 +288,7 @@ public final class Proxy {
         data.missionNotes = 0;
         data.lureSeconds = 0;
         data.missionDeadline = now + (deadline > 0 ? deadline : HauntData.DAY);
-        Romance.whisper(player, data.missionTarget);
+        Him.whisper(player, data.missionTarget);
         ProxyTalk.onAssign(player, data);
         com.faceless.config.FacelessConfig.hint(player, Component.literal("(your journal has the details)").withStyle(ChatFormatting.DARK_GRAY));
     }
@@ -244,7 +315,7 @@ public final class Proxy {
         data.missionProgress = 0;
         data.missionGoal = 0;
         data.nextMission = now + HauntData.DAY / 2;
-        Romance.whisper(player, "never mind. i'll find something else for you.");
+        Him.whisper(player, "never mind. i'll find something else for you.");
         return true;
     }
 
@@ -307,7 +378,7 @@ public final class Proxy {
             }
             default -> data.missionGoal = 1;
         }
-        Romance.whisper(player, shortOrder(data));
+        Him.whisper(player, shortOrder(data));
         ProxyTalk.onAssign(player, data);
         com.faceless.config.FacelessConfig.hint(player, Component.literal("(your journal has the details)").withStyle(ChatFormatting.DARK_GRAY));
     }
@@ -465,22 +536,22 @@ public final class Proxy {
         boolean noMask = !MaskItem.wearing(player);
         if (data.lastScold != 0 && now - data.lastScold < 20 * 20) return;
         data.lastScold = now;
-        data.proxyAnger = Math.min(4, data.proxyAnger + 1);
+        data.proxyAnger = Math.min(Favorite.is(data) ? 2 : 4, data.proxyAnger + 1); // (his favorite: only ever a warning)
         String what = noMask && needsHood(data) && !wearingHood(player) ? "your mask. your hood." : noMask ? "your mask." : "your hood.";
         switch (data.proxyAnger) {
-            case 1 -> Romance.whisper(player, "not like that. they saw you. " + what + " it doesn't count.");
+            case 1 -> Him.whisper(player, "not like that. they saw you. " + what + " it doesn't count.");
             case 2 -> {
-                Romance.whisper(player, "i told you. " + what + " wear them when you work for me.");
+                Him.whisper(player, "i told you. " + what + " wear them when you work for me.");
                 player.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 140, 0, false, false));
                 Net.send(player, new com.faceless.network.ScarePayload(ScareKind.BREATH.ordinal()));
             }
             case 3 -> {
-                Romance.whisper(player, "you shame me. everyone saw your face.");
+                Him.whisper(player, "you shame me. everyone saw your face.");
                 Net.send(player, new JumpscarePayload(2));
                 data.sickUntil = Math.max(data.sickUntil, now + HauntData.DAY / 3);
             }
             default -> {
-                Romance.whisper(player, "enough. tonight you'll remember whose you are.");
+                Him.whisper(player, "enough. tonight you'll remember whose you are.");
                 Net.send(player, new JumpscarePayload(3));
                 data.sickUntil = Math.max(data.sickUntil, now + HauntData.DAY / 2);
                 data.huntedUntil = Math.max(data.huntedUntil, now + HauntData.DAY / 2);
@@ -500,19 +571,20 @@ public final class Proxy {
         player.level().playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.8f, 0.5f);
         if (done == Mission.SACRIFICE) {
             // The impossible, done. He is, for once, pleased; and he lets you rest.
-            Romance.whisper(player, "...you did it. no one has ever done it. rest now. i won't need you for a while.");
+            Him.whisper(player, "...you did it. no one has ever done it. rest now. i won't need you for a while.");
             give(player, new ItemStack(Items.TOTEM_OF_UNDYING));
             give(player, new ItemStack(Items.ENCHANTED_GOLDEN_APPLE, 2));
             data.nextMission = now + HauntData.DAY * 3;
         } else {
             String[] praise = {"good.", "you did well. i was watching.", "yes. like that.", "you're learning."};
-            Romance.whisper(player, praise[player.getRandom().nextInt(praise.length)]);
+            Him.whisper(player, praise[player.getRandom().nextInt(praise.length)]);
             // (an admin may have chosen the reward: an item of theirs, or nothing)
             if (data.questRewardMode == 1 && !data.questReward.isEmpty()) give(player, data.questReward.copy());
             else if (data.questRewardMode != 2) give(player, reward(player, data));
         }
         if (level(data) > before) ProxyTalk.onLevelUp(player, data);
         ageGear(player, data);
+        if (data.missionsDone == Favorite.JOBS) Favorite.become(player, data, now);
     }
 
     /** How worn his proxy's mask and hood look: new, then worn after 3 jobs, then marked after 7. */
@@ -532,8 +604,8 @@ public final class Proxy {
                 changed = true;
             }
         }
-        if (changed && wear == 1) Romance.whisper(player, "your mask is cracking. it suits you.");
-        if (changed && wear == 2) Romance.whisper(player, "i put my mark on your things. so everyone knows whose you are.");
+        if (changed && wear == 1) Him.whisper(player, "your mask is cracking. it suits you.");
+        if (changed && wear == 2) Him.whisper(player, "i put my mark on your things. so everyone knows whose you are.");
     }
 
     /**
@@ -564,16 +636,26 @@ public final class Proxy {
             data.missionType = "";
             data.proxyAnger = 0;
             data.nextMission = now + HauntData.DAY;
-            Romance.whisper(player, "you couldn't. i knew you couldn't. come and see where i live.");
+            if (Favorite.is(data)) {
+                Him.whisper(player, "you couldn't. no one could. not even you.");
+                return;
+            }
+            Him.whisper(player, "you couldn't. i knew you couldn't. come and see where i live.");
             Net.send(player, new JumpscarePayload(4));
             if (DeadForest.enter(player, data)) return;
             // (no forest to take you to: then the ordinary punishment, below)
         }
         data.missionType = "";
+        data.nextMission = now + HauntData.DAY;
+        if (Favorite.is(data)) {
+            // his favorite: disappointment, a little sickness, no hunt
+            data.sickUntil = now + Favorite.lighter(data, HauntData.DAY);
+            Him.whisper(player, "too slow. that isn't like you. don't let it happen again.");
+            return;
+        }
         data.sickUntil = now + HauntData.DAY;
         data.huntedUntil = now + HauntData.DAY / 2;
-        data.nextMission = now + HauntData.DAY;
-        Romance.whisper(player, "you were too slow. i'm disappointed. you'll feel it.");
+        Him.whisper(player, "you were too slow. i'm disappointed. you'll feel it.");
         Net.send(player, new JumpscarePayload(3));
         player.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 200, 0, false, false));
     }
@@ -835,7 +917,7 @@ public final class Proxy {
         boolean ok = target != null && target.level() == level && !level.isDay() && target.distanceToSqr(player) < 36
                 && level.canSeeSky(target.blockPosition().above()) && nearTrees(level, target.blockPosition());
         data.lureSeconds = ok ? data.lureSeconds + 1 : 0;
-        if (ok && data.lureSeconds == 5) Romance.whisper(player, "keep them there.");
+        if (ok && data.lureSeconds == 5) Him.whisper(player, "keep them there.");
         if (data.lureSeconds < lureSecondsNeeded(data)) return;
         HauntData td = target.getData(ModAttachments.HAUNT);
         if (td.forest.active || td.ending != Ending.NONE) {

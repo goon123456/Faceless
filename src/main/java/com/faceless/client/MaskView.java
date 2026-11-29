@@ -63,7 +63,7 @@ public final class MaskView {
 
     public static void render(GuiGraphics g, DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || !mc.options.getCameraType().isFirstPerson()) return;
+        if (mc.player == null || !mc.options.getCameraType().isFirstPerson() || mc.player.isSpectator()) return;
         float partial = delta.getGameTimeDeltaPartialTick(false);
         float p = Mth.lerp(partial, prevProgress, progress);
         // putting it on: follow the hands exactly, not a tick behind

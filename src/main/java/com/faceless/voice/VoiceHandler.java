@@ -9,7 +9,7 @@ import com.faceless.haunt.Correspondence;
 import com.faceless.haunt.DeadForest;
 import com.faceless.haunt.ForestState;
 import com.faceless.haunt.HauntData;
-import com.faceless.haunt.Romance;
+import com.faceless.haunt.Him;
 import com.faceless.network.VoiceNoisePayload;
 import com.faceless.registry.ModAttachments;
 import com.faceless.registry.ModSounds;
@@ -214,7 +214,7 @@ public final class VoiceHandler {
         if (about) {
             for (ServerPlayer friend : speaker.serverLevel().players()) {
                 if (friend != speaker && friend.distanceToSqr(speaker) < 48 * 48) {
-                    com.faceless.haunt.Trust.told(speaker);
+                    com.faceless.ai.Events.note(speaker, "told", "they told someone about you");
                     break;
                 }
             }
@@ -226,8 +226,8 @@ public final class VoiceHandler {
             }
         }
 
-        Romance.Tier tier = Romance.tier(speaker);
-        boolean stranger = tier.ordinal() < Romance.Tier.CURIOUS.ordinal();
+        Him.Tier tier = Him.tier(speaker);
+        boolean stranger = Correspondence.stranger(speaker);
         boolean context = !stranger && Correspondence.listening(speaker, data, text, now);
         if (!about && !context) return;
 
@@ -238,8 +238,8 @@ public final class VoiceHandler {
                 : replyChance(about, sentiment, context);
         if (now < data.nextVoiceReply || r.nextFloat() >= chance) {
             // He stays quiet, but he heard.
-            if (about && sentiment < 0) Romance.add(speaker, -3, "he heard what you said about him.");
-            else if (about && sentiment > 0) Romance.add(speaker, 1, "he heard that.");
+            if (about && sentiment < 0) Him.add(speaker, -3, "he heard what you said about him.");
+            else if (about && sentiment > 0) Him.add(speaker, 1, "he heard that.");
             if (!shown && about) Correspondence.heardHisName(speaker, data, now);
             return;
         }
@@ -262,19 +262,19 @@ public final class VoiceHandler {
     private static void friendHeard(ServerPlayer friend, String speaker, int sentiment, long now) {
         HauntData data = friend.getData(ModAttachments.HAUNT);
         if (data.firstTick < 0 || data.forest.active || now < data.nextVoiceReply) return;
-        if (Romance.tier(friend).ordinal() < Romance.Tier.CURIOUS.ordinal() || friend.getRandom().nextFloat() > 0.35f) return;
+        if (Correspondence.stranger(friend) || friend.getRandom().nextFloat() > 0.35f) return;
         data.nextVoiceReply = now + 20 * 10;
         String line = sentiment < 0
                 ? (friend.getRandom().nextBoolean() ? speaker + " shouldn't talk about me like that."
                         : "i heard what " + speaker + " said. do you agree with them?")
-                : sentiment > 0 ? speaker + " said something nice about me. you should keep them close."
+                : sentiment > 0 ? speaker + " said something about me. careful who you trust."
                 : speaker + " is talking about me. tell them i'm listening.";
         Correspondence.later(friend, 60 + friend.getRandom().nextInt(60), q -> whisperFromHim(q, line));
     }
 
     /** His whisper in chat, and a faint whisper sound from wherever he's standing (or from behind you). */
     public static void whisperFromHim(ServerPlayer player, String text) {
-        Romance.whisper(player, text);
+        Him.whisper(player, text);
         List<FacelessEntity> him = player.serverLevel().getEntitiesOfClass(FacelessEntity.class,
                 player.getBoundingBox().inflate(64), f -> f.isVictim(player));
         Vec3 from;

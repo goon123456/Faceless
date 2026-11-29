@@ -33,7 +33,7 @@ import net.minecraft.world.phys.Vec3;
 /**
  * You walk up to a chest or a barrel, about to open it, and he gets there first: inside, a book in his
  * hand, about you. What's in this chest, where you sleep, how many times you've died, who you were with.
- * Cold when he hates you, a love letter when he's fond of you; written fresh when the AI is set up.
+ * Cold, or threatening when he hates you; written fresh when the AI is set up.
  */
 public final class Notes {
     private Notes() {}
@@ -97,7 +97,7 @@ public final class Notes {
         boolean room = false;
         for (int i = 0; i < box.getContainerSize() && !room; i++) room = box.getItem(i).isEmpty();
         if (!room) return false;
-        place(player, target, text, false);
+        place(player, target, text);
         return true;
     }
 
@@ -113,31 +113,30 @@ public final class Notes {
 
     private static void slipIn(ServerPlayer player, BlockPos pos) {
         String facts = observe(player, pos);
-        Romance.Tier tier = Romance.tier(player);
-        boolean loving = FacelessConfig.romance() && tier.ordinal() >= Romance.Tier.FOND.ordinal();
+        Him.Tier tier = Him.tier(player);
         FacelessAI.compose(player, FacelessAI.Channel.NOTE,
                 "Things you noticed about them (use one or two, plainly, so they know you've been watching):\n" + facts,
-                () -> written(player, pos, tier, loving),
-                text -> place(player, pos, text, loving));
+                () -> written(player, pos, tier),
+                text -> place(player, pos, text));
     }
 
     /** Into a free slot, if they haven't opened it in the meantime. */
-    private static void place(ServerPlayer player, BlockPos pos, String text, boolean loving) {
+    private static void place(ServerPlayer player, BlockPos pos, String text) {
         if (!(player.level().getBlockEntity(pos) instanceof Container box)) return;
         AbstractContainerMenu open = player.containerMenu;
         if (open instanceof ChestMenu chest && chest.getContainer() == box) return; // too late: they'd see it appear
         List<Integer> free = new ArrayList<>();
         for (int i = 0; i < box.getContainerSize(); i++) if (box.getItem(i).isEmpty()) free.add(i);
         if (free.isEmpty()) return;
-        box.setItem(free.get(player.getRandom().nextInt(free.size())), book(player.getGameProfile().getName(), text, loving));
+        box.setItem(free.get(player.getRandom().nextInt(free.size())), book(text));
         box.setChanged();
     }
 
-    private static ItemStack book(String name, String text, boolean loving) {
+    private static ItemStack book(String text) {
         ItemStack book = new ItemStack(Items.WRITTEN_BOOK);
         List<Filterable<Component>> pages = new ArrayList<>();
-        for (String page : Romance.splitPages(text, 220)) pages.add(Filterable.passThrough(Component.literal(page)));
-        String title = loving ? "for " + name.toLowerCase() : "i saw you";
+        for (String page : Him.splitPages(text, 220)) pages.add(Filterable.passThrough(Component.literal(page)));
+        String title = "i saw you";
         book.set(DataComponents.WRITTEN_BOOK_CONTENT, new WrittenBookContent(Filterable.passThrough(title), " ", 0, pages, true));
         book.set(DataComponents.CUSTOM_NAME, Component.literal(" " + title).withStyle(ChatFormatting.DARK_RED, ChatFormatting.ITALIC));
         return book;
@@ -152,8 +151,8 @@ public final class Notes {
         return String.join("\n", facts);
     }
 
-    /** One thing he knows, said plainly, coldly and lovingly. */
-    private record Fact(String plain, String cold, String fond) {}
+    /** One thing he knows: plainly (for the AI), and the way he'd say it. */
+    private record Fact(String plain, String cold) {}
 
     private static List<Fact> facts(ServerPlayer player, BlockPos pos) {
         List<Fact> out = new ArrayList<>();
@@ -168,42 +167,36 @@ public final class Notes {
                 int n = e.getValue();
                 String item = plural(e.getKey().getDescription().getString().toLowerCase(), n);
                 out.add(new Fact("this chest holds " + n + " " + item,
-                        "you keep " + n + " " + item + " in here. i counted them. i'll know if one goes missing.",
-                        "you keep " + n + " " + item + " in here. i counted them for you, so you wouldn't have to."));
+                        "you keep " + n + " " + item + " in here. i counted them. i'll know if one goes missing."));
             });
         }
         // Where they sleep.
         BlockPos bed = player.getRespawnPosition();
         if (bed != null) {
             out.add(new Fact("they sleep at " + bed.getX() + ", " + bed.getZ(),
-                    "your bed is at " + bed.getX() + ", " + bed.getZ() + ". the window doesn't lock.",
-                    "your bed is at " + bed.getX() + ", " + bed.getZ() + ". i stand outside it every night, keeping you safe."));
+                    "your bed is at " + bed.getX() + ", " + bed.getZ() + ". the window doesn't lock."));
         }
         var stats = player.getStats();
         int deaths = stats.getValue(Stats.CUSTOM.get(Stats.DEATHS));
         if (deaths > 0) {
             out.add(new Fact("they have died " + deaths + " times",
-                    "you've died " + deaths + " times. i watched every one. i didn't help.",
-                    "you've died " + deaths + " times. every time, i was there. it hurt me too."));
+                    "you've died " + deaths + " times. i watched every one. i didn't help."));
         }
         int km = stats.getValue(Stats.CUSTOM.get(Stats.WALK_ONE_CM)) / 100000;
         if (km > 0) {
             out.add(new Fact("they have walked " + km + " km",
-                    "you've walked " + km + " kilometers in this world. i was behind you for all of them.",
-                    "you've walked " + km + " kilometers. i followed every step. you never looked back."));
+                    "you've walked " + km + " kilometers in this world. i was behind you for all of them."));
         }
         int sleepless = stats.getValue(Stats.CUSTOM.get(Stats.TIME_SINCE_REST)) / 24000;
         if (sleepless >= 2) {
             out.add(new Fact("they haven't slept in " + sleepless + " days",
-                    "you haven't slept in " + sleepless + " days. good. stay awake.",
-                    "you haven't slept in " + sleepless + " days. sleep. i'll watch the door."));
+                    "you haven't slept in " + sleepless + " days. good. stay awake."));
         }
         ItemStack held = player.getMainHandItem();
         if (!held.isEmpty()) {
             String item = held.getHoverName().getString().toLowerCase();
             out.add(new Fact("they are holding " + item,
-                    "you're holding " + item + " right now. it won't help.",
-                    "you're holding " + item + " right now. i like how your hands look."));
+                    "you're holding " + item + " right now. it won't help."));
         }
         ServerPlayer friend = null;
         double best = 64;
@@ -216,16 +209,13 @@ public final class Notes {
         if (friend != null) {
             String f = friend.getGameProfile().getName();
             out.add(new Fact(f + " is near them",
-                    f + " is with you. i'd send them home before it gets dark.",
-                    f + " is with you again. i don't like how close they stand."));
+                    f + " is with you. i'd send them home before it gets dark."));
         }
         if (player.serverLevel().isRaining()) {
-            out.add(new Fact("it's raining", "it's raining. you can't hear footsteps in the rain.",
-                    "it's raining. i'd give you my coat if you'd let me close."));
+            out.add(new Fact("it's raining", "it's raining. you can't hear footsteps in the rain."));
         }
         if (out.isEmpty()) {
-            out.add(new Fact("they are about to open this chest", "you were about to open this. i got here first.",
-                    "you were about to open this. i got here first, so there'd be something waiting for you."));
+            out.add(new Fact("they are about to open this chest", "you were about to open this. i got here first."));
         }
         return out;
     }
@@ -237,22 +227,18 @@ public final class Notes {
     }
 
     /** His own words, without the AI: one or two things he knows, and a line to end on. */
-    private static String written(ServerPlayer player, BlockPos pos, Romance.Tier tier, boolean loving) {
+    private static String written(ServerPlayer player, BlockPos pos, Him.Tier tier) {
         RandomSource r = player.getRandom();
         List<Fact> facts = new ArrayList<>(facts(player, pos));
-        String name = player.getGameProfile().getName().toLowerCase();
         StringBuilder text = new StringBuilder();
-        boolean hostile = tier == Romance.Tier.HOSTILE;
-        if (loving) text.append(name).append(",\n\n");
-        else if (hostile) text.append("i know what you did.\n\n");
+        boolean hostile = tier == Him.Tier.HOSTILE;
+        if (hostile) text.append("i know what you did.\n\n");
         int n = Math.min(facts.size(), 1 + r.nextInt(2));
         for (int i = 0; i < n; i++) {
             Fact f = facts.remove(r.nextInt(facts.size()));
-            text.append(loving ? f.fond() : f.cold()).append("\n\n");
+            text.append(f.cold()).append("\n\n");
         }
-        String[] ends = loving
-                ? new String[] {"i'll always be close.", "don't be scared. it's only me.", "yours. always.", "you looked beautiful today."}
-                : hostile
+        String[] ends = hostile
                 ? new String[] {"you shouldn't have done that.", "not long now.", "run, if you like.", "i'm closer than you think."}
                 : new String[] {"i'm always watching.", "close the lid. i'll still be here.", "you didn't see me. i saw you.", "don't look behind you."};
         text.append(ends[r.nextInt(ends.length)]);

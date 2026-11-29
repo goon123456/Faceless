@@ -203,7 +203,7 @@ public final class PageManager {
         else data.pagePlaced = now - DAY + 1200; // try again in a minute
     }
 
-    static BlockPos home(ServerPlayer player) {
+    public static BlockPos home(ServerPlayer player) {
         BlockPos respawn = player.getRespawnPosition();
         if (respawn != null && player.getRespawnDimension() == Level.OVERWORLD) return respawn;
         return player.serverLevel().getSharedSpawnPos();
@@ -357,9 +357,8 @@ public final class PageManager {
             data.nextPage = Math.max(data.nextPage, now + nextInterval(player.getRandom()));
         }
 
-        boolean love = Romance.tier(player).ordinal() >= Romance.Tier.FOND.ordinal();
-        com.faceless.network.Net.send(player, new OpenPagePayload(index, love));
-        Romance.add(player, 3, love ? "he wrote that one just for you." : "he wanted you to read that.");
+        com.faceless.network.Net.send(player, new OpenPagePayload(index));
+        Him.add(player, 3, "he wanted you to read that.");
         syncCounter(player, data);
 
         if (data.pagesCollected >= TOTAL) {

@@ -153,7 +153,6 @@ public final class HimHud {
             case TORCHES -> Items.TORCH;
             case CHEST -> Items.CHEST;
             case GIFT -> Items.POPPY;
-            case SWEET -> Items.SWEET_BERRIES;
             case MARK -> Items.CHARCOAL;
             case MIMIC -> Items.PARROT_SPAWN_EGG;
             case STARE -> Items.ENDER_EYE;

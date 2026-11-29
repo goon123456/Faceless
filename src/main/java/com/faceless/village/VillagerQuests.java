@@ -1,7 +1,7 @@
 package com.faceless.village;
 
 import com.faceless.haunt.HauntData;
-import com.faceless.haunt.Romance;
+import com.faceless.haunt.Him;
 import com.faceless.registry.ModAttachments;
 import java.util.Map;
 import java.util.UUID;
@@ -150,7 +150,7 @@ public final class VillagerQuests {
         RandomSource r = p.getRandom();
         d.vqDone++;
         clear(d);
-        Romance.add(p, 3, "he noticed your work.");
+        Him.add(p, 3, "he noticed your work.");
         give(p, new ItemStack(Items.EMERALD, 4 + r.nextInt(7)));
         if (r.nextFloat() < 0.3f) {
             ItemStack[] extras = {new ItemStack(Items.ENDER_PEARL), new ItemStack(Items.MUSIC_DISC_11), new ItemStack(Items.NAME_TAG),
@@ -178,7 +178,7 @@ public final class VillagerQuests {
     static void tick(ServerPlayer p, HauntData d, long now) {
         if (!busy(d) || now < d.vqDeadline) return;
         clear(d);
-        Romance.add(p, -3, "he waited.");
+        Him.add(p, -3, "he waited.");
     }
 
     /** Putting out the lights: a lamp, torch or lantern broken in that village at night. */

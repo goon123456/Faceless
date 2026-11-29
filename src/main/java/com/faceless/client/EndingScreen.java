@@ -70,8 +70,10 @@ public class EndingScreen extends Screen {
         }
         y += 14;
         if (ending.real) {
-            for (FormattedCharSequence line : font.split(Component.literal(
-                    "(This ending is real. An op can undo it, or a friend can leave a Totem of Undying in your shrine barrel.)"), w)) {
+            String undo = ending == Ending.PUT_ON_TREE
+                    ? "(This ending is real. An op can undo it, or anyone can put a Totem of Undying in your body on his tree.)"
+                    : "(This ending is real. An op can undo it.)";
+            for (FormattedCharSequence line : font.split(Component.literal(undo), w)) {
                 g.drawCenteredString(font, line, width / 2, y, a | 0x6A6058);
                 y += font.lineHeight + 2;
             }

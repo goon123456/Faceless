@@ -100,6 +100,6 @@ public final class Habits {
         data.nextHabitWhisper = now + HauntData.DAY * 2L * FacelessConfig.rarity();
         boolean underground = !player.serverLevel().canSeeSky(player.blockPosition().above()) && player.getY() < 50;
         String[] pool = underground ? UNDERGROUND_LINES : PLACE_LINES;
-        Romance.whisper(player, pool[player.getRandom().nextInt(pool.length)]);
+        Him.whisper(player, pool[player.getRandom().nextInt(pool.length)]);
     }
 }

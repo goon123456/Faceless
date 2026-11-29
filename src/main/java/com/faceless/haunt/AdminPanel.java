@@ -83,7 +83,7 @@ public final class AdminPanel {
                 return FacelessConfig.subtle() ? "Hints: minimal." : "Hints: shown.";
             case "say_all":
                 if (arg.isBlank()) return "Write something first.";
-                for (ServerPlayer p : server.getPlayerList().getPlayers()) Romance.whisper(p, arg);
+                for (ServerPlayer p : server.getPlayerList().getPlayers()) Him.whisper(p, arg);
                 return "He whispered it to everyone.";
             case "become":
                 return HimMode.toggle(admin);
@@ -139,8 +139,6 @@ public final class AdminPanel {
                 return "His face, on " + who + "'s screen.";
             case "nightmare":
                 return Nightmare.begin(p) ? who + " is dreaming of him." : "No room for him near " + who + ".";
-            case "call":
-                return Trust.startCall(p, d, now) ? "He's calling " + who + " to the trees." : "Nowhere for him to wait near " + who + ".";
             case "calm":
                 d.nextSighting = now + DAY;
                 d.nextScare = now + DAY;
@@ -266,7 +264,7 @@ public final class AdminPanel {
             // ------------------------------------------------ his words
             case "say":
                 if (arg.isBlank()) return "Write something first.";
-                Romance.whisper(p, arg);
+                Him.whisper(p, arg);
                 return "Whispered to " + who + ".";
             case "note":
                 if (arg.isBlank()) return "Write something first.";
@@ -282,25 +280,31 @@ public final class AdminPanel {
                 if (!big) p.connection.send(new ClientboundSetSubtitleTextPacket(Component.literal(arg).withStyle(ChatFormatting.DARK_RED)));
                 return "On " + who + "'s screen.";
             }
-            // ------------------------------------------------ his feelings, and how it ends
+            // ------------------------------------------------ what he thinks of them, and how it ends
             case "affection":
-                Romance.set(p, Math.max(-100, Math.min(100, Integer.parseInt(arg))));
-                return "He feels " + name(Romance.tier(p).name()) + " about " + who + " (" + d.affection + ").";
+                Him.set(p, Math.max(-100, Math.min(Him.CEILING, Integer.parseInt(arg))));
+                return "He's " + name(Him.tier(p).name()) + " toward " + who + " (" + d.affection + ").";
             case "talk":
-                Romance.startDialogue(p);
+                Him.startDialogue(p);
                 return "He's talking to " + who + ".";
-            case "confess":
-                Endings.confess(p, d);
-                return "He's asking " + who + " his question.";
+            case "favorite":
+                d.missionsDone = Math.max(d.missionsDone, Favorite.JOBS);
+                if (!d.proxy) Proxy.become(p, d, now);
+                Favorite.become(p, d, now);
+                return who + " is his favorite now.";
             case "gift":
-                return Romance.leaveGiftByBed(p, true) ? "A gift is waiting by " + who + "'s bed." : who + " has no bed he can find.";
-            case "shrine":
-                return Romance.buildShrine(p, d) ? "He built " + who + " a shrine." : "No room near " + who + " for a shrine.";
+                Favorite.leaveGiftNow(p);
+                return "Something is waiting by " + who + "'s bed (or in their pocket).";
+            case "fought":
+                d.foughtHim = d.foughtHim > 0 ? 0 : 1;
+                return d.foughtHim > 0 ? who + " has fought him: the last trip ends on his tree." : who + " never fought him.";
+            case "lasttrip":
+                d.escapes = Math.max(d.escapes, Endings.LAST_TRIP - 1);
+                return who + "'s next trip into his woods has no door.";
             case "ending": {
                 Ending e = Ending.valueOf(arg);
-                String partner = "a friend";
-                for (ServerPlayer o : server.getPlayerList().getPlayers()) if (o != p) partner = o.getGameProfile().getName();
-                Endings.play(p, e, partner);
+                if (e == Ending.SET_FREE) Endings.setFree(p, "someone");
+                else Endings.play(p, e);
                 return who + ": " + name(e.name()) + ".";
             }
             case "undo_ending":
@@ -436,7 +440,7 @@ public final class AdminPanel {
         if (d.forest.active) {
             out.add("In the woods: " + d.forest.pages + "/" + ForestState.PAGES + " pages" + (d.forest.exitOpen ? ", door open" : ""));
         }
-        out.add("He feels " + name(Romance.tier(p).name()) + " (" + d.affection + "), tension " + (int) d.tension);
+        out.add("He is " + name(Him.tier(p).name()) + " toward them (" + d.affection + "), tension " + (int) d.tension + (d.foughtHim > 0 ? ", they fought him" : "") + ", jobs " + d.missionsDone + "/" + Favorite.JOBS);
         if (d.ending != Ending.NONE) out.add("Ending: " + name(d.ending.name()));
         return out;
     }
