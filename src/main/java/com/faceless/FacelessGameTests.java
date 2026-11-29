@@ -2459,9 +2459,62 @@ public class FacelessGameTests {
         level.setBlock(c.above(), charm.defaultBlockState(), 3);
         helper.assertTrue(com.faceless.world.Wards.covers(level, c.offset(5, 0, 0)), "a charm keeps him out of the room");
         int turned = 0;
-        while (turned < 200 && com.faceless.world.Wards.turnAway(level, c.offset(1, 0, 0), false)) turned++;
+        boolean turnedOver = false;
+        while (turned < 400 && !level.getBlockState(c.above()).isAir()) {
+            // now and then he leaves it hanging upside down: it does nothing until it's set right (a touch does it)
+            if (level.getBlockState(c.above()).getValue(com.faceless.block.WardCharmBlock.FLIPPED)) {
+                turnedOver = true;
+                helper.assertTrue(!com.faceless.world.Wards.covers(level, c.offset(1, 0, 0)), "upside down, it keeps nothing out");
+                level.getBlockState(c.above()).useWithoutItem(level, player,
+                        new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(c.above()), net.minecraft.core.Direction.NORTH, c.above(), false));
+                helper.assertTrue(com.faceless.world.Wards.covers(level, c.offset(1, 0, 0)), "set right, it works again");
+            }
+            if (com.faceless.world.Wards.turnAway(level, c.offset(1, 0, 0), false)) turned++;
+        }
         helper.assertTrue(turned >= 3 && turned < 200, "a charm turns away a few things, not everything: " + turned);
         helper.assertTrue(level.getBlockState(c.above()).isAir(), "then it comes apart");
+
+        // when he comes to kill and is turned away, he always leaves a sign that he was there
+        for (BlockPos q : BlockPos.betweenClosed(c.offset(-12, -2, -12), c.offset(12, 5, 12))) {
+            var st = level.getBlockState(q);
+            if (st.is(com.faceless.registry.ModBlocks.CLAW_MARKS.get()) || st.is(com.faceless.registry.ModBlocks.HIS_MARK.get())) level.setBlock(q, Blocks.AIR.defaultBlockState(), 3);
+        }
+        level.setBlock(c.offset(3, 0, 3), Blocks.STONE.defaultBlockState(), 3);
+        level.setBlock(c.offset(3, 1, 3), Blocks.STONE.defaultBlockState(), 3);
+        level.setBlock(c, salt.defaultBlockState(), 3);
+        helper.assertTrue(com.faceless.world.Wards.turnAway(level, c.offset(0, 0, 1), true), "turned away again");
+        int signs = 0;
+        for (BlockPos q : BlockPos.betweenClosed(c.offset(-26, -4, -26), c.offset(26, 6, 26))) {
+            var st = level.getBlockState(q);
+            if (st.is(com.faceless.registry.ModBlocks.CLAW_MARKS.get()) || st.is(com.faceless.registry.ModBlocks.HIS_MARK.get())) {
+                signs++;
+                level.setBlock(q, Blocks.AIR.defaultBlockState(), 3);
+            }
+        }
+        helper.assertTrue(signs == 1, "he leaves a sign that he tried: " + signs);
+        level.setBlock(c.offset(3, 0, 3), Blocks.AIR.defaultBlockState(), 3);
+        level.setBlock(c.offset(3, 1, 3), Blocks.AIR.defaultBlockState(), 3);
+
+        // his proxies are sent to break them: other people's count, their own don't
+        var data = player.getData(com.faceless.registry.ModAttachments.HAUNT);
+        long now = level.getServer().overworld().getGameTime();
+        com.faceless.haunt.Proxy.become(player, data, now);
+        player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(com.faceless.registry.ModItems.MASK.get()));
+        player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(com.faceless.registry.ModItems.HOOD.get()));
+        player.moveTo(c.getX() + 0.5, c.getY(), c.getZ() + 2.5, 0f, 0f);
+        com.faceless.haunt.Proxy.assign(player, data, now, com.faceless.haunt.Proxy.Mission.BREAK_WARDS);
+        helper.assertTrue("BREAK_WARDS".equals(data.missionType) && data.missionGoal == 2, "sent to break them: " + data.missionType + " " + data.missionGoal);
+        int done = data.missionsDone;
+        level.setBlock(c, salt.defaultBlockState(), 3);
+        com.faceless.world.Wards.placedBy(level, c, player); // their own
+        player.gameMode.destroyBlock(c);
+        helper.assertTrue(data.missionProgress == 0, "their own doesn't count");
+        level.setBlock(c, salt.defaultBlockState(), 3);
+        level.setBlock(c.east(), burner.defaultBlockState().setValue(charges, 4), 3);
+        player.gameMode.destroyBlock(c);
+        helper.assertTrue(data.missionProgress == 1, "someone else's salt counts (even standing in the smoke): " + data.missionProgress);
+        player.gameMode.destroyBlock(c.east());
+        helper.assertTrue(data.missionType.isEmpty() && data.missionsDone == done + 1, "and that's the job done: " + data.missionType);
 
         // wind chimes keep nothing out
         level.setBlock(c.above(2), com.faceless.registry.ModBlocks.WIND_CHIMES.get().defaultBlockState(), 3);

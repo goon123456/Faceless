@@ -32,6 +32,8 @@ public final class Wards extends SavedData {
     public static final double INCENSE = 12, CHARM = 8, SALT = 2.5, CHIMES = 24;
     private static final int MAX = 4096;
     private final List<BlockPos> wards = new ArrayList<>();
+    /** Who put each one down (where that's known). */
+    private final java.util.Map<BlockPos, java.util.UUID> owners = new java.util.HashMap<>();
 
     public static Wards get(ServerLevel level) {
         return level.getDataStorage().computeIfAbsent(new SavedData.Factory<>(Wards::new, Wards::load, null), "faceless_wards");
@@ -40,6 +42,11 @@ public final class Wards extends SavedData {
     private static Wards load(CompoundTag tag, HolderLookup.Provider provider) {
         Wards w = new Wards();
         for (long l : tag.getLongArray("wards")) w.wards.add(BlockPos.of(l));
+        var owned = tag.getList("owners", net.minecraft.nbt.Tag.TAG_COMPOUND);
+        for (int i = 0; i < owned.size(); i++) {
+            CompoundTag o = owned.getCompound(i);
+            w.owners.put(BlockPos.of(o.getLong("at")), o.getUUID("by"));
+        }
         return w;
     }
 
@@ -48,6 +55,14 @@ public final class Wards extends SavedData {
         long[] l = new long[wards.size()];
         for (int i = 0; i < l.length; i++) l[i] = wards.get(i).asLong();
         tag.put("wards", new LongArrayTag(l));
+        var owned = new net.minecraft.nbt.ListTag();
+        owners.forEach((at, by) -> {
+            CompoundTag o = new CompoundTag();
+            o.putLong("at", at.asLong());
+            o.putUUID("by", by);
+            owned.add(o);
+        });
+        tag.put("owners", owned);
         return tag;
     }
 
@@ -56,7 +71,7 @@ public final class Wards extends SavedData {
         if (!(level instanceof ServerLevel server)) return;
         Wards w = get(server);
         if (w.wards.contains(pos)) return;
-        if (w.wards.size() >= MAX) w.wards.remove(0);
+        if (w.wards.size() >= MAX) w.owners.remove(w.wards.remove(0));
         w.wards.add(pos.immutable());
         w.setDirty();
     }
@@ -65,13 +80,41 @@ public final class Wards extends SavedData {
     public static void removed(Level level, BlockPos pos) {
         if (!(level instanceof ServerLevel server)) return;
         Wards w = get(server);
+        w.owners.remove(pos);
         if (w.wards.remove(pos)) w.setDirty();
+    }
+
+    /** {@code who} put the one at {@code pos} down. */
+    public static void placedBy(Level level, BlockPos pos, @Nullable net.minecraft.world.entity.LivingEntity who) {
+        if (!(level instanceof ServerLevel server) || !(who instanceof net.minecraft.world.entity.player.Player)) return;
+        Wards w = get(server);
+        w.owners.put(pos.immutable(), who.getUUID());
+        w.setDirty();
+    }
+
+    /** Is the block at {@code pos} one of these? */
+    public static boolean is(BlockState state) {
+        return state.is(ModBlocks.INCENSE_BURNER.get()) || state.is(ModBlocks.WARD_CHARM.get()) || state.is(ModBlocks.SALT.get())
+                || state.is(ModBlocks.WIND_CHIMES.get());
+    }
+
+    /** Who put the one at {@code pos} down, if that's known. */
+    @Nullable
+    public static java.util.UUID owner(ServerLevel level, BlockPos pos) {
+        return get(level).owners.get(pos);
+    }
+
+    /** How many of them {@code who} has standing in {@code level}. */
+    public static int owned(ServerLevel level, java.util.UUID who) {
+        int n = 0;
+        for (java.util.UUID by : get(level).owners.values()) if (by.equals(who)) n++;
+        return n;
     }
 
     /** How far the ward that {@code state} is keeps him off (0: it's spent, or it isn't one). */
     private static double reach(BlockState state) {
         if (state.is(ModBlocks.INCENSE_BURNER.get())) return state.getValue(IncenseBurnerBlock.CHARGES) > 0 ? INCENSE : 0;
-        if (state.is(ModBlocks.WARD_CHARM.get())) return CHARM;
+        if (state.is(ModBlocks.WARD_CHARM.get())) return state.getValue(WardCharmBlock.FLIPPED) ? 0 : CHARM; // (turned over: see WardSigns)
         if (state.is(ModBlocks.SALT.get())) return SALT;
         return 0;
     }
@@ -89,7 +132,7 @@ public final class Wards extends SavedData {
             BlockState state = level.getBlockState(at);
             if (!state.is(ModBlocks.INCENSE_BURNER.get()) && !state.is(ModBlocks.WARD_CHARM.get()) && !state.is(ModBlocks.SALT.get())
                     && !state.is(ModBlocks.WIND_CHIMES.get())) {
-                w.wards.remove(i);
+                w.owners.remove(w.wards.remove(i));
                 w.setDirty();
                 continue;
             }
@@ -146,6 +189,7 @@ public final class Wards extends SavedData {
                 level.playSound(null, at, SoundEvents.SAND_BREAK, SoundSource.BLOCKS, 0.7f, 1.3f);
             }
         }
+        WardSigns.leave(level, pos, at, hard); // and he lets you know he was there
         return true;
     }
 

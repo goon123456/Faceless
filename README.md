@@ -116,6 +116,10 @@ Proxies also **lose time**: now and then they black out and wake up somewhere el
 
 Where one of these reaches: he won't stand there (he'll watch from further off instead), about three in four of his scares don't come, his villagers won't walk in after you and their knife is turned away, a proxy's work for him doesn't count, and when he comes to kill you he's turned away. That last one costs most of what was protecting you, and he tries again the next night, so two or three nights of it take a lot of incense and salt. Your nightmares aren't kept out by any of it, and neither is anything an admin makes him do.
 
+**He lets you know he tried.** When he's turned away he sometimes leaves a sign where nobody's looking (always, when he came to kill): gouges scratched into the wall beside your door, his mark on a tree just outside where your wards reach, or your charm hanging **upside down**. An upside-down charm keeps nothing out until you right-click it to set it right.
+
+**His proxies break them.** Proxies can be given a mission to break what another player has put up (incense burners, salt, charms, chimes; their own don't count). It's the one job that counts inside someone's wards.
+
 Everything escalates over the in-game days. In multiplayer each player is haunted separately, and only the victim sees him.
 
 ## Playing

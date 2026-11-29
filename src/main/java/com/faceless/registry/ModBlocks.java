@@ -112,6 +112,11 @@ public final class ModBlocks {
             BlockBehaviour.Properties.of().mapColor(MapColor.METAL).noCollission().instabreak().sound(SoundType.CHAIN).noOcclusion()
                     .pushReaction(PushReaction.DESTROY)));
 
+    /** Gouges he leaves in a wall when he's been turned away (see world/WardSigns). No item. */
+    public static final DeferredBlock<com.faceless.block.WallDecalBlock> CLAW_MARKS = BLOCKS.register("claw_marks",
+            () -> new com.faceless.block.WallDecalBlock(BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_BLACK).noCollission().instabreak()
+                    .sound(SoundType.WOOD).noLootTable().pushReaction(PushReaction.DESTROY)));
+
     /** A meat hook on a short chain: hang a body on it (see death/Carrying), and a cauldron under it fills with blood. */
     public static final DeferredBlock<com.faceless.block.MeatHookBlock> MEAT_HOOK = block("meat_hook", () -> new com.faceless.block.MeatHookBlock(
             BlockBehaviour.Properties.of().mapColor(MapColor.METAL).noCollission().strength(1.5f, 3f).sound(SoundType.CHAIN)

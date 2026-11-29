@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "faceless:block/claw_marks"
+    },
+    "facing=east": {
+      "model": "faceless:block/claw_marks",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "faceless:block/claw_marks",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "faceless:block/claw_marks",
+      "y": 270
+    }
+  }
+}

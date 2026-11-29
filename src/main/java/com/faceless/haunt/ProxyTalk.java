@@ -147,6 +147,8 @@ public final class ProxyTalk {
                 case BRING_BODY -> { lines.add("carry it carefully. it's mine."); lines.add("under my mark. then walk away and don't look back."); }
                 case HANG_BODY -> { lines.add("where they'll see it in the morning."); lines.add("let them wonder who's next."); }
                 case BRING_BLOOD -> { lines.add("a hook. a cauldron. a sharp edge."); lines.add("don't drink it all yourself."); }
+                case BREAK_WARDS -> { lines.add("the smoke. the salt. i can't come in. you can."); lines.add("break it all. then i'll visit.");
+                    lines.add("they think it keeps them safe. show them."); }
                 case SACRIFICE -> { lines.add("sixty-four. not sixty-three."); lines.add("dig. i know you can find them."); lines.add("the circle is waiting."); }
                 case CUSTOM -> { lines.add("do what i asked."); lines.add("i'll know when it's done."); lines.add("i haven't forgotten what i asked of you."); }
             }

@@ -71,6 +71,8 @@ public final class Proxy {
         HANG_BODY(false, 2),
         /** Blood (bottles, or a bucket), poured out under his mark. */
         BRING_BLOOD(false, 1),
+        /** Someone's put incense, salt, charms or chimes round their home (see world/Wards): break them. */
+        BREAK_WARDS(false, 1),
         /** Only ever given by an admin (a command): sixty-four diamonds in a circle of his totems, in one day. */
         SACRIFICE(false, Integer.MAX_VALUE),
         /** Only from an admin (the admin panel): whatever they wrote, in his name. They decide when it's done. */
@@ -346,14 +348,49 @@ public final class Proxy {
         return others.isEmpty() ? null : others.get(player.getRandom().nextInt(others.size()));
     }
 
+    /** Someone else (not his) who has things up to keep him out: the one with the most. */
+    @Nullable
+    private static ServerPlayer wardedOther(ServerPlayer player) {
+        ServerPlayer best = null;
+        int most = 0;
+        for (ServerPlayer p : player.getServer().getPlayerList().getPlayers()) {
+            if (p == player || p.isSpectator() || p.getData(ModAttachments.HAUNT).proxy) continue;
+            int n = com.faceless.world.Wards.owned(p.serverLevel(), p.getUUID());
+            if (n > most) {
+                most = n;
+                best = p;
+            }
+        }
+        return best;
+    }
+
+    /**
+     * A proxy breaks something that was keeping him out (incense burner, salt, charm, chimes): for that mission, it
+     * counts, unless it was their own (or they're asked for one person's and it's someone else's).
+     */
+    public static void onBreakWard(net.neoforged.neoforge.event.level.BlockEvent.BreakEvent event) {
+        if (!(event.getPlayer() instanceof ServerPlayer player) || !com.faceless.world.Wards.is(event.getState())) return;
+        HauntData data = player.getData(ModAttachments.HAUNT);
+        if (!data.proxy || Mission.byName(data.missionType) != Mission.BREAK_WARDS) return;
+        java.util.UUID owner = com.faceless.world.Wards.owner(player.serverLevel(), event.getPos());
+        if (player.getUUID().equals(owner)) return; // putting your own up to knock down doesn't count
+        if (!data.missionTarget.isEmpty() && owner != null) {
+            ServerPlayer target = player.getServer().getPlayerList().getPlayerByName(data.missionTarget);
+            if (target != null && !target.getUUID().equals(owner)) return;
+        }
+        progress(player, data, Mission.BREAK_WARDS, 1);
+    }
+
     /** Gives a new mission (a random one, or {@code forced}). */
     public static void assign(ServerPlayer player, HauntData data, long now, @Nullable Mission forced) {
         RandomSource r = player.getRandom();
         ServerPlayer other = randomOther(player);
         Mission m = forced;
         int lvl = level(data);
+        ServerPlayer warded = wardedOther(player);
         if (m == null || (m.multiplayer && other == null)) {
             List<Mission> options = available(other != null, lvl);
+            if (warded == null) options.remove(Mission.BREAK_WARDS); // (nobody's keeping him out)
             m = options.get(r.nextInt(options.size()));
         }
         data.missionType = m.name();
@@ -378,6 +415,12 @@ public final class Proxy {
             case STEAL -> {
                 data.missionGoal = 1 + 2 * lvl;
                 data.missionTarget = BuiltInRegistries.ITEM.getKey(STEALABLE[r.nextInt(STEALABLE.length)]).toString();
+            }
+            case BREAK_WARDS -> {
+                // as many as they have, up to what he trusts you with (asked for by an admin with nobody warded: anyone's)
+                int theirs = warded == null ? 99 : com.faceless.world.Wards.owned(warded.serverLevel(), warded.getUUID());
+                data.missionGoal = Math.max(1, Math.min(theirs, 2 + lvl));
+                data.missionTarget = warded == null ? "" : warded.getGameProfile().getName();
             }
             case BRING_BODY -> data.missionGoal = 1 + lvl / 3;
             case HANG_BODY -> data.missionGoal = 1 + lvl / 4;
@@ -427,6 +470,8 @@ public final class Proxy {
                     : "hang one of them from a tree by their village. let the others see.";
             case BRING_BLOOD -> "bucket".equals(data.missionTarget) ? "bring me a bucket of blood. pour it out under my mark."
                     : "bring me " + data.missionGoal + " bottles of blood. pour them out under my mark.";
+            case BREAK_WARDS -> data.missionTarget.isEmpty() ? "they burn things to keep me out. break " + data.missionGoal + " of them."
+                    : data.missionTarget + " burns things to keep me out. break " + data.missionGoal + " of them.";
             case SACRIFICE -> "bring me sixty-four diamonds. lay them inside a circle of my totems. you have one day.";
             case CUSTOM -> data.missionTarget.isEmpty() ? "..." : data.missionTarget;
         };
@@ -484,6 +529,13 @@ public final class Proxy {
                         it's full) and pour them out on his mark.
 
                         Bottles poured (a bucket is three): """);
+                case BREAK_WARDS -> sb.append("""
+                        Incense burners, salt on the ground, charms
+                        on the walls, wind chimes. Break them (your
+                        own don't count). He can't see you in there
+                        while they stand, so be quick.
+
+                        Broken: """);
                 case SACRIFICE -> sb.append("Stand among at least ").append(SACRIFICE_TOTEMS).append(" of his stick totems ")
                         .append("(within 7 blocks of you) and drop the diamonds on the ground there. When ").append(SACRIFICE_DIAMONDS)
                         .append(" lie there, he takes them. If you can't, he takes you to the woods. Laid: ");
@@ -541,7 +593,7 @@ public final class Proxy {
     public static void progress(ServerPlayer player, HauntData data, Mission m, int amount) {
         if (!data.proxy || Mission.byName(data.missionType) != m) return;
         long now = player.getServer().overworld().getGameTime();
-        if (com.faceless.world.Wards.turnAway(player.serverLevel(), player.blockPosition(), false)) {
+        if (m != Mission.BREAK_WARDS && com.faceless.world.Wards.turnAway(player.serverLevel(), player.blockPosition(), false)) {
             // someone's burning incense here, or poured salt, or hung a charm: he can't see what you do
             player.displayClientMessage(net.minecraft.network.chat.Component.literal("Something here keeps him out. It doesn't count.")
                     .withStyle(net.minecraft.ChatFormatting.DARK_GRAY), true);

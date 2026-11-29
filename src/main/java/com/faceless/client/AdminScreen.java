@@ -713,6 +713,7 @@ public final class AdminScreen extends Screen {
             case "BRING_BODY" -> "Kill a villager and carry the body to one of his marks (he takes it).";
             case "HANG_BODY" -> "Kill a villager and hang the body from a tree by their village.";
             case "BRING_BLOOD" -> "Bring blood (bottles or a bucket) and pour it out under his mark.";
+            case "BREAK_WARDS" -> "Break what another player has put up to keep him out (incense, salt, charms, chimes).";
             case "SACRIFICE" -> "The impossible one: 64 diamonds inside a circle of six totems. Fail and he takes them to the woods.";
             default -> "Gives this mission.";
         };

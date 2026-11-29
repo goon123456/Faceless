@@ -18,10 +18,13 @@ import net.minecraft.world.level.block.state.properties.IntegerProperty;
 public class WardCharmBlock extends WallDecalBlock {
     public static final MapCodec<WardCharmBlock> CODEC = simpleCodec(WardCharmBlock::new);
     public static final IntegerProperty WEAR = IntegerProperty.create("wear", 0, 2);
+    /** He turned it upside down (see world/WardSigns): it does nothing until someone sets it right. */
+    public static final net.minecraft.world.level.block.state.properties.BooleanProperty FLIPPED =
+            net.minecraft.world.level.block.state.properties.BooleanProperty.create("flipped");
 
     public WardCharmBlock(BlockBehaviour.Properties properties) {
         super(properties);
-        registerDefaultState(defaultBlockState().setValue(WEAR, 0));
+        registerDefaultState(defaultBlockState().setValue(WEAR, 0).setValue(FLIPPED, false));
     }
 
     @Override
@@ -32,7 +35,26 @@ public class WardCharmBlock extends WallDecalBlock {
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         super.createBlockStateDefinition(builder);
-        builder.add(WEAR);
+        builder.add(WEAR, FLIPPED);
+    }
+
+    @Override
+    protected net.minecraft.world.InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
+            net.minecraft.world.entity.player.Player player, net.minecraft.world.phys.BlockHitResult hit) {
+        if (!state.getValue(FLIPPED)) return net.minecraft.world.InteractionResult.PASS;
+        if (!level.isClientSide) {
+            level.setBlock(pos, state.setValue(FLIPPED, false), 3);
+            level.playSound(null, pos, net.minecraft.sounds.SoundEvents.SCAFFOLDING_PLACE, net.minecraft.sounds.SoundSource.BLOCKS, 0.7f, 1.1f);
+            player.displayClientMessage(net.minecraft.network.chat.Component.literal("You set it right again.")
+                    .withStyle(net.minecraft.ChatFormatting.GRAY), true);
+        }
+        return net.minecraft.world.InteractionResult.sidedSuccess(level.isClientSide);
+    }
+
+    @Override
+    public void setPlacedBy(Level level, BlockPos pos, BlockState state, @javax.annotation.Nullable net.minecraft.world.entity.LivingEntity placer,
+                            net.minecraft.world.item.ItemStack stack) {
+        Wards.placedBy(level, pos, placer);
     }
 
     @Override
