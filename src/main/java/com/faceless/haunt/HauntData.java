@@ -113,6 +113,10 @@ public class HauntData implements INBTSerializable<CompoundTag> {
     @javax.annotation.Nullable public net.minecraft.core.BlockPos vqCenter;
     public int missionNotes;
     /** How angry he is with his proxy for working with their face showing (see Proxy.scold). */
+    /** A stranger who "left the game", to be found on one of his trees: their name, which skin, and from when (0: nobody). */
+    public String strangerName = "";
+    public int strangerSkin;
+    public long strangerBodyAt;
     public int proxyAnger;
     /** Jobs failed (or refused) that haven't been made up for: at four he's finished with you (see Proxy.fail). */
     public int proxyFails;
@@ -270,6 +274,11 @@ public class HauntData implements INBTSerializable<CompoundTag> {
         net.minecraft.nbt.ListTag factList = new net.minecraft.nbt.ListTag();
         for (String f : facts) factList.add(net.minecraft.nbt.StringTag.valueOf(f));
         tag.put("facts", factList);
+        if (strangerBodyAt != 0) {
+            tag.putString("strangerName", strangerName);
+            tag.putInt("strangerSkin", strangerSkin);
+            tag.putLong("strangerBodyAt", strangerBodyAt);
+        }
         long[] hk = new long[habits.size()];
         int[] hv = new int[habits.size()];
         int i = 0;
@@ -381,6 +390,9 @@ public class HauntData implements INBTSerializable<CompoundTag> {
         vqCenter = village.contains("qCenter") ? net.minecraft.core.BlockPos.of(village.getLong("qCenter")) : null;
         facts.clear();
         for (net.minecraft.nbt.Tag f : tag.getList("facts", net.minecraft.nbt.Tag.TAG_STRING)) facts.add(f.getAsString());
+        strangerName = tag.getString("strangerName");
+        strangerSkin = tag.getInt("strangerSkin");
+        strangerBodyAt = tag.getLong("strangerBodyAt");
         habits.clear();
         long[] hk = tag.getLongArray("habitCells");
         int[] hv = tag.getIntArray("habitTimes");

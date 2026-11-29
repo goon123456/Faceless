@@ -78,6 +78,7 @@ public final class Atmosphere {
             s.nextSound = now + 20 * (night ? 25 + r.nextInt(45) : 60 + r.nextInt(120));
             somewhere(player, level, r, night);
         }
+        Strangers.found(player, data, now);
         mind(player, data, s, r, now, stage);
     }
 

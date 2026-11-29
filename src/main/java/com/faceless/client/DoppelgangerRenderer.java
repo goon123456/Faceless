@@ -46,6 +46,7 @@ public class DoppelgangerRenderer extends LivingEntityRenderer<DoppelgangerEntit
                 rightSleeve.copyFrom(rightArm);
             }
         }, 0.5f);
+        addLayer(new net.minecraft.client.renderer.entity.layers.ItemInHandLayer<>(this, context.getItemInHandRenderer())); // (a stranger's pickaxe)
     }
 
     @Override

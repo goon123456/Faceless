@@ -2827,6 +2827,42 @@ public class FacelessGameTests {
         }
         helper.assertTrue(them.get(0).distanceTo(player) > 8, "a way off: " + them.get(0).distanceTo(player));
         helper.assertTrue(them.get(0).broadcastToPlayer(player) && !them.get(0).broadcastToPlayer(other), "and nobody else can see them");
+        // they talk: like anyone at first, then not; and they answer you
+        helper.assertTrue(com.faceless.haunt.Strangers.wrongness(20 * 10) == 0 && com.faceless.haunt.Strangers.wrongness(20 * 60) == 1
+                && com.faceless.haunt.Strangers.wrongness(20 * 120) == 2, "the longer they stay, the less right they are");
+        String early = com.faceless.haunt.Strangers.line(20 * 5, r), late = com.faceless.haunt.Strangers.line(20 * 140, r);
+        helper.assertTrue(!early.isEmpty() && !late.isEmpty() && !early.equals(late), "something to say, early and late");
+        helper.assertTrue(java.util.Set.of("hey", "hi", "yo", "oh hi. didn't see you").contains(com.faceless.haunt.Strangers.answer("hello there", 20 * 5, r)),
+                "a greeting gets one back");
+        helper.assertTrue(java.util.Set.of("i can't leave", "he won't let me", "i tried").contains(com.faceless.haunt.Strangers.answer("go away", 20 * 140, r)),
+                "and late on, the answers are wrong");
+        for (int i = 0; i < 3; i++) com.faceless.haunt.Strangers.everySecond(them.get(0), player);
+        helper.assertTrue(com.faceless.haunt.Strangers.onChat(player, "hey " + them.get(0).getCustomName().getString() + " who are you"), "talk to them and they'll answer");
+        helper.assertTrue(!com.faceless.haunt.Strangers.onChat(other, "hello"), "nobody else is talking to anyone");
+        // some of them are found again: on one of his trees, a day on, with their name and their skin
+        var data = player.getData(com.faceless.registry.ModAttachments.HAUNT);
+        data.strangerName = "ToastWalker";
+        data.strangerSkin = 7;
+        long now = level.getServer().overworld().getGameTime();
+        data.strangerBodyAt = now - 10;
+        for (BlockPos q : BlockPos.betweenClosed(here.offset(-50, -1, -50), here.offset(50, -1, 50))) {
+            if (level.getBlockState(q).isAir() || level.getBlockState(q).is(Blocks.STONE)) level.setBlock(q, Blocks.DIRT.defaultBlockState(), 2);
+        }
+        player.setYRot(0f);
+        player.setYHeadRot(0f);
+        for (int i = 0; i < 400 && data.strangerBodyAt != 0; i++) com.faceless.haunt.Strangers.found(player, data, now);
+        helper.assertTrue(data.strangerBodyAt == 0, "there's room for his tree somewhere");
+        boolean found = false;
+        for (var body : level.getEntitiesOfClass(com.faceless.entity.CorpseEntity.class, player.getBoundingBox().inflate(64))) {
+            if (body.name().getString().contains("ToastWalker")) found = true;
+            body.discard();
+        }
+        helper.assertTrue(found, "and that's who is on it");
+        for (BlockPos q : BlockPos.betweenClosed(here.offset(-52, -1, -52), here.offset(52, 24, 52))) {
+            if (!level.getBlockState(q).isAir()) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
+        }
+        for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.decoration.ItemFrame.class, player.getBoundingBox().inflate(64))) e.discard();
+        data.facts.clear();
         them.get(0).discard();
         for (int dx = -36; dx <= 36; dx++) for (int dz = -36; dz <= 36; dz++) {
             if (level.getBlockState(here.offset(dx, -1, dz)).is(Blocks.STONE)) level.setBlock(here.offset(dx, -1, dz), Blocks.AIR.defaultBlockState(), 2);

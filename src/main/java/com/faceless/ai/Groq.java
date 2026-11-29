@@ -21,7 +21,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * this asks Groq which models exist and uses the best one available, unless the config names one that
  * still exists; and if a model disappears mid-game, it picks another and tries again once.
  */
-final class Groq {
+public final class Groq {
     private Groq() {}
 
     private static final String BASE = "https://api.groq.com/openai/v1";
@@ -100,6 +100,22 @@ final class Groq {
     static CompletableFuture<String> chat(JsonObject base, int timeoutSeconds) {
         refresh();
         return send(base, timeoutSeconds, true);
+    }
+
+    /** One question, one plain-text answer ({@code system}: who's answering and how). */
+    public static CompletableFuture<String> ask(String system, String user, double temperature, int maxTokens) {
+        com.google.gson.JsonArray messages = new com.google.gson.JsonArray();
+        for (String[] m : new String[][] {{"system", system}, {"user", user}}) {
+            JsonObject o = new JsonObject();
+            o.addProperty("role", m[0]);
+            o.addProperty("content", m[1]);
+            messages.add(o);
+        }
+        JsonObject body = new JsonObject();
+        body.add("messages", messages);
+        body.addProperty("temperature", temperature);
+        body.addProperty("max_tokens", maxTokens);
+        return chat(body, 12);
     }
 
     private static CompletableFuture<String> send(JsonObject base, int timeoutSeconds, boolean retry) {

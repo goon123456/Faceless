@@ -404,6 +404,7 @@ public final class Correspondence {
         if (!FacelessConfig.SPEC.isLoaded() || !FacelessConfig.LISTEN_TO_CHAT.get()) return;
         MinecraftServer server = player.getServer();
         if (server == null) return;
+        if (Strangers.onChat(player, message)) return; // (said to someone who isn't there: they answer, not him)
         if (inConversation(player)) {
             // Talking to him: nobody else sees it. You see your own words, like any chat message.
             event.setCanceled(true);

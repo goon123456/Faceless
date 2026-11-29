@@ -49,6 +49,10 @@ public final class BodySkins {
                 ResourceLocation t = ResourceLocation.tryBuild("faceless", "textures/entity/skins/" + what + ".png");
                 if (exists(t)) return new Skin(t, slim);
             }
+            case "stranger" -> { // one of the players who was never there (see haunt/Strangers)
+                ResourceLocation t = ResourceLocation.tryBuild("faceless", "textures/entity/players/p" + what + ".png");
+                if (exists(t)) return new Skin(t, false);
+            }
             case "folder" -> {
                 ResourceLocation t = FOLDER.get(what);
                 if (t != null) return new Skin(t, slim);
