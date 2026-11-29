@@ -118,6 +118,8 @@ public class HauntData implements INBTSerializable<CompoundTag> {
     public int strangerSkin;
     public long strangerBodyAt;
     /** When he'll next set them against a friend (see Framing), and who he last blamed (until he's told them). */
+    /** When he'll next leave a missing person's trail for them to follow (see MissingTrail). */
+    public long nextTrail;
     public long nextFraming;
     public String framed = "";
     public int proxyAnger;
@@ -278,6 +280,7 @@ public class HauntData implements INBTSerializable<CompoundTag> {
         for (String f : facts) factList.add(net.minecraft.nbt.StringTag.valueOf(f));
         tag.put("facts", factList);
         tag.putLong("nextFraming", nextFraming);
+        tag.putLong("nextTrail", nextTrail);
         if (!framed.isEmpty()) tag.putString("framed", framed);
         if (strangerBodyAt != 0) {
             tag.putString("strangerName", strangerName);
@@ -396,6 +399,7 @@ public class HauntData implements INBTSerializable<CompoundTag> {
         facts.clear();
         for (net.minecraft.nbt.Tag f : tag.getList("facts", net.minecraft.nbt.Tag.TAG_STRING)) facts.add(f.getAsString());
         nextFraming = tag.getLong("nextFraming");
+        nextTrail = tag.getLong("nextTrail");
         framed = tag.getString("framed");
         strangerName = tag.getString("strangerName");
         strangerSkin = tag.getInt("strangerSkin");

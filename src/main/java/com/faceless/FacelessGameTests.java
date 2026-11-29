@@ -64,7 +64,7 @@ public class FacelessGameTests {
         helper.assertTrue(Him.Tier.of(-100) == Him.Tier.HOSTILE, "-100 should be hostile");
         helper.assertTrue(Him.Tier.of(0) == Him.Tier.WARY, "0 should be wary");
         helper.assertTrue(Him.Tier.of(100) == Him.Tier.WARY, "he's never warmer than wary");
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ServerPlayer player = mock(helper);
         var data = player.getData(com.faceless.registry.ModAttachments.HAUNT);
         for (int i = 0; i < 50; i++) Him.add(player, 10, null);
         helper.assertTrue(data.affection <= Him.CEILING, "kindness never takes him past wary: " + data.affection);
@@ -338,7 +338,7 @@ public class FacelessGameTests {
      */
     @GameTest(template = "empty", timeoutTicks = 200)
     public static void endingsUndo(GameTestHelper helper) {
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ServerPlayer player = mock(helper);
         player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
         com.faceless.haunt.HauntData data = player.getData(com.faceless.registry.ModAttachments.HAUNT);
         data.escapes = 2;
@@ -432,7 +432,7 @@ public class FacelessGameTests {
         helper.assertTrue(near < far, "he should walk more often when close (" + near + " vs " + far + ")");
         helper.assertTrue(near >= 60 && far <= 220, "walk timing out of range: " + near + " / " + far);
         // Sending the teleport sound to a player works (it plays wherever he moved to).
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ServerPlayer player = mock(helper);
         com.faceless.haunt.HauntManager.teleportSound(player, player.position().add(20, 0, 0));
         com.faceless.haunt.Him.musicBox(player, player.position().add(30, 0, 0));
         com.faceless.haunt.Him.whisper(player, "test");
@@ -443,7 +443,7 @@ public class FacelessGameTests {
     /** Becoming a proxy, getting and finishing a mission, the reward, and the journal. */
     @GameTest(template = "empty", timeoutTicks = 100)
     public static void proxyPath(GameTestHelper helper) {
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ServerPlayer player = mock(helper);
         var data = player.getData(com.faceless.registry.ModAttachments.HAUNT);
         long now = 11 * com.faceless.haunt.HauntData.DAY + 100; // pretend it's day eleven (story days run 5x slower)
         data.affection = 0;
@@ -534,7 +534,7 @@ public class FacelessGameTests {
     /** The impossible mission: done (64 diamonds among his totems), he takes them; failed, he takes you to the woods. */
     @GameTest(template = "empty", batch = "sacrifice", timeoutTicks = 60)
     public static void impossibleMission(GameTestHelper helper) {
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ServerPlayer player = mock(helper);
         BlockPos here = helper.absolutePos(new BlockPos(2, 1, 2));
         player.moveTo(here.getX() + 0.5, here.getY(), here.getZ() + 0.5, 0f, 0f);
         var level = helper.getLevel();
@@ -632,7 +632,7 @@ public class FacelessGameTests {
     /** The mask goes on after holding it up, comes off into your empty hand; camera-only sightings; lost time marks a tree. */
     @GameTest(template = "empty")
     public static void maskCameraLostTime(GameTestHelper helper) {
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ServerPlayer player = mock(helper);
         ItemStack mask = new ItemStack(com.faceless.registry.ModItems.MASK.get());
         player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, mask);
         ItemStack left = mask.getItem().finishUsingItem(mask, helper.getLevel(), player);
@@ -642,7 +642,7 @@ public class FacelessGameTests {
         com.faceless.item.MaskItem.takeOff(player);
 
         // Over a helmet: the helmet goes into your bag, not your hand (where the held button would swap it back on).
-        ServerPlayer helmeted = helper.makeMockServerPlayerInLevel();
+        ServerPlayer helmeted = mock(helper);
         helmeted.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
         ItemStack mask2 = new ItemStack(com.faceless.registry.ModItems.MASK.get());
         helmeted.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, mask2);
@@ -690,7 +690,7 @@ public class FacelessGameTests {
         ServerLevel level = helper.getLevel();
         BlockPos wall = helper.absolutePos(new BlockPos(2, 1, 2));
         level.setBlock(wall, com.faceless.registry.ModBlocks.DEAD_LOG.get().defaultBlockState(), 3);
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ServerPlayer player = mock(helper);
         player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, charcoal);
         var hit = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(wall),
                 net.minecraft.core.Direction.EAST, wall, false);
@@ -736,7 +736,7 @@ public class FacelessGameTests {
 
         helper.assertTrue(com.faceless.haunt.Proxy.gearWear(0) == 0 && com.faceless.haunt.Proxy.gearWear(3) == 1
                 && com.faceless.haunt.Proxy.gearWear(7) == 2, "gear wears at 3 and 7 jobs");
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ServerPlayer player = mock(helper);
         player.getInventory().add(new ItemStack(com.faceless.registry.ModItems.MASK.get()));
         var data = player.getData(com.faceless.registry.ModAttachments.HAUNT);
         data.missionsDone = 7;
@@ -812,7 +812,7 @@ public class FacelessGameTests {
         }
 
         // A real encounter releases the tension and starts a breather.
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ServerPlayer player = mock(helper);
         var pd = player.getData(com.faceless.registry.ModAttachments.HAUNT);
         pd.tension = 80f;
         com.faceless.haunt.Dread.peak(player, pd, 1000);
@@ -860,7 +860,7 @@ public class FacelessGameTests {
         for (BlockPos p : BlockPos.betweenClosed(-3, 0, 1, 3, 3, 3)) { // beside the structure block, not on it
             level.setBlockAndUpdate(helper.absolutePos(p), (p.getY() == 0 ? Blocks.STONE : Blocks.AIR).defaultBlockState());
         }
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ServerPlayer player = mock(helper);
         var at = helper.absoluteVec(new net.minecraft.world.phys.Vec3(0.5, 1, 2.5));
         player.moveTo(at.x, at.y, at.z, 0f, 0f);
         var a = helper.spawn(net.minecraft.world.entity.EntityType.COW, new net.minecraft.world.phys.Vec3(3.5, 1, 2.5));
@@ -877,7 +877,7 @@ public class FacelessGameTests {
     /** Nothing kills him: not weapons, not /kill, not the void, not zeroed health. Touching him still sends him away. */
     @GameTest(template = "empty")
     public static void immortal(GameTestHelper helper) {
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ServerPlayer player = mock(helper);
         var level = helper.getLevel();
         var sources = level.damageSources();
         com.faceless.entity.FacelessEntity him = com.faceless.registry.ModEntities.FACELESS.get().create(level);
@@ -899,7 +899,7 @@ public class FacelessGameTests {
         level.getServer().getCommands().performPrefixedCommand(level.getServer().createCommandSourceStack().withSuppressedOutput(),
                 "kill @e[type=faceless:faceless]");
         helper.assertTrue(fine.get(), "the /kill command does nothing");
-        ServerPlayer stranger = helper.makeMockServerPlayerInLevel();
+        ServerPlayer stranger = mock(helper);
         helper.assertTrue(!him.hurt(sources.playerAttack(stranger), 20f) && fine.get(), "a stranger's blow does nothing");
 
         // During a kill, nothing interrupts him; not even the one he's holding.
@@ -923,7 +923,7 @@ public class FacelessGameTests {
     /** /faceless scare cheesepull <player>: he comes up behind that player and tears them in half. */
     @GameTest(template = "empty", timeoutTicks = 200, batch = "cheesepull") // apart from tornInHalf: mock players share one identity
     public static void cheesepullCommand(GameTestHelper helper) {
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ServerPlayer player = mock(helper);
         player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
         BlockPos floor = player.blockPosition().below();
         for (int dx = -5; dx <= 5; dx++) for (int dz = -5; dz <= 5; dz++) {
@@ -954,7 +954,7 @@ public class FacelessGameTests {
         for (BlockPos p : BlockPos.betweenClosed(-1, 0, 1, 1, 3, 3)) { // beside the structure block, not on it
             level.setBlockAndUpdate(helper.absolutePos(p), (p.getY() == 0 ? Blocks.STONE : Blocks.AIR).defaultBlockState());
         }
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ServerPlayer player = mock(helper);
         var at = helper.absoluteVec(new net.minecraft.world.phys.Vec3(0.5, 1, 1.5));
         player.moveTo(at.x, at.y, at.z);
         BlockPos chestPos = player.blockPosition().offset(0, 0, 2);
@@ -978,7 +978,7 @@ public class FacelessGameTests {
     // left there by a failed run counts as people nearby in every run after.
     @GameTest(template = "empty", batch = "proxyplace")
     public static void proxyPostsNearPeople(GameTestHelper helper) {
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ServerPlayer player = mock(helper);
         var stand = helper.absoluteVec(new net.minecraft.world.phys.Vec3(0.5, 1, 4.5)); // its 7x7 floor stays clear of the structure block
         player.moveTo(stand.x, stand.y, stand.z);
         player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
@@ -1035,7 +1035,7 @@ public class FacelessGameTests {
      */
     @GameTest(template = "empty", batch = "forcedscares", timeoutTicks = 100)
     public static void forcedScaresAlwaysWork(GameTestHelper helper) {
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ServerPlayer player = mock(helper);
         BlockPos here = helper.absolutePos(new BlockPos(2, 1, 2));
         player.moveTo(here.getX() + 0.5, here.getY(), here.getZ() + 0.5, 0f, 0f);
         for (int dx = -12; dx <= 12; dx++) for (int dz = -12; dz <= 12; dz++) {
@@ -1058,7 +1058,7 @@ public class FacelessGameTests {
     /** He tears someone in half: they die, two halves are left, and blood stains the ground, then dries. */
     @GameTest(template = "empty", timeoutTicks = 200)
     public static void tornInHalf(GameTestHelper helper) {
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ServerPlayer player = mock(helper);
         player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
         BlockPos floor = player.blockPosition().below();
         for (int dx = -5; dx <= 5; dx++) for (int dz = -5; dz <= 5; dz++) {
@@ -1115,7 +1115,7 @@ public class FacelessGameTests {
         var line = Him.line("you came back.");
         helper.assertTrue(line.getString().equals("you came back."), "just his words, no name, no 'whispers to you'");
         helper.assertTrue(line.getStyle().getColor() != null && line.getStyle().getColor().getValue() == 0xAAAAAA, "in grey");
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ServerPlayer player = mock(helper);
         var data = player.getData(com.faceless.registry.ModAttachments.HAUNT);
         helper.assertTrue(!com.faceless.haunt.Correspondence.inConversation(player), "not talking to him yet");
         com.faceless.haunt.Correspondence.openConversation(player, data, helper.getLevel().getServer().overworld().getGameTime());
@@ -1144,7 +1144,7 @@ public class FacelessGameTests {
         }
         helper.assertTrue(!FallbackReplies.topic("i hate mondays").equals("INSULT"), "hating mondays isn't hating him");
 
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ServerPlayer player = mock(helper);
         helper.assertTrue("pet|biscuit|dog".equals(com.faceless.ai.Memories.learn(player, "my dog is called biscuit")), "learns pets");
         helper.assertTrue("name|sam".equals(com.faceless.ai.Memories.learn(player, "you can call me sam")), "learns names");
         helper.assertTrue(com.faceless.ai.Memories.learn(player, "i love your suit") == null, "'your suit' is not about them");
@@ -1168,7 +1168,7 @@ public class FacelessGameTests {
     @GameTest(template = "empty", timeoutTicks = 100)
     public static void villageRules(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ServerPlayer player = mock(helper);
         com.faceless.haunt.HauntData d = player.getData(com.faceless.registry.ModAttachments.HAUNT);
         long now = level.getServer().overworld().getGameTime();
 
@@ -1473,7 +1473,7 @@ public class FacelessGameTests {
         level.setBlock(hook, com.faceless.registry.ModBlocks.MEAT_HOOK.get().defaultBlockState(), 3);
         level.setBlock(c, Blocks.CAULDRON.defaultBlockState(), 3);
         helper.assertTrue(level.getBlockState(hook).is(com.faceless.registry.ModBlocks.MEAT_HOOK.get()), "a hook on the ceiling");
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ServerPlayer player = mock(helper);
         player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
         player.moveTo(c.getX() + 0.5, c.getY(), c.getZ() + 1.5, 180f, 0f);
         var villager = net.minecraft.world.entity.EntityType.VILLAGER.create(level);
@@ -1559,7 +1559,7 @@ public class FacelessGameTests {
         BlockPos mark = log.west();
         level.setBlock(mark, com.faceless.block.MarkBlock.of(com.faceless.registry.ModBlocks.HIS_MARK.get(), net.minecraft.core.Direction.WEST,
                 com.faceless.block.MarkDesign.random(level.getRandom())), 3);
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ServerPlayer player = mock(helper);
         player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
         player.moveTo(c.getX() + 0.5, c.getY(), c.getZ() + 0.5, 0f, 0f);
         var data = player.getData(com.faceless.registry.ModAttachments.HAUNT);
@@ -1625,7 +1625,7 @@ public class FacelessGameTests {
      */
     @GameTest(template = "empty")
     public static void bloodIsADrug(GameTestHelper helper) {
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ServerPlayer player = mock(helper);
         var data = player.getData(com.faceless.registry.ModAttachments.HAUNT);
         long day = com.faceless.haunt.HauntData.DAY, now = 20 * day;
         var S = com.faceless.haunt.Thirst.Stage.class;
@@ -1795,7 +1795,7 @@ public class FacelessGameTests {
                         "and their camcorder by it, the tape ending at this tree");
 
                 // the first look plays the tape; after that, it's blank
-                ServerPlayer player = helper.makeMockServerPlayerInLevel();
+                ServerPlayer player = mock(helper);
                 player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
                 player.moveTo(c.getX() + 3.5, c.getY(), c.getZ() + 0.5, 90f, 0f);
                 player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, frames.get(0).getItem().copy());
@@ -1827,7 +1827,7 @@ public class FacelessGameTests {
         var chunks = new java.util.HashSet<net.minecraft.world.level.ChunkPos>();
         for (BlockPos p : BlockPos.betweenClosed(c.offset(-16, 0, -16), c.offset(16, 0, 90))) chunks.add(new net.minecraft.world.level.ChunkPos(p));
         for (var ch : chunks) level.setChunkForced(ch.x, ch.z, true);
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ServerPlayer player = mock(helper);
         player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
         level.setDayTime(6000);
         final int[] t = {0};
@@ -1935,7 +1935,7 @@ public class FacelessGameTests {
     @GameTest(template = "empty", batch = "adminpanel", timeoutTicks = 100)
     public static void adminCallToTheTrees(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ServerPlayer player = mock(helper);
         player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
         BlockPos here = helper.absolutePos(new BlockPos(2, 1, 2));
         player.moveTo(here.getX() + 0.5, here.getY(), here.getZ() + 0.5, 0f, 0f);
@@ -2054,13 +2054,44 @@ public class FacelessGameTests {
      * An ordinary player in survival (a test's mock player always counts as creative), someone of their own, standing
      * at {@code at}. Take them out of the player list when done.
      */
+    /**
+     * A pretend player for a test (in the test's world, counted as creative): what the game's own helper makes, except
+     * that another mod's greeting to someone logging in, which can't be sent down a pretend connection, doesn't stop it.
+     */
+    private static ServerPlayer mock(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        var cookie = net.minecraft.server.network.CommonListenerCookie.createInitial(
+                new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "test-mock-player"), false);
+        ServerPlayer player = new ServerPlayer(level.getServer(), level, cookie.gameProfile(), cookie.clientInformation()) {
+            @Override
+            public boolean isSpectator() {
+                return false;
+            }
+
+            @Override
+            public boolean isCreative() {
+                return true;
+            }
+        };
+        join(level, player, cookie);
+        return player;
+    }
+
+    private static void join(ServerLevel level, ServerPlayer player, net.minecraft.server.network.CommonListenerCookie cookie) {
+        var connection = new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND);
+        new io.netty.channel.embedded.EmbeddedChannel(connection);
+        try {
+            level.getServer().getPlayerList().placeNewPlayer(connection, player, cookie);
+        } catch (UnsupportedOperationException e) {
+            // (Sophisticated Core says hello to everyone who logs in; there's nobody on the other end of this one)
+        }
+    }
+
     private static ServerPlayer survivalPlayer(ServerLevel level, String name, BlockPos at) {
         var profile = new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), name);
         var cookie = net.minecraft.server.network.CommonListenerCookie.createInitial(profile, false);
         ServerPlayer player = new ServerPlayer(level.getServer(), level, profile, cookie.clientInformation());
-        var connection = new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND);
-        new io.netty.channel.embedded.EmbeddedChannel(connection);
-        level.getServer().getPlayerList().placeNewPlayer(connection, player, cookie);
+        join(level, player, cookie);
         player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
         player.teleportTo(level, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
         return player;
@@ -2127,7 +2158,7 @@ public class FacelessGameTests {
     @GameTest(template = "empty", batch = "customreward")
     public static void customRewardKeepsTheItem(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ServerPlayer player = mock(helper);
         var data = player.getData(com.faceless.registry.ModAttachments.HAUNT);
         long now = level.getGameTime();
         ItemStack prize = new ItemStack(Items.DIAMOND_SWORD);
@@ -2171,7 +2202,7 @@ public class FacelessGameTests {
             for (BlockPos q : BlockPos.betweenClosed(c.offset(-12, -1, -12), c.offset(12, 8, 12))) {
                 level.setBlock(q, q.getY() == c.getY() - 1 ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
             }
-            ServerPlayer player = helper.makeMockServerPlayerInLevel();
+            ServerPlayer player = mock(helper);
             player.moveTo(c.getX() + 0.5, c.getY(), c.getZ() + 0.5, 0f, 0f);
             var data = player.getData(com.faceless.registry.ModAttachments.HAUNT);
             long now = level.getServer().overworld().getGameTime();
@@ -2322,7 +2353,7 @@ public class FacelessGameTests {
             for (BlockPos q : BlockPos.betweenClosed(c.offset(-12, -1, -12), c.offset(12, 8, 12))) {
                 level.setBlock(q, q.getY() == c.getY() - 1 ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
             }
-            ServerPlayer player = helper.makeMockServerPlayerInLevel();
+            ServerPlayer player = mock(helper);
             player.moveTo(c.getX() + 0.5, c.getY(), c.getZ() + 0.5, 0f, 0f);
             var d = player.getData(com.faceless.registry.ModAttachments.HAUNT);
             var hand = net.minecraft.world.InteractionHand.MAIN_HAND;
@@ -2433,7 +2464,7 @@ public class FacelessGameTests {
         // a cold burner keeps nothing out; with incense in it, it does (and a long way off, it doesn't)
         level.setBlock(c, burner.defaultBlockState(), 3);
         helper.assertTrue(!com.faceless.world.Wards.covers(level, c.offset(3, 0, 0)), "a cold burner does nothing");
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ServerPlayer player = mock(helper);
         player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(com.faceless.registry.ModItems.INCENSE.get(), 3));
         var hit = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(c), net.minecraft.core.Direction.UP, c, false);
         level.getBlockState(c).useItemOn(player.getMainHandItem(), level, player, net.minecraft.world.InteractionHand.MAIN_HAND, hit);
@@ -2553,7 +2584,7 @@ public class FacelessGameTests {
             // (the old, coarse split still holds: hated and worse is hostile)
             helper.assertTrue((Him.Tier.of(at[i]) == Him.Tier.HOSTILE) == (i <= 2), "hostile from hated down: " + at[i]);
         }
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ServerPlayer player = mock(helper);
         var data = player.getData(com.faceless.registry.ModAttachments.HAUNT);
         Him.set(player, 0);
         for (int i = 0; i < 60; i++) Him.add(player, 10, null);
@@ -2578,7 +2609,7 @@ public class FacelessGameTests {
     @GameTest(template = "empty", batch = "proxypay")
     public static void proxyPayAndPunishment(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ServerPlayer player = mock(helper);
         var data = player.getData(com.faceless.registry.ModAttachments.HAUNT);
         long now = level.getServer().overworld().getGameTime();
         var P = com.faceless.haunt.Proxy.Mission.MARK_TREES;
@@ -2754,7 +2785,7 @@ public class FacelessGameTests {
         helper.assertTrue(com.faceless.ai.Names.vote(a, "Sam", 2) && true, "until it's clearly one of them");
         com.faceless.ai.Names.forgetVotes();
         // and once learned, it's what he calls them
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ServerPlayer player = mock(helper);
         com.faceless.ai.Memories.keepRealName(player, "tim");
         helper.assertTrue("tim".equals(com.faceless.ai.Memories.calledBy(player)), "he uses it");
         player.getData(com.faceless.registry.ModAttachments.HAUNT).facts.clear();
@@ -2834,8 +2865,8 @@ public class FacelessGameTests {
             seen.add(name);
         }
         helper.assertTrue(seen.size() > 120, "and hardly ever the same one twice: " + seen.size());
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
-        ServerPlayer other = helper.makeMockServerPlayerInLevel();
+        ServerPlayer player = mock(helper);
+        ServerPlayer other = mock(helper);
         BlockPos here = player.blockPosition();
         for (int dx = -36; dx <= 36; dx++) for (int dz = -36; dz <= 36; dz++) {
             if (level.getBlockState(here.offset(dx, -1, dz)).isAir()) level.setBlock(here.offset(dx, -1, dz), Blocks.STONE.defaultBlockState(), 2);
@@ -2905,7 +2936,7 @@ public class FacelessGameTests {
             for (BlockPos q : BlockPos.betweenClosed(c.offset(-6, -1, -6), c.offset(46, 3, 6))) {
                 level.setBlock(q, q.getY() == c.getY() - 1 ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
             }
-            ServerPlayer victim = helper.makeMockServerPlayerInLevel(), friend = helper.makeMockServerPlayerInLevel();
+            ServerPlayer victim = mock(helper), friend = mock(helper);
             BlockPos theirs = c.offset(40, 0, 0);
             victim.setRespawnPosition(net.minecraft.world.level.Level.OVERWORLD, c, 0f, true, false);
             friend.setRespawnPosition(net.minecraft.world.level.Level.OVERWORLD, theirs, 0f, true, false);
@@ -2937,6 +2968,57 @@ public class FacelessGameTests {
             helper.assertTrue(com.faceless.haunt.Framing.hint(data, victim.getRandom()) == null, "once");
             for (BlockPos q : BlockPos.betweenClosed(c.offset(-6, -1, -6), c.offset(46, 3, 6))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
             for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(c).inflate(60))) e.discard();
+            helper.succeed();
+        });
+    }
+
+    /**
+     * A missing person's trail: a backpack of theirs (a real Sophisticated Backpacks one, with their things in it), boot
+     * prints on the ground, and at the end of it one of his trees with them on it, by name.
+     */
+    @GameTest(template = "empty", batch = "trail", timeoutTicks = 300)
+    public static void missingPersonsTrail(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos c = helper.absolutePos(new BlockPos(1, 1, 1)).offset(-400, 0, -1200);
+        whenReady(helper, c.offset(0, 0, 30), 40, 200, () -> {
+            for (BlockPos q : BlockPos.betweenClosed(c.offset(-12, -1, -6), c.offset(12, -1, 70))) level.setBlock(q, Blocks.DIRT.defaultBlockState(), 2);
+            for (BlockPos q : BlockPos.betweenClosed(c.offset(-12, 0, -6), c.offset(12, 20, 70))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
+            // a backpack, set down and filled
+            var things = java.util.List.of(new ItemStack(Items.BREAD, 3), new ItemStack(Items.TORCH, 5));
+            helper.assertTrue(com.faceless.world.Backpacks.leave(level, c.offset(6, 0, 0), net.minecraft.core.Direction.NORTH, things), "a backpack can be left");
+            helper.assertTrue(com.faceless.world.Backpacks.is(level.getBlockState(c.offset(6, 0, 0))), "a real one: " + level.getBlockState(c.offset(6, 0, 0)));
+            helper.assertTrue(com.faceless.world.Backpacks.count(level, c.offset(6, 0, 0)) == 8, "with their things in it: "
+                    + com.faceless.world.Backpacks.count(level, c.offset(6, 0, 0)));
+            level.setBlock(c.offset(6, 0, 1), Blocks.STONE.defaultBlockState(), 2);
+            helper.assertTrue(!com.faceless.world.Backpacks.leave(level, c.offset(6, 0, 1), net.minecraft.core.Direction.NORTH, things), "never where something already is");
+            level.setBlock(c.offset(6, 0, 0), Blocks.AIR.defaultBlockState(), 3);
+            level.setBlock(c.offset(6, 0, 1), Blocks.AIR.defaultBlockState(), 3);
+            // the whole trail
+            ServerPlayer player = mock(helper);
+            player.moveTo(c.getX() + 0.5, c.getY(), c.getZ() + 0.5, 0f, 0f); // (facing +z)
+            player.setYHeadRot(0f);
+            String who = com.faceless.haunt.MissingTrail.lay(player, true);
+            helper.assertTrue(who != null, "a trail is laid");
+            int prints = 0, packs = 0;
+            for (BlockPos q : BlockPos.betweenClosed(c.offset(-12, 0, -6), c.offset(12, 2, 70))) {
+                var st = level.getBlockState(q);
+                if (st.is(com.faceless.registry.ModBlocks.FOOTPRINTS.get())) prints++;
+                if (com.faceless.world.Backpacks.is(st)) {
+                    packs++;
+                    helper.assertTrue(com.faceless.world.Backpacks.count(level, q) > 0, "what they carried is in it");
+                }
+            }
+            helper.assertTrue(prints >= 6 && packs == 1, "boot prints, and their backpack on the way: " + prints + ", " + packs);
+            boolean found = false;
+            for (var body : level.getEntitiesOfClass(com.faceless.entity.CorpseEntity.class, new net.minecraft.world.phys.AABB(c).inflate(90))) {
+                if (body.name().getString().contains(who)) found = true;
+                body.discard();
+            }
+            helper.assertTrue(found, "and at the end of it, " + who + ", on his tree");
+            for (BlockPos q : BlockPos.betweenClosed(c.offset(-14, -1, -8), c.offset(14, 22, 72))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(c).inflate(90),
+                    e -> e instanceof net.minecraft.world.entity.decoration.ItemFrame || e instanceof net.minecraft.world.entity.item.ItemEntity)) e.discard();
+            player.getData(com.faceless.registry.ModAttachments.HAUNT).facts.clear();
             helper.succeed();
         });
     }

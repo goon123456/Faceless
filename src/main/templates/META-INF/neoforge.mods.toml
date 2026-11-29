@@ -89,10 +89,18 @@ config="${mod_id}.mixins.json"
     ordering="NONE"
     side="BOTH"
 
-# Simple Voice Chat is optional: with it, he can hear you.
+# Simple Voice Chat is required: he listens, learns names, and uses people's voices.
 [[dependencies.${mod_id}]]
     modId="voicechat"
-    type="optional"
+    type="required"
+    versionRange="[0,)"
+    ordering="NONE"
+    side="BOTH"
+
+# Sophisticated Backpacks is required: the people he takes leave their backpacks behind.
+[[dependencies.${mod_id}]]
+    modId="sophisticatedbackpacks"
+    type="required"
     versionRange="[0,)"
     ordering="NONE"
     side="BOTH"

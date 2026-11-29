@@ -136,6 +136,10 @@ dependencies {
     compileOnly "de.maxhenkel.voicechat:voicechat-api:${voicechat_api_version}"
     // The real mod, only for gradlew runClient / runServer / runGameTestServer.
     // Run with -PnoVoice to test without it (the mod must still work when it isn't installed).
+    // Sophisticated Backpacks (and the core it needs): required. The missing-person trail leaves one of its backpacks.
+    // (Nothing is compiled against it: the backpack is placed and filled through the game's own registries and item handlers.)
+    localRuntime "maven.modrinth:sophisticated-backpacks:${backpacks_version}"
+    localRuntime "maven.modrinth:sophisticated-core:${backpacks_core_version}"
     if (!project.hasProperty('noVoice')) {
         localRuntime "maven.modrinth:simple-voice-chat:${voicechat_mod_version}"
     }
