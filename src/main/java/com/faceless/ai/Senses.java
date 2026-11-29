@@ -56,7 +56,7 @@ public final class Senses {
             b.append('.');
             if (proxy) b.append("\n- They are your proxy. Your order to them: ").append(order).append('.');
             if (!events.isEmpty()) b.append("\n- Lately: ").append(String.join("; ", events)).append('.');
-            if (!memories.isEmpty()) b.append("\n- What you remember about them: ").append(String.join("; ", memories)).append('.');
+            if (!memories.isEmpty()) b.append("\n- What you know about them: ").append(String.join("; ", memories)).append('.');
             return b.toString();
         }
     }
@@ -111,13 +111,30 @@ public final class Senses {
         List<String> events = new ArrayList<>();
         for (Events.Event e : Events.recent(p)) events.add(e.text() + " (" + Events.ago(now - e.at()) + ")");
         String called = Memories.calledBy(p);
+        // where they stand with you, and anything about this moment worth knowing
+        List<String> known = new ArrayList<>(Memories.describe(p));
+        known.add(switch (Him.standing(d)) {
+            case MARKED -> "right now you mean to kill them, tonight if you can";
+            case HUNTED -> "right now you are hunting them, and you want them to know it";
+            case HATED -> "right now you hate them";
+            case DISLIKED -> "right now you dislike them, and it shows in how short you are with them";
+            case NOTICED -> "they have started to annoy you";
+            case WARY -> "you feel nothing much about them yet; you are watching";
+            case TOLERATED -> "they have been of some use to you, so you tolerate them (this is not fondness)";
+            case USEFUL -> "they are useful to you, and you speak to them as someone speaks to a tool that works";
+        });
+        if (overworld && com.faceless.world.Woods.in(p)) place += ", inside your own woods, where you are strongest";
+        if (overworld && com.faceless.world.Wards.covers(level, pos)) {
+            place += ", inside something that keeps you out for now (burning incense, a line of salt or a charm on the wall; it will run out)";
+        }
+        if (com.faceless.voice.VoiceLures.luring(p)) known.add("at this moment you are calling to them from the trees in a friend's voice");
 
         return new Snapshot(p.getGameProfile().getName(), called == null ? "" : called, Him.tier(p),
                 d.proxy, order, d.stage(now), d.daysHaunted(now), d.pagesCollected,
                 d.hasPage && pos.distSqr(new BlockPos(d.pageX, d.pageY, d.pageZ)) < 48 * 48, d.escapes, ending,
                 dimension, time, weather, biome, place, home, village,
                 p.getHealth() <= 6f, p.getFoodData().getFoodLevel() <= 6, holding, light, MaskItem.wearing(p),
-                others, monsters, !him.isEmpty(), looking, events, Memories.describe(p));
+                others, monsters, !him.isEmpty(), looking, events, known);
     }
 
     static boolean isLight(ItemStack stack) {

@@ -55,6 +55,26 @@ public class FacelessRenderer extends MobRenderer<FacelessEntity, FacelessModel>
 
     @Override
     public void render(FacelessEntity entity, float yaw, float partial, PoseStack pose, MultiBufferSource buffers, int light) {
+        // He doesn't walk into view: he's suddenly there, the picture of him catching for a moment (there, not there,
+        // there; drawn out too tall, then settling). And he's never quite still: the whole length of him sways, barely.
+        float since = entity.tickCount + partial;
+        if (since < 7f && ((int) since & 1) == 1 && entity.grabbedAt < 0) return;
+        pose.pushPose();
+        float settle = Mth.clamp(since / 10f, 0f, 1f);
+        pose.scale(1f, 1f + 0.16f * (1f - settle) * (1f - settle), 1f);
+        float lean = Mth.sin(since * 0.027f + entity.getId()) * 0.7f, tip = Mth.sin(since * 0.019f + entity.getId() * 1.7f) * 0.5f;
+        if (entity.grabbedAt < 0) {
+            pose.mulPose(com.mojang.math.Axis.ZP.rotationDegrees(lean));
+            pose.mulPose(com.mojang.math.Axis.XP.rotationDegrees(tip));
+        }
+        try {
+            draw(entity, yaw, partial, pose, buffers, light);
+        } finally {
+            pose.popPose();
+        }
+    }
+
+    private void draw(FacelessEntity entity, float yaw, float partial, PoseStack pose, MultiBufferSource buffers, int light) {
         FacelessModel m = getModel();
         m.grip = 0f;
         m.hiddenTendrils = 0;

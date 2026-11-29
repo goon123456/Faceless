@@ -169,5 +169,13 @@
       "faceless:crow1",
       "faceless:crow2"
     ]
+  },
+  "woods_ambience": {
+    "sounds": [
+      {
+        "name": "faceless:woods_ambience",
+        "stream": true
+      }
+    ]
   }
 }

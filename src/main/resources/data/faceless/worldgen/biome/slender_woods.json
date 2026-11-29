@@ -25,6 +25,11 @@
         "type": "minecraft:white_ash"
       },
       "probability": 0.0016
+    },
+    "ambient_sound": "faceless:woods_ambience",
+    "additions_sound": {
+      "sound": "faceless:crow",
+      "tick_chance": 0.0004
     }
   },
   "features": [

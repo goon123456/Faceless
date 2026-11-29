@@ -59,6 +59,7 @@ public class FacelessClient {
         NeoForge.EVENT_BUS.addListener(ForestClient::onFogColor);
         NeoForge.EVENT_BUS.addListener(NightmareClient::onRenderFog);
         NeoForge.EVENT_BUS.addListener(WoodsClient::onRenderFog);
+        NeoForge.EVENT_BUS.addListener(FacelessClient::onHimGone);
         NeoForge.EVENT_BUS.addListener(MindClient::onClientTick);
         NeoForge.EVENT_BUS.addListener(MindClient::onLoggingOut);
         NeoForge.EVENT_BUS.addListener(MindClient::onNameTag);
@@ -133,6 +134,23 @@ public class FacelessClient {
     }
 
     /** Mask and hood together: nobody can see your name. */
+    /**
+     * He goes the way he came: all at once. Where he stood, for a second, there's a tall dark shape coming apart. (Only
+     * for the real one, close enough to have been seen; not the stand-ins of a tape or of someone's own head.)
+     */
+    private static void onHimGone(net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent event) {
+        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+        if (!(event.getEntity() instanceof com.faceless.entity.FacelessEntity him) || !event.getLevel().isClientSide() || mc.level != event.getLevel()
+                || mc.player == null || him.getId() < 0 || him.tickCount < 10 || him.distanceToSqr(mc.player) > 40 * 40) return;
+        var r = him.getRandom();
+        for (int i = 0; i < 44; i++) {
+            double h = r.nextDouble() * 3.3;
+            double wide = h > 2.0 && h < 2.9 ? 0.45 : 0.2; // (shoulders)
+            mc.level.addParticle(net.minecraft.core.particles.ParticleTypes.SQUID_INK, him.getX() + (r.nextDouble() - 0.5) * wide * 2, him.getY() + h,
+                    him.getZ() + (r.nextDouble() - 0.5) * wide * 2, (r.nextDouble() - 0.5) * 0.02, -0.01 - r.nextDouble() * 0.03, (r.nextDouble() - 0.5) * 0.02);
+        }
+    }
+
     private static void onNameTag(net.neoforged.neoforge.client.event.RenderNameTagEvent event) {
         if (event.getEntity() instanceof net.minecraft.world.entity.player.Player p
                 && p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD).is(com.faceless.registry.ModItems.MASK.get())
