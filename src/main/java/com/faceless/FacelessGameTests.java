@@ -2065,4 +2065,40 @@ public class FacelessGameTests {
             helper.succeed();
         });
     }
+
+    /**
+     * A custom reward is the admin's item exactly (whatever it is, a modded one too: its name, enchantments and any
+     * other data it carries), kept through a save, and paid when the quest's done; a saved quest keeps it the same way.
+     */
+    @GameTest(template = "empty", batch = "customreward")
+    public static void customRewardKeepsTheItem(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        var data = player.getData(com.faceless.registry.ModAttachments.HAUNT);
+        long now = level.getGameTime();
+        ItemStack prize = new ItemStack(Items.DIAMOND_SWORD);
+        prize.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal("Prize"));
+        prize.set(net.minecraft.core.component.DataComponents.DAMAGE, 7);
+        var tag = new net.minecraft.nbt.CompoundTag();
+        tag.putString("other_mod", "its own data");
+        prize.set(net.minecraft.core.component.DataComponents.CUSTOM_DATA, net.minecraft.world.item.component.CustomData.of(tag));
+        com.faceless.haunt.Proxy.adminAssign(player, data, now, com.faceless.haunt.Proxy.Mission.CUSTOM, 0, "do the thing", 1, prize);
+        // saved and loaded again (a restart)
+        var saved = data.serializeNBT(level.registryAccess());
+        data.deserializeNBT(level.registryAccess(), saved);
+        helper.assertTrue(ItemStack.matches(data.questReward, prize), "kept through a save: " + data.questReward);
+        player.getInventory().clearContent();
+        helper.assertTrue(com.faceless.haunt.Proxy.adminComplete(player, data, now), "done");
+        boolean got = false;
+        for (ItemStack st : player.getInventory().items) if (ItemStack.matches(st, prize)) got = true;
+        helper.assertTrue(got, "paid: that very item, with everything on it");
+        helper.assertTrue(player.getInventory().countItem(Items.DIAMOND_SWORD) == 1, "and only that");
+        // the saved quests keep it too
+        var book = new com.faceless.haunt.QuestBook.Entry("do the thing", 0, 1, prize);
+        helper.assertTrue(ItemStack.matches(ItemStack.parseOptional(level.registryAccess(), (net.minecraft.nbt.CompoundTag) book.reward().save(level.registryAccess())), prize),
+                "a saved quest's reward comes back the same");
+        com.faceless.haunt.Proxy.adminCancel(player, data, now);
+        data.proxy = false;
+        helper.succeed();
+    }
 }
