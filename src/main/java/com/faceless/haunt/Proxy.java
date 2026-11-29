@@ -497,8 +497,8 @@ public final class Proxy {
             data.nextMission = now + HauntData.DAY;
             Romance.whisper(player, "you couldn't. i knew you couldn't. come and see where i live.");
             Net.send(player, new JumpscarePayload(4));
-            DeadForest.enter(player, data);
-            return;
+            if (DeadForest.enter(player, data)) return;
+            // (no forest to take you to: then the ordinary punishment, below)
         }
         data.missionType = "";
         data.sickUntil = now + HauntData.DAY;

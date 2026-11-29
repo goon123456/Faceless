@@ -595,9 +595,10 @@ public class FacelessGameTests {
         data.missionDeadline = now - 1;
         player.tickCount = 101;
         com.faceless.haunt.Proxy.tick(player, data, now);
-        helper.assertTrue(data.forest.active, "failed: he takes you to the woods");
+        // Failed: he takes you to the woods (or, where there's no Dead Forest, as the test server has none, the usual punishment).
+        helper.assertTrue(data.missionType.isEmpty() && (data.forest.active || data.sickUntil > now), "failing it has consequences");
         // and straight back out again (nobody's here to play it, and a forest with no one in it never ends)
-        com.faceless.haunt.DeadForest.finish(player, data, true);
+        if (data.forest.active) com.faceless.haunt.DeadForest.finish(player, data, true);
         helper.succeed();
     }
 
@@ -1046,6 +1047,7 @@ public class FacelessGameTests {
         // Mock players appear near the middle of the world, among other tests' villagers: bring this one here.
         BlockPos here = helper.absolutePos(new BlockPos(2, 1, 2));
         player.moveTo(here.getX() + 0.5, here.getY(), here.getZ() + 0.5, 0f, 0f);
+        player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(com.faceless.registry.ModItems.MASK.get())); // masked, or it doesn't count
         var data = player.getData(com.faceless.registry.ModAttachments.HAUNT);
         long now = helper.getLevel().getServer().overworld().getGameTime();
         com.faceless.haunt.Proxy.become(player, data, now);
