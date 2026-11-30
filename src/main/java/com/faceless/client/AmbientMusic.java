@@ -9,7 +9,7 @@ import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.client.event.SelectMusicEvent;
 
 /**
- * Odd ambient music: at night in the overworld, and in any forest, the game's own music is swapped
+ * Odd ambient music: at night in the overworld, in any forest, and everywhere once the haunting's well on, the game's own music is swapped
  * for slow, wrong-sounding tracks (drones, a warped piano, sunken bells and dark pads). Played on the Music volume.
  */
 public final class AmbientMusic {
@@ -25,7 +25,8 @@ public final class AmbientMusic {
         boolean night = mc.level.getDayTime() % 24000 > 13000 && mc.level.getDayTime() % 24000 < 23000;
         boolean woods = mc.level.getBiome(player.blockPosition()).is(BiomeTags.IS_FOREST)
                 || mc.level.getBiome(player.blockPosition()).is(BiomeTags.IS_TAIGA);
-        if (!night && !woods) return;
+        // (and once the haunting's well under way with you: everywhere, at any hour. The game's own tunes don't come back.)
+        if (!night && !woods && Ambience.level() < 0.4f) return;
         if (music == null) music = new Music(ModSounds.AMBIENT_MUSIC, 3600, 12000, false);
         event.setMusic(music);
     }

@@ -21,6 +21,13 @@ public final class Darkness {
     /** Whether this world has the dark turned on: the world says (as you join, and when it's changed), not your own config file. */
     private static boolean world;
 
+    /** How much of their light lamps and torches give just now (1: all of it; less while he's near: see Ambience). */
+    private static float lights = 1f;
+
+    public static void lightsLow(float keep) {
+        lights = Mth.clamp(keep, 0.2f, 1f);
+    }
+
     public static void fromServer(boolean darkness) {
         world = darkness;
     }
@@ -46,7 +53,7 @@ public final class Darkness {
     public static float keeps(int block, int sky) {
         // (the first few steps of light count for little: at the very edge of a torch's reach it's still nearly black)
         float b = block / 15f;
-        float fromBlock = Mth.clamp(b * b * 3.2f, 0f, 1f);
+        float fromBlock = Mth.clamp(b * b * 3.2f, 0f, 1f) * lights;
         float open = Mth.clamp(sky / 7f, 0f, 1f); // (how much of the sky reaches here at all)
         float fromSky = open * open * Mth.lerp(day, night * (sky / 15f), 1f);
         return Math.max(fromBlock, fromSky);

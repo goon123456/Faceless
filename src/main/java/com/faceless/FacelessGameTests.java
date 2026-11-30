@@ -2886,6 +2886,12 @@ public class FacelessGameTests {
                 b += com.faceless.haunt.Atmosphere.mindGapForTest(hated, 3, rr);
             }
             helper.assertTrue(b * 2 < a, "the worse it is, the more they see things: " + a + " vs " + b);
+            // and the mood builds: nothing before it starts, more each stage, more the worse he thinks of them
+            helper.assertTrue(com.faceless.haunt.Atmosphere.level(calm, 0) == 0, "nothing before the haunting starts");
+            helper.assertTrue(com.faceless.haunt.Atmosphere.level(calm, 1) < com.faceless.haunt.Atmosphere.level(calm, 2)
+                    && com.faceless.haunt.Atmosphere.level(calm, 2) < com.faceless.haunt.Atmosphere.level(calm, 3), "more each stage");
+            helper.assertTrue(com.faceless.haunt.Atmosphere.level(hated, 2) > com.faceless.haunt.Atmosphere.level(calm, 2)
+                    && com.faceless.haunt.Atmosphere.level(hated, 3) <= 100, "more for those he hates, and never past everything");
             helper.succeed();
         });
     }

@@ -39,7 +39,8 @@ public final class Atmosphere {
     private static final class State {
         float storm;
         boolean stormSent;
-        long nextThunder, nextFlicker, nextBirds, nextSound, nextMind, nextSnuff;
+        long nextThunder, nextFlicker, nextBirds, nextSound, nextMind, nextSnuff, nextOutside, nextAnimals;
+        int level = -1;
     }
 
     private static final Map<UUID, State> STATES = new ConcurrentHashMap<>();
@@ -83,6 +84,17 @@ public final class Atmosphere {
             s.nextSound = now + 20 * (night ? 25 + r.nextInt(45) : 60 + r.nextInt(120));
             somewhere(player, level, r, night);
         }
+        // how far it's got with them: their side of the game sets its mood by it (music, fog, what they hear in the dark)
+        int lvl = level(data, stage);
+        if (Math.abs(lvl - s.level) >= 4 || now % 600 == 0) {
+            s.level = lvl;
+            Net.send(player, new MindPayload(MindPayload.LEVEL, lvl));
+        }
+        outside(player, s, r, now, lvl, night);
+        if (him != null && now >= s.nextAnimals) {
+            s.nextAnimals = now + 20;
+            animals(player, level, him, r);
+        }
         Strangers.found(player, data, now);
         mind(player, data, s, r, now, stage);
     }
@@ -110,6 +122,78 @@ public final class Atmosphere {
             s.nextThunder = now + 20 * (18 + r.nextInt(30));
             Vec3 far = player.position().add(Vec3.directionFromRotation(0, r.nextFloat() * 360f).scale(40)).add(0, 20, 0);
             play(player, BuiltInRegistries.SOUND_EVENT.wrapAsHolder(SoundEvents.LIGHTNING_BOLT_THUNDER), SoundSource.WEATHER, far, 2.2f, 0.6f + r.nextFloat() * 0.2f);
+        }
+    }
+
+    /** How far the haunting has got with someone, 0..100: nothing before it starts, more each stage, more the worse he thinks of them and the tenser it is. */
+    public static int level(HauntData data, int stage) {
+        if (stage <= 0) return 0;
+        double base = stage == 1 ? 22 : stage == 2 ? 48 : 72;
+        return (int) Math.max(0, Math.min(100, base * Math.min(1.35, Him.pressure(data)) + data.tension * 0.15));
+    }
+
+    /**
+     * Indoors, at night: something outside. Knocking that goes slowly round the house; scratching at the wall; someone
+     * walking on the roof. More often the further on it's got.
+     */
+    private static void outside(ServerPlayer player, State s, RandomSource r, long now, int lvl, boolean night) {
+        ServerLevel level = player.serverLevel();
+        if (!night || lvl < 15 || now < s.nextOutside) return;
+        s.nextOutside = now + (long) (20 * (50 + r.nextInt(110)) * FacelessConfig.rarity() / 5.0 / (0.4 + lvl / 100.0));
+        BlockPos at = player.blockPosition();
+        if (level.canSeeSky(at.above()) || at.getY() < level.getSeaLevel() - 12 || Wards.sanctuary(level, at)) return; // (under a roof, not down a mine)
+        Vec3 here = player.position();
+        float start = r.nextFloat() * 360f;
+        switch (r.nextInt(3)) {
+            case 0 -> { // knocking, going round
+                int turn = r.nextBoolean() ? 1 : -1;
+                for (int i = 0; i < 4; i++) {
+                    Vec3 wall = here.add(Vec3.directionFromRotation(0, start + turn * i * 80f).scale(5.5)).add(0, 1.2, 0);
+                    Correspondence.later(player, 1 + i * 50, p -> {
+                        play(p, ModSounds.KNOCK, SoundSource.HOSTILE, wall, 1.3f, 0.75f);
+                    });
+                }
+            }
+            case 1 -> { // scratching, at one spot, slowly
+                Vec3 wall = here.add(Vec3.directionFromRotation(0, start).scale(5)).add(0, 1, 0);
+                for (int i = 0; i < 5; i++) {
+                    Correspondence.later(player, 1 + i * 14 + r.nextInt(6), p -> play(p, BuiltInRegistries.SOUND_EVENT.wrapAsHolder(SoundEvents.AXE_SCRAPE),
+                            SoundSource.HOSTILE, wall, 0.9f, 0.5f + p.getRandom().nextFloat() * 0.15f));
+                }
+            }
+            default -> { // someone on the roof, walking across
+                Vec3 way = Vec3.directionFromRotation(0, start);
+                for (int i = 0; i < 7; i++) {
+                    Vec3 step = here.add(way.scale(-4.5 + i * 1.5)).add(0, 4.5, 0);
+                    Correspondence.later(player, 1 + i * 13, p -> play(p, ModSounds.FOOTSTEP, SoundSource.HOSTILE, step, 1.2f, 0.8f));
+                }
+            }
+        }
+    }
+
+    /**
+     * The animals know he's there. Anything near him or them stops what it's doing and faces him; dogs growl at him,
+     * cats hiss; a horse being ridden his way balks.
+     */
+    private static void animals(ServerPlayer player, ServerLevel level, FacelessEntity him, RandomSource r) {
+        Vec3 where = him.position();
+        for (net.minecraft.world.entity.animal.Animal a : level.getEntitiesOfClass(net.minecraft.world.entity.animal.Animal.class,
+                player.getBoundingBox().inflate(20), x -> x.isAlive() && x.distanceToSqr(where) < 34 * 34)) {
+            a.getNavigation().stop();
+            a.getLookControl().setLookAt(where.x, where.y + 2.5, where.z, 30f, 30f);
+            if (a instanceof net.minecraft.world.entity.animal.Wolf && r.nextInt(4) == 0) {
+                play(player, BuiltInRegistries.SOUND_EVENT.wrapAsHolder(SoundEvents.WOLF_GROWL), SoundSource.NEUTRAL, a.position(), 1f, 0.9f);
+            } else if (a instanceof net.minecraft.world.entity.animal.Cat && r.nextInt(4) == 0) {
+                play(player, BuiltInRegistries.SOUND_EVENT.wrapAsHolder(SoundEvents.CAT_HISS), SoundSource.NEUTRAL, a.position(), 1f, 1f);
+            } else if (a instanceof net.minecraft.world.entity.animal.horse.AbstractHorse horse && horse.getControllingPassenger() == player) {
+                // ridden toward him: it won't go
+                Vec3 toHim = where.subtract(horse.position()).multiply(1, 0, 1).normalize(), going = horse.getDeltaMovement().multiply(1, 0, 1);
+                if (going.lengthSqr() > 0.01 && going.normalize().dot(toHim) > 0.4 && horse.distanceToSqr(where) < 26 * 26) {
+                    horse.setDeltaMovement(going.scale(-0.4).add(0, horse.getDeltaMovement().y, 0));
+                    horse.hurtMarked = true;
+                    horse.makeMad();
+                }
+            }
         }
     }
 

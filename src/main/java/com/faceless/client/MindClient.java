@@ -84,6 +84,7 @@ public final class MindClient {
                 wrongItem = WRONG_ITEMS[RAND.nextInt(WRONG_ITEMS.length)];
             }
             case MindPayload.FAKE_HIM -> showFake(mc, player, ticks);
+            case MindPayload.LEVEL -> Ambience.level(ticks);
             default -> { }
         }
     }

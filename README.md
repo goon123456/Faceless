@@ -166,6 +166,17 @@ What this can't stop is someone who rewrites their own copy of the game. It stop
 - **In his woods there's always something**: a twig, a knock, a low hum, a crow somewhere; more at night.
 - **Abandoned camps** in his woods (and, rarely, in ordinary forest): a small tent with a bedroll, a fire long cold, a log to sit on, and a barrel of what they brought: food, torches, sometimes salt, incense or a charm, and now and then a torn page of what happened to them. Two camps in three still have their camcorder lying by the fire, with a tape in it. Camps only generate in new chunks and can be turned off (`world.camps`).
 
+**The mood builds** (same setting). Nothing on the first day; more with each stage of the haunting, more the worse he thinks of you:
+
+- **His music, not the game's.** The slow, wrong-sounding tracks already played at night and in forests; once the haunting is well under way they replace the game's own music everywhere, at any hour.
+- **Your breathing** joins your heartbeat when you're frightened: short and quick, quicker the closer he is.
+- **Things in the dark.** Stand in pitch black for more than about eight seconds and you start to hear them: a drip, something shifting, grit coming down, a creak, a step behind you that isn't yours, a breath.
+- **Something outside.** Under a roof at night: knocking that goes slowly round the house, scratching at one spot on the wall, someone walking across the roof.
+- **Fog comes in** at night out of doors, and closes in further the longer you've been haunted (down to about 26 blocks at the worst), not only in his woods.
+- **Lights burn low near him.** Within about 22 blocks every torch, lantern and lamp gives less than half its light and gutters, and comes back when he's gone. (Needs the darkness setting on.)
+- **The cold.** Within about 14 blocks your breath shows as mist and frost creeps in at the edges of the screen.
+- **The animals know.** Anything near him stops and faces him; dogs growl at him and cats hiss; a horse you're riding his way balks and backs off.
+
 **You start seeing things** (same setting): from the second stage of the haunting, every few minutes (more often the worse he thinks of you, never where your wards reach), one of these happens for a few seconds:
 
 - **He's at the edge of your screen**, standing between the trees. Turn to look and nobody's there.
