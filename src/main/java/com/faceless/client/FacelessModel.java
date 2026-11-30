@@ -22,7 +22,7 @@ import net.minecraft.world.entity.Entity;
  * thumb, that twitch. They wave, slowly and boneless; they beckon, the long fingers curling; one holds a child's hand.
  * His chest rises and falls. Now and then his head snaps to one side and slowly straightens.
  * The jacket's tails and its open front move in the wind; the shoulders are padded, the collar turned up.
- * Six long tapering tendrils drift behind him like seaweed; they curl over his shoulders toward
+ * Six long tapering tendrils drift behind him like seaweed (and three more hang from the small of his back, down to the ground); they curl over his shoulders toward
  * you as you come closer, and lash when he's about to take you.
  *
  * Texture: textures/entity/faceless.png, 128x128 (made by tools/GenTextures.java).
@@ -30,10 +30,13 @@ import net.minecraft.world.entity.Entity;
 public class FacelessModel extends HierarchicalModel<FacelessEntity> {
     public static final ModelLayerLocation LAYER = new ModelLayerLocation(Faceless.id("faceless"), "main");
 
-    public static final int TENDRILS = 6;
+    /** Six over his shoulders (0..5), and three that hang from the small of his back (6..8), down toward the ground. */
+    public static final int TENDRILS = 9, RISING = 6;
     public static final int SEGMENTS = 14;
     private static final float SEGMENT_LENGTH = 2.6f;
-    private static final float[] TENDRIL_X = {-2.6f, -1.6f, -0.6f, 0.6f, 1.6f, 2.6f};
+    private static final float[] TENDRIL_X = {-2.6f, -1.6f, -0.6f, 0.6f, 1.6f, 2.6f, -1.8f, 0f, 1.8f};
+    /** How far down his back each grows from (model pixels below the top of his torso). */
+    private static final float[] TENDRIL_Y = {3f, 5f, 3f, 5f, 3f, 5f, 11f, 12f, 11f};
     private static final int FINGERS = 4;
     /** Where each finger grows from across the palm (three pixels wide): apart, so you can count them. */
     private static final float[] FINGER_X = {-1.2f, -0.4f, 0.4f, 1.2f};
@@ -85,7 +88,7 @@ public class FacelessModel extends HierarchicalModel<FacelessEntity> {
 
     /** Where tendril {@code i} grows from, in model pixels. */
     public static org.joml.Vector3f tendrilRoot(int i) {
-        return new org.joml.Vector3f(TENDRIL_X[i], -24f + 3f + (i % 2) * 2f, 1.5f);
+        return new org.joml.Vector3f(TENDRIL_X[i], -24f + TENDRIL_Y[i], 1.5f);
     }
 
     public FacelessModel(ModelPart root) {
@@ -186,7 +189,7 @@ public class FacelessModel extends HierarchicalModel<FacelessEntity> {
         // Tendrils grow from between his shoulder blades: ten segments each, thinner toward the tips.
         for (int i = 0; i < TENDRILS; i++) {
             PartDefinition part = torso.addOrReplaceChild("tendril_" + i, segment(0),
-                    PartPose.offset(TENDRIL_X[i], 3f + (i % 2) * 2f, 1.5f));
+                    PartPose.offset(TENDRIL_X[i], TENDRIL_Y[i], 1.5f));
             for (int j = 1; j < SEGMENTS; j++) {
                 part = part.addOrReplaceChild("seg_" + j, segment(j), PartPose.offset(0f, 0f, SEGMENT_LENGTH));
             }
@@ -543,9 +546,10 @@ public class FacelessModel extends HierarchicalModel<FacelessEntity> {
 
         // ---- tendrils: always alive. A slow wave runs from root to tip, like seaweed in a current.
         float speed = 1f + 3f * lash;
-        for (int i = 0; i < TENDRILS; i++) {
+        for (int i = RISING; i < TENDRILS; i++) hang(i, age, a, lash, speed);
+        for (int i = 0; i < RISING; i++) {
             tendrils[i][0].visible = (hiddenTendrils & (1 << i)) == 0;
-            float side = (i - (TENDRILS - 1) / 2f) / ((TENDRILS - 1) / 2f); // -1 .. 1
+            float side = (i - (RISING - 1) / 2f) / ((RISING - 1) / 2f); // -1 .. 1
             ModelPart base = tendrils[i][0];
             // Fanned out wide behind him, a little above the shoulders.
             base.yRot = side * (0.85f + 0.25f * a + 0.3f * lash) + Mth.sin(age * 0.017f * speed + i * 1.7f) * 0.12f;
@@ -577,6 +581,31 @@ public class FacelessModel extends HierarchicalModel<FacelessEntity> {
         windStrength = (float) w.strength();
         windBack = (float) (w.x() * fx + w.z() * fz) * windStrength;
         windSide = (float) (w.x() * fz - w.z() * fx) * windStrength;
+    }
+
+    /**
+     * One of the tendrils from the small of his back: hanging, heavy, down behind his legs nearly to the ground,
+     * swaying and coiling a little at the tip. Close to you they lift off the ground and feel toward you; about to
+     * take you, they whip out with the rest.
+     */
+    private void hang(int i, float age, float a, float lash, float speed) {
+        tendrils[i][0].visible = (hiddenTendrils & (1 << i)) == 0;
+        float side = (i - RISING - 1f); // -1, 0, 1
+        float lift = 0.6f * a + 1.2f * lash; // (0 hanging .. up and out)
+        ModelPart base = tendrils[i][0];
+        base.yRot = side * (0.35f + 0.25f * a + 0.4f * lash) + Mth.sin(age * 0.013f * speed + i * 2.3f) * 0.15f;
+        base.xRot = -0.55f + 0.12f * Mth.sin(age * 0.011f + i) + 0.35f * lift;
+        base.zRot = side * 0.2f;
+        for (int j = 1; j < SEGMENTS; j++) {
+            ModelPart seg = tendrils[i][j];
+            float wave = age * 0.04f * speed + i * 1.9f - j * 0.38f;
+            float amp = (0.025f + 0.009f * j) * (1f + 0.8f * a + 1.5f * lash);
+            // drooping, each joint a little further down, the tip curling back on itself now and then
+            float droop = -0.07f * (1f - Math.min(1f, lift)) + 0.04f * lift;
+            float coil = j > SEGMENTS - 4 ? 0.12f * Mth.sin(age * 0.023f + i * 3.1f) : 0f;
+            seg.xRot = droop + Mth.sin(wave) * amp + coil;
+            seg.yRot = Mth.cos(wave * 0.7f + i * 1.7f) * amp * 0.9f;
+        }
     }
 
     private static float distanceToCamera(Entity entity) {
