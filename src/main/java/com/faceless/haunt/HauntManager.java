@@ -590,6 +590,17 @@ public final class HauntManager {
                     ctx.getSource().sendSuccess(() -> Component.literal("The ground is dry."), false);
                     return 1;
                 }))
+                // Playtesting: writes down what you saw, with everything about the moment, in faceless_bugs.txt.
+                .then(Commands.literal("bug").then(Commands.argument("what", com.mojang.brigadier.arguments.StringArgumentType.greedyString()).executes(ctx -> {
+                    ServerPlayer p = ctx.getSource().getPlayerOrException();
+                    String where = BugNotes.write(p, com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "what"));
+                    if (where == null) {
+                        ctx.getSource().sendFailure(Component.literal("Couldn't write the note."));
+                        return 0;
+                    }
+                    ctx.getSource().sendSuccess(() -> Component.literal("Noted, in " + where), false);
+                    return 1;
+                })))
                 // For testing: lightning somewhere off from you, for you alone (near: a crack; plain: a boom; far: a rumble).
                 .then(forPlayer("thunder", (ctx, p) -> {
                     com.faceless.world.Storms.strike(p.serverLevel(), p, p.getRandom(), p, 500);

@@ -256,7 +256,7 @@ public final class Obsession {
 
     static boolean candidate(ServerPlayer p, HauntData d, long now) {
         return !p.isSpectator() && !d.proxy && d.ending == Ending.NONE && !d.forest.active && !HimMode.active(p)
-                && (d.daysHaunted(now) >= DAYS_FIRST || d.stageOverride >= 3) && p.level().dimension() == Level.OVERWORLD;
+                && (d.daysHaunted(now) >= DAYS_FIRST || d.stageOverride >= 3 || FacelessConfig.pace() > 1 && d.storyDays(now) >= DAYS_FIRST) && p.level().dimension() == Level.OVERWORLD;
     }
 
     private static void choose(MinecraftServer server, Record r, long now) {
@@ -315,7 +315,7 @@ public final class Obsession {
         }
         if (b.isSpectator() || b.level().dimension() != Level.OVERWORLD) return;
         int before = r.stage();
-        r.attention++;
+        r.attention += FacelessConfig.pace() > 1 ? 20 : 1; // (fast-forward: weeks in about twenty minutes)
         int stage = r.stage();
         if (stage != before) onStage(b, r, stage, now);
         if (r.attention % 60 == 0) r.setDirty();

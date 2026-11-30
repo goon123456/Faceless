@@ -20,6 +20,7 @@ public final class Settings {
 
     private static List<Opt> opts() {
         List<Opt> o = new ArrayList<>();
+        o.add(new Opt("fastForward", "Fast-forward (for playtesting)", FacelessConfig.FAST_FORWARD, 0, 0));
         o.add(new Opt("eventSpacing", "How rare his visits are (1-20)", FacelessConfig.RARITY, 1, 20));
         o.add(new Opt("newPlayerGraceDays", "Quiet days for a new player", FacelessConfig.QUIET_DAYS, 0, 30));
         o.add(new Opt("finale", "The endings", FacelessConfig.ENDINGS, 0, 0));

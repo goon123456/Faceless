@@ -104,10 +104,10 @@ public final class Puddles {
         if (level.isRaining()) {
             boolean storm = level.isThundering();
             float most = storm ? STORM_MOST : RAIN_MOST;
-            if (w.now < most) w.now = Math.min(most, w.now + RISE * level.getRainLevel(1f) * (storm ? 1.6f : 1f));
+            if (w.now < most) w.now = Math.min(most, w.now + RISE * FacelessConfig.pace() * level.getRainLevel(1f) * (storm ? 1.6f : 1f));
             else if (w.now > most) w.now = Math.max(most, w.now - DRY * 0.35f); // (the storm has eased off to rain)
         } else if (w.now > 0f) {
-            w.now = Math.max(0f, w.now - DRY * (level.isDay() ? 1f : 0.35f));
+            w.now = Math.max(0f, w.now - DRY * FacelessConfig.pace() * (level.isDay() ? 1f : 0.35f));
         }
         if (w.now != before && Math.abs(w.now - w.saved) > 0.01f) {
             w.saved = w.now;

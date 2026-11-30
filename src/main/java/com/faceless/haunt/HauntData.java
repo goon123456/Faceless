@@ -200,7 +200,7 @@ public class HauntData implements INBTSerializable<CompoundTag> {
      */
     public double storyDays(long now) {
         if (firstTick < 0) return 0;
-        return (now - firstTick) / (double) DAY * (1.0 + escapes * 0.6) / com.faceless.config.FacelessConfig.rarity();
+        return (now - firstTick) / (double) DAY * (1.0 + escapes * 0.6) / com.faceless.config.FacelessConfig.rarity() * com.faceless.config.FacelessConfig.pace();
     }
 
     public long daysHaunted(long now) {

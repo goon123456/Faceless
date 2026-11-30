@@ -37,6 +37,7 @@ public final class FacelessConfig {
     public static final ModConfigSpec.BooleanValue CARRIED_LIGHT;
     public static final ModConfigSpec.BooleanValue CAMPS;
     public static final ModConfigSpec.IntValue RARITY;
+    public static final ModConfigSpec.BooleanValue FAST_FORWARD;
     public static final ModConfigSpec.IntValue QUIET_DAYS;
     public static final ModConfigSpec.BooleanValue SUBTLE;
     public static final ModConfigSpec.IntValue TALK_DB;
@@ -80,6 +81,9 @@ public final class FacelessConfig {
                 .define("finale", true);
         RARITY = b.comment("Event spacing: 1 = frequent, 5 = default, 20 = very rare.")
                 .defineInRange("eventSpacing", 5, 1, 20);
+        FAST_FORWARD = b.comment("For playtesting: everything comes much sooner (his visits as often as they go, no quiet first days, the",
+                        "haunting's stages and his obsession ten to twenty times as fast, puddles in minutes). Off for real play.")
+                .define("fastForward", false);
         QUIET_DAYS = b.comment("In-game days with no events for a newly joined player.")
                 .defineInRange("newPlayerGraceDays", 3, 0, 30);
         SUBTLE = b.comment("Keep on-screen messages to a minimum.")
@@ -238,11 +242,18 @@ public final class FacelessConfig {
         SPEC.save();
     }
 
+    /** Fast-forward (playtesting): how many times faster the slow things go (1 when it's off). */
+    public static int pace() {
+        return SPEC.isLoaded() && FAST_FORWARD.get() ? 10 : 1;
+    }
+
     public static int rarity() {
+        if (pace() > 1) return 1;
         return SPEC.isLoaded() ? RARITY.get() : 5;
     }
 
     public static int quietDays() {
+        if (pace() > 1) return 0;
         return SPEC.isLoaded() ? QUIET_DAYS.get() : 3;
     }
 
