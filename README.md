@@ -170,13 +170,14 @@ What this can't stop is someone who rewrites their own copy of the game. It stop
 
 - **Fog that looks like fog.** Distant things fade into the colour of the air (grey in daylight rain, a dark blue-grey under the moon, black on a moonless night) with no hard edge; it thickens and thins slowly; and wisps of mist lie on the ground and drift past with the air.
 - **Rain brings fog, by day too** (down to about 55 blocks, less in a thunderstorm), and when you're out in it **drops land on your view and run down it**, more when you look up. They stop under a roof.
-- **Rain that looks like rain.** The game's thick blue lines are replaced by thin, pale, see-through streaks of different lengths.
-- **Puddles.** Once it has rained for a minute, water starts to stand on open ground near players, in spots where it wouldn't run off; more gather the longer it rains, faster in a thunderstorm. The rain dances on them, and they splash (sight and sound) when anything walks through; sneaking is quiet. When the rain stops they dry up: quickly in the sun, slowly at night or in shade. They only ever form in empty air, never in place of grass or anything else. Setting: `haunt.puddles`.
-- **New rain sound.** The game's rain is replaced: a wash of hiss with thousands of single drops over it out in the open, and a dull drumming on the roof when you're under cover.
+- **Rain that looks like rain.** The game's thick blue lines are replaced by sparse, thin, pale streaks that lean a little, and the blue splash specks are pale to match.
+- **Puddles.** Once it has rained for a minute, water starts to stand on open ground near players, in spots where it wouldn't run off. A pool starts small and spreads the longer it rains (faster in a thunderstorm) into a few big uneven pools with a wandering shoreline, never water on every block. They have a faint moving sheen, raindrops leave rings on them, and they splash (sight and sound) when walked through; sneaking is quiet. When the rain stops they dry from the edges in: quickly in the sun, slowly at night or in shade. They only form in empty air and never replace anything: where grass or a flower is in the way, the plant is left exactly as it is and the water is drawn under it. `/faceless puddles` leaves a long rain's worth at once, for testing. Setting: `haunt.puddles`.
+- **Rain on the windows.** Glass and glass panes with rain falling against them are beaded with drops on the wet side, and a few run down; it dries off a few minutes after the rain stops. Drawn only: nothing in the world changes.
+- **New rain sound.** The game's rain is replaced with real recordings: steady rain out in the open, and rain on a roof and window when you're under cover.
 - **Wind** you can hear in the open: louder in rain, up high and in fog; gone indoors.
 - **Footsteps sound like what's underfoot.** Over the game's own step sound: the swish of grass, the grind of gravel and dirt, a heel on a board, the click of a sole on stone, and a splash when it's raining.
 
-These sounds are made by the mod from scratch (no recordings; `python3 tools/gen_weather_sounds.py` remakes them). The new ones are played in the world, not flat in your ears, so **Sound Physics Remastered** (now required) gives them echo in caves and muffles them through walls like everything else.
+These sounds are real public-domain recordings from OpenGameArt (credits below; `tools/import_weather_sounds.py` cuts them). The new ones are played in the world, not flat in your ears, so **Sound Physics Remastered** (now required) gives them echo in caves and muffles them through walls like everything else.
 
 **The mood builds** (same setting). Nothing on the first day; more with each stage of the haunting, more the worse he thinks of you:
 
@@ -302,6 +303,11 @@ These sounds are public domain (CC0) recordings from [OpenGameArt](https://openg
 - Footsteps: "Different steps on wood, stone, leaves, gravel and mud" by TinyWorlds; twigs: "35 wooden cracks/hits/destructions" by Independent.nu
 - Cough: "Old Man Cough" by AntumDeluge; creaky floor: "Tree Creaking" by AntumDeluge; TV static: "Frequency Static Sound Effects" by bretbernhoft
 - Tendrils: "Tree Creaking" by AntumDeluge (from Department64), "40 CC0 water / splash / slime SFX" by rubberduck, and "Squish Sounds Effects" by EZduzziteh
+- Rain: "Rain (loopable)" by Ylmir; under a roof: "Rain in the Gutter Loop" by Ogrebane and "Rain on Window Loop" by alxl
+- Wind: "Storm Arwen 2022" by Tsorthan Grove
+- Footsteps: "Different steps on wood, stone, leaves, gravel and mud" by TinyWorlds, "Fantozzi's Footsteps (Grass/Sand & Stone)" and "42 Snow and Gravel Footsteps" by qubodup (the latter recorded by Corsica_S), "Footsteps" by GboxMikeFozzy, and "100 CC0 SFX #2" by rubberduck
+- Crows: "Crows singing" by IgnasD and "Crow caw" by zeroisnotnull
+- The woods: "AMB Outside 1" by Kresiek The Furry, with "Tree Creaking" and "Storm Arwen 2022" again (cut and mixed by `tools/import_weather_sounds.py`)
 - Whispers: "Voices of Madness" by eugeneloza (the menacing takes, cut into phrases); breath: "Ghost breath" by qubodup. `tools/import_oga_sounds.py` downloads and prepares them.
 
 - Music: "Ancient Caverns" by congusbongus (pitched down), "Dark Ambient Drone" by Tsorthan Grove (slowed), "Cold Silence" by Eponasoft, "Haunting Piano" by Emma_MA (slowed and warped), "Cathedral in the Forest" by congusbongus (pitched down), and in the Dead Forest "Horror Atmosphere" by SubspaceAudio. At night, and in forests, these replace the game's own music.

@@ -538,6 +538,20 @@ public final class HauntManager {
                     com.faceless.network.Net.send(p, new com.faceless.network.AdminStatePayload(state));
                     return 1;
                 }))
+                // For testing: makes it rain and leaves the pools a long rain would, at once (on open ground, and under grass and flowers).
+                .then(forPlayer("puddles", (ctx, p) -> {
+                    ServerLevel lvl = p.serverLevel();
+                    lvl.setWeatherParameters(0, 20 * 300, true, false);
+                    lvl.setRainLevel(1f);
+                    int made = 0;
+                    // (about what twenty minutes of steady rain leaves)
+                    for (int i = 0; i < 14000; i++) {
+                        if (com.faceless.world.Puddles.rain(lvl, p.getBlockX() + lvl.random.nextInt(49) - 24, p.getBlockZ() + lvl.random.nextInt(49) - 24, lvl.random)) made++;
+                    }
+                    int n = made;
+                    ctx.getSource().sendSuccess(() -> Component.literal(n + " blocks of standing water around you, as after a long rain."), false);
+                    return 1;
+                }))
                 // A missing person's trail, starting just ahead of you: poster, boot prints, backpack, nailed pages, his tree.
                 .then(forPlayer("trail", (ctx, p) -> {
                     String who = MissingTrail.lay(p, true);

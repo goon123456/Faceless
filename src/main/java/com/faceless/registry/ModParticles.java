@@ -14,6 +14,9 @@ public final class ModParticles {
     /** A wisp of ground mist, drifting (your side of the game makes them where there's fog: see client/Weather). */
     public static final DeferredHolder<ParticleType<?>, SimpleParticleType> MIST =
             PARTICLES.register("mist", () -> new SimpleParticleType(true));
+    /** A ring spreading where a raindrop lands on standing water (see block/PuddleBlock). */
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> RIPPLE =
+            PARTICLES.register("ripple", () -> new SimpleParticleType(false));
     /** A crow, startled up out of a tree (see haunt/Atmosphere). */
     public static final DeferredHolder<ParticleType<?>, SimpleParticleType> CROW =
             PARTICLES.register("crow", () -> new SimpleParticleType(true));

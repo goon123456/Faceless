@@ -3360,9 +3360,24 @@ public class FacelessGameTests {
                 helper.assertTrue(level.getBlockState(c).is(com.faceless.registry.ModBlocks.PUDDLE.get()), "a puddle");
                 helper.assertTrue(!com.faceless.world.Puddles.gather(level, c.getX(), c.getZ(), r), "not on top of one that's there");
                 helper.assertTrue(!com.faceless.world.Puddles.gather(level, c.getX() + 4, c.getZ(), r), "not at an edge, where it would run off");
+                level.setBlock(c.offset(2, -1, 0), Blocks.GRASS_BLOCK.defaultBlockState(), 2);
+                level.setBlock(c.offset(0, -1, 2), Blocks.GRASS_BLOCK.defaultBlockState(), 2);
                 level.setBlock(c.offset(2, 0, 0), Blocks.SHORT_GRASS.defaultBlockState(), 2);
-                helper.assertTrue(!com.faceless.world.Puddles.gather(level, c.getX() + 2, c.getZ(), r) && level.getBlockState(c.offset(2, 0, 0)).is(Blocks.SHORT_GRASS),
-                        "and never in place of something growing there");
+                level.setBlock(c.offset(0, 0, 2), Blocks.POPPY.defaultBlockState(), 2);
+                helper.assertTrue(com.faceless.world.Puddles.gather(level, c.getX() + 2, c.getZ(), r) && level.getBlockState(c.offset(2, 0, 0)).is(Blocks.SHORT_GRASS)
+                        && com.faceless.world.Puddles.wet(level, c.offset(2, 0, 0)), "under grass, the grass left as it was");
+                helper.assertTrue(com.faceless.world.Puddles.gather(level, c.getX(), c.getZ() + 2, r) && level.getBlockState(c.offset(0, 0, 2)).is(Blocks.POPPY)
+                        && com.faceless.world.Puddles.wet(level, c.offset(0, 0, 2)), "and under a flower");
+                helper.assertTrue(!com.faceless.world.Puddles.driesWithin(level, c.offset(2, 0, 0), 4000), "it doesn't dry while it rains on it");
+                // a pool joins up: each block knows which sides are water, under a plant or not
+                helper.assertTrue(com.faceless.world.Puddles.gather(level, c.getX() + 1, c.getZ(), r), "between the two");
+                helper.assertTrue(level.getBlockState(c.offset(1, 0, 0)).getValue(com.faceless.block.PuddleBlock.MASK) == (2 | 8)
+                        && level.getBlockState(c).getValue(com.faceless.block.PuddleBlock.MASK) == 2, "joined east and west");
+                level.removeBlock(c.offset(1, 0, 0), false);
+                // and a long rain leaves a few pools, not water on every block
+                int made = 0;
+                for (int i = 0; i < 20000; i++) if (com.faceless.world.Puddles.rain(level, c.getX() + 20 + r.nextInt(21), c.getZ() + r.nextInt(21), r)) made++;
+                helper.assertTrue(made < 21 * 21 / 2, "never most of the ground: " + made);
                 level.setBlock(c.offset(-2, 3, 0), Blocks.STONE.defaultBlockState(), 2);
             } else {
                 level.setBlock(c, com.faceless.registry.ModBlocks.PUDDLE.get().defaultBlockState(), 3);
@@ -3375,6 +3390,11 @@ public class FacelessGameTests {
                 int goes = 0;
                 for (; goes < 200 && level.getBlockState(c).is(com.faceless.registry.ModBlocks.PUDDLE.get()); goes++) level.getBlockState(c).randomTick(level, c, r);
                 helper.assertTrue(level.getBlockState(c).isAir(), "it dries up in the sun");
+                if (rains) {
+                    helper.assertTrue(com.faceless.world.Puddles.driesWithin(level, c.offset(2, 0, 0), 20000) && level.getBlockState(c.offset(2, 0, 0)).is(Blocks.SHORT_GRASS),
+                            "the water under the grass dries too, and the grass is still there");
+                    level.removeBlock(c.offset(0, 0, 2), false);
+                }
                 for (BlockPos q : BlockPos.betweenClosed(c.offset(-4, -1, -4), c.offset(4, 6, 4))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
                 helper.succeed();
             });

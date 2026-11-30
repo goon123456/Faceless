@@ -30,12 +30,16 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  */
 public class PuddleBlock extends Block {
     public static final MapCodec<PuddleBlock> CODEC = simpleCodec(PuddleBlock::new);
-    public static final IntegerProperty SHAPE = IntegerProperty.create("shape", 0, 3);
+    /** Which neighbours are water too: north 1, east 2, south 4, west 8. The picture's shoreline runs along the sides that aren't. */
+    public static final IntegerProperty MASK = IntegerProperty.create("mask", 0, 15);
+    /** One of three shorelines, so a long edge doesn't repeat. */
+    public static final IntegerProperty VARIANT = IntegerProperty.create("variant", 0, 2);
+    private static final Direction[] SIDES = {Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST};
     private static final VoxelShape FLAT = Block.box(0, 0, 0, 16, 0.5, 16);
 
     public PuddleBlock(BlockBehaviour.Properties properties) {
         super(properties);
-        registerDefaultState(stateDefinition.any().setValue(SHAPE, 0));
+        registerDefaultState(stateDefinition.any().setValue(MASK, 0).setValue(VARIANT, 0));
     }
 
     @Override
@@ -45,7 +49,7 @@ public class PuddleBlock extends Block {
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(SHAPE);
+        builder.add(MASK, VARIANT);
     }
 
     @Override
@@ -58,16 +62,34 @@ public class PuddleBlock extends Block {
         return level.getBlockState(pos.below()).isFaceSturdy(level, pos.below(), Direction.UP);
     }
 
-    @Override
-    protected BlockState updateShape(BlockState state, Direction direction, BlockState neighbor, LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
-        return direction == Direction.DOWN && !state.canSurvive(level, pos) ? Blocks.AIR.defaultBlockState()
-                : super.updateShape(state, direction, neighbor, level, pos, neighborPos);
+    /** Water lies here: a puddle, or (on the server's word) under a plant. */
+    public static boolean water(LevelReader level, BlockPos pos) {
+        return level.getBlockState(pos).getBlock() instanceof PuddleBlock
+                || level instanceof ServerLevel server && com.faceless.world.Puddles.wet(server, pos);
     }
 
-    /** It dries: quickly in the sun, slowly in shade or at night; not while it's raining on it. */
+    public static int mask(LevelReader level, BlockPos pos) {
+        int mask = 0;
+        for (int i = 0; i < 4; i++) if (water(level, pos.relative(SIDES[i]))) mask |= 1 << i;
+        return mask;
+    }
+
+    /** A puddle for this spot, joined to whatever water is next to it. */
+    public static BlockState at(LevelReader level, BlockPos pos) {
+        return com.faceless.registry.ModBlocks.PUDDLE.get().defaultBlockState().setValue(MASK, mask(level, pos))
+                .setValue(VARIANT, Math.floorMod(pos.getX() * 7 + pos.getZ() * 13 + pos.getY(), 3));
+    }
+
+    @Override
+    protected BlockState updateShape(BlockState state, Direction direction, BlockState neighbor, LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
+        if (direction == Direction.DOWN && !state.canSurvive(level, pos)) return Blocks.AIR.defaultBlockState();
+        return direction.getAxis().isHorizontal() ? state.setValue(MASK, mask(level, pos)) : state;
+    }
+
+    /** It dries from the edges in: quickly in the sun, slowly in shade or at night; not while it's raining on it. */
     @Override
     protected void randomTick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
-        if (level.isRainingAt(pos.above())) return;
+        if (level.isRainingAt(pos.above()) || state.getValue(MASK) == 15) return; // (the middle of a pool goes last)
         boolean sun = level.isDay() && !level.isRaining() && level.canSeeSky(pos.above());
         if (random.nextInt(sun ? 3 : 24) == 0) level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
     }
@@ -86,8 +108,9 @@ public class PuddleBlock extends Block {
     @Override
     public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
         if (!level.isRainingAt(pos.above())) return;
-        for (int i = 0; i < 2; i++) {
-            level.addParticle(ParticleTypes.SPLASH, pos.getX() + random.nextDouble(), pos.getY() + 0.08, pos.getZ() + random.nextDouble(), 0, 0.02, 0);
+        if (random.nextInt(3) == 0) level.addParticle(ParticleTypes.SPLASH, pos.getX() + random.nextDouble(), pos.getY() + 0.08, pos.getZ() + random.nextDouble(), 0, 0.02, 0);
+        if (random.nextInt(2) == 0) {
+            level.addParticle(com.faceless.registry.ModParticles.RIPPLE.get(), pos.getX() + 0.2 + random.nextDouble() * 0.6, pos.getY() + 0.02, pos.getZ() + 0.2 + random.nextDouble() * 0.6, 0, 0, 0);
         }
     }
 }

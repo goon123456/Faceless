@@ -20,6 +20,10 @@ public final class ClientHooks {
         Darkness.seesInDark(really);
     }
 
+    public static void wet(java.util.List<net.minecraft.core.BlockPos> spots) {
+        WetGround.set(spots);
+    }
+
     public static void mind(int kind, int ticks) {
         MindClient.play(kind, ticks);
     }

@@ -207,6 +207,8 @@ public class Faceless {
                 }));
         registrar.playToClient(com.faceless.network.MindPayload.TYPE, com.faceless.network.MindPayload.CODEC,
                 (payload, context) -> context.enqueueWork(() -> com.faceless.client.ClientHooks.mind(payload.kind(), payload.ticks())));
+        registrar.playToClient(com.faceless.network.WetPayload.TYPE, com.faceless.network.WetPayload.CODEC,
+                (payload, context) -> context.enqueueWork(() -> com.faceless.client.ClientHooks.wet(payload.spots())));
         registrar.playToClient(com.faceless.network.SightPayload.TYPE, com.faceless.network.SightPayload.CODEC,
                 (payload, context) -> context.enqueueWork(() -> com.faceless.client.ClientHooks.seesInDark(payload.sees())));
         registrar.playToServer(com.faceless.network.TamperPayload.TYPE, com.faceless.network.TamperPayload.CODEC,

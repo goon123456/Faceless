@@ -1,76 +1,148 @@
 {
-  "variants": {
-    "shape=0": [
-      {
-        "model": "faceless:block/puddle_0",
-        "y": 0
-      },
-      {
-        "model": "faceless:block/puddle_0",
-        "y": 90
-      },
-      {
-        "model": "faceless:block/puddle_0",
-        "y": 180
-      },
-      {
-        "model": "faceless:block/puddle_0",
-        "y": 270
-      }
-    ],
-    "shape=1": [
-      {
-        "model": "faceless:block/puddle_1",
-        "y": 0
-      },
-      {
-        "model": "faceless:block/puddle_1",
-        "y": 90
-      },
-      {
-        "model": "faceless:block/puddle_1",
-        "y": 180
-      },
-      {
-        "model": "faceless:block/puddle_1",
-        "y": 270
-      }
-    ],
-    "shape=2": [
-      {
-        "model": "faceless:block/puddle_2",
-        "y": 0
-      },
-      {
-        "model": "faceless:block/puddle_2",
-        "y": 90
-      },
-      {
-        "model": "faceless:block/puddle_2",
-        "y": 180
-      },
-      {
-        "model": "faceless:block/puddle_2",
-        "y": 270
-      }
-    ],
-    "shape=3": [
-      {
-        "model": "faceless:block/puddle_3",
-        "y": 0
-      },
-      {
-        "model": "faceless:block/puddle_3",
-        "y": 90
-      },
-      {
-        "model": "faceless:block/puddle_3",
-        "y": 180
-      },
-      {
-        "model": "faceless:block/puddle_3",
-        "y": 270
-      }
-    ]
+ "variants": {
+  "mask=0,variant=0": {
+   "model": "faceless:block/puddle_0_0"
+  },
+  "mask=0,variant=1": {
+   "model": "faceless:block/puddle_0_1"
+  },
+  "mask=0,variant=2": {
+   "model": "faceless:block/puddle_0_2"
+  },
+  "mask=1,variant=0": {
+   "model": "faceless:block/puddle_1_0"
+  },
+  "mask=1,variant=1": {
+   "model": "faceless:block/puddle_1_1"
+  },
+  "mask=1,variant=2": {
+   "model": "faceless:block/puddle_1_2"
+  },
+  "mask=2,variant=0": {
+   "model": "faceless:block/puddle_2_0"
+  },
+  "mask=2,variant=1": {
+   "model": "faceless:block/puddle_2_1"
+  },
+  "mask=2,variant=2": {
+   "model": "faceless:block/puddle_2_2"
+  },
+  "mask=3,variant=0": {
+   "model": "faceless:block/puddle_3_0"
+  },
+  "mask=3,variant=1": {
+   "model": "faceless:block/puddle_3_1"
+  },
+  "mask=3,variant=2": {
+   "model": "faceless:block/puddle_3_2"
+  },
+  "mask=4,variant=0": {
+   "model": "faceless:block/puddle_4_0"
+  },
+  "mask=4,variant=1": {
+   "model": "faceless:block/puddle_4_1"
+  },
+  "mask=4,variant=2": {
+   "model": "faceless:block/puddle_4_2"
+  },
+  "mask=5,variant=0": {
+   "model": "faceless:block/puddle_5_0"
+  },
+  "mask=5,variant=1": {
+   "model": "faceless:block/puddle_5_1"
+  },
+  "mask=5,variant=2": {
+   "model": "faceless:block/puddle_5_2"
+  },
+  "mask=6,variant=0": {
+   "model": "faceless:block/puddle_6_0"
+  },
+  "mask=6,variant=1": {
+   "model": "faceless:block/puddle_6_1"
+  },
+  "mask=6,variant=2": {
+   "model": "faceless:block/puddle_6_2"
+  },
+  "mask=7,variant=0": {
+   "model": "faceless:block/puddle_7_0"
+  },
+  "mask=7,variant=1": {
+   "model": "faceless:block/puddle_7_1"
+  },
+  "mask=7,variant=2": {
+   "model": "faceless:block/puddle_7_2"
+  },
+  "mask=8,variant=0": {
+   "model": "faceless:block/puddle_8_0"
+  },
+  "mask=8,variant=1": {
+   "model": "faceless:block/puddle_8_1"
+  },
+  "mask=8,variant=2": {
+   "model": "faceless:block/puddle_8_2"
+  },
+  "mask=9,variant=0": {
+   "model": "faceless:block/puddle_9_0"
+  },
+  "mask=9,variant=1": {
+   "model": "faceless:block/puddle_9_1"
+  },
+  "mask=9,variant=2": {
+   "model": "faceless:block/puddle_9_2"
+  },
+  "mask=10,variant=0": {
+   "model": "faceless:block/puddle_10_0"
+  },
+  "mask=10,variant=1": {
+   "model": "faceless:block/puddle_10_1"
+  },
+  "mask=10,variant=2": {
+   "model": "faceless:block/puddle_10_2"
+  },
+  "mask=11,variant=0": {
+   "model": "faceless:block/puddle_11_0"
+  },
+  "mask=11,variant=1": {
+   "model": "faceless:block/puddle_11_1"
+  },
+  "mask=11,variant=2": {
+   "model": "faceless:block/puddle_11_2"
+  },
+  "mask=12,variant=0": {
+   "model": "faceless:block/puddle_12_0"
+  },
+  "mask=12,variant=1": {
+   "model": "faceless:block/puddle_12_1"
+  },
+  "mask=12,variant=2": {
+   "model": "faceless:block/puddle_12_2"
+  },
+  "mask=13,variant=0": {
+   "model": "faceless:block/puddle_13_0"
+  },
+  "mask=13,variant=1": {
+   "model": "faceless:block/puddle_13_1"
+  },
+  "mask=13,variant=2": {
+   "model": "faceless:block/puddle_13_2"
+  },
+  "mask=14,variant=0": {
+   "model": "faceless:block/puddle_14_0"
+  },
+  "mask=14,variant=1": {
+   "model": "faceless:block/puddle_14_1"
+  },
+  "mask=14,variant=2": {
+   "model": "faceless:block/puddle_14_2"
+  },
+  "mask=15,variant=0": {
+   "model": "faceless:block/puddle_15_0"
+  },
+  "mask=15,variant=1": {
+   "model": "faceless:block/puddle_15_1"
+  },
+  "mask=15,variant=2": {
+   "model": "faceless:block/puddle_15_2"
   }
+ }
 }
