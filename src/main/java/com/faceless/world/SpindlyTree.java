@@ -202,6 +202,14 @@ public final class SpindlyTree {
         BlockState s = (part == Part.BRANCH ? ModBlocks.SPINDLY_BRANCH : ModBlocks.SPINDLY_TWIG).get().defaultBlockState();
         EnumSet<Direction> joined = plan.links.getOrDefault(pos, EnumSet.noneOf(Direction.class));
         for (Direction d : Direction.values()) s = s.setValue(PipeBlock.PROPERTY_BY_DIRECTION.get(d), joined.contains(d));
+        // the side it grows out of something thicker on, where its arm flares (see SpindlyBranchBlock.Root)
+        for (Direction d : new Direction[] {Direction.DOWN, Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST, Direction.UP}) {
+            Part n = joined.contains(d) ? plan.parts.get(pos.relative(d)) : null;
+            if (n != null && n.ordinal() < part.ordinal()) {
+                s = s.setValue(SpindlyBranchBlock.ROOT, SpindlyBranchBlock.Root.of(d));
+                break;
+            }
+        }
         return s;
     }
 

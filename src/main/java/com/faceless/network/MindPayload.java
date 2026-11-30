@@ -24,6 +24,10 @@ public record MindPayload(int kind, int ticks) implements CustomPacketPayload {
     public static final int REFLECTION = 6;
     /** Footsteps come splashing across the water toward you, with nothing making them. */
     public static final int WATER_STEPS = 7;
+    /** Something at the bottom of the well you're looking down ({@code ticks}: 1 if something looks back up, else 0: a sound). */
+    public static final int WELL = 8;
+    /** Up a lookout tower: he's down in the trees, looking up at you. */
+    public static final int TOWER = 9;
 
     public static final Type<MindPayload> TYPE = new Type<>(Faceless.id("mind"));
     public static final StreamCodec<ByteBuf, MindPayload> CODEC =

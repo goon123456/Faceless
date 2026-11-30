@@ -18,6 +18,13 @@ public final class ModFeatures {
     public static final DeferredHolder<Feature<?>, com.faceless.world.CampFeature> CAMP = FEATURES.register("camp",
             () -> new com.faceless.world.CampFeature(NoneFeatureConfiguration.CODEC));
 
+    /** An old fire lookout tower. */
+    public static final DeferredHolder<Feature<?>, com.faceless.world.LookoutFeature> LOOKOUT = FEATURES.register("lookout",
+            () -> new com.faceless.world.LookoutFeature(NoneFeatureConfiguration.CODEC));
+    /** An old well. */
+    public static final DeferredHolder<Feature<?>, com.faceless.world.WellFeature> WELL = FEATURES.register("well",
+            () -> new com.faceless.world.WellFeature(NoneFeatureConfiguration.CODEC));
+
     /** His spindly tree, with someone on it. */
     public static final DeferredHolder<Feature<?>, SpindlyTreeFeature> SPINDLY_TREE = FEATURES.register("spindly_tree",
             () -> new SpindlyTreeFeature(NoneFeatureConfiguration.CODEC));

@@ -34,6 +34,7 @@ public class FacelessClient {
             e.registerSpriteSet(com.faceless.registry.ModParticles.LEAF.get(), LeafParticle.LeafProvider::new);
             e.registerSpriteSet(com.faceless.registry.ModParticles.DUST.get(), LeafParticle.DustProvider::new);
             e.registerSpriteSet(com.faceless.registry.ModParticles.BREATH.get(), LeafParticle.BreathProvider::new);
+            e.registerSpriteSet(com.faceless.registry.ModParticles.MOTH.get(), MothParticle.Provider::new);
         });
         modBus.addListener(FacelessPlayers::onRegisterKeys);
         modBus.addListener(MaskLift::onAddLayers);
@@ -91,6 +92,7 @@ public class FacelessClient {
         NeoForge.EVENT_BUS.addListener(WoodsClient::onRenderFog);
         NeoForge.EVENT_BUS.addListener(FacelessClient::onHimGone);
         NeoForge.EVENT_BUS.addListener(MindClient::onClientTick);
+        NeoForge.EVENT_BUS.addListener(Landmarks::onClientTick);
         NeoForge.EVENT_BUS.addListener(MindClient::onLoggingOut);
         NeoForge.EVENT_BUS.addListener(MindClient::onNameTag);
         NeoForge.EVENT_BUS.addListener(MindClient::onTooltip);

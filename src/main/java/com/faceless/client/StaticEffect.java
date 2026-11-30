@@ -142,6 +142,7 @@ public final class StaticEffect {
             target = Math.max(target, near + seen);
         }
 
+        if (DevTune.get("nostatic", 0f) > 0f) target = 0f; // (dev only: for pictures of him)
         if (blackoutTicks > 0) blackoutTicks--;
         if (sickStaticTicks > 0) {
             sickStaticTicks--;

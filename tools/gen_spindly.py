@@ -142,9 +142,31 @@ def main():
                  'faces': faces('bark', 2 * half - 2 * e, 2 * half - 2 * e, lo, skip=('north', 'south'))},
                 {'from': [lo + 2 * e, lo + 2 * e, -2], 'to': [hi - 2 * e, hi - 2 * e, 0],
                  'faces': faces('bark', 2 * half - 4 * e, 2 * half - 4 * e, 2, skip=('south',))}]})
+        # where it grows out of something thicker (a branch from the trunk, a twig from a branch) its arm flares,
+        # wider and wider in short steps to where it goes in, the way wood grows out of wood: no sudden step
+        # (a smooth curve in one-sixteenth steps: widest where it goes in, easing down to the branch's own width)
+        wide, until = (4.5, 6) if half > 1.5 else (1.85, 6)
+        flare = []
+        for z in range(-2, until):
+            k = (until - (z + 0.5)) / (until + 2)
+            flare.append((round(half + 0.08 + (wide - half - 0.08) * k * k, 3), z, z + 1))
+        els = []
+        for k, (h, z0, z1) in enumerate(flare):
+            z1 = min(z1, lo)
+            if z1 <= z0:
+                continue
+            els.append({'from': [8 - h, 8 - h, z0], 'to': [8 + h, 8 + h, z1],
+                        'faces': faces('bark', 2 * h, 2 * h, z1 - z0, skip=('north',) if k == 0 else ())})
+        if flare[-1][2] < lo:
+            els.append({'from': [lo + e, lo + e, flare[-1][2]], 'to': [hi - e, hi - e, lo],
+                        'faces': faces('bark', 2 * half - 2 * e, 2 * half - 2 * e, lo - flare[-1][2], skip=('north', 'south'))})
+        write(os.path.join(block_models, name + '_root.json'), {'textures': t, 'elements': els})
+        sides = ('north', 'east', 'south', 'west', 'up', 'down')
         parts = [{'apply': {'model': 'faceless:block/%s_core' % name}}]
         for d, rot in (('north', {}), ('east', {'y': 90}), ('south', {'y': 180}), ('west', {'y': 270}), ('up', {'x': 270}), ('down', {'x': 90})):
-            parts.append({'when': {d: 'true'}, 'apply': dict({'model': 'faceless:block/%s_arm' % name}, **rot)})
+            others = '|'.join(['none'] + [o for o in sides if o != d])
+            parts.append({'when': {d: 'true', 'root': others}, 'apply': dict({'model': 'faceless:block/%s_arm' % name}, **rot)})
+            parts.append({'when': {d: 'true', 'root': d}, 'apply': dict({'model': 'faceless:block/%s_root' % name, 'uvlock': False}, **rot)})
         write(os.path.join(ASSETS, 'blockstates', name + '.json'), {'multipart': parts})
         # in the inventory: a little crooked stick of it
         write(os.path.join(ASSETS, 'models', 'item', name + '.json'), {

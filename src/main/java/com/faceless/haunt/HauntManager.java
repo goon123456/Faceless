@@ -71,6 +71,8 @@ public final class HauntManager {
         com.faceless.voice.VoiceHandler.maybeEcho(player, data, now, stage);
         com.faceless.voice.VoiceLures.tick(player, data, now, stage);
         Atmosphere.tick(player, data, now, stage);
+        Landmarks.tick(player, data, now, stage);
+        Radio.tick(player, data, now, stage);
         Framing.tick(player, data, now, stage);
         MissingTrail.tick(player, data, now, stage);
         Company.splitUp(player, data, now, stage);
@@ -650,9 +652,17 @@ public final class HauntManager {
                         .then(mindCommand("items", com.faceless.network.MindPayload.ITEMS))
                         .then(mindCommand("reflection", com.faceless.network.MindPayload.REFLECTION))
                         .then(mindCommand("watersteps", com.faceless.network.MindPayload.WATER_STEPS))
+                        // (stand at a well looking down it; up in a lookout looking out)
+                        .then(forPlayer("wellsound", (ctx, p) -> send(p, com.faceless.network.MindPayload.WELL, 0)))
+                        .then(forPlayer("wellface", (ctx, p) -> send(p, com.faceless.network.MindPayload.WELL, 1)))
+                        .then(forPlayer("tower", (ctx, p) -> send(p, com.faceless.network.MindPayload.TOWER, 20 * 14)))
                         .then(forPlayer("stranger", (ctx, p) -> Strangers.appear(p, true) ? 1 : 0))
                         .then(forPlayer("crows", (ctx, p) -> Atmosphere.startle(p, p.serverLevel(), p.getRandom(),
                                 p.position().add(p.getViewVector(1f).multiply(1, 0, 1).normalize().scale(10))) ? 1 : 0)))
+                // Builds an old lookout tower or an old well a few blocks in front of you (if there's room, and for the well ground to dig)
+                .then(Commands.literal("place")
+                        .then(forPlayer("lookout", (ctx, p) -> placed(ctx, com.faceless.world.LookoutFeature.build(p.serverLevel(), ahead(p, 5), p.getRandom()))))
+                        .then(forPlayer("well", (ctx, p) -> placed(ctx, com.faceless.world.WellFeature.build(p.serverLevel(), ahead(p, 3), p.getRandom())))))
                 // Calls a player away in a friend's voice, now (needs voice chat, and a clip of someone who isn't near them).
                 .then(forPlayer("voicelure", (ctx, p) -> {
                     if (com.faceless.voice.VoiceLures.start(p, now(p))) {
@@ -836,6 +846,20 @@ public final class HauntManager {
         }
         ctx.getSource().sendFailure(Component.literal("He couldn't find anywhere to stand. Try somewhere more open."));
         return 0;
+    }
+
+    private static int send(ServerPlayer p, int kind, int ticks) {
+        com.faceless.network.Net.send(p, new com.faceless.network.MindPayload(kind, ticks));
+        return 1;
+    }
+
+    private static net.minecraft.core.BlockPos ahead(ServerPlayer p, int far) {
+        return net.minecraft.core.BlockPos.containing(p.position().add(p.getViewVector(1f).multiply(1, 0, 1).normalize().scale(far)));
+    }
+
+    private static int placed(CommandContext<CommandSourceStack> ctx, boolean ok) {
+        ctx.getSource().sendSuccess(() -> Component.literal(ok ? "Built." : "No room there (it only builds into open air, on level ground; a well needs earth or stone to dig, with no cave beside it)."), false);
+        return ok ? 1 : 0;
     }
 
     private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> mindCommand(String name, int kind) {

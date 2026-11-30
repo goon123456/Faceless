@@ -96,6 +96,7 @@ public class Faceless {
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Obsession::onServerTick);
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Obsession::onWake);
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Obsession::onChat);
+        NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Radio::onChat);
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Obsession::onDeath);
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Obsession::onKill);
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Obsession::onGiftGone);

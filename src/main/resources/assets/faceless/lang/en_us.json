@@ -139,5 +139,10 @@
   "block.faceless.spindly_twig": "Spindly Twig",
   "subtitles.faceless.thunder": "Thunder rolls",
   "subtitles.faceless.your_breath": "You breathe",
-  "subtitles.faceless.house": "The house settles"
+  "subtitles.faceless.house": "The house settles",
+  "item.faceless.walkie_talkie": "Walkie-Talkie",
+  "item.faceless.walkie_talkie.channel": "Channel %s",
+  "item.faceless.walkie_talkie.help": "Hold it while you talk in chat. Crouch and use it to change channel.",
+  "item.faceless.walkie_talkie.tuned": "Tuned to channel %s",
+  "item.faceless.walkie_talkie.hint": "Channel %s: hold it while you talk in chat"
 }

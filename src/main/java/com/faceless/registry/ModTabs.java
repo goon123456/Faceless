@@ -24,6 +24,7 @@ public final class ModTabs {
                         out.accept(ModItems.CHARCOAL.get());
                         out.accept(ModItems.JOURNAL.get());
                         out.accept(ModItems.CAMCORDER.get());
+                        out.accept(ModItems.WALKIE_TALKIE.get());
                         out.accept(ModItems.BLOOD_BOTTLE.get());
                         out.accept(ModItems.BLOOD_BUCKET.get());
                         out.accept(ModItems.INCENSE.get());

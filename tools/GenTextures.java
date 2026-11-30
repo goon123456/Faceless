@@ -179,6 +179,29 @@ public class GenTextures {
         // (Painted last, so everything above keeps exactly the same grain.)
         for (int u : new int[] {56, 64}) box(img, u, 36, 2, 9, 2, suit(), skin(0xc9c2b9), cuff, cuff, cuff, cuff);
 
+        // The jacket's tails 3.5x9x0.6 (drawn 4x9x1) @ 80,0 / 92,0: suit, the hem stitched, a vent seam at the inner edge.
+        Face tail = (x, y, w, h) -> {
+            int c = suit().color(x, y, w, h);
+            if (y == h - 1) c = 0x2a2a32;          // hem
+            if (y == 0) c = shift(c, -5);          // shadow under the belt line
+            return noisy(c, 2);
+        };
+        box(img, 80, 0, 4, 9, 1, suit(), suit(), suit(), tail, suit(), tail);
+        box(img, 92, 0, 4, 9, 1, suit(), suit(), suit(), tail, suit(), tail);
+        // Shirt collar 1x2x1 @ 100,0: white, a fold shadow at the bottom.
+        Face collar = (x, y, w, h) -> noisy(y == h - 1 ? 0xb9b9b5 : 0xdcdcd8, 3);
+        box(img, 100, 0, 1, 2, 1, collar, collar, collar, collar, collar, collar);
+        // Padded shoulders 3x2x3 @ 100,6 / 100,12: suit, a seam round the shoulder.
+        Face pad = (x, y, w, h) -> {
+            int c = suit().color(x, y, w, h);
+            if (y == h - 1) c = 0x26262e;
+            return noisy(c, 2);
+        };
+        for (int v : new int[] {6, 12}) box(img, 100, v, 3, 2, 3, solid(0x1d1d24, 2), suit(), pad, pad, pad, pad);
+        // A white pocket square in the breast pocket of his left lapel (the flap at 36,6: its front face starts at 37,7).
+        for (int x = 0; x < 2; x++) img.setRGB(37 + x, 7 + 4, 0xFF000000 | noisy(0xd6d6d2, 3));
+        img.setRGB(37, 7 + 3, 0xFF000000 | noisy(0xcfcfcb, 3));
+
         write(img, "entity/faceless.png");
     }
 

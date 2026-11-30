@@ -7,7 +7,8 @@
     },
     {
       "when": {
-        "north": "true"
+        "north": "true",
+        "root": "none|east|south|west|up|down"
       },
       "apply": {
         "model": "faceless:block/spindly_twig_arm"
@@ -15,7 +16,18 @@
     },
     {
       "when": {
-        "east": "true"
+        "north": "true",
+        "root": "north"
+      },
+      "apply": {
+        "model": "faceless:block/spindly_twig_root",
+        "uvlock": false
+      }
+    },
+    {
+      "when": {
+        "east": "true",
+        "root": "none|north|south|west|up|down"
       },
       "apply": {
         "model": "faceless:block/spindly_twig_arm",
@@ -24,7 +36,19 @@
     },
     {
       "when": {
-        "south": "true"
+        "east": "true",
+        "root": "east"
+      },
+      "apply": {
+        "model": "faceless:block/spindly_twig_root",
+        "uvlock": false,
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "south": "true",
+        "root": "none|north|east|west|up|down"
       },
       "apply": {
         "model": "faceless:block/spindly_twig_arm",
@@ -33,7 +57,19 @@
     },
     {
       "when": {
-        "west": "true"
+        "south": "true",
+        "root": "south"
+      },
+      "apply": {
+        "model": "faceless:block/spindly_twig_root",
+        "uvlock": false,
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "west": "true",
+        "root": "none|north|east|south|up|down"
       },
       "apply": {
         "model": "faceless:block/spindly_twig_arm",
@@ -42,7 +78,19 @@
     },
     {
       "when": {
-        "up": "true"
+        "west": "true",
+        "root": "west"
+      },
+      "apply": {
+        "model": "faceless:block/spindly_twig_root",
+        "uvlock": false,
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "up": "true",
+        "root": "none|north|east|south|west|down"
       },
       "apply": {
         "model": "faceless:block/spindly_twig_arm",
@@ -51,10 +99,33 @@
     },
     {
       "when": {
-        "down": "true"
+        "up": "true",
+        "root": "up"
+      },
+      "apply": {
+        "model": "faceless:block/spindly_twig_root",
+        "uvlock": false,
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "down": "true",
+        "root": "none|north|east|south|west|up"
       },
       "apply": {
         "model": "faceless:block/spindly_twig_arm",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "down": "true",
+        "root": "down"
+      },
+      "apply": {
+        "model": "faceless:block/spindly_twig_root",
+        "uvlock": false,
         "x": 90
       }
     }

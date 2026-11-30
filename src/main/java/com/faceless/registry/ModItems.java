@@ -65,6 +65,8 @@ public final class ModItems {
             () -> new CharcoalItem(new Item.Properties().durability(48)));
     public static final DeferredItem<JournalItem> JOURNAL = ITEMS.register("journal",
             () -> new JournalItem(new Item.Properties().stacksTo(1)));
+    public static final DeferredItem<com.faceless.item.WalkieTalkieItem> WALKIE_TALKIE = ITEMS.register("walkie_talkie",
+            () -> new com.faceless.item.WalkieTalkieItem(new Item.Properties().stacksTo(1)));
     public static final DeferredItem<com.faceless.item.CamcorderItem> CAMCORDER = ITEMS.register("camcorder",
             () -> new com.faceless.item.CamcorderItem(new Item.Properties().stacksTo(1)));
 

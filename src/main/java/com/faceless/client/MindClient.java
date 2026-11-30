@@ -86,6 +86,8 @@ public final class MindClient {
             case MindPayload.FAKE_HIM -> showFake(mc, player, ticks);
             case MindPayload.REFLECTION -> WaterScares.reflection(ticks);
             case MindPayload.WATER_STEPS -> WaterScares.footsteps(ticks);
+            case MindPayload.WELL -> Landmarks.well(ticks == 1);
+            case MindPayload.TOWER -> Landmarks.below(ticks);
             case MindPayload.LEVEL -> Ambience.level(ticks);
             default -> { }
         }
@@ -160,6 +162,7 @@ public final class MindClient {
 
     public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
         puppet = null;
+        Landmarks.onLoggingOut();
         Darkness.fromServer(false);
         Darkness.seesInDark(false);
         inverted = 0;

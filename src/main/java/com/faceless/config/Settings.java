@@ -46,6 +46,7 @@ public final class Settings {
         o.add(new Opt("paleTrees", "His pale trees grow (new chunks)", FacelessConfig.PALE_TREES, 0, 0));
         o.add(new Opt("slenderWoods", "His woods grow (new chunks)", FacelessConfig.SLENDER_WOODS, 0, 0));
         o.add(new Opt("camps", "Abandoned camps (new chunks)", FacelessConfig.CAMPS, 0, 0));
+        o.add(new Opt("landmarks", "Lookout towers and old wells (new chunks)", FacelessConfig.LANDMARKS, 0, 0));
         return o;
     }
 

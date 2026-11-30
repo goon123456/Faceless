@@ -36,6 +36,7 @@ public final class FacelessConfig {
     public static final ModConfigSpec.BooleanValue PUNISH_FULLBRIGHT;
     public static final ModConfigSpec.BooleanValue CARRIED_LIGHT;
     public static final ModConfigSpec.BooleanValue CAMPS;
+    public static final ModConfigSpec.BooleanValue LANDMARKS;
     public static final ModConfigSpec.IntValue RARITY;
     public static final ModConfigSpec.BooleanValue FAST_FORWARD;
     public static final ModConfigSpec.IntValue QUIET_DAYS;
@@ -127,6 +128,8 @@ public final class FacelessConfig {
                 .define("slenderWoods", true);
         CAMPS = b.comment("Abandoned camps (a tent, a cold fire, what they left) in his woods and, rarely, in forests (new chunks only).")
                 .define("camps", true);
+        LANDMARKS = b.comment("Old fire lookout towers and old wells in his woods and, rarely, in forests (new chunks only).")
+                .define("landmarks", true);
         b.pop();
         SPEC = b.build();
     }
@@ -190,6 +193,10 @@ public final class FacelessConfig {
 
     public static boolean atmosphere() {
         return !SPEC.isLoaded() || ATMOSPHERE.get();
+    }
+
+    public static boolean landmarks() {
+        return !SPEC.isLoaded() || LANDMARKS.get();
     }
 
     public static boolean camps() {

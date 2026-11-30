@@ -21,6 +21,7 @@ import net.minecraft.world.entity.Entity;
  * Arms that hang past the knees, with a joint too many (two elbows), ending in long three-jointed fingers and a
  * thumb, that twitch. They wave, slowly and boneless; they beckon, the long fingers curling; one holds a child's hand.
  * His chest rises and falls. Now and then his head snaps to one side and slowly straightens.
+ * The jacket's tails and its open front move in the wind; the shoulders are padded, the collar turned up.
  * Six long tapering tendrils drift behind him like seaweed; they curl over his shoulders toward
  * you as you come closer, and lash when he's about to take you.
  *
@@ -30,8 +31,8 @@ public class FacelessModel extends HierarchicalModel<FacelessEntity> {
     public static final ModelLayerLocation LAYER = new ModelLayerLocation(Faceless.id("faceless"), "main");
 
     public static final int TENDRILS = 6;
-    public static final int SEGMENTS = 10;
-    private static final float SEGMENT_LENGTH = 3.6f;
+    public static final int SEGMENTS = 14;
+    private static final float SEGMENT_LENGTH = 2.6f;
     private static final float[] TENDRIL_X = {-2.6f, -1.6f, -0.6f, 0.6f, 1.6f, 2.6f};
     private static final int FINGERS = 4;
     /** Where each finger grows from across the palm (three pixels wide): apart, so you can count them. */
@@ -43,6 +44,10 @@ public class FacelessModel extends HierarchicalModel<FacelessEntity> {
 
     private final ModelPart root;
     private final ModelPart head, torso, leftFlap, rightFlap, tie;
+    /** The jacket's tails at his back (his right, his left): they hang over his legs and move in the wind. */
+    private final ModelPart[] tail = new ModelPart[2];
+    /** The wind on him this frame, in his own frame: from behind (+) or in front (-), and from his left (+) or right (-). Set by setupAnim. */
+    private float windBack, windSide, windStrength;
     private final ModelPart[] upperArm = new ModelPart[2], forearm = new ModelPart[2], wrist = new ModelPart[2], hand = new ModelPart[2];
     private final ModelPart[][] finger = new ModelPart[2][FINGERS], fingerMid = new ModelPart[2][FINGERS], fingerTip = new ModelPart[2][FINGERS];
     private final ModelPart[] thumb = new ModelPart[2], thumbTip = new ModelPart[2];
@@ -90,6 +95,8 @@ public class FacelessModel extends HierarchicalModel<FacelessEntity> {
         this.leftFlap = torso.getChild("left_flap");
         this.rightFlap = torso.getChild("right_flap");
         this.tie = torso.getChild("tie");
+        this.tail[0] = torso.getChild("right_tail");
+        this.tail[1] = torso.getChild("left_tail");
         String[] sides = {"right", "left"};
         for (int s = 0; s < 2; s++) {
             upperArm[s] = root.getChild(sides[s] + "_arm");
@@ -132,13 +139,23 @@ public class FacelessModel extends HierarchicalModel<FacelessEntity> {
                 .addBox(-2f, 0f, -0.5f, 2, 17, 1), PartPose.offset(3.7f, 0.3f, -1.6f));
         torso.addOrReplaceChild("tie", CubeListBuilder.create().texOffs(48, 6)
                 .addBox(-0.5f, 0f, -0.5f, 1, 8, 1), PartPose.offset(0f, 1f, -1.9f));
+        // the shirt collar, turned up either side of his neck
+        torso.addOrReplaceChild("collar", CubeListBuilder.create().texOffs(100, 0)
+                .addBox(-2.2f, -1f, -1.9f, 1, 2, 1).texOffs(100, 0).mirror().addBox(1.2f, -1f, -1.9f, 1, 2, 1), PartPose.ZERO);
+        // the jacket's tails, split up the back, hanging from his waist over his legs
+        torso.addOrReplaceChild("right_tail", CubeListBuilder.create().texOffs(80, 0)
+                .addBox(-3.6f, 0f, 0f, 3.5f, 9, 0.6f), PartPose.offset(0f, 13f, 1.25f));
+        torso.addOrReplaceChild("left_tail", CubeListBuilder.create().texOffs(92, 0).mirror()
+                .addBox(0.1f, 0f, 0f, 3.5f, 9, 0.6f), PartPose.offset(0f, 13f, 1.25f));
 
         for (int s = 0; s < 2; s++) {
             String side = s == 0 ? "right" : "left";
             float x = s == 0 ? -4.5f : 4.5f;
             // shoulder, elbow, and a second elbow further down the long forearm (a joint too many), then the wrist
             PartDefinition arm = r.addOrReplaceChild(side + "_arm", CubeListBuilder.create().texOffs(s * 8, 36)
-                    .addBox(-1f, 0f, -1f, 2, 12, 2), PartPose.offset(x, -23.5f, 0f));
+                    .addBox(-1f, 0f, -1f, 2, 12, 2)
+                    // the jacket's padded shoulder, square and a little too wide
+                    .texOffs(100, 6 + s * 6).addBox(-1.4f, -0.6f, -1.4f, 2.8f, 2.4f, 2.8f), PartPose.offset(x, -23.5f, 0f));
             PartDefinition fore = arm.addOrReplaceChild("forearm", CubeListBuilder.create().texOffs(16 + s * 8, 36)
                     .addBox(-1f, 0f, -1f, 2, 10, 2, new CubeDeformation(-0.05f)), PartPose.offset(0f, 12f, 0f));
             PartDefinition low = fore.addOrReplaceChild("wrist", CubeListBuilder.create().texOffs(56 + s * 8, 36)
@@ -207,6 +224,7 @@ public class FacelessModel extends HierarchicalModel<FacelessEntity> {
     @Override
     public void setupAnim(FacelessEntity entity, float limbSwing, float limbSwingAmount, float age,
                           float netHeadYaw, float headPitch) {
+        feelWind(entity);
         float dist = distanceToCamera(entity);
         pose(netHeadYaw, headPitch, age, agitation(dist), lash(dist) * (1f - calm), entity.getId(), limbSwing, limbSwingAmount);
         applyGesture();
@@ -461,6 +479,20 @@ public class FacelessModel extends HierarchicalModel<FacelessEntity> {
         rightFlap.yRot = 0.22f + 0.05f * breath + 0.04f * Mth.sin(age * 0.023f + phase);
         leftFlap.xRot = rightFlap.xRot = -0.04f - 0.02f * breath;
         tie.xRot = -0.05f - 0.03f * breath;
+        // the wind in his jacket: the tails lift and ripple, the open front blows back or swings to one side
+        float gust = 0.6f + 0.4f * Mth.sin(age * 0.09f + phase) * Mth.sin(age * 0.031f + 1f);
+        float flutter = Mth.sin(age * (0.35f + 0.25f * windStrength) + phase) * (0.02f + 0.07f * windStrength + 0.08f * lash);
+        for (int s = 0; s < 2; s++) {
+            float own = Mth.sin(age * 0.04f + s * 2.2f + phase) * 0.03f; // (hanging, never quite still)
+            float lift = Math.max(0f, windBack) * 0.15f + Math.max(0f, -windBack) * 0.55f; // blown back from in front
+            tail[s].xRot = 0.1f + own + gust * lift + (s == 0 ? flutter : -flutter) + 0.25f * lash;
+            tail[s].zRot = windSide * 0.3f * gust + (s == 0 ? 0.03f : -0.03f);
+        }
+        float back = Math.max(0f, -windBack) * 0.5f * gust;
+        leftFlap.yRot -= back + Math.max(0f, windSide) * 0.25f * gust;
+        rightFlap.yRot += back + Math.max(0f, -windSide) * 0.25f * gust;
+        tie.zRot = windSide * 0.35f * gust + flutter * 0.5f;
+        tie.xRot -= Math.max(0f, -windBack) * 0.3f * gust;
 
         // ---- the head: tilted wrong, and every so often it snaps further and slowly comes back
         head.yRot = netHeadYaw * Mth.DEG_TO_RAD;
@@ -473,13 +505,20 @@ public class FacelessModel extends HierarchicalModel<FacelessEntity> {
 
         // ---- arms: hanging, elbows soft, reaching forward when he lashes
         for (int s = 0; s < 2; s++) {
-            float sway = Mth.sin(age * 0.045f + s * 3.1f) * 0.035f;
+            // a slow, long pendulum from the shoulder; each joint below follows a beat later, like something
+            // hanging rather than held (and the two arms never quite together)
+            float t0 = age * 0.026f + s * 3.1f + phase;
+            float sway = Mth.sin(t0) * 0.06f + Mth.sin(t0 * 0.37f + 1.3f) * 0.03f;
+            float lag1 = Mth.sin(t0 - 0.9f) * 0.05f, lag2 = Mth.sin(t0 - 1.8f) * 0.06f, lag3 = Mth.sin(t0 - 2.6f) * 0.07f;
+            float out = s == 0 ? 1f : -1f;
             upperArm[s].xRot = sway - 1.1f * lash;
-            upperArm[s].zRot = (s == 0 ? 0.05f : -0.05f) * (1f + 0.5f * lash);
-            forearm[s].xRot = -0.1f - 0.04f * Mth.sin(age * 0.03f + s) - 0.25f * lash;
+            upperArm[s].zRot = out * (0.05f + 0.02f * Mth.sin(t0 * 0.61f)) * (1f + 0.5f * lash);
+            forearm[s].xRot = -0.1f + lag1 - 0.25f * lash;
+            forearm[s].zRot = out * -0.015f * Mth.sin(t0 * 0.8f - 1f);
             // the second elbow bends a little too, the wrong way now and then
-            wrist[s].xRot = -0.08f - 0.06f * Mth.sin(age * 0.021f + s * 2.3f + phase) - 0.2f * lash;
-            hand[s].xRot = -0.05f;
+            wrist[s].xRot = -0.08f + lag2 - 0.05f * Mth.sin(age * 0.017f + s * 2.3f + phase) - 0.2f * lash;
+            hand[s].xRot = -0.05f + lag3;
+            hand[s].zRot = out * 0.04f * Mth.sin(t0 * 1.3f - 2f);
             for (int f = 0; f < FINGERS; f++) {
                 // A twitch: a sharp curl that only happens now and then.
                 float t = Mth.sin(age * 0.37f + f * 1.9f + s * 4.3f + phase);
@@ -514,14 +553,30 @@ public class FacelessModel extends HierarchicalModel<FacelessEntity> {
             base.zRot = side * 0.35f;
             for (int j = 1; j < SEGMENTS; j++) {
                 ModelPart seg = tendrils[i][j];
-                float wave = age * 0.055f * speed + i * 1.3f - j * 0.55f;
-                float amp = (0.05f + 0.022f * j) * (1f + 0.6f * a + 1.5f * lash);
+                // (more, shorter joints than he used to have: the same wave, drawn out smoother)
+                float wave = age * 0.05f * speed + i * 1.3f - j * 0.4f;
+                float amp = (0.036f + 0.0107f * j) * (1f + 0.6f * a + 1.5f * lash);
+                // a second, slower ripple under the first, so no two tendrils, and no two moments, move the same
+                float under = Mth.sin(age * 0.019f * speed + i * 2.7f - j * 0.23f) * amp * 0.45f;
                 // Curl: each joint bends a little further over his shoulders, toward whoever is close.
-                float curl = 0.015f + 0.13f * a + 0.1f * lash;
-                seg.xRot = curl + Mth.sin(wave) * amp;
-                seg.yRot = Mth.cos(wave * 0.8f + i * 2.1f) * amp * 0.8f;
+                float curl = 0.01f + 0.09f * a + 0.07f * lash;
+                seg.xRot = curl + Mth.sin(wave) * amp + under;
+                seg.yRot = Mth.cos(wave * 0.8f + i * 2.1f) * amp * 0.8f + under * 0.5f;
             }
         }
+    }
+
+    /** The wind where he stands, turned into his own frame (for his jacket). */
+    public void feelWind(Entity entity) {
+        windBack = windSide = windStrength = 0f;
+        if (entity.level() == null) return;
+        var w = Wind.now(entity.level());
+        float yaw = (entity instanceof net.minecraft.world.entity.LivingEntity l ? l.yBodyRot : entity.getYRot()) * Mth.DEG_TO_RAD;
+        // which way he faces, and his left
+        float fx = -Mth.sin(yaw), fz = Mth.cos(yaw);
+        windStrength = (float) w.strength();
+        windBack = (float) (w.x() * fx + w.z() * fz) * windStrength;
+        windSide = (float) (w.x() * fz - w.z() * fx) * windStrength;
     }
 
     private static float distanceToCamera(Entity entity) {
