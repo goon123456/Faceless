@@ -30,6 +30,11 @@ public class FacelessClient {
                 e.registerSpriteSet(com.faceless.registry.ModParticles.RIPPLE.get(), RippleParticle.Provider::new));
         modBus.addListener((net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent e) ->
                 e.registerSpriteSet(com.faceless.registry.ModParticles.DRIP.get(), DripParticle.Provider::new));
+        modBus.addListener((net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent e) -> {
+            e.registerSpriteSet(com.faceless.registry.ModParticles.LEAF.get(), LeafParticle.LeafProvider::new);
+            e.registerSpriteSet(com.faceless.registry.ModParticles.DUST.get(), LeafParticle.DustProvider::new);
+            e.registerSpriteSet(com.faceless.registry.ModParticles.BREATH.get(), LeafParticle.BreathProvider::new);
+        });
         modBus.addListener(FacelessPlayers::onRegisterKeys);
         modBus.addListener(MaskLift::onAddLayers);
         modBus.addListener(VillagerKnife::onAddLayers);
@@ -71,6 +76,10 @@ public class FacelessClient {
         NeoForge.EVENT_BUS.addListener(Rain::onLoggingOut);
         NeoForge.EVENT_BUS.addListener(RainDetail::onClientTick);
         NeoForge.EVENT_BUS.addListener(WaterScares::onClientTick);
+        NeoForge.EVENT_BUS.addListener(PlayerBreath::onClientTick);
+        NeoForge.EVENT_BUS.addListener(HomeSounds::onClientTick);
+        NeoForge.EVENT_BUS.addListener(HomeSounds::onLateTick);
+        NeoForge.EVENT_BUS.addListener(Drift::onClientTick);
         NeoForge.EVENT_BUS.addListener(SnowPrints::onClientTick);
         NeoForge.EVENT_BUS.addListener(SnowPrints::onRenderStage);
         NeoForge.EVENT_BUS.addListener(SnowPrints::onLoggingOut);

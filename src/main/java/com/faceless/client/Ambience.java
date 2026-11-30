@@ -64,11 +64,7 @@ public final class Ambience {
         }
         float fear = Heartbeat.fear();
 
-        // ---- your breath: short and quick when you're frightened
-        if (fear > 0.35f && --untilBreath <= 0) {
-            untilBreath = Math.round(Mth.lerp(fear, 70f, 26f));
-            mc.getSoundManager().play(SimpleSoundInstance.forUI(ModSounds.BREATH.get(), 1.1f + 0.25f * fear, 0.15f + 0.4f * fear));
-        }
+        // (your breath, frightened or not, is client/PlayerBreath)
 
         // ---- every light burns low while he's near, and gutters
         float low = near < 22 ? 0.42f + 0.2f * (float) (near / 22) + (RAND.nextInt(9) == 0 ? -0.18f : 0f) + 0.05f * Mth.sin(player.tickCount * 0.9f) : 1f;

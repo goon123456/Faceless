@@ -271,5 +271,25 @@
         "stream": true
       }
     ]
+  },
+  "breath.calm": {
+    "subtitle": "subtitles.faceless.your_breath",
+    "sounds": [
+      "faceless:breath_calm1",
+      "faceless:breath_calm2"
+    ]
+  },
+  "breath.fast": {
+    "subtitle": "subtitles.faceless.your_breath",
+    "sounds": [
+      "faceless:breath_fast1"
+    ]
+  },
+  "breath.scared": {
+    "subtitle": "subtitles.faceless.your_breath",
+    "sounds": [
+      "faceless:breath_scared1",
+      "faceless:breath_scared2"
+    ]
   }
 }

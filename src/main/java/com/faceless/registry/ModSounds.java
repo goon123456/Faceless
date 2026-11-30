@@ -32,6 +32,10 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> TWIG = register("twig");
     public static final DeferredHolder<SoundEvent, SoundEvent> CROW = register("crow");
     public static final DeferredHolder<SoundEvent, SoundEvent> WIND = register("wind");
+    /** Your own breathing, in the dark: calm, out of breath, frightened (see client/PlayerBreath). */
+    public static final DeferredHolder<SoundEvent, SoundEvent> BREATH_CALM = register("breath.calm");
+    public static final DeferredHolder<SoundEvent, SoundEvent> BREATH_FAST = register("breath.fast");
+    public static final DeferredHolder<SoundEvent, SoundEvent> BREATH_SCARED = register("breath.scared");
     /** Thunder, by how far off the lightning was: a crack and a boom, a boom that rolls, a long low rumble (see client/Thunder). */
     public static final DeferredHolder<SoundEvent, SoundEvent> THUNDER_CLOSE = register("thunder.close");
     public static final DeferredHolder<SoundEvent, SoundEvent> THUNDER_MID = register("thunder.mid");

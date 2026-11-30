@@ -14,6 +14,11 @@ public final class ModParticles {
     /** A wisp of ground mist, drifting (your side of the game makes them where there's fog: see client/Weather). */
     public static final DeferredHolder<ParticleType<?>, SimpleParticleType> MIST =
             PARTICLES.register("mist", () -> new SimpleParticleType(true));
+    /** A leaf coming down out of a tree, and a mote of dust in lamplight (see client/Drift). */
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> LEAF = PARTICLES.register("leaf", () -> new SimpleParticleType(false));
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> DUST = PARTICLES.register("dust", () -> new SimpleParticleType(false));
+    /** A breath showing in the cold (see client/PlayerBreath). */
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> BREATH = PARTICLES.register("breath", () -> new SimpleParticleType(false));
     /** A drop of rain water hanging from a leaf or an eave, then falling (see client/RainDetail). */
     public static final DeferredHolder<ParticleType<?>, SimpleParticleType> DRIP =
             PARTICLES.register("drip", () -> new SimpleParticleType(false));
