@@ -27,7 +27,8 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 public final class AntiFullbright {
     private AntiFullbright() {}
 
-    public static final int GAMMA = 1, MOD = 2, SHADERS = 4;
+    /** {@link #BRIGHT}: their game is drawing lightless places as lit (measured on their side: see client/Darkness). */
+    public static final int BRIGHT = 1, SHADERS = 4;
     private static final Map<UUID, Boolean> SEES = new ConcurrentHashMap<>();
     private static final Map<UUID, Integer> FLAGS = new ConcurrentHashMap<>();
 
@@ -49,9 +50,9 @@ public final class AntiFullbright {
     public static final int AGAIN = 20 * 60 * 3;
     private static final Map<UUID, Long> NEXT = new ConcurrentHashMap<>();
 
-    /** Is {@code player}'s game trying to see in the dark by a trick (brightness past the maximum, or a brightness mod)? Shaders aren't one. */
+    /** Is {@code player}'s game drawing the dark as lit (by whatever trick)? A shader pack alone isn't that. */
     public static boolean cheating(ServerPlayer player) {
-        return (flags(player) & (GAMMA | MOD)) != 0;
+        return (flags(player) & BRIGHT) != 0;
     }
 
     /**
@@ -79,7 +80,7 @@ public final class AntiFullbright {
     public static boolean take(ServerPlayer player) {
         if (!Butcher.tear(player)) return false;
         com.faceless.ai.Events.note(player, "fullbright", "you tore them in half for trying to cheat your dark with a brightness trick");
-        Faceless.LOGGER.info("{} was taken for using a brightness trick.", player.getGameProfile().getName());
+        Faceless.LOGGER.info("{} was taken for drawing the dark as lit (a brightness trick).", player.getGameProfile().getName());
         return true;
     }
 
@@ -93,7 +94,7 @@ public final class AntiFullbright {
     public static void reported(ServerPlayer player, int flags) {
         int before = FLAGS.getOrDefault(player.getUUID(), 0);
         FLAGS.put(player.getUUID(), flags);
-        if ((flags & (GAMMA | MOD)) == 0) NEXT.remove(player.getUUID()); // (turned off: he lets it go)
+        if ((flags & BRIGHT) == 0) NEXT.remove(player.getUUID()); // (turned off: he lets it go)
         int fresh = flags & ~before;
         if (fresh == 0 || !FacelessConfig.darkness()) return;
         String what = describe(fresh);
@@ -111,8 +112,7 @@ public final class AntiFullbright {
     /** In plain words, for an operator. */
     public static String describe(int flags) {
         StringBuilder b = new StringBuilder();
-        if ((flags & GAMMA) != 0) b.append("their brightness is set past the game's maximum (it gains them nothing, and he comes for them). ");
-        if ((flags & MOD) != 0) b.append("a brightness mod is installed (it gains them nothing, and he comes for them). ");
+        if ((flags & BRIGHT) != 0) b.append("their game is drawing unlit places as lit: a brightness trick (it gains them nothing, and he comes for them). ");
         if ((flags & SHADERS) != 0) b.append("a shader pack is in use (the dark is laid over their screen instead). ");
         return b.toString().trim();
     }

@@ -34,6 +34,8 @@ public abstract class LightTextureMixin {
     private void faceless$darken(float partialTicks, CallbackInfo ci) {
         if (!faceless$fresh) return;
         faceless$fresh = false;
+        // what the game (and anything else) made of "no light at all", before it's darkened: that's what gets judged
+        com.faceless.client.Darkness.measure(this.lightPixels.getPixelRGBA(0, 0));
         if (!com.faceless.client.Darkness.active()) return;
         for (int sky = 0; sky < 16; sky++) {
             for (int block = 0; block < 16; block++) {

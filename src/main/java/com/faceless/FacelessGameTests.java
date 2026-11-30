@@ -3314,16 +3314,16 @@ public class FacelessGameTests {
         player.removeAllEffects();
         helper.assertTrue(!com.faceless.haunt.AntiFullbright.sees(player), "and not once it's worn off");
         var A = com.faceless.haunt.AntiFullbright.class;
-        com.faceless.haunt.AntiFullbright.reported(player, com.faceless.haunt.AntiFullbright.GAMMA | com.faceless.haunt.AntiFullbright.MOD);
-        helper.assertTrue(com.faceless.haunt.AntiFullbright.flags(player) == 3, "what their game says of itself is kept");
-        String told = com.faceless.haunt.AntiFullbright.describe(com.faceless.haunt.AntiFullbright.GAMMA | com.faceless.haunt.AntiFullbright.SHADERS);
-        helper.assertTrue(told.contains("brightness") && told.contains("shader") && !told.contains("mod is installed"), "in plain words: " + told);
+        com.faceless.haunt.AntiFullbright.reported(player, com.faceless.haunt.AntiFullbright.BRIGHT);
+        helper.assertTrue(com.faceless.haunt.AntiFullbright.flags(player) == 1, "what their game says of itself is kept");
+        String told = com.faceless.haunt.AntiFullbright.describe(com.faceless.haunt.AntiFullbright.BRIGHT | com.faceless.haunt.AntiFullbright.SHADERS);
+        helper.assertTrue(told.contains("brightness") && told.contains("shader"), "in plain words: " + told);
         helper.assertTrue(com.faceless.haunt.AntiFullbright.describe(0).isEmpty(), "nothing to say about an honest game");
         // and he comes for whoever tries it: not for a shader pack, and not once it's turned off
-        helper.assertTrue(com.faceless.haunt.AntiFullbright.cheating(player), "brightness past the maximum is cheating");
+        helper.assertTrue(com.faceless.haunt.AntiFullbright.cheating(player), "drawing the dark as lit is cheating");
         com.faceless.haunt.AntiFullbright.reported(player, com.faceless.haunt.AntiFullbright.SHADERS);
         helper.assertTrue(!com.faceless.haunt.AntiFullbright.cheating(player), "a shader pack isn't");
-        com.faceless.haunt.AntiFullbright.reported(player, com.faceless.haunt.AntiFullbright.GAMMA);
+        com.faceless.haunt.AntiFullbright.reported(player, com.faceless.haunt.AntiFullbright.BRIGHT);
         helper.assertTrue(com.faceless.haunt.AntiFullbright.take(player), "he's behind them");
         helper.assertTrue(!level0(helper).getEntitiesOfClass(com.faceless.entity.FacelessEntity.class, player.getBoundingBox().inflate(8)).isEmpty(), "right behind them");
         for (var him : level0(helper).getEntitiesOfClass(com.faceless.entity.FacelessEntity.class, player.getBoundingBox().inflate(8))) him.discard();

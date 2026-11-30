@@ -80,11 +80,18 @@ public final class Darkness {
 
     // ================================================================ no cheating it
 
-    /** What's been noticed about this game that could be used to see in the dark (told to the world: see network/TamperPayload). */
-    public static final int GAMMA = 1, MOD = 2, SHADERS = 4;
-    private static final String[] BRIGHT_MODS = {"fullbright", "fullbrightnesstoggle", "gammautils", "gamma_utils", "boostedbrightness", "boosted_brightness",
-            "gammabright", "brightness", "nofog", "truedarknessbypass", "luminous", "betterbrightness", "simplefullbright", "fullbrightmod"};
-    private static int told = -1, checkIn;
+    /** What's been noticed about this game (told to the world: see network/TamperPayload). */
+    public static final int BRIGHT = 1, SHADERS = 4;
+    /**
+     * How bright the game was about to draw somewhere with no light at all (0..1), before the dark was put on it: read
+     * straight out of the game's own table each time it's worked out. Honestly it's about 0.12 at the brightest
+     * setting; anything that lets you see in the dark (the brightness pushed past its maximum, a mod that rewrites the
+     * table, a faked night vision) shows up here as a big number, whatever it's called and however it does it.
+     */
+    private static float measured;
+    /** Above this, somewhere with no light is being drawn as if it had some. */
+    public static final float TOO_BRIGHT = 0.3f;
+    private static int told = -1, checkIn, brightFor;
     private static float shut;
     /** Can they really see in the dark (a potion, his mask)? The world says: a game can be made to believe it has night vision. */
     private static boolean sees;
@@ -93,12 +100,21 @@ public final class Darkness {
         sees = really;
     }
 
-    /** What there is about this game that might be used to see in the dark. */
+    /** The table's entry for "no light at all", as the game (and whatever else) left it. */
+    public static void measure(int colour) {
+        measured = Math.max(colour & 0xFF, Math.max(colour >> 8 & 0xFF, colour >> 16 & 0xFF)) / 255f;
+    }
+
+    /** Is what was measured more than the dark honestly allows? ({@code canSee}: they really can see in the dark.) */
+    public static boolean tooBright(float measured, boolean canSee) {
+        return !canSee && measured > TOO_BRIGHT;
+    }
+
+    /** What there is about this game just now: drawing the dark too bright (for two seconds running: not a potion just drunk), or a shader pack. */
     public static int signs() {
-        Minecraft mc = Minecraft.getInstance();
         int flags = 0;
-        if (mc.options.gamma().get() > 1.0001) flags |= GAMMA;
-        for (String id : BRIGHT_MODS) if (net.neoforged.fml.ModList.get().isLoaded(id)) flags |= MOD;
+        brightFor = on && tooBright(measured, sees) ? brightFor + 1 : 0;
+        if (brightFor >= 4) flags |= BRIGHT;
         if (shaders()) flags |= SHADERS;
         return flags;
     }
