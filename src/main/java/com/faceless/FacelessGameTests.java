@@ -3420,4 +3420,20 @@ public class FacelessGameTests {
             helper.succeed();
         });
     }
+
+    /** A thunderstorm's lightning is mostly somewhere else: now and then near enough to crack, mostly a long way off, never on top of you and never out of earshot. */
+    @GameTest(template = "empty", batch = "puddles")
+    public static void stormsStrikeFarOff(GameTestHelper helper) {
+        var r = net.minecraft.util.RandomSource.create(7);
+        int near = 0, far = 0, n = 4000;
+        for (int i = 0; i < n; i++) {
+            double d = com.faceless.world.Storms.howFar(r);
+            helper.assertTrue(d >= 140 && d <= 2600 && d < com.faceless.world.Storms.REACH, "between a crack's distance and earshot: " + d);
+            if (d < 320) near++;
+            if (d >= 900) far++;
+        }
+        helper.assertTrue(near > n * 0.06 && near < n * 0.2, "now and then near: " + near);
+        helper.assertTrue(far > n * 0.4, "mostly a long way off: " + far);
+        helper.succeed();
+    }
 }

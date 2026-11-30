@@ -220,5 +220,47 @@
         "stream": true
       }
     ]
+  },
+  "thunder.close": {
+    "subtitle": "subtitles.faceless.thunder",
+    "sounds": [
+      {
+        "name": "minecraft:ambient/weather/thunder1"
+      },
+      {
+        "name": "minecraft:ambient/weather/thunder2"
+      },
+      {
+        "name": "minecraft:ambient/weather/thunder3"
+      }
+    ]
+  },
+  "thunder.mid": {
+    "subtitle": "subtitles.faceless.thunder",
+    "sounds": [
+      {
+        "name": "minecraft:ambient/weather/thunder1"
+      },
+      {
+        "name": "minecraft:ambient/weather/thunder2"
+      },
+      {
+        "name": "minecraft:ambient/weather/thunder3"
+      }
+    ]
+  },
+  "thunder.far": {
+    "subtitle": "subtitles.faceless.thunder",
+    "sounds": [
+      {
+        "name": "minecraft:ambient/weather/thunder1"
+      },
+      {
+        "name": "minecraft:ambient/weather/thunder2"
+      },
+      {
+        "name": "minecraft:ambient/weather/thunder3"
+      }
+    ]
   }
 }

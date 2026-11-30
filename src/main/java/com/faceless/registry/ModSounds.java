@@ -32,6 +32,10 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> TWIG = register("twig");
     public static final DeferredHolder<SoundEvent, SoundEvent> CROW = register("crow");
     public static final DeferredHolder<SoundEvent, SoundEvent> WIND = register("wind");
+    /** Thunder, by how far off the lightning was: a crack and a boom, a boom that rolls, a long low rumble (see client/Thunder). */
+    public static final DeferredHolder<SoundEvent, SoundEvent> THUNDER_CLOSE = register("thunder.close");
+    public static final DeferredHolder<SoundEvent, SoundEvent> THUNDER_MID = register("thunder.mid");
+    public static final DeferredHolder<SoundEvent, SoundEvent> THUNDER_FAR = register("thunder.far");
     public static final DeferredHolder<SoundEvent, SoundEvent> STEP_GRASS = register("step.grass");
     public static final DeferredHolder<SoundEvent, SoundEvent> STEP_GRAVEL = register("step.gravel");
     public static final DeferredHolder<SoundEvent, SoundEvent> STEP_WOOD = register("step.wood");

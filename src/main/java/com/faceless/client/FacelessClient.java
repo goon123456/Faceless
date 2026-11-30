@@ -89,6 +89,12 @@ public class FacelessClient {
         NeoForge.EVENT_BUS.addListener(Weather::onPlaySound);
         NeoForge.EVENT_BUS.addListener(Weather::onRenderFog);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOW, Weather::onFogColor);
+        // (after the weather has settled the fog's colour: lightning lights whatever fog there is)
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, Thunder::onFogColor);
+        NeoForge.EVENT_BUS.addListener(Thunder::onClientTick);
+        NeoForge.EVENT_BUS.addListener(Thunder::onPlaySound);
+        NeoForge.EVENT_BUS.addListener(Thunder::onRenderStage);
+        NeoForge.EVENT_BUS.addListener(Thunder::onLoggingOut);
         NeoForge.EVENT_BUS.addListener(MindClient::onMovementInput);
         NeoForge.EVENT_BUS.addListener(NightmareClient::onFogColor);
         NeoForge.EVENT_BUS.addListener(NightmareClient::onClientTick);

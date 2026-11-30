@@ -179,7 +179,7 @@ public final class Rain {
         driftX += windX * lean * speed;
         driftZ += windZ * lean * speed;
         flashO = flash;
-        flash = level.getSkyFlashTime() > 0 ? 1f : flash * 0.45f;
+        flash = level.getSkyFlashTime() > 0 ? 1f : Math.max(flash * 0.45f, Thunder.flash(1f) * 0.55f); // (far lightning lights the rain too, less)
         // never more than the budget: thinned a little at a time, and let back as slowly
         if (lastQuads > MAX_QUADS) budget = Math.max(0.3f, budget * 0.93f);
         else if (lastQuads < MAX_QUADS * 0.8f) budget = Math.min(1f, budget * 1.03f);

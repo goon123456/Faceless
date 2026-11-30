@@ -31,6 +31,7 @@ public final class FacelessConfig {
     public static final ModConfigSpec.BooleanValue DARKNESS;
     public static final ModConfigSpec.BooleanValue PUDDLES;
     public static final ModConfigSpec.BooleanValue REAL_RAIN;
+    public static final ModConfigSpec.BooleanValue THUNDER;
     public static final ModConfigSpec.BooleanValue PUNISH_FULLBRIGHT;
     public static final ModConfigSpec.BooleanValue CARRIED_LIGHT;
     public static final ModConfigSpec.BooleanValue CAMPS;
@@ -106,6 +107,9 @@ public final class FacelessConfig {
         REAL_RAIN = b.comment("Rain falls as separate drops that lean with the wind, thicken in a storm and stop at roofs (off: the game's own rain).",
                         "Only changes how rain is drawn. It turns itself off while a shader pack is in use.")
                 .define("rain", true);
+        THUNDER = b.comment("Thunderstorms have lightning far off as well as beside you: the sky lights up that way, and the thunder rolls in",
+                        "when it would reach you (a crack close by, a boom further off, a rumble from a mile away). Off: the game's own thunder.")
+                .define("thunder", true);
         CARRIED_LIGHT = b.comment("Torches, lanterns and the flashlight light the world around whoever holds them.")
                 .define("carriedLight", true);
         b.comment("World generation.").push("world");
@@ -154,6 +158,10 @@ public final class FacelessConfig {
 
     public static boolean punishFullbright() {
         return !SPEC.isLoaded() || PUNISH_FULLBRIGHT.get();
+    }
+
+    public static boolean thunder() {
+        return !SPEC.isLoaded() || THUNDER.get();
     }
 
     public static boolean realRain() {

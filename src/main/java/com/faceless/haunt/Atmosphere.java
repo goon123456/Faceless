@@ -120,8 +120,13 @@ public final class Atmosphere {
         s.stormSent = s.storm > 0f;
         if (s.storm > 0.5f && now >= s.nextThunder) {
             s.nextThunder = now + 20 * (18 + r.nextInt(30));
-            Vec3 far = player.position().add(Vec3.directionFromRotation(0, r.nextFloat() * 360f).scale(40)).add(0, 20, 0);
-            play(player, BuiltInRegistries.SOUND_EVENT.wrapAsHolder(SoundEvents.LIGHTNING_BOLT_THUNDER), SoundSource.WEATHER, far, 2.2f, 0.6f + r.nextFloat() * 0.2f);
+            if (com.faceless.config.FacelessConfig.thunder()) {
+                // lightning somewhere off, for them alone: their sky lights up that way and the thunder comes in after it
+                com.faceless.world.Storms.strike(level, player, r, player);
+            } else {
+                Vec3 far = player.position().add(Vec3.directionFromRotation(0, r.nextFloat() * 360f).scale(40)).add(0, 20, 0);
+                play(player, BuiltInRegistries.SOUND_EVENT.wrapAsHolder(SoundEvents.LIGHTNING_BOLT_THUNDER), SoundSource.WEATHER, far, 2.2f, 0.6f + r.nextFloat() * 0.2f);
+            }
         }
     }
 

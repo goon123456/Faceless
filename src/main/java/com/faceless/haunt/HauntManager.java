@@ -559,6 +559,22 @@ public final class HauntManager {
                     ctx.getSource().sendSuccess(() -> Component.literal("The ground is dry."), false);
                     return 1;
                 }))
+                // For testing: lightning somewhere off from you, for you alone (near: a crack; plain: a boom; far: a rumble).
+                .then(forPlayer("thunder", (ctx, p) -> {
+                    com.faceless.world.Storms.strike(p.serverLevel(), p, p.getRandom(), p, 500);
+                    ctx.getSource().sendSuccess(() -> Component.literal("Lightning, 500 blocks off: its thunder is a second and a half behind it."), false);
+                    return 1;
+                }))
+                .then(forPlayer("thundernear", (ctx, p) -> {
+                    com.faceless.world.Storms.strike(p.serverLevel(), p, p.getRandom(), p, 170);
+                    ctx.getSource().sendSuccess(() -> Component.literal("Lightning, 170 blocks off."), false);
+                    return 1;
+                }))
+                .then(forPlayer("thunderfar", (ctx, p) -> {
+                    com.faceless.world.Storms.strike(p.serverLevel(), p, p.getRandom(), p, 1700);
+                    ctx.getSource().sendSuccess(() -> Component.literal("Lightning, a mile off: its thunder is five seconds behind it."), false);
+                    return 1;
+                }))
                 // A missing person's trail, starting just ahead of you: poster, boot prints, backpack, nailed pages, his tree.
                 .then(forPlayer("trail", (ctx, p) -> {
                     String who = MissingTrail.lay(p, true);

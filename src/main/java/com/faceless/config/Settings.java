@@ -35,6 +35,7 @@ public final class Settings {
         o.add(new Opt("punishFullbright", "He kills fullbright cheaters", FacelessConfig.PUNISH_FULLBRIGHT, 0, 0));
         o.add(new Opt("puddles", "Puddles in heavy rain", FacelessConfig.PUDDLES, 0, 0));
         o.add(new Opt("rain", "Rain falls as real drops", FacelessConfig.REAL_RAIN, 0, 0));
+        o.add(new Opt("thunder", "Thunder rolls in from far off", FacelessConfig.THUNDER, 0, 0));
         o.add(new Opt("carriedLight", "Carried torches give light", FacelessConfig.CARRIED_LIGHT, 0, 0));
         o.add(new Opt("bodies", "The dead leave bodies", FacelessConfig.CORPSES, 0, 0));
         o.add(new Opt("bodyMinutes", "Minutes a creature's body stays", FacelessConfig.BODY_MINUTES, 1, 180));
