@@ -15,7 +15,6 @@ import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.GameRenderer;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
@@ -76,6 +75,7 @@ public final class Thunder {
     private static boolean wanted = true;
     /** How bright the sky is lit by far lightning just now (0..1, and last tick's), and which way the brightest of it lies. */
     private static float flash, flashO, towardX, towardZ;
+    @javax.annotation.Nullable private static ClientLevel world;
 
     public static void fromServer(boolean thunder) {
         wanted = thunder;
@@ -96,13 +96,14 @@ public final class Thunder {
         add(x, z, seed, false);
     }
 
-    private static void add(double x, double z, int seed, boolean bolt) {
+    /** False if it can't be taken on (too many at once, too far off to matter). */
+    private static boolean add(double x, double z, int seed, boolean bolt) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null || mc.player == null || STROKES.size() > 24) return;
+        if (mc.level == null || mc.player == null || STROKES.size() > 24) return false;
         Vec3 eye = mc.gameRenderer.getMainCamera().getPosition();
         double dx = x - eye.x, dz = z - eye.z;
         float far = (float) Math.sqrt(dx * dx + dz * dz);
-        if (far > Storms.REACH) return;
+        if (far > Storms.REACH) return false;
         Stroke s = new Stroke();
         s.x = x;
         s.z = z;
@@ -121,14 +122,19 @@ public final class Thunder {
             at += s.length[i] * (0.5f + r.nextFloat() * 0.5f) + r.nextInt(5);
         }
         STROKES.add(s);
+        return true;
     }
 
     /** The game's own thunder is about to be heard (one of its bolts has struck): not yet, and not that roar. */
     public static void onPlaySound(PlaySoundEvent event) {
         SoundInstance sound = event.getSound();
         if (!wanted || sound == null || !GAME_THUNDER.equals(sound.getLocation())) return;
-        event.setSound(null);
-        add(sound.getX(), sound.getZ(), RAND.nextInt(), true);
+        // (only a bolt's own thunder: the same sound played on purpose, by a command or a map or another mod, is left alone)
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || sound.getSource() != SoundSource.WEATHER || sound.isRelative()) return;
+        net.minecraft.world.phys.AABB by = new net.minecraft.world.phys.AABB(sound.getX() - 1.5, sound.getY() - 3, sound.getZ() - 1.5, sound.getX() + 1.5, sound.getY() + 3, sound.getZ() + 1.5);
+        if (mc.level.getEntitiesOfClass(net.minecraft.world.entity.LightningBolt.class, by).isEmpty()) return;
+        if (add(sound.getX(), sound.getZ(), RAND.nextInt(), true)) event.setSound(null);
     }
 
     public static void onClientTick(ClientTickEvent.Post event) {
@@ -138,6 +144,11 @@ public final class Thunder {
             STROKES.clear();
             flash = flashO = 0f;
             return;
+        }
+        if (level != world) { // (somewhere else now: that storm's lightning didn't come along)
+            world = level;
+            STROKES.clear();
+            flash = flashO = 0f;
         }
         if (mc.isPaused()) return;
         flashO = flash;
@@ -160,7 +171,18 @@ public final class Thunder {
             if (s.age == s.heardAt) heard(mc, s);
             if (s.age > s.heardAt && s.age > 40) STROKES.remove(i);
         }
-        flash = most;
+        // (no flickering at all for those who've asked the game for none; and none where there's no sky to see it in)
+        flash = mc.options.hideLightningFlash().get() || !seen(mc) ? 0f : most;
+    }
+
+    /** Can lightning be seen from where the camera is: under a sky, not in lava or snow or struck blind, not in a tape or a nightmare. */
+    private static boolean seen(Minecraft mc) {
+        ClientLevel level = mc.level;
+        if (level == null || mc.player == null || !level.dimensionType().hasSkyLight() || level.dimensionType().hasCeiling()) return false;
+        if (FootageReplay.playing() || NightmareClient.active() || com.faceless.haunt.DeadForest.isForest(level)) return false;
+        if (mc.player.hasEffect(net.minecraft.world.effect.MobEffects.BLINDNESS) || mc.player.hasEffect(net.minecraft.world.effect.MobEffects.DARKNESS)) return false;
+        net.minecraft.world.level.material.FogType in = mc.gameRenderer.getMainCamera().getFluidInCamera();
+        return in == net.minecraft.world.level.material.FogType.NONE || in == net.minecraft.world.level.material.FogType.WATER;
     }
 
     /** Its thunder gets here: what kind, and how loud, by how far it has come. */
@@ -186,8 +208,31 @@ public final class Thunder {
         // from its own direction, a little way off and overhead (its loudness is worked out here, not by how far that is)
         double dx = s.x - eye.x, dz = s.z - eye.z, d = Math.max(1.0, Math.sqrt(dx * dx + dz * dz));
         double out = Math.min(d, 28.0);
-        mc.getSoundManager().play(new SimpleSoundInstance(what.getLocation(), SoundSource.WEATHER, volume, pitch, RAND, false, 0,
-                SoundInstance.Attenuation.NONE, eye.x + dx / d * out, eye.y + 14, eye.z + dz / d * out, false));
+        mc.getSoundManager().play(new Roll(what, volume, pitch, dx / d * out, 14, dz / d * out));
+    }
+
+    /** A roll of thunder: it stays the same way off from you however you move while it lasts (it's a mile away, not a spot beside you). */
+    private static final class Roll extends net.minecraft.client.resources.sounds.AbstractTickableSoundInstance {
+        private final double offX, offY, offZ;
+
+        Roll(SoundEvent what, float volume, float pitch, double offX, double offY, double offZ) {
+            super(what, SoundSource.WEATHER, RAND);
+            this.volume = volume;
+            this.pitch = pitch;
+            this.attenuation = SoundInstance.Attenuation.NONE;
+            this.offX = offX;
+            this.offY = offY;
+            this.offZ = offZ;
+            tick();
+        }
+
+        @Override
+        public void tick() {
+            Vec3 eye = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+            x = eye.x + offX;
+            y = eye.y + offY;
+            z = eye.z + offZ;
+        }
     }
 
     // ================================================================ the light of it
@@ -198,7 +243,10 @@ public final class Thunder {
         if (now <= 0.01f) return;
         Vec3 look = new Vec3(event.getCamera().getLookVector());
         float facing = Mth.clamp((float) (look.x * towardX + look.z * towardZ) * 0.5f + 0.5f, 0f, 1f);
-        float k = now * (0.18f + 0.5f * facing * facing);
+        Minecraft mc = Minecraft.getInstance();
+        // (down a cave no sky gets in, and no lightning either)
+        float sky = mc.level == null ? 0f : mc.level.getBrightness(net.minecraft.world.level.LightLayer.SKY, event.getCamera().getBlockPosition()) / 15f;
+        float k = now * sky * (0.18f + 0.5f * facing * facing);
         event.setRed(Mth.lerp(k, event.getRed(), 0.74f));
         event.setGreen(Mth.lerp(k, event.getGreen(), 0.79f));
         event.setBlue(Mth.lerp(k, event.getBlue(), 0.92f));
@@ -206,7 +254,7 @@ public final class Thunder {
 
     /** The glow itself, on the sky that way: drawn straight after the sky, so the land and everything on it stands in front of it. */
     public static void onRenderStage(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_SKY || STROKES.isEmpty()) return;
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_SKY || STROKES.isEmpty() || flash <= 0f && flashO <= 0f) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;
         float partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
