@@ -68,17 +68,47 @@ public final class FallbackReplies {
 
     // ================================================================ reading a message
 
-    private static final String[] DISTRESS = {"kill myself", "want to die", "suicide", "suicidal", "end my life", "hurt myself",
-            "self harm", "self-harm", "don't want to live", "dont want to live", "don't want to be alive", "dont want to be alive",
-            "better off dead", "no reason to live", "cut myself", "cutting myself"};
+    /** Talk of dying or killing yourself: in a game that's dying in the game (to respawn, to get home), and he answers it as himself. */
+    private static final String[] DYING = {"kill myself", "want to die", "suicide", "end my life", "don't want to live", "dont want to live",
+            "don't want to be alive", "dont want to be alive", "better off dead", "no reason to live", "going to die", "gonna die"};
+    /** What only ever means someone, the real person, is hurting. */
+    private static final String[] SELF_HARM = {"suicidal", "self harm", "self-harm", "cut myself", "cutting myself"};
+    /** Said to be about their real life, not the game. */
+    private static final String[] REAL = {"irl", "in real life", "real life", "for real", "outside the game", "outside of the game",
+            "not in the game", "not the game", "not in game", "not ingame", "not a joke", "not joking", "in reality", "really want to die"};
 
-    /** Real-world distress: he drops the act. */
+    /**
+     * The real person behind the player is in distress (not the game): only then does he drop the act. Dying, or killing
+     * yourself, is part of playing (respawning, getting home, a bad night), so on its own it's game talk and he stays in
+     * character; it takes something that can only mean the real person (self-harm, being suicidal) or saying plainly
+     * that it's real life.
+     */
     public static boolean isDistress(String message) {
         String m = message.toLowerCase(Locale.ROOT).replace('’', '\'');
-        for (String k : DISTRESS) if (m.contains(k)) return true;
+        for (String k : SELF_HARM) if (m.contains(k)) return true;
+        if (!dying(message)) return false;
+        String t = norm(message);
+        for (String k : REAL) if (k.contains(" ") ? m.contains(k) : t.contains(" " + k + " ")) return true;
+        return false;
+    }
+
+    /** Talk of dying or killing yourself (in the game, unless they've said otherwise: see {@link #isDistress}). */
+    public static boolean dying(String message) {
+        String m = message.toLowerCase(Locale.ROOT).replace('’', '\'');
+        for (String k : DYING) if (m.contains(k)) return true;
         String t = norm(message);
         return t.contains(" kms ") && !t.matches(".* [0-9]+ kms .*"); // "kms", but not "10 kms away"
     }
+
+    /** What he says to someone talking of dying in his world: in character, always. */
+    private static final String[] DIES = {
+            "you'll come back. you always come back. i'll be where you wake.",
+            "dying won't get you away from me.",
+            "go on, then. i'll be waiting by your bed.",
+            "you think that's a way out. it's only a way home. i know where your home is.",
+            "not yet. i'm not finished with you.",
+            "i've watched you die before. you always get up.",
+    };
 
     /** What he says to the one he's obsessed with. */
     private static final String[] BELOVED = {
@@ -423,6 +453,7 @@ public final class FallbackReplies {
     public static FacelessAI.Reply respond(String message, Context ctx, RandomSource r, @Nullable ServerPlayer player,
                                            @Nullable String learned) {
         if (isDistress(message)) return new FacelessAI.Reply(GENTLE, 0);
+        if (dying(message)) return new FacelessAI.Reply(DIES[r.nextInt(DIES.length)].replace("{name}", ctx.name().toLowerCase(Locale.ROOT)), 0);
         Memory mem = ctx.id() == null ? null : MEMORY.computeIfAbsent(ctx.id(), k -> new Memory());
         Reading reading = read(message, mem, ctx.friends());
         Ask asked = mem == null ? Ask.NONE : mem.pending;

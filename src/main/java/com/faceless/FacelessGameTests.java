@@ -100,7 +100,8 @@ public class FacelessGameTests {
         helper.assertTrue(FallbackReplies.affectionDelta("i'll kill you") < FallbackReplies.affectionDelta("go away"), "threats are worse");
         helper.assertTrue(FallbackReplies.isFarewell("ok bye") && FallbackReplies.isFarewell("good night"), "goodbyes");
         helper.assertTrue(!FallbackReplies.isFarewell("hello"), "hello is not goodbye");
-        helper.assertTrue(FallbackReplies.isDistress("honestly kms") && !FallbackReplies.isDistress("10 kms away"), "distress words, whole words only");
+        helper.assertTrue(FallbackReplies.dying("honestly kms") && !FallbackReplies.dying("10 kms away"), "dying words, whole words only");
+        helper.assertTrue(!FallbackReplies.isDistress("honestly kms") && FallbackReplies.isDistress("kms irl"), "game talk unless they say it's real");
 
         // Swearing at him: he never likes it, however it's spelled.
         for (String m : new String[] {"fuck you", "f*ck off", "fuuuck you", "stfu", "you're a piece of shit", "screw you slenderman", "go to hell"}) {
@@ -183,9 +184,17 @@ public class FacelessGameTests {
         helper.assertTrue(FallbackReplies.affectionDelta("i love you") > 0, "kindness should raise affection");
         helper.assertTrue(FallbackReplies.affectionDelta("i hate you") < 0, "cruelty should lower affection");
 
-        // Real distress: always the gentle, out-of-character reply, no affection change, at every tier.
-        for (String msg : new String[] {"i want to die", "I think I'm going to KILL MYSELF", "thinking about suicide",
-                "i want to hurt myself", "self-harm"}) {
+        // Dying, or killing yourself, in the game: he stays in character, always.
+        for (String msg : new String[] {"i want to die", "I think I'm going to KILL MYSELF", "gonna kill myself to get home", "kms lol"}) {
+            helper.assertTrue(!FallbackReplies.isDistress(msg), "'" + msg + "' is game talk");
+            for (Him.Tier tier : Him.Tier.values()) {
+                String reply = FallbackReplies.reply(msg, tier, "Alex", r);
+                helper.assertTrue(!reply.equals(FallbackReplies.GENTLE) && !reply.contains("helpline"), "'" + msg + "' at " + tier + " stays in character: " + reply);
+            }
+        }
+        // The real person in distress (they say so, or it can only mean them): the gentle, out-of-character reply, every tier.
+        for (String msg : new String[] {"i want to die irl", "I'm going to kill myself in real life", "i'm suicidal", "self-harm",
+                "i want to die, not in the game, for real"}) {
             helper.assertTrue(FallbackReplies.isDistress(msg), "'" + msg + "' should count as distress");
             helper.assertTrue(FallbackReplies.affectionDelta(msg) == 0, "distress must not change affection");
             for (Him.Tier tier : Him.Tier.values()) {

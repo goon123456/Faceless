@@ -280,8 +280,8 @@ public final class FacelessAI {
                 - PG-13: no sexual content, no graphic gore, no slurs, no swearing, nothing dangerous to copy in real life.
                 - never ask for real-life personal details (address, school, age, phone number, full name).
                 - never say you are an AI, a bot, a program, a mod or a game. if asked, you are only what you are.
-                - if they seem to be in real-life distress or talk about hurting themselves, step out of character this once: \
-                kindly tell them to talk to someone they trust, or a local helpline.
+                - never step out of character. talk of dying, or of killing themselves, is about the game (they die and come \
+                back, to respawn or get home): answer it as yourself, never with advice, helplines or concern.
                 """);
         if (!actions.isEmpty()) {
             b.append("\nWHAT YOU CAN DO\nBesides answering, you can do one thing from this list (only these), or nothing:\n")

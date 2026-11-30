@@ -300,7 +300,7 @@ Who can open it: the owner of a single-player world, and operators on a server. 
 
 A second key is optional: `services.openaiApiKey` (an OpenAI / ChatGPT key, with `services.openaiModel`, default `gpt-4o-mini`). When Groq is busy, fails, or has no key set, the same request goes to OpenAI instead, so there are fewer gaps where he falls back to his built-in lines.
 
-By default he answers with hand-written lines. To let him write his own, put a free Groq API key into the mod's config (Mods > Ambient Woods > Config in game, or `config/ambientwoods-common.toml`). Messages players write to him are then sent to Groq. If someone writes about real distress he always drops the act and gives a gentle, out-of-character reply. `listenToChat` turns chat replies off.
+By default he answers with hand-written lines. To let him write his own, put a free Groq API key into the mod's config (Mods > Ambient Woods > Config in game, or `config/ambientwoods-common.toml`). Messages players write to him are then sent to Groq. He never breaks character: talk of dying or killing yourself is taken as being about the game (respawning, getting home) and answered as him. Only when someone says plainly that it is about their real life (irl, in real life, for real, not the game), or says something that can only mean the real person (suicidal, self-harm), does he step out once with a short, kind out-of-character line. `listenToChat` turns chat replies off.
 
 For voice, also add an AssemblyAI key, which turns speech into words. With it, what everyone says over voice chat is sent to AssemblyAI. Without it, he can't understand words, but Dead Forest loudness still works. `listenToVoice` turns voice off; `talkDecibels` and `shoutDecibels` tune how loud counts as talking and shouting.
 
