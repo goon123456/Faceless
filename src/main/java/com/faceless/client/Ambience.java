@@ -18,7 +18,6 @@ import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.event.ViewportEvent;
 
 /**
  * The mood, on your side of the game. All of it follows how far the haunting has got with you (a number the world
@@ -38,7 +37,7 @@ public final class Ambience {
     private static final RandomSource RAND = RandomSource.create();
     /** How far the haunting has got with you, 0..1. */
     private static float level;
-    private static float fog, cold;
+    private static float cold;
     private static int darkFor, untilDark, untilBreath, untilMist;
 
     public static void level(int percent) {
@@ -50,7 +49,7 @@ public final class Ambience {
     }
 
     public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
-        level = fog = cold = 0f;
+        level = cold = 0f;
         darkFor = 0;
         Darkness.lightsLow(1f);
     }
@@ -81,17 +80,11 @@ public final class Ambience {
             untilMist = 46 + RAND.nextInt(20);
             Vec3 mouth = player.getEyePosition().add(player.getViewVector(1f).scale(0.45)).add(0, -0.18, 0);
             Vec3 out = player.getViewVector(1f).scale(0.03);
-            for (int i = 0; i < 4; i++) {
-                mc.level.addParticle(ParticleTypes.POOF, mouth.x + (RAND.nextDouble() - 0.5) * 0.08, mouth.y + (RAND.nextDouble() - 0.5) * 0.05,
-                        mouth.z + (RAND.nextDouble() - 0.5) * 0.08, out.x, 0.004, out.z);
+            for (int i = 0; i < 2; i++) { // (a thin wisp, gone almost at once)
+                mc.level.addParticle(ParticleTypes.WHITE_SMOKE, mouth.x + (RAND.nextDouble() - 0.5) * 0.05, mouth.y + (RAND.nextDouble() - 0.5) * 0.03,
+                        mouth.z + (RAND.nextDouble() - 0.5) * 0.05, out.x, 0.003, out.z);
             }
         }
-
-        // ---- fog, at night, out of doors: thicker the further on it's got
-        boolean night = mc.level.getSkyDarken(1f) < 0.5f && mc.level.dimensionType().hasSkyLight();
-        boolean outside = mc.level.getBrightness(LightLayer.SKY, BlockPos.containing(player.getEyePosition())) > 4;
-        fog += ((night && outside && level > 0.15f ? level : 0f) - fog) * 0.01f;
-        if (fog < 0.003f) fog = 0f;
 
         // ---- in the pitch dark, after a while, you start to hear things
         BlockPos eye = BlockPos.containing(player.getEyePosition());
@@ -120,15 +113,6 @@ public final class Ambience {
 
     private static void at(Minecraft mc, Vec3 pos, SoundEvent sound, float volume, float pitch) {
         mc.level.playLocalSound(pos.x, pos.y, pos.z, sound, SoundSource.HOSTILE, volume, pitch + RAND.nextFloat() * 0.15f, false);
-    }
-
-    public static void onRenderFog(ViewportEvent.RenderFog event) {
-        if (fog <= 0f || event.getMode() != net.minecraft.client.renderer.FogRenderer.FogMode.FOG_TERRAIN) return;
-        float reach = Mth.lerp(fog, 150f, 26f), far = event.getFarPlaneDistance();
-        if (far <= reach) return;
-        event.setFarPlaneDistance(reach);
-        event.setNearPlaneDistance(Math.min(event.getNearPlaneDistance(), reach * (1f - 0.8f * fog)));
-        event.setCanceled(true);
     }
 
     /** Frost, creeping in from the edges of the screen. */

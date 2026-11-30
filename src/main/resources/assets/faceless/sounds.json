@@ -177,5 +177,48 @@
         "stream": true
       }
     ]
+  },
+  "step.grass": {
+    "sounds": [
+      "faceless:step_grass1",
+      "faceless:step_grass2",
+      "faceless:step_grass3"
+    ]
+  },
+  "step.gravel": {
+    "sounds": [
+      "faceless:step_gravel1",
+      "faceless:step_gravel2",
+      "faceless:step_gravel3"
+    ]
+  },
+  "step.wood": {
+    "sounds": [
+      "faceless:step_wood1",
+      "faceless:step_wood2",
+      "faceless:step_wood3"
+    ]
+  },
+  "step.stone": {
+    "sounds": [
+      "faceless:step_stone1",
+      "faceless:step_stone2",
+      "faceless:step_stone3"
+    ]
+  },
+  "step.wet": {
+    "sounds": [
+      "faceless:step_wet1",
+      "faceless:step_wet2",
+      "faceless:step_wet3"
+    ]
+  },
+  "wind": {
+    "sounds": [
+      {
+        "name": "faceless:wind",
+        "stream": true
+      }
+    ]
   }
 }

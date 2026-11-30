@@ -24,6 +24,8 @@ public class FacelessClient {
                 e.registerSpriteSet(com.faceless.registry.ModParticles.BLOOD_DROP.get(), BloodDropParticle.Provider::new));
         modBus.addListener((net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent e) ->
                 e.registerSpriteSet(com.faceless.registry.ModParticles.CROW.get(), CrowParticle.Provider::new));
+        modBus.addListener((net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent e) ->
+                e.registerSpriteSet(com.faceless.registry.ModParticles.MIST.get(), MistParticle.Provider::new));
         modBus.addListener(FacelessPlayers::onRegisterKeys);
         modBus.addListener(MaskLift::onAddLayers);
         modBus.addListener(VillagerKnife::onAddLayers);
@@ -67,7 +69,11 @@ public class FacelessClient {
         NeoForge.EVENT_BUS.addListener(Darkness::onClientTick);
         NeoForge.EVENT_BUS.addListener(Ambience::onClientTick);
         NeoForge.EVENT_BUS.addListener(Ambience::onLoggingOut);
-        NeoForge.EVENT_BUS.addListener(Ambience::onRenderFog);
+        NeoForge.EVENT_BUS.addListener(Weather::onClientTick);
+        NeoForge.EVENT_BUS.addListener(Weather::onLoggingOut);
+        NeoForge.EVENT_BUS.addListener(Weather::onPlaySound);
+        NeoForge.EVENT_BUS.addListener(Weather::onRenderFog);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOW, Weather::onFogColor);
         NeoForge.EVENT_BUS.addListener(MindClient::onMovementInput);
         NeoForge.EVENT_BUS.addListener(NightmareClient::onFogColor);
         NeoForge.EVENT_BUS.addListener(NightmareClient::onClientTick);
@@ -129,6 +135,7 @@ public class FacelessClient {
         // Beam darkness first, then the counter, then static and blackout on top of everything.
         event.registerBelowAll(Faceless.id("dark"), Darkness::render);
         event.registerBelowAll(Faceless.id("frost"), Ambience::render);
+        event.registerBelowAll(Faceless.id("rain_on_glass"), Weather::render);
         event.registerAboveAll(Faceless.id("flicker"), MindClient::render);
         event.registerAboveAll(Faceless.id("flashlight"), ForestClient::renderBeam);
         event.registerAboveAll(Faceless.id("page_counter"), PageCounter::render);

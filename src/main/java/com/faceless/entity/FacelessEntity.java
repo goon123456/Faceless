@@ -116,6 +116,17 @@ public class FacelessEntity extends PathfinderMob {
                 .add(Attributes.KNOCKBACK_RESISTANCE, 1.0);
     }
 
+    /** Held exactly where he is: he doesn't move, vanish or do anything (a testing aid: /faceless him). */
+    private boolean frozen;
+
+    public void setFrozen(boolean frozen) {
+        this.frozen = frozen;
+    }
+
+    public boolean frozen() {
+        return frozen;
+    }
+
     public void init(ServerPlayer victim, int stage) {
         this.victimId = victim.getUUID();
         this.stage = stage;
@@ -490,6 +501,7 @@ public class FacelessEntity extends PathfinderMob {
         if (level().isClientSide) return;
         if (getHealth() < getMaxHealth()) setHealth(getMaxHealth()); // even if something writes his health directly
         if (tickCount % 30 == 5) com.faceless.world.Wards.ring((ServerLevel) level(), position()); // wind chimes know
+        if (frozen) return; // (held where he is, for looking at: see /faceless him)
 
         ServerPlayer victim = victimId == null ? null
                 : ((ServerLevel) level()).getServer().getPlayerList().getPlayer(victimId);

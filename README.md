@@ -166,6 +166,16 @@ What this can't stop is someone who rewrites their own copy of the game. It stop
 - **In his woods there's always something**: a twig, a knock, a low hum, a crow somewhere; more at night.
 - **Abandoned camps** in his woods (and, rarely, in ordinary forest): a small tent with a bedroll, a fire long cold, a log to sit on, and a barrel of what they brought: food, torches, sometimes salt, incense or a charm, and now and then a torn page of what happened to them. Two camps in three still have their camcorder lying by the fire, with a tape in it. Camps only generate in new chunks and can be turned off (`world.camps`).
 
+**Weather you can feel**:
+
+- **Fog that looks like fog.** Distant things fade into the colour of the air (grey in daylight rain, a dark blue-grey under the moon, black on a moonless night) with no hard edge; it thickens and thins slowly; and wisps of mist lie on the ground and drift past with the air.
+- **Rain brings fog, by day too** (down to about 55 blocks, less in a thunderstorm), and when you're out in it **drops land on your view and run down it**, more when you look up. They stop under a roof.
+- **New rain sound.** The game's rain is replaced: a wash of hiss with thousands of single drops over it out in the open, and a dull drumming on the roof when you're under cover.
+- **Wind** you can hear in the open: louder in rain, up high and in fog; gone indoors.
+- **Footsteps sound like what's underfoot.** Over the game's own step sound: the swish of grass, the grind of gravel and dirt, a heel on a board, the click of a sole on stone, and a splash when it's raining.
+
+These sounds are made by the mod from scratch (no recordings; `python3 tools/gen_weather_sounds.py` remakes them). The new ones are played in the world, not flat in your ears, so **Sound Physics Remastered** (now required) gives them echo in caves and muffles them through walls like everything else.
+
 **The mood builds** (same setting). Nothing on the first day; more with each stage of the haunting, more the worse he thinks of you:
 
 - **His music, not the game's.** The slow, wrong-sounding tracks already played at night and in forests; once the haunting is well under way they replace the game's own music everywhere, at any hour.
@@ -204,7 +214,7 @@ Ops can try each with `/faceless mind flicker|fake|steps|items|names|stranger|cr
 
 **A missing person's trail**: now and then, when you're out in forest a good way from home, there's a MISSING poster with a name on a tree nearby. Boot prints lead off into the woods, running. Further on, their **backpack** lies where they dropped it (a leather one from Sophisticated Backpacks: right-click it, their things are inside, with a page they wrote). More prints, pages nailed to a trunk, and at the end one of his trees, with them on it, and their camcorder under it. Ops: `/faceless trail`.
 
-**Needs two other mods**: [Simple Voice Chat](https://modrinth.com/plugin/simple-voice-chat) and [Sophisticated Backpacks](https://modrinth.com/mod/sophisticated-backpacks) (which needs Sophisticated Core). The game won't start with this mod if either is missing.
+**Needs three other mods**: [Simple Voice Chat](https://modrinth.com/plugin/simple-voice-chat), [Sophisticated Backpacks](https://modrinth.com/mod/sophisticated-backpacks) (which needs Sophisticated Core) and [Sound Physics Remastered](https://modrinth.com/mod/sound-physics-remastered). The game won't start with this mod if either is missing.
 
 **Items and blocks** (all in the mod's own creative tab, and craftable): flashlight, knife (it slashes and stabs in turns; from behind it does double damage, and a player hit in the back with it is killed in a backstab, see below), old camcorder, blank mask and dark hood (wear both to hide your name), marking charcoal (draws marks on trees and walls: the crossed circle, tally marks, a faceless figure, written warnings, a crossed-out eye, a spiral or a scrawl; sneak + right-click to switch), and now and then a mark appears on a tree near a haunted player's home by itself,, mission journal; dead wood (log, planks, stairs, slab, fence, gate, door), an abandoned-house set (rotten planks, stairs, slab, creaky floorboards, peeling wallpaper, boarded-up windows), dark stone bricks (plain, cracked, marked with his sign, stairs, slab), and decorations (a static TV, a hanging mask, nailed pages, stick totems).
 
@@ -255,6 +265,10 @@ The in-game settings screen only opens inside your own singleplayer world; anywh
 | `world.paleTrees` | Whether his spindly trees grow in forests and taiga (new chunks only) |
 
 Things that can still give it away to someone who goes looking: the F3 debug screen, advanced tooltips (F3+H) and the mod's details in the mods list show the id `faceless`. Players on a modded server always have to install the mod's file to join.
+
+## Looking at him (for testing)
+
+`/faceless him <blocks>` puts him that many blocks in front of you, facing you, and holds him there: he doesn't move, vanish or do anything. `/faceless him freeze` and `/faceless him unfreeze` hold or release any that are about; `/faceless him gone` removes them.
 
 ## Settings, in the game
 

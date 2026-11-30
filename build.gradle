@@ -140,6 +140,9 @@ dependencies {
     // (Nothing is compiled against it: the backpack is placed and filled through the game's own registries and item handlers.)
     localRuntime "maven.modrinth:sophisticated-backpacks:${backpacks_version}"
     localRuntime "maven.modrinth:sophisticated-core:${backpacks_core_version}"
+    // Sound Physics Remastered: required on the player's side (echo in caves, muffling through walls). This mod's own
+    // sounds are made to sit in the world so it can work on them. Nothing is compiled against it.
+    localRuntime "maven.modrinth:sound-physics-remastered:${sound_physics_version}"
     localRuntime "maven.modrinth:simple-voice-chat:${voicechat_mod_version}"
     // Jade's API, to keep him out of its tooltips (the plugin class only loads when Jade is installed).
     compileOnly "maven.modrinth:jade:15.10.6+neoforge"

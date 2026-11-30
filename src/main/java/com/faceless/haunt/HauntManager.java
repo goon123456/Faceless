@@ -494,6 +494,42 @@ public final class HauntManager {
                                         .executes(HauntManager::cmdBackstab))))
                 // Takes you to the nearest of his woods (the Slender Woods biome), if there are any within a few km.
                 .then(Commands.literal("woods").executes(HauntManager::cmdWoods))
+                // For looking at him: /faceless him <blocks> puts him that far in front of you, facing you, and holds him there
+                // (he doesn't move or vanish); /faceless him freeze | unfreeze holds or lets go of any that are about;
+                // /faceless him gone removes them.
+                .then(Commands.literal("him")
+                        .then(Commands.argument("blocks", com.mojang.brigadier.arguments.IntegerArgumentType.integer(2, 64)).executes(ctx -> {
+                            ServerPlayer p = ctx.getSource().getPlayerOrException();
+                            int far = com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "blocks");
+                            ServerLevel level = p.serverLevel();
+                            for (FacelessEntity old : level.getEntitiesOfClass(FacelessEntity.class, p.getBoundingBox().inflate(128), f -> f.isVictim(p))) old.discard();
+                            Vec3 at = p.position().add(p.getViewVector(1f).multiply(1, 0, 1).normalize().scale(far));
+                            int y = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, (int) Math.floor(at.x), (int) Math.floor(at.z));
+                            FacelessEntity him = com.faceless.registry.ModEntities.FACELESS.get().create(level);
+                            if (him == null) return 0;
+                            float yaw = p.getYRot() + 180f;
+                            him.moveTo(at.x, Math.abs(y - p.getY()) < 12 ? y : p.getY(), at.z, yaw, 0f);
+                            him.setYHeadRot(yaw);
+                            him.setYBodyRot(yaw);
+                            him.init(p, 3);
+                            him.setFrozen(true);
+                            level.addFreshEntity(him);
+                            ctx.getSource().sendSuccess(() -> Component.literal("He's " + far + " blocks in front of you, held there."), false);
+                            return 1;
+                        }))
+                        .then(Commands.literal("freeze").executes(ctx -> holdHim(ctx, true)))
+                        .then(Commands.literal("unfreeze").executes(ctx -> holdHim(ctx, false)))
+                        .then(Commands.literal("gone").executes(ctx -> {
+                            ServerPlayer p = ctx.getSource().getPlayerOrException();
+                            int n = 0;
+                            for (FacelessEntity f : p.serverLevel().getEntitiesOfClass(FacelessEntity.class, p.getBoundingBox().inflate(128))) {
+                                f.discard();
+                                n++;
+                            }
+                            int gone = n;
+                            ctx.getSource().sendSuccess(() -> Component.literal("Removed " + gone + "."), false);
+                            return n;
+                        })))
                 // The settings screen (the same one as Mods > this mod > Config).
                 .then(Commands.literal("settings").executes(ctx -> {
                     ServerPlayer p = ctx.getSource().getPlayerOrException();
@@ -726,6 +762,18 @@ public final class HauntManager {
             Atmosphere.trick(p, kind, p.getRandom());
             return 1;
         });
+    }
+
+    private static int holdHim(CommandContext<CommandSourceStack> ctx, boolean hold) throws CommandSyntaxException {
+        ServerPlayer p = ctx.getSource().getPlayerOrException();
+        int n = 0;
+        for (FacelessEntity f : p.serverLevel().getEntitiesOfClass(FacelessEntity.class, p.getBoundingBox().inflate(128))) {
+            f.setFrozen(hold);
+            n++;
+        }
+        int held = n;
+        ctx.getSource().sendSuccess(() -> Component.literal(held == 0 ? "He isn't about." : hold ? "Held where he is." : "Let go."), false);
+        return n;
     }
 
     private static int cmdWoods(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {

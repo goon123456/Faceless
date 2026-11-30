@@ -1,0 +1,42 @@
+{
+  "weather.rain": {
+    "replace": true,
+    "subtitle": "subtitles.weather.rain",
+    "sounds": [
+      {
+        "name": "faceless:rain1",
+        "volume": 0.55
+      },
+      {
+        "name": "faceless:rain2",
+        "volume": 0.55
+      },
+      {
+        "name": "faceless:rain3",
+        "volume": 0.55
+      },
+      {
+        "name": "faceless:rain4",
+        "volume": 0.55
+      }
+    ]
+  },
+  "weather.rain.above": {
+    "replace": true,
+    "subtitle": "subtitles.weather.rain",
+    "sounds": [
+      {
+        "name": "faceless:rain_above1",
+        "volume": 0.6
+      },
+      {
+        "name": "faceless:rain_above2",
+        "volume": 0.6
+      },
+      {
+        "name": "faceless:rain_above3",
+        "volume": 0.6
+      }
+    ]
+  }
+}

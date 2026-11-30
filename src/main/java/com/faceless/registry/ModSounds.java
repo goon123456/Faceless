@@ -31,6 +31,12 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> FOOTSTEP = register("footstep");
     public static final DeferredHolder<SoundEvent, SoundEvent> TWIG = register("twig");
     public static final DeferredHolder<SoundEvent, SoundEvent> CROW = register("crow");
+    public static final DeferredHolder<SoundEvent, SoundEvent> WIND = register("wind");
+    public static final DeferredHolder<SoundEvent, SoundEvent> STEP_GRASS = register("step.grass");
+    public static final DeferredHolder<SoundEvent, SoundEvent> STEP_GRAVEL = register("step.gravel");
+    public static final DeferredHolder<SoundEvent, SoundEvent> STEP_WOOD = register("step.wood");
+    public static final DeferredHolder<SoundEvent, SoundEvent> STEP_STONE = register("step.stone");
+    public static final DeferredHolder<SoundEvent, SoundEvent> STEP_WET = register("step.wet");
     /** The wind in his woods (the biome plays it, on a loop, while you're in there). */
     public static final DeferredHolder<SoundEvent, SoundEvent> WOODS_AMBIENCE = register("woods_ambience");
     public static final DeferredHolder<SoundEvent, SoundEvent> FLOOR_CREAK = register("floor_creak");

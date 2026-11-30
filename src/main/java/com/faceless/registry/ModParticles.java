@@ -11,6 +11,9 @@ public final class ModParticles {
     public static final DeferredRegister<ParticleType<?>> PARTICLES = DeferredRegister.create(Registries.PARTICLE_TYPE, Faceless.MODID);
 
     /** A drop of blood: flies, falls, and is gone when it lands. */
+    /** A wisp of ground mist, drifting (your side of the game makes them where there's fog: see client/Weather). */
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> MIST =
+            PARTICLES.register("mist", () -> new SimpleParticleType(true));
     /** A crow, startled up out of a tree (see haunt/Atmosphere). */
     public static final DeferredHolder<ParticleType<?>, SimpleParticleType> CROW =
             PARTICLES.register("crow", () -> new SimpleParticleType(true));
