@@ -37,6 +37,8 @@ public final class Weather {
     private static float fog, rain;
     /** Whether you're out in the rain (it lands on you), eased. */
     private static float wetting;
+    /** How much light there is where you stand, 0..1 (eased): the drops on your eye are seen by it. */
+    private static float lit = 1f;
     private static float windX = 0.02f, windZ = 0.008f;
     private static WindSound wind;
 
@@ -97,6 +99,8 @@ public final class Weather {
         }
 
         // ---- rain on your face: drops land on what you see, and run
+        // (a drop on the eye has no light of its own: it shows as much as there is light round you to catch)
+        lit += (Mth.clamp(level.getMaxLocalRawBrightness(eye) / 15f, 0.12f, 1f) - lit) * 0.1f;
         boolean out = raining > 0.2f && level.isRainingAt(eye.above()) && !player.isUnderWater();
         wetting += ((out ? 1f : 0f) - wetting) * 0.08f;
         if (out) {
@@ -224,7 +228,7 @@ public final class Weather {
         int w = g.guiWidth(), h = g.guiHeight();
         for (Drop d : DROPS) {
             int x = (int) (d.x * w), y = (int) (d.y * h);
-            float a = Mth.clamp(d.life, 0f, 1f);
+            float a = Mth.clamp(d.life, 0f, 1f) * lit;
             // the trail it leaves: thin, fading back up the way it came
             int len = (int) (d.trail * h * Mth.clamp(d.speed / 0.012f, 0.2f, 1.6f));
             for (int i = 0; i < len; i += 2) {
@@ -232,11 +236,11 @@ public final class Weather {
                 g.fill(x, y - i - 2, x + 2, y - i, ((int) (a * t * t * 85) << 24) | 0xC8D8E4);
             }
             // the drop itself: a bead, light along its top edge and dark under it (it bends what's behind it)
-            g.fill(x - 2, y, x + 3, y + 5, ((int) (a * 105) << 24) | 0xCFE0EC);
-            g.fill(x - 1, y - 1, x + 2, y, ((int) (a * 105) << 24) | 0xCFE0EC);
+            g.fill(x - 2, y, x + 3, y + 5, ((int) (a * 62) << 24) | 0xCFE0EC);
+            g.fill(x - 1, y - 1, x + 2, y, ((int) (a * 62) << 24) | 0xCFE0EC);
             g.fill(x - 1, y + 5, x + 2, y + 6, ((int) (a * 120) << 24) | 0x0C141C);
             g.fill(x - 2, y + 4, x + 3, y + 5, ((int) (a * 70) << 24) | 0x0C141C);
-            g.fill(x - 1, y, x + 1, y + 2, ((int) (a * 210) << 24) | 0xFFFFFF);
+            g.fill(x - 1, y, x + 1, y + 2, ((int) (a * 120) << 24) | 0xFFFFFF);
         }
     }
 }

@@ -34,12 +34,13 @@ public class PuddleBlock extends Block {
     public static final IntegerProperty MASK = IntegerProperty.create("mask", 0, 15);
     /** One of three shorelines, so a long edge doesn't repeat. */
     public static final IntegerProperty VARIANT = IntegerProperty.create("variant", 0, 2);
+    /** How much water: 1 a puddle, 2 a pool (the film of wet that comes before either is never a block: see world/Puddles). */
+    public static final IntegerProperty DEPTH = IntegerProperty.create("depth", 1, 2);
     private static final Direction[] SIDES = {Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST};
-    private static final VoxelShape FLAT = Block.box(0, 0, 0, 16, 0.5, 16);
 
     public PuddleBlock(BlockBehaviour.Properties properties) {
         super(properties);
-        registerDefaultState(stateDefinition.any().setValue(MASK, 0).setValue(VARIANT, 0));
+        registerDefaultState(stateDefinition.any().setValue(MASK, 0).setValue(VARIANT, 0).setValue(DEPTH, 1));
     }
 
     @Override
@@ -49,12 +50,19 @@ public class PuddleBlock extends Block {
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(MASK, VARIANT);
+        builder.add(MASK, VARIANT, DEPTH);
     }
 
+    /** Nothing to point at or punch: it's water lying on the ground, not a thing (and no black outline to give the block away). */
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return FLAT;
+        return net.minecraft.world.phys.shapes.Shapes.empty();
+    }
+
+    /** Nothing in the chunk's own picture: client/PuddleSurface draws all standing water (it can make a mirror of it; the chunk can't). */
+    @Override
+    protected net.minecraft.world.level.block.RenderShape getRenderShape(BlockState state) {
+        return net.minecraft.world.level.block.RenderShape.INVISIBLE;
     }
 
     @Override
@@ -86,12 +94,10 @@ public class PuddleBlock extends Block {
         return direction.getAxis().isHorizontal() ? state.setValue(MASK, mask(level, pos)) : state;
     }
 
-    /** It dries from the edges in: quickly in the sun, slowly in shade or at night; not while it's raining on it. */
+    /** It goes when the ground is no longer wet enough to hold it (world/Puddles looks after the ones near players; this is for the rest). */
     @Override
     protected void randomTick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
-        if (level.isRainingAt(pos.above()) || state.getValue(MASK) == 15) return; // (the middle of a pool goes last)
-        boolean sun = level.isDay() && !level.isRaining() && level.canSeeSky(pos.above());
-        if (random.nextInt(sun ? 3 : 24) == 0) level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
+        if (random.nextInt(4) == 0 && com.faceless.world.Puddles.spent(level, pos)) level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
     }
 
     /** Something walks through it: a splash. */
@@ -109,7 +115,8 @@ public class PuddleBlock extends Block {
     public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
         if (!level.isRainingAt(pos.above())) return;
         if (random.nextInt(3) == 0) level.addParticle(ParticleTypes.SPLASH, pos.getX() + random.nextDouble(), pos.getY() + 0.08, pos.getZ() + random.nextDouble(), 0, 0.02, 0);
-        if (random.nextInt(2) == 0) {
+        // (the rings are drawn into the water itself when it's drawn as real water: then no ring particles are wanted)
+        if (random.nextInt(2) == 0 && !com.faceless.client.ClientHooks.puddleRings()) {
             level.addParticle(com.faceless.registry.ModParticles.RIPPLE.get(), pos.getX() + 0.2 + random.nextDouble() * 0.6, pos.getY() + 0.02, pos.getZ() + 0.2 + random.nextDouble() * 0.6, 0, 0, 0);
         }
     }

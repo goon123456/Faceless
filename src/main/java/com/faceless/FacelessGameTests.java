@@ -3338,66 +3338,85 @@ public class FacelessGameTests {
     }
 
     /**
-     * Puddles: water stands only where the rain falls, on solid ground, in empty air, and not where it would run off;
-     * and a puddle dries up once it's sunny.
+     * Where rain water stands: the ground has a figure for how wet it is, every column one for how wet it must be
+     * before water lies on it. A hollow needs less than flat ground, earth more than stone, sand and the edge of a
+     * drop never hold any. As the ground gets wetter a column gets a puddle, then a pool; a plant in the way is left
+     * exactly as it is (the water is only noted under it); and as the ground dries it all goes again.
      */
     @GameTest(template = "empty", batch = "puddles", timeoutTicks = 300)
     public static void puddlesGatherAndDry(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos c = helper.absolutePos(new BlockPos(1, 1, 1)).offset(-1200, 0, 400);
-        whenReady(helper, c, 8, 200, () -> {
-            for (BlockPos q : BlockPos.betweenClosed(c.offset(-4, -1, -4), c.offset(4, 6, 4))) {
-                level.setBlock(q, q.getY() == c.getY() - 1 ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
+        whenReady(helper, c, 12, 200, () -> {
+            var puddle = com.faceless.registry.ModBlocks.PUDDLE.get();
+            for (BlockPos q : BlockPos.betweenClosed(c.offset(-9, -3, -9), c.offset(9, 6, 9))) {
+                level.setBlock(q, q.getY() < c.getY() ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
             }
+            int x = c.getX(), z = c.getZ();
+            float flat = com.faceless.world.Ground.threshold(level, x, z);
+            helper.assertTrue(!Float.isNaN(flat) && flat > 0f, "flat stone holds water, in time: " + flat);
+            helper.assertTrue(Float.isNaN(com.faceless.world.Ground.threshold(level, x + 9, z)), "never at an edge, where it would run off");
+            level.setBlock(c.offset(0, -1, 0), Blocks.SAND.defaultBlockState(), 2);
+            helper.assertTrue(Float.isNaN(com.faceless.world.Ground.threshold(level, x, z)), "sand soaks it all up");
+            level.setBlock(c.offset(0, -1, 0), Blocks.GRASS_BLOCK.defaultBlockState(), 2);
+            float earth = com.faceless.world.Ground.threshold(level, x, z);
+            helper.assertTrue(earth > flat, "earth soaks up more than stone: " + earth + " > " + flat);
+            level.setBlock(c.offset(0, -1, 0), Blocks.STONE.defaultBlockState(), 2);
+            // a hollow: the same spot, one block lower than everything round it
+            float level4 = com.faceless.world.Ground.threshold(level, x + 4, z + 4);
+            BlockPos hollow = c.offset(4, -1, 4);
+            level.setBlock(hollow, Blocks.AIR.defaultBlockState(), 2);
+            float needs = com.faceless.world.Ground.threshold(level, x + 4, z + 4);
+            helper.assertTrue(needs <= level4 && needs < 0.5f, "a hollow fills long before level ground: " + needs + " against " + level4);
+
+            // the ground gets wetter: nothing, then a puddle, then a pool (in the hollow, which any rain can fill)
+            com.faceless.world.Puddles.setWetness(level, Math.max(0f, needs - 0.03f));
+            helper.assertTrue(!com.faceless.world.Puddles.settle(level, x + 4, z + 4) && level.getBlockState(hollow).isAir(), "not wet enough yet: nothing");
+            if (com.faceless.world.Ground.open(level, hollow)) {
+                com.faceless.world.Puddles.setWetness(level, needs + com.faceless.world.Ground.PUDDLE + 0.02f);
+                helper.assertTrue(com.faceless.world.Puddles.settle(level, x + 4, z + 4) && level.getBlockState(hollow).is(puddle), "wet enough: a puddle, in the hollow");
+                helper.assertTrue(level.getBlockState(hollow).getValue(com.faceless.block.PuddleBlock.DEPTH) == 1, "only a puddle yet");
+                helper.assertTrue(!com.faceless.world.Puddles.settle(level, x + 4, z + 4), "and nothing more to do there");
+                com.faceless.world.Puddles.setWetness(level, needs + com.faceless.world.Ground.POOL + 0.03f);
+                helper.assertTrue(com.faceless.world.Puddles.settle(level, x + 4, z + 4) && level.getBlockState(hollow).getValue(com.faceless.block.PuddleBlock.DEPTH) == 2, "wetter: a pool");
+                com.faceless.world.Puddles.setWetness(level, 0f);
+                helper.assertTrue(com.faceless.world.Puddles.settle(level, x + 4, z + 4) && level.getBlockState(hollow).isAir(), "dry ground: it goes");
+            }
+            com.faceless.world.Puddles.setWetness(level, com.faceless.world.Puddles.RAIN_MOST);
+            helper.assertTrue(com.faceless.world.Puddles.gather(level, c, 1) && level.getBlockState(c).is(puddle), "a puddle, in empty air on solid ground");
+            helper.assertTrue(!com.faceless.world.Puddles.gather(level, c, 1), "not on top of one that's there");
+            // under a plant: the plant is left exactly as it is
+            BlockPos grass = c.offset(1, 0, 0), flower = c.offset(0, 0, 2);
+            level.setBlock(grass.below(), Blocks.GRASS_BLOCK.defaultBlockState(), 2);
+            level.setBlock(flower.below(), Blocks.GRASS_BLOCK.defaultBlockState(), 2);
+            level.setBlock(grass, Blocks.SHORT_GRASS.defaultBlockState(), 2);
+            level.setBlock(flower, Blocks.POPPY.defaultBlockState(), 2);
+            helper.assertTrue(com.faceless.world.Puddles.gather(level, grass, 1) && level.getBlockState(grass).is(Blocks.SHORT_GRASS)
+                    && com.faceless.world.Puddles.wet(level, grass), "under grass, the grass left as it was");
+            helper.assertTrue(com.faceless.world.Puddles.gather(level, flower, 2) && level.getBlockState(flower).is(Blocks.POPPY)
+                    && com.faceless.world.Puddles.depth(level, flower) == 2, "and under a flower");
+            // a pool joins up: each block knows which sides are water, under a plant or not
+            helper.assertTrue((level.getBlockState(c).getValue(com.faceless.block.PuddleBlock.MASK) & 2) != 0, "the puddle knows there's water to its east, under the grass");
+            // never into anything but empty air
+            level.setBlock(c.offset(-2, 0, 0), Blocks.OAK_FENCE.defaultBlockState(), 2);
+            helper.assertTrue(!com.faceless.world.Puddles.gather(level, c.offset(-2, 0, 0), 1) && level.getBlockState(c.offset(-2, 0, 0)).is(Blocks.OAK_FENCE),
+                    "and never in place of anything else");
+
+            // the ground dries: it all goes, and the plants are still there
+            com.faceless.world.Puddles.setWetness(level, 0f);
+            helper.assertTrue(com.faceless.world.Puddles.settle(level, x, z) && level.getBlockState(c).isAir(), "dry ground: the puddle goes");
+            helper.assertTrue(com.faceless.world.Puddles.settle(level, grass.getX(), grass.getZ()) && !com.faceless.world.Puddles.wet(level, grass)
+                    && level.getBlockState(grass).is(Blocks.SHORT_GRASS), "so does the water under the grass, and the grass is still there");
+            com.faceless.world.Puddles.settle(level, flower.getX(), flower.getZ());
+            helper.assertTrue(!com.faceless.world.Puddles.wet(level, flower) && level.getBlockState(flower).is(Blocks.POPPY), "and under the flower");
+            // one far from anybody goes by itself, in its own time
+            level.setBlock(c.offset(-4, 0, -4), puddle.defaultBlockState(), 2);
             var r = level.getRandom();
-            level.setWeatherParameters(0, 6000, false, false);
-            helper.assertTrue(!com.faceless.world.Puddles.gather(level, c.getX(), c.getZ(), r), "not when it isn't raining");
-            level.setWeatherParameters(0, 6000, true, false);
-            level.setRainLevel(1f);
-            boolean rains = level.isRainingAt(c);
-            if (rains) {
-                helper.assertTrue(com.faceless.world.Puddles.gather(level, c.getX(), c.getZ(), r), "water stands on open ground in the rain");
-                helper.assertTrue(level.getBlockState(c).is(com.faceless.registry.ModBlocks.PUDDLE.get()), "a puddle");
-                helper.assertTrue(!com.faceless.world.Puddles.gather(level, c.getX(), c.getZ(), r), "not on top of one that's there");
-                helper.assertTrue(!com.faceless.world.Puddles.gather(level, c.getX() + 4, c.getZ(), r), "not at an edge, where it would run off");
-                level.setBlock(c.offset(2, -1, 0), Blocks.GRASS_BLOCK.defaultBlockState(), 2);
-                level.setBlock(c.offset(0, -1, 2), Blocks.GRASS_BLOCK.defaultBlockState(), 2);
-                level.setBlock(c.offset(2, 0, 0), Blocks.SHORT_GRASS.defaultBlockState(), 2);
-                level.setBlock(c.offset(0, 0, 2), Blocks.POPPY.defaultBlockState(), 2);
-                helper.assertTrue(com.faceless.world.Puddles.gather(level, c.getX() + 2, c.getZ(), r) && level.getBlockState(c.offset(2, 0, 0)).is(Blocks.SHORT_GRASS)
-                        && com.faceless.world.Puddles.wet(level, c.offset(2, 0, 0)), "under grass, the grass left as it was");
-                helper.assertTrue(com.faceless.world.Puddles.gather(level, c.getX(), c.getZ() + 2, r) && level.getBlockState(c.offset(0, 0, 2)).is(Blocks.POPPY)
-                        && com.faceless.world.Puddles.wet(level, c.offset(0, 0, 2)), "and under a flower");
-                helper.assertTrue(!com.faceless.world.Puddles.driesWithin(level, c.offset(2, 0, 0), 4000), "it doesn't dry while it rains on it");
-                // a pool joins up: each block knows which sides are water, under a plant or not
-                helper.assertTrue(com.faceless.world.Puddles.gather(level, c.getX() + 1, c.getZ(), r), "between the two");
-                helper.assertTrue(level.getBlockState(c.offset(1, 0, 0)).getValue(com.faceless.block.PuddleBlock.MASK) == (2 | 8)
-                        && level.getBlockState(c).getValue(com.faceless.block.PuddleBlock.MASK) == 2, "joined east and west");
-                level.removeBlock(c.offset(1, 0, 0), false);
-                // and a long rain leaves a few pools, not water on every block
-                int made = 0;
-                for (int i = 0; i < 20000; i++) if (com.faceless.world.Puddles.rain(level, c.getX() + 20 + r.nextInt(21), c.getZ() + r.nextInt(21), r)) made++;
-                helper.assertTrue(made < 21 * 21 / 2, "never most of the ground: " + made);
-                level.setBlock(c.offset(-2, 3, 0), Blocks.STONE.defaultBlockState(), 2);
-            } else {
-                level.setBlock(c, com.faceless.registry.ModBlocks.PUDDLE.get().defaultBlockState(), 3);
-            }
-            // the sun comes out: it dries
-            level.setWeatherParameters(6000, 0, false, false);
-            level.setRainLevel(0f);
-            level.setDayTime(6000);
-            afterDelay(helper, 5, () -> {
-                int goes = 0;
-                for (; goes < 200 && level.getBlockState(c).is(com.faceless.registry.ModBlocks.PUDDLE.get()); goes++) level.getBlockState(c).randomTick(level, c, r);
-                helper.assertTrue(level.getBlockState(c).isAir(), "it dries up in the sun");
-                if (rains) {
-                    helper.assertTrue(com.faceless.world.Puddles.driesWithin(level, c.offset(2, 0, 0), 20000) && level.getBlockState(c.offset(2, 0, 0)).is(Blocks.SHORT_GRASS),
-                            "the water under the grass dries too, and the grass is still there");
-                    level.removeBlock(c.offset(0, 0, 2), false);
-                }
-                for (BlockPos q : BlockPos.betweenClosed(c.offset(-4, -1, -4), c.offset(4, 6, 4))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
-                helper.succeed();
-            });
+            for (int i = 0; i < 400 && level.getBlockState(c.offset(-4, 0, -4)).is(puddle); i++) level.getBlockState(c.offset(-4, 0, -4)).randomTick(level, c.offset(-4, 0, -4), r);
+            helper.assertTrue(level.getBlockState(c.offset(-4, 0, -4)).isAir(), "a puddle on dry ground dries up");
+
+            for (BlockPos q : BlockPos.betweenClosed(c.offset(-9, -3, -9), c.offset(9, 6, 9))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
+            helper.succeed();
         });
     }
 }

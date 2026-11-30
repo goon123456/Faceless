@@ -538,18 +538,25 @@ public final class HauntManager {
                     com.faceless.network.Net.send(p, new com.faceless.network.AdminStatePayload(state));
                     return 1;
                 }))
-                // For testing: makes it rain and leaves the pools a long rain would, at once (on open ground, and under grass and flowers).
+                // For testing: the ground as a long rain leaves it, at once (and it goes on raining).
                 .then(forPlayer("puddles", (ctx, p) -> {
+                    int n = soak(p, com.faceless.world.Puddles.RAIN_MOST, false);
+                    ctx.getSource().sendSuccess(() -> Component.literal("The ground is as wet as a long rain leaves it: " + n + " blocks of standing water put down around you."), false);
+                    return 1;
+                }))
+                // ... as a thunderstorm leaves it
+                .then(forPlayer("downpour", (ctx, p) -> {
+                    int n = soak(p, com.faceless.world.Puddles.STORM_MOST, true);
+                    ctx.getSource().sendSuccess(() -> Component.literal("The ground is as wet as a thunderstorm leaves it: " + n + " blocks of standing water put down around you."), false);
+                    return 1;
+                }))
+                // ... and bone dry again, under a clear sky
+                .then(forPlayer("dryground", (ctx, p) -> {
                     ServerLevel lvl = p.serverLevel();
-                    lvl.setWeatherParameters(0, 20 * 300, true, false);
-                    lvl.setRainLevel(1f);
-                    int made = 0;
-                    // (about what twenty minutes of steady rain leaves)
-                    for (int i = 0; i < 14000; i++) {
-                        if (com.faceless.world.Puddles.rain(lvl, p.getBlockX() + lvl.random.nextInt(49) - 24, p.getBlockZ() + lvl.random.nextInt(49) - 24, lvl.random)) made++;
-                    }
-                    int n = made;
-                    ctx.getSource().sendSuccess(() -> Component.literal(n + " blocks of standing water around you, as after a long rain."), false);
+                    lvl.setWeatherParameters(20 * 600, 0, false, false);
+                    com.faceless.world.Puddles.setWetness(lvl, 0f);
+                    for (int dx = -32; dx <= 32; dx++) for (int dz = -32; dz <= 32; dz++) com.faceless.world.Puddles.settle(lvl, p.getBlockX() + dx, p.getBlockZ() + dz);
+                    ctx.getSource().sendSuccess(() -> Component.literal("The ground is dry."), false);
                     return 1;
                 }))
                 // A missing person's trail, starting just ahead of you: poster, boot prints, backpack, nailed pages, his tree.
@@ -892,6 +899,20 @@ public final class HauntManager {
                 && !(event.getEntity() instanceof net.minecraft.world.entity.player.Player p && p.isCreative())) {
             event.setCanceled(true);
         }
+    }
+
+    /** (For the test commands.) Rain, the ground this wet, and every column near the player put right at once. */
+    private static int soak(ServerPlayer p, float wetness, boolean storm) {
+        ServerLevel lvl = p.serverLevel();
+        lvl.setWeatherParameters(0, 20 * 600, true, storm);
+        lvl.setRainLevel(1f);
+        if (storm) lvl.setThunderLevel(1f);
+        com.faceless.world.Puddles.setWetness(lvl, wetness);
+        int made = 0;
+        for (int dx = -32; dx <= 32; dx++) {
+            for (int dz = -32; dz <= 32; dz++) if (com.faceless.world.Puddles.settle(lvl, p.getBlockX() + dx, p.getBlockZ() + dz)) made++;
+        }
+        return made;
     }
 
     public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {

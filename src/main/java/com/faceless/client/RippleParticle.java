@@ -16,12 +16,14 @@ import net.minecraft.world.phys.Vec3;
 public class RippleParticle extends TextureSheetParticle {
     private final float reach;
 
-    protected RippleParticle(ClientLevel level, double x, double y, double z) {
+    /** {@code size}: how far it spreads, against a ring on a puddle (0: the same). */
+    protected RippleParticle(ClientLevel level, double x, double y, double z, double size) {
         super(level, x, y, z);
         this.gravity = 0f;
         this.hasPhysics = false;
         this.lifetime = 11 + random.nextInt(8);
-        this.reach = 0.16f + random.nextFloat() * 0.16f;
+        this.reach = (0.16f + random.nextFloat() * 0.16f) * (size > 0 ? (float) size : 1f);
+        if (size > 1) this.lifetime = Math.round(this.lifetime * 1.5f);
         setColor(0.82f, 0.87f, 0.93f);
         this.alpha = 0.5f;
     }
@@ -54,7 +56,7 @@ public class RippleParticle extends TextureSheetParticle {
     public record Provider(SpriteSet sprites) implements ParticleProvider<SimpleParticleType> {
         @Override
         public Particle createParticle(SimpleParticleType type, ClientLevel level, double x, double y, double z, double vx, double vy, double vz) {
-            RippleParticle ripple = new RippleParticle(level, x, y, z);
+            RippleParticle ripple = new RippleParticle(level, x, y, z, vx);
             ripple.pickSprite(sprites);
             return ripple;
         }

@@ -20,8 +20,18 @@ public final class ClientHooks {
         Darkness.seesInDark(really);
     }
 
-    public static void wet(java.util.List<net.minecraft.core.BlockPos> spots) {
-        WetGround.set(spots);
+    public static void wet(java.util.List<net.minecraft.core.BlockPos> spots, byte[] depths) {
+        WetGround.set(spots); // (for the splashes on them)
+        PuddleField.wet(spots, depths);
+    }
+
+    public static void groundWet(float wetness) {
+        PuddleField.wetness(wetness);
+    }
+
+    /** Are the rain's rings drawn into the water itself (so no ring particles are wanted)? */
+    public static boolean puddleRings() {
+        return PuddleSurface.fine();
     }
 
     public static void mind(int kind, int ticks) {

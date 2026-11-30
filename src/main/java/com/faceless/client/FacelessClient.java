@@ -28,6 +28,8 @@ public class FacelessClient {
                 e.registerSpriteSet(com.faceless.registry.ModParticles.MIST.get(), MistParticle.Provider::new));
         modBus.addListener((net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent e) ->
                 e.registerSpriteSet(com.faceless.registry.ModParticles.RIPPLE.get(), RippleParticle.Provider::new));
+        modBus.addListener((net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent e) ->
+                e.registerSpriteSet(com.faceless.registry.ModParticles.DRIP.get(), DripParticle.Provider::new));
         modBus.addListener(FacelessPlayers::onRegisterKeys);
         modBus.addListener(MaskLift::onAddLayers);
         modBus.addListener(VillagerKnife::onAddLayers);
@@ -59,8 +61,15 @@ public class FacelessClient {
         NeoForge.EVENT_BUS.addListener(FacelessClient::onNameTag);
         NeoForge.EVENT_BUS.addListener(FacelessPlayers::onRenderPlayer);
         NeoForge.EVENT_BUS.addListener(FacelessPlayers::onRenderStage);
-        NeoForge.EVENT_BUS.addListener(WetGround::onRenderStage);
+        modBus.addListener(PuddleSurface::onRegisterShaders);
+        NeoForge.EVENT_BUS.addListener(PuddleField::onClientTick);
+        NeoForge.EVENT_BUS.addListener(PuddleSurface::onRenderStage);
         NeoForge.EVENT_BUS.addListener(WetGround::onClientTick);
+        modBus.addListener(Rain::onRegisterShaders);
+        NeoForge.EVENT_BUS.addListener(Rain::onClientTick);
+        NeoForge.EVENT_BUS.addListener(Rain::onRenderStage);
+        NeoForge.EVENT_BUS.addListener(Rain::onLoggingOut);
+        NeoForge.EVENT_BUS.addListener(RainDetail::onClientTick);
         NeoForge.EVENT_BUS.addListener(WindowDrops::onRenderStage);
         NeoForge.EVENT_BUS.addListener(WindowDrops::onClientTick);
         NeoForge.EVENT_BUS.addListener(ForestClient::onRenderFog);

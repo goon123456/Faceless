@@ -49,6 +49,10 @@ public class Faceless {
         NeoForge.EVENT_BUS.addListener(HauntManager::onRegisterCommands);
         NeoForge.EVENT_BUS.addListener(HauntManager::onBreak);
         NeoForge.EVENT_BUS.addListener(com.faceless.world.Puddles::onLevelTick);
+        // (told afresh where the water is whenever they arrive somewhere)
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent e) -> com.faceless.world.Puddles.forget(e.getEntity().getUUID()));
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerChangedDimensionEvent e) -> com.faceless.world.Puddles.forget(e.getEntity().getUUID()));
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerRespawnEvent e) -> com.faceless.world.Puddles.forget(e.getEntity().getUUID()));
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.AntiFullbright::onPlayerTick);
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.AntiFullbright::onLogout);
         NeoForge.EVENT_BUS.addListener(com.faceless.config.Secrets::onStarted);
@@ -208,7 +212,9 @@ public class Faceless {
         registrar.playToClient(com.faceless.network.MindPayload.TYPE, com.faceless.network.MindPayload.CODEC,
                 (payload, context) -> context.enqueueWork(() -> com.faceless.client.ClientHooks.mind(payload.kind(), payload.ticks())));
         registrar.playToClient(com.faceless.network.WetPayload.TYPE, com.faceless.network.WetPayload.CODEC,
-                (payload, context) -> context.enqueueWork(() -> com.faceless.client.ClientHooks.wet(payload.spots())));
+                (payload, context) -> context.enqueueWork(() -> com.faceless.client.ClientHooks.wet(payload.spots(), payload.depths())));
+        registrar.playToClient(com.faceless.network.GroundPayload.TYPE, com.faceless.network.GroundPayload.CODEC,
+                (payload, context) -> context.enqueueWork(() -> com.faceless.client.ClientHooks.groundWet(payload.wetness())));
         registrar.playToClient(com.faceless.network.SightPayload.TYPE, com.faceless.network.SightPayload.CODEC,
                 (payload, context) -> context.enqueueWork(() -> com.faceless.client.ClientHooks.seesInDark(payload.sees())));
         registrar.playToServer(com.faceless.network.TamperPayload.TYPE, com.faceless.network.TamperPayload.CODEC,
