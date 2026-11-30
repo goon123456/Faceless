@@ -29,6 +29,7 @@ public final class FacelessConfig {
     public static final ModConfigSpec.BooleanValue SLENDER_WOODS;
     public static final ModConfigSpec.BooleanValue ATMOSPHERE;
     public static final ModConfigSpec.BooleanValue DARKNESS;
+    public static final ModConfigSpec.BooleanValue PUDDLES;
     public static final ModConfigSpec.BooleanValue PUNISH_FULLBRIGHT;
     public static final ModConfigSpec.BooleanValue CARRIED_LIGHT;
     public static final ModConfigSpec.BooleanValue CAMPS;
@@ -99,6 +100,8 @@ public final class FacelessConfig {
                 .define("darkness", true);
         PUNISH_FULLBRIGHT = b.comment("Anyone whose game uses a brightness trick to see in the dark is torn in half by him, again and again until it's turned off.")
                 .define("punishFullbright", true);
+        PUDDLES = b.comment("Puddles gather on open ground when it has rained for a while, and dry up after.")
+                .define("puddles", true);
         CARRIED_LIGHT = b.comment("Torches, lanterns and the flashlight light the world around whoever holds them.")
                 .define("carriedLight", true);
         b.comment("World generation.").push("world");
@@ -147,6 +150,10 @@ public final class FacelessConfig {
 
     public static boolean punishFullbright() {
         return !SPEC.isLoaded() || PUNISH_FULLBRIGHT.get();
+    }
+
+    public static boolean puddles() {
+        return !SPEC.isLoaded() || PUDDLES.get();
     }
 
     public static boolean carriedLight() {

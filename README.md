@@ -170,6 +170,8 @@ What this can't stop is someone who rewrites their own copy of the game. It stop
 
 - **Fog that looks like fog.** Distant things fade into the colour of the air (grey in daylight rain, a dark blue-grey under the moon, black on a moonless night) with no hard edge; it thickens and thins slowly; and wisps of mist lie on the ground and drift past with the air.
 - **Rain brings fog, by day too** (down to about 55 blocks, less in a thunderstorm), and when you're out in it **drops land on your view and run down it**, more when you look up. They stop under a roof.
+- **Rain that looks like rain.** The game's thick blue lines are replaced by thin, pale, see-through streaks of different lengths.
+- **Puddles.** Once it has rained for a minute, water starts to stand on open ground near players, in spots where it wouldn't run off; more gather the longer it rains, faster in a thunderstorm. The rain dances on them, and they splash (sight and sound) when anything walks through; sneaking is quiet. When the rain stops they dry up: quickly in the sun, slowly at night or in shade. They only ever form in empty air, never in place of grass or anything else. Setting: `haunt.puddles`.
 - **New rain sound.** The game's rain is replaced: a wash of hiss with thousands of single drops over it out in the open, and a dull drumming on the roof when you're under cover.
 - **Wind** you can hear in the open: louder in rain, up high and in fog; gone indoors.
 - **Footsteps sound like what's underfoot.** Over the game's own step sound: the swish of grass, the grind of gravel and dirt, a heel on a board, the click of a sole on stone, and a splash when it's raining.

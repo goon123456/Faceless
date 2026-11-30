@@ -118,6 +118,11 @@ public final class ModBlocks {
             BlockBehaviour.Properties.of().mapColor(MapColor.METAL).noCollission().instabreak().sound(SoundType.CHAIN).noOcclusion()
                     .pushReaction(PushReaction.DESTROY)));
 
+    /** A puddle of rain on the ground (see block/PuddleBlock, world/Puddles). No item. */
+    public static final DeferredBlock<com.faceless.block.PuddleBlock> PUDDLE = BLOCKS.register("puddle",
+            () -> new com.faceless.block.PuddleBlock(BlockBehaviour.Properties.of().mapColor(MapColor.WATER).noCollission().instabreak().replaceable()
+                    .sound(SoundType.WET_GRASS).noLootTable().randomTicks().noOcclusion().pushReaction(PushReaction.DESTROY)));
+
     /** Muddy boot prints he leaves to point at someone (see haunt/Framing). No item. */
     public static final DeferredBlock<com.faceless.block.FootprintsBlock> FOOTPRINTS = BLOCKS.register("footprints",
             () -> new com.faceless.block.FootprintsBlock(BlockBehaviour.Properties.of().mapColor(MapColor.DIRT).noCollission().instabreak()

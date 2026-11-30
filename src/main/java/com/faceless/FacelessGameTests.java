@@ -3336,4 +3336,48 @@ public class FacelessGameTests {
         helper.getLevel().getServer().getPlayerList().remove(player);
         helper.succeed();
     }
+
+    /**
+     * Puddles: water stands only where the rain falls, on solid ground, in empty air, and not where it would run off;
+     * and a puddle dries up once it's sunny.
+     */
+    @GameTest(template = "empty", batch = "puddles", timeoutTicks = 300)
+    public static void puddlesGatherAndDry(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos c = helper.absolutePos(new BlockPos(1, 1, 1)).offset(-1200, 0, 400);
+        whenReady(helper, c, 8, 200, () -> {
+            for (BlockPos q : BlockPos.betweenClosed(c.offset(-4, -1, -4), c.offset(4, 6, 4))) {
+                level.setBlock(q, q.getY() == c.getY() - 1 ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
+            }
+            var r = level.getRandom();
+            level.setWeatherParameters(0, 6000, false, false);
+            helper.assertTrue(!com.faceless.world.Puddles.gather(level, c.getX(), c.getZ(), r), "not when it isn't raining");
+            level.setWeatherParameters(0, 6000, true, false);
+            level.setRainLevel(1f);
+            boolean rains = level.isRainingAt(c);
+            if (rains) {
+                helper.assertTrue(com.faceless.world.Puddles.gather(level, c.getX(), c.getZ(), r), "water stands on open ground in the rain");
+                helper.assertTrue(level.getBlockState(c).is(com.faceless.registry.ModBlocks.PUDDLE.get()), "a puddle");
+                helper.assertTrue(!com.faceless.world.Puddles.gather(level, c.getX(), c.getZ(), r), "not on top of one that's there");
+                helper.assertTrue(!com.faceless.world.Puddles.gather(level, c.getX() + 4, c.getZ(), r), "not at an edge, where it would run off");
+                level.setBlock(c.offset(2, 0, 0), Blocks.SHORT_GRASS.defaultBlockState(), 2);
+                helper.assertTrue(!com.faceless.world.Puddles.gather(level, c.getX() + 2, c.getZ(), r) && level.getBlockState(c.offset(2, 0, 0)).is(Blocks.SHORT_GRASS),
+                        "and never in place of something growing there");
+                level.setBlock(c.offset(-2, 3, 0), Blocks.STONE.defaultBlockState(), 2);
+            } else {
+                level.setBlock(c, com.faceless.registry.ModBlocks.PUDDLE.get().defaultBlockState(), 3);
+            }
+            // the sun comes out: it dries
+            level.setWeatherParameters(6000, 0, false, false);
+            level.setRainLevel(0f);
+            level.setDayTime(6000);
+            afterDelay(helper, 5, () -> {
+                int goes = 0;
+                for (; goes < 200 && level.getBlockState(c).is(com.faceless.registry.ModBlocks.PUDDLE.get()); goes++) level.getBlockState(c).randomTick(level, c, r);
+                helper.assertTrue(level.getBlockState(c).isAir(), "it dries up in the sun");
+                for (BlockPos q : BlockPos.betweenClosed(c.offset(-4, -1, -4), c.offset(4, 6, 4))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
+                helper.succeed();
+            });
+        });
+    }
 }

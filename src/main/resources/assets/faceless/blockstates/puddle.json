@@ -1,0 +1,76 @@
+{
+  "variants": {
+    "shape=0": [
+      {
+        "model": "faceless:block/puddle_0",
+        "y": 0
+      },
+      {
+        "model": "faceless:block/puddle_0",
+        "y": 90
+      },
+      {
+        "model": "faceless:block/puddle_0",
+        "y": 180
+      },
+      {
+        "model": "faceless:block/puddle_0",
+        "y": 270
+      }
+    ],
+    "shape=1": [
+      {
+        "model": "faceless:block/puddle_1",
+        "y": 0
+      },
+      {
+        "model": "faceless:block/puddle_1",
+        "y": 90
+      },
+      {
+        "model": "faceless:block/puddle_1",
+        "y": 180
+      },
+      {
+        "model": "faceless:block/puddle_1",
+        "y": 270
+      }
+    ],
+    "shape=2": [
+      {
+        "model": "faceless:block/puddle_2",
+        "y": 0
+      },
+      {
+        "model": "faceless:block/puddle_2",
+        "y": 90
+      },
+      {
+        "model": "faceless:block/puddle_2",
+        "y": 180
+      },
+      {
+        "model": "faceless:block/puddle_2",
+        "y": 270
+      }
+    ],
+    "shape=3": [
+      {
+        "model": "faceless:block/puddle_3",
+        "y": 0
+      },
+      {
+        "model": "faceless:block/puddle_3",
+        "y": 90
+      },
+      {
+        "model": "faceless:block/puddle_3",
+        "y": 180
+      },
+      {
+        "model": "faceless:block/puddle_3",
+        "y": 270
+      }
+    ]
+  }
+}
