@@ -46,12 +46,16 @@ public final class PuddleField {
     private static final int PER_TICK = 5;
     /** Ticks water takes to creep in or draw back (the shader's 50, and a little). */
     static final int TURN = 55;
-    static final int OLD = -100000, NEVER = 1000000;
+    static final int OLD = -100000, NEVER = Integer.MAX_VALUE;
 
     private static final Predicate<BlockState> IS_PUDDLE = s -> s.getBlock() instanceof PuddleBlock;
     private static final Long2ObjectOpenHashMap<long[]> BY_CHUNK = new Long2ObjectOpenHashMap<>();
     private static final LongOpenHashSet WATCHED = new LongOpenHashSet(); // chunks looked through at least once
     private static final LongOpenHashSet WET = new LongOpenHashSet();
+    /** Every puddle block there is (the same as BY_CHUNK holds, in one set). */
+    private static final LongOpenHashSet BLOCKS = new LongOpenHashSet();
+    /** How full water was when it went (it draws back from there). */
+    private static final Long2ByteOpenHashMap WAS_FULL = new Long2ByteOpenHashMap();
     private static final LongOpenHashSet ALL = new LongOpenHashSet();
     private static final Long2IntOpenHashMap BORN = new Long2IntOpenHashMap();
     private static final Long2IntOpenHashMap GONE = new Long2IntOpenHashMap();
@@ -126,12 +130,13 @@ public final class PuddleField {
     static float fullness(long pos) {
         cells();
         byte full = FULL.get(pos);
+        if (full == 0) full = WAS_FULL.get(pos);
         return full == 0 ? 0.62f : full / 100f;
     }
 
     /** Is this the film of wet (drawn only near you) and not a puddle? */
     static boolean film(long pos) {
-        return FILM.containsKey(pos) && !WET.contains(pos);
+        return FILM.containsKey(pos) && !WET.contains(pos) && !BLOCKS.contains(pos);
     }
 
     /** The server's word on how wet the ground of this dimension is. */
@@ -164,22 +169,29 @@ public final class PuddleField {
             WET_DEPTH.put(pos, i < depths.length ? depths[i] : (byte) 1);
         }
         boolean quietly = settled < 100; // (just arrived: it was all there already)
+        // (water is one thing however it's known of: it has only come if there was none of any kind there, and only gone if none is left)
         for (LongIterator it = WET.iterator(); it.hasNext();) {
             long pos = it.nextLong();
-            if (!BEFORE.remove(pos) && !quietly) came(pos);
+            if (!BEFORE.remove(pos) && !quietly && !BLOCKS.contains(pos) && !FILM.containsKey(pos)) came(pos);
         }
-        for (LongIterator it = BEFORE.iterator(); it.hasNext();) went(it.nextLong());
+        for (LongIterator it = BEFORE.iterator(); it.hasNext();) {
+            long pos = it.nextLong();
+            if (!BLOCKS.contains(pos) && !FILM.containsKey(pos)) went(pos);
+        }
         changed();
     }
 
     private static void came(long pos) {
         GONE.remove(pos);
+        WAS_FULL.remove(pos);
         BORN.put(pos, ticks);
     }
 
     private static void went(long pos) {
         BORN.remove(pos);
         GONE.put(pos, ticks);
+        byte full = FULL.get(pos);
+        if (full != 0) WAS_FULL.put(pos, full);
     }
 
     private static void changed() {
@@ -195,6 +207,8 @@ public final class PuddleField {
         BORN.clear();
         GONE.clear();
         DEPTH_BY_CHUNK.clear();
+        BLOCKS.clear();
+        WAS_FULL.clear();
         WET_DEPTH.clear();
         FULL.clear();
         NEEDS.clear();
@@ -233,7 +247,9 @@ public final class PuddleField {
         if (!GONE.isEmpty()) {
             boolean any = false;
             for (ObjectIterator<Long2IntMap.Entry> it = GONE.long2IntEntrySet().fastIterator(); it.hasNext();) {
-                if (ticks - it.next().getIntValue() > TURN) {
+                Long2IntMap.Entry e = it.next();
+                if (ticks - e.getIntValue() > TURN) {
+                    WAS_FULL.remove(e.getLongKey());
                     it.remove();
                     any = true;
                 }
@@ -252,6 +268,7 @@ public final class PuddleField {
         for (LongIterator it = BY_CHUNK.keySet().iterator(); it.hasNext();) {
             long key = it.nextLong();
             if (Math.abs(ChunkPos.getX(key) - centreX) > REACH || Math.abs(ChunkPos.getZ(key) - centreZ) > REACH) {
+                for (long pos : BY_CHUNK.get(key)) BLOCKS.remove(pos);
                 it.remove();
                 DEPTH_BY_CHUNK.remove(key);
                 any = true;
@@ -304,9 +321,15 @@ public final class PuddleField {
         if (old != null) for (long pos : old) BEFORE.add(pos);
         for (int i = 0; i < FOUND.size(); i++) {
             long pos = FOUND.getLong(i);
-            if (!BEFORE.remove(pos) && !first) came(pos);
+            boolean fresh = !BEFORE.remove(pos);
+            BLOCKS.add(pos);
+            if (fresh && !first && !WET.contains(pos) && !FILM.containsKey(pos)) came(pos);
         }
-        if (chunk != null) for (LongIterator it = BEFORE.iterator(); it.hasNext();) went(it.nextLong());
+        for (LongIterator it = BEFORE.iterator(); it.hasNext();) {
+            long pos = it.nextLong();
+            BLOCKS.remove(pos);
+            if (chunk != null && !WET.contains(pos) && !FILM.containsKey(pos)) went(pos);
+        }
         if (FOUND.isEmpty()) {
             BY_CHUNK.remove(key);
             DEPTH_BY_CHUNK.remove(key);
@@ -372,14 +395,15 @@ public final class PuddleField {
         }
         if (was != NOWHERE) {
             FILM.remove(was);
-            if (!WET.contains(was)) went(was);
+            if (!WET.contains(was) && !BLOCKS.contains(was)) went(was); // (a puddle that has taken the film's place hasn't gone anywhere)
         }
         if (now == NOWHERE) {
             FILM_AT.remove(key);
         } else {
             FILM_AT.put(key, now);
+            boolean there = WET.contains(now) || BLOCKS.contains(now);
             FILM.put(now, (byte) full);
-            if (settled >= 100) came(now);
+            if (settled >= 100 && !there) came(now);
         }
         return true;
     }

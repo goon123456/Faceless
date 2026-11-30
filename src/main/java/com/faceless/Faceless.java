@@ -49,6 +49,8 @@ public class Faceless {
         NeoForge.EVENT_BUS.addListener(HauntManager::onRegisterCommands);
         NeoForge.EVENT_BUS.addListener(HauntManager::onBreak);
         NeoForge.EVENT_BUS.addListener(com.faceless.world.Puddles::onLevelTick);
+        NeoForge.EVENT_BUS.addListener(com.faceless.world.Puddles::onStopped);
+        NeoForge.EVENT_BUS.addListener(com.faceless.world.Puddles::onUseOnGround);
         // (told afresh where the water is whenever they arrive somewhere)
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent e) -> com.faceless.world.Puddles.forget(e.getEntity().getUUID()));
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerChangedDimensionEvent e) -> com.faceless.world.Puddles.forget(e.getEntity().getUUID()));
@@ -154,7 +156,7 @@ public class Faceless {
                 (payload, context) -> context.enqueueWork(
                         () -> com.faceless.client.ClientHooks.setFacelessPlayers(payload.players())));
         registrar.playToClient(com.faceless.network.DeathSettingsPayload.TYPE, com.faceless.network.DeathSettingsPayload.CODEC,
-                (payload, context) -> context.enqueueWork(() -> com.faceless.client.ClientHooks.deathSettings(payload.corpses(), payload.blood(), payload.darkness())));
+                (payload, context) -> context.enqueueWork(() -> com.faceless.client.ClientHooks.deathSettings(payload.corpses(), payload.blood(), payload.darkness(), payload.rain())));
         registrar.playToClient(com.faceless.network.FolderSkinPayload.TYPE, com.faceless.network.FolderSkinPayload.CODEC,
                 (payload, context) -> context.enqueueWork(() -> com.faceless.client.ClientHooks.folderSkin(payload.name(), payload.png())));
         registrar.playToClient(com.faceless.network.VillagerTalkPayload.TYPE, com.faceless.network.VillagerTalkPayload.CODEC,

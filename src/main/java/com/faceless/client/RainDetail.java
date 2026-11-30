@@ -8,6 +8,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.material.FluidState;
@@ -46,6 +47,8 @@ public final class RainDetail {
             int x = px + RAND.nextInt(25) - 12, z = pz + RAND.nextInt(25) - 12;
             int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);
             if (top < py - 2 || top > py + 24) continue;
+            // (only where what falls is rain: not in the desert, not where it snows)
+            if (level.getBiome(AT.set(x, top, z)).value().getPrecipitationAt(AT) != Biome.Precipitation.RAIN) continue;
             BlockState roof = level.getBlockState(AT.set(x, top - 1, z));
             if (roof.is(BlockTags.LEAVES)) {
                 // down through the leaves to the air under them: it comes off the lowest leaf

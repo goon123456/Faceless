@@ -139,7 +139,7 @@ public final class Puddles {
             float now = wetness(level);
             for (ServerPlayer p : level.players()) {
                 Float told = TOLD_WETNESS.get(p.getUUID());
-                if (told != null && Math.abs(told - now) < 0.004f && (now > 0f || told == 0f)) continue;
+                if (told != null && Math.abs(told - now) < 0.004f && (now > 0f || told == 0f) && (level.getGameTime() + p.getId()) % 400 != 0) continue;
                 TOLD_WETNESS.put(p.getUUID(), now);
                 Net.send(p, new GroundPayload(now));
             }
@@ -244,11 +244,20 @@ public final class Puddles {
             }
             if (time % 20 == 0) {
                 List<BlockPos> lost = null;
+                // (so dry that nothing anywhere could hold water: it has all gone)
+                boolean dry = wetness(level) < 0.04f + Ground.PUDDLE - Ground.LINGERS;
                 for (ObjectIterator<Long2ByteMap.Entry> it = map.long2ByteEntrySet().fastIterator(); it.hasNext();) {
-                    BlockPos at = BlockPos.of(it.next().getLongKey());
-                    if (!level.isLoaded(at)) continue;
-                    if (plant(level, at, level.getBlockState(at)) && level.getBlockState(at.below()).isFaceSturdy(level, at.below(), Direction.UP)) continue;
-                    it.remove(); // (the plant's gone, or the ground is)
+                    long key = it.next().getLongKey();
+                    int x = BlockPos.getX(key), z = BlockPos.getZ(key);
+                    if (!level.hasChunk(x >> 4, z >> 4)) {
+                        it.remove(); // (nobody's near: it's noted again, if it's still wet, when somebody is)
+                        continue;
+                    }
+                    BlockPos at = BlockPos.of(key);
+                    boolean stays = plant(level, at, level.getBlockState(at)) && level.getBlockState(at.below()).isFaceSturdy(level, at.below(), Direction.UP);
+                    // (its plant's gone, or the ground is; or the ground has dried out from under it: in its own time, like a puddle far from anyone)
+                    if (stays && !dry && (level.random.nextInt(16) != 0 || !spent(level, at))) continue;
+                    it.remove();
                     if (lost == null) lost = new ArrayList<>();
                     lost.add(at);
                 }
@@ -262,17 +271,40 @@ public final class Puddles {
             if (map != null) {
                 for (ObjectIterator<Long2ByteMap.Entry> it = map.long2ByteEntrySet().fastIterator(); it.hasNext();) {
                     Long2ByteMap.Entry e = it.next();
-                    BlockPos at = BlockPos.of(e.getLongKey());
-                    if (Math.abs(at.getX() - p.getBlockX()) > SHOWN || Math.abs(at.getZ() - p.getBlockZ()) > SHOWN) continue;
-                    near.add(at);
-                    hash = hash * 31 + at.hashCode() * 3 + e.getByteValue();
+                    long key = e.getLongKey();
+                    if (Math.abs(BlockPos.getX(key) - p.getBlockX()) > SHOWN || Math.abs(BlockPos.getZ(key) - p.getBlockZ()) > SHOWN) continue;
+                    near.add(BlockPos.of(key));
+                    hash = hash * 31 + Long.hashCode(key) * 3 + e.getByteValue();
                 }
             }
             Integer told = TOLD.put(p.getUUID(), hash);
-            if (told == null ? near.isEmpty() : told == hash) continue;
+            // (told when it changes; the first time whatever it is, an empty list too, since their side may still hold an old one;
+            // and again every ten seconds anyway, in case one was lost as they changed worlds)
+            if (told != null && told == hash && (time + p.getId()) % 200 != 0) continue;
             byte[] depths = new byte[near.size()];
             for (int i = 0; i < depths.length; i++) depths[i] = map.get(near.get(i).asLong());
             Net.send(p, new WetPayload(near, depths));
+        }
+    }
+
+    /** The server has stopped: nothing of this world is carried into the next one opened. */
+    public static void onStopped(net.neoforged.neoforge.event.server.ServerStoppedEvent event) {
+        WET.clear();
+        TOLD.clear();
+        TOLD_WETNESS.clear();
+    }
+
+    /**
+     * A hoe, a shovel or bone meal on ground that has a puddle lying on it: the game wants empty air over the ground
+     * for those, and a puddle can't be aimed at to clear it. So the puddle (only ever a puddle: the mod's own block)
+     * gets out of the way first.
+     */
+    public static void onUseOnGround(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock event) {
+        BlockPos above = event.getPos().above();
+        net.minecraft.world.item.Item held = event.getItemStack().getItem();
+        boolean tool = held instanceof net.minecraft.world.item.HoeItem || held instanceof net.minecraft.world.item.ShovelItem || held instanceof net.minecraft.world.item.BoneMealItem;
+        if (tool && event.getLevel().getBlockState(above).getBlock() instanceof PuddleBlock) {
+            event.getLevel().removeBlock(above, false);
         }
     }
 

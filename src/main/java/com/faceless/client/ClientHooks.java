@@ -87,9 +87,10 @@ public final class ClientHooks {
         Minecraft.getInstance().setScreen(new DialogueScreen(line, options));
     }
 
-    public static void deathSettings(boolean corpses, boolean blood, boolean darkness) {
+    public static void deathSettings(boolean corpses, boolean blood, boolean darkness, boolean rain) {
         DeathClient.settings(corpses, blood);
         Darkness.fromServer(darkness);
+        Rain.fromServer(rain);
     }
 
     public static void folderSkin(String name, byte[] png) {

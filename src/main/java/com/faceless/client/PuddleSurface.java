@@ -64,6 +64,8 @@ public final class PuddleSurface {
     private static final BlockPos.MutableBlockPos AT = new BlockPos.MutableBlockPos();
     private static final Matrix4f INVERSE = new Matrix4f();
 
+    @Nullable private static Vec3 skyColor;
+    private static int skyAt = Integer.MIN_VALUE;
     @Nullable private static TextureTarget copy;
     @Nullable private static Integer copyDepth;
     private static boolean copyUnchecked, copyBroken;
@@ -127,7 +129,12 @@ public final class PuddleSurface {
         float partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
         float rain = level.getRainLevel(partial), thunder = level.getThunderLevel(partial);
         Wind.Now wind = Wind.now(level);
-        Vec3 sky = level.getSkyColor(cam, partial);
+        // (the sky's colour is a lot of sums: once a tick is plenty)
+        if (skyAt != now || skyColor == null) {
+            skyAt = now;
+            skyColor = level.getSkyColor(cam, partial);
+        }
+        Vec3 sky = skyColor;
         float[] fog = RenderSystem.getShaderFogColor();
         float angle = level.getSunAngle(partial), sunX = -Mth.sin(angle), sunY = Mth.cos(angle);
         boolean day = sunY >= 0f;
@@ -295,7 +302,10 @@ public final class PuddleSurface {
             double dx = x + 0.5 - cam.x, dy = y - cam.y, dz = z + 0.5 - cam.z;
             if (dx * dx + dy * dy + dz * dz > 48 * 48 || dy > 0.5) continue;
             int mask = 0;
-            for (int i = 0; i < 4; i++) if (cells.contains(BlockPos.asLong(x + AROUND_X[i], y, z + AROUND_Z[i]))) mask |= 1 << i;
+            for (int i = 0; i < 4; i++) {
+                long q = BlockPos.asLong(x + AROUND_X[i], y, z + AROUND_Z[i]);
+                if (cells.contains(q) && !PuddleField.film(q)) mask |= 1 << i; // (the film isn't drawn this way, so it isn't water to join up with)
+            }
             int which = mask * 3 + Math.floorMod(x * 7 + z * 13 + y, 3);
             TextureAtlasSprite sprite = SPRITES[which];
             if (sprite == null) sprite = SPRITES[which] = atlas.getSprite(Faceless.id("block/puddle_" + mask + "_" + which % 3));

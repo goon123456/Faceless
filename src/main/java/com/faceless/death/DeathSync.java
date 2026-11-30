@@ -39,7 +39,7 @@ public final class DeathSync {
 
     /** What this world's settings mean for {@code p}'s side of the game (the world decides; their own config file doesn't). */
     public static void tell(ServerPlayer p) {
-        Net.send(p, new DeathSettingsPayload(FacelessConfig.corpses(), FacelessConfig.blood(), FacelessConfig.darkness()));
+        Net.send(p, new DeathSettingsPayload(FacelessConfig.corpses(), FacelessConfig.blood(), FacelessConfig.darkness(), FacelessConfig.realRain()));
     }
 
     /** A setting changed: everyone's told. */

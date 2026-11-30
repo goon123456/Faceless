@@ -3372,7 +3372,8 @@ public class FacelessGameTests {
             // the ground gets wetter: nothing, then a puddle, then a pool (in the hollow, which any rain can fill)
             com.faceless.world.Puddles.setWetness(level, Math.max(0f, needs - 0.03f));
             helper.assertTrue(!com.faceless.world.Puddles.settle(level, x + 4, z + 4) && level.getBlockState(hollow).isAir(), "not wet enough yet: nothing");
-            if (com.faceless.world.Ground.open(level, hollow)) {
+            helper.assertTrue(com.faceless.world.Ground.open(level, hollow), "the hollow is open to the rain");
+            {
                 com.faceless.world.Puddles.setWetness(level, needs + com.faceless.world.Ground.PUDDLE + 0.02f);
                 helper.assertTrue(com.faceless.world.Puddles.settle(level, x + 4, z + 4) && level.getBlockState(hollow).is(puddle), "wet enough: a puddle, in the hollow");
                 helper.assertTrue(level.getBlockState(hollow).getValue(com.faceless.block.PuddleBlock.DEPTH) == 1, "only a puddle yet");

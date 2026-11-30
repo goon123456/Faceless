@@ -1,7 +1,6 @@
 package com.faceless.client;
 
 import com.faceless.Faceless;
-import com.faceless.config.FacelessConfig;
 import com.faceless.item.FlashlightItem;
 import com.faceless.world.RainField;
 import com.mojang.blaze3d.platform.GlStateManager;
@@ -72,6 +71,13 @@ public final class Rain {
     /** Never more streaks than this in one frame: past it, the rain is thinned until it fits. */
     private static final int MAX_QUADS = 3000;
 
+    /** The world's own setting (the server's word, sent on joining and whenever it's changed: see death/DeathSync). */
+    private static boolean wanted = true;
+
+    public static void fromServer(boolean rain) {
+        wanted = rain;
+    }
+
     public static void onRegisterShaders(RegisterShadersEvent event) {
         shader = null; // (the game closes the old one as the new set comes in)
         try {
@@ -83,7 +89,7 @@ public final class Rain {
 
     /** Is it ours to draw, here and now? */
     private static boolean usable(ClientLevel level) {
-        if (shader == null || !FacelessConfig.realRain() || ShaderPacks.inUse()) return false;
+        if (shader == null || !wanted || ShaderPacks.inUse()) return false;
         if (otherRain == null) {
             ModList mods = ModList.get();
             otherRain = mods.isLoaded("weather2") || mods.isLoaded("pmweather") || mods.isLoaded("particlerain");
