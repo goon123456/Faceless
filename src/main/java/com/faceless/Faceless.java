@@ -26,7 +26,6 @@ public class Faceless {
     public static final Logger LOGGER = LogUtils.getLogger();
 
     public Faceless(IEventBus modBus, ModContainer container) {
-        Pretzel.check(); // (the pretzel, first: see Pretzel)
         container.registerConfig(net.neoforged.fml.config.ModConfig.Type.COMMON,
                 com.faceless.config.FacelessConfig.SPEC, "ambientwoods-common.toml");
         ModEntities.ENTITIES.register(modBus);

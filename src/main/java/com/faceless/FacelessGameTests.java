@@ -3523,11 +3523,4 @@ public class FacelessGameTests {
         }
         helper.succeed();
     }
-
-    /** The pretzel is there, and it's the pretzel. */
-    @GameTest(template = "empty")
-    public static void thePretzel(GameTestHelper helper) {
-        com.faceless.Pretzel.check();
-        helper.succeed();
-    }
 }
