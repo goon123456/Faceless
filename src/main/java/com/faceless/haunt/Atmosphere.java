@@ -124,7 +124,8 @@ public final class Atmosphere {
                 // lightning somewhere off, for them alone: their sky lights up that way and the thunder comes in after it
                 com.faceless.world.Storms.strike(level, player, r, player);
             } else {
-                Vec3 far = player.position().add(Vec3.directionFromRotation(0, r.nextFloat() * 360f).scale(40)).add(0, 20, 0);
+                // (near enough to be heard at all: a sound this loud carries about thirty-five blocks)
+                Vec3 far = player.position().add(Vec3.directionFromRotation(0, r.nextFloat() * 360f).scale(16)).add(0, 10, 0);
                 play(player, BuiltInRegistries.SOUND_EVENT.wrapAsHolder(SoundEvents.LIGHTNING_BOLT_THUNDER), SoundSource.WEATHER, far, 2.2f, 0.6f + r.nextFloat() * 0.2f);
             }
         }

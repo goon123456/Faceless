@@ -239,13 +239,11 @@ public final class Thunder {
         RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
         RenderSystem.enableBlend();
         RenderSystem.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE);
-        RenderSystem.disableDepthTest();
-        RenderSystem.depthMask(false);
+        RenderSystem.depthMask(false); // (the sky has left nothing in front of it: the land, drawn next, will stand over it)
         RenderSystem.disableCull();
         BufferUploader.drawWithShader(mesh);
         RenderSystem.enableCull();
         RenderSystem.depthMask(true);
-        RenderSystem.enableDepthTest();
         RenderSystem.defaultBlendFunc();
         RenderSystem.disableBlend();
     }

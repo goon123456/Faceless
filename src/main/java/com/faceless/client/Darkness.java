@@ -47,6 +47,11 @@ public final class Darkness {
         day = Mth.clamp((level.getSkyDarken(1f) - 0.2f) / 0.8f, 0f, 1f);
         float moon = level.getMoonBrightness(); // 1 full .. 0 new
         night = (0.10f + 0.50f * moon) * (1f - 0.55f * level.getRainLevel(1f));
+        // Lightning: for the instant of a flash, everything under the open sky stands out as if by day (a stroke
+        // near enough to light the whole sky: the game's own flash), or part of the way (far lightning, by how
+        // bright its flicker is). The dark is back the moment it's over.
+        float lightning = level.getSkyFlashTime() > 0 ? 0.9f : Thunder.flash(1f) * 0.4f;
+        if (lightning > day) day = lightning;
     }
 
     /** How much of its brightness a spot with this much block light and sky light (0..15 each) keeps. */

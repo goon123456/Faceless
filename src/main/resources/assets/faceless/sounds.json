@@ -225,13 +225,12 @@
     "subtitle": "subtitles.faceless.thunder",
     "sounds": [
       {
-        "name": "minecraft:ambient/weather/thunder1"
+        "name": "faceless:thunder_close1",
+        "stream": true
       },
       {
-        "name": "minecraft:ambient/weather/thunder2"
-      },
-      {
-        "name": "minecraft:ambient/weather/thunder3"
+        "name": "faceless:thunder_close2",
+        "stream": true
       }
     ]
   },
@@ -239,13 +238,16 @@
     "subtitle": "subtitles.faceless.thunder",
     "sounds": [
       {
-        "name": "minecraft:ambient/weather/thunder1"
+        "name": "faceless:thunder_mid1",
+        "stream": true
       },
       {
-        "name": "minecraft:ambient/weather/thunder2"
+        "name": "faceless:thunder_mid2",
+        "stream": true
       },
       {
-        "name": "minecraft:ambient/weather/thunder3"
+        "name": "faceless:thunder_mid3",
+        "stream": true
       }
     ]
   },
@@ -253,13 +255,20 @@
     "subtitle": "subtitles.faceless.thunder",
     "sounds": [
       {
-        "name": "minecraft:ambient/weather/thunder1"
+        "name": "faceless:thunder_far1",
+        "stream": true
       },
       {
-        "name": "minecraft:ambient/weather/thunder2"
+        "name": "faceless:thunder_far2",
+        "stream": true
       },
       {
-        "name": "minecraft:ambient/weather/thunder3"
+        "name": "faceless:thunder_far3",
+        "stream": true
+      },
+      {
+        "name": "faceless:thunder_far4",
+        "stream": true
       }
     ]
   }
