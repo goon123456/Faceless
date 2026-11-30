@@ -381,11 +381,18 @@ public final class AdminScreen extends Screen {
         regard.button("Fought him: yes / no", "Whether " + who + " has ever hurt him. If they have, the last trip ends on his tree;"
                 + " if not, they wake up wearing his mask.", act("fought", ""));
         regard.button("Next trip: no door", "Counts " + who + " as having escaped three times: the next trip into his woods has no door.", act("lasttrip", ""));
+        regard.button("Obsession: " + who, state.getString("obsession") + " Click to make " + who + " the one he's obsessed with (starting over"
+                + " from the beginning).", act("obsess", ""));
+        regard.button("    Obsession: next step", "Moves his obsession with " + who + " on a step: watched, then jealous (he takes their pets, their"
+                + " village, their friends), then possessive, then he asks them to come to his tree.", act("obsess_step", ""));
+        regard.danger("    They give in", who + " goes to him: the Kept ending (real; Undo brings them back).", act("obsess_givein", ""));
+        regard.danger("    They break it", "His love for " + who + " turns into a hunt to the death: he hates them, and comes for them.", act("obsess_break", ""));
+        regard.button("    End the obsession", "He stops being obsessed with anyone (he may pick someone else in a week).", act("obsess_end", ""));
         regard.expand("endings", "Play an ending", "Open the endings. Click one to give it to " + who + " right now.");
         if (expanded.contains("endings")) {
             for (Tag t : state.getList("endings", Tag.TAG_STRING)) {
                 String e = t.getAsString();
-                boolean real = e.equals("PUT_ON_TREE") || e.equals("BECOMING_HIS");
+                boolean real = e.equals("PUT_ON_TREE") || e.equals("BECOMING_HIS") || e.equals("KEPT");
                 if (real) regard.danger("    " + nice(e), endingTip(e), act("ending", e));
                 else regard.button("    " + nice(e), endingTip(e), act("ending", e));
             }
@@ -420,6 +427,8 @@ public final class AdminScreen extends Screen {
                     + " their body) brings them back.";
             case "BECOMING_HIS" -> "They wake at home with his mask bound to their face, and work for him now. Undo frees them.";
             case "SET_FREE" -> "They stop being his proxy, as if someone took the mask from them: he leaves them alone after.";
+            case "KEPT" -> "The dark romance's ending: they went to him, and he keeps them. They become a spectator and missing posters go up."
+                    + " Undo brings them home.";
             default -> "Plays this ending.";
         };
     }

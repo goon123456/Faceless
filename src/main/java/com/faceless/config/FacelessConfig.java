@@ -30,6 +30,7 @@ public final class FacelessConfig {
     public static final ModConfigSpec.BooleanValue ATMOSPHERE;
     public static final ModConfigSpec.BooleanValue DARKNESS;
     public static final ModConfigSpec.BooleanValue PUDDLES;
+    public static final ModConfigSpec.BooleanValue ROMANCE;
     public static final ModConfigSpec.BooleanValue REAL_RAIN;
     public static final ModConfigSpec.BooleanValue THUNDER;
     public static final ModConfigSpec.BooleanValue PUNISH_FULLBRIGHT;
@@ -102,6 +103,9 @@ public final class FacelessConfig {
                 .define("darkness", true);
         PUNISH_FULLBRIGHT = b.comment("Anyone whose game uses a brightness trick to see in the dark is torn in half by him, again and again until it's turned off.")
                 .define("punishFullbright", true);
+        ROMANCE = b.comment("His dark obsession: he fixes on the one who resists him most, never harms them, and takes away everything",
+                        "and everyone they keep close (pets, their village, their friends), until they go to him or break it.")
+                .define("romance", true);
         PUDDLES = b.comment("Puddles gather on open ground when it has rained for a while, and dry up after.")
                 .define("puddles", true);
         REAL_RAIN = b.comment("Rain falls as separate drops that lean with the wind, thicken in a storm and stop at roofs (off: the game's own rain).",
@@ -166,6 +170,10 @@ public final class FacelessConfig {
 
     public static boolean realRain() {
         return !SPEC.isLoaded() || REAL_RAIN.get();
+    }
+
+    public static boolean romance() {
+        return !SPEC.isLoaded() || ROMANCE.get();
     }
 
     public static boolean puddles() {

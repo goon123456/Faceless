@@ -14,7 +14,9 @@ public enum Ending {
     /** No door the fourth time: you woke at home with his mask on. It doesn't come off, and you work for him. Real. */
     BECOMING_HIS(true),
     /** His proxy, until someone else put on the mask in your place. He has no more use for you. */
-    SET_FREE(false);
+    SET_FREE(false),
+    /** He was obsessed with you, and you went to him at his tree: he keeps you, in his woods. Real. */
+    KEPT(true);
 
     /** Takes something away (and can be undone: by an op, or a Totem of Undying put in your body). */
     public final boolean real;
@@ -25,7 +27,7 @@ public enum Ending {
 
     /** He no longer haunts you at all. */
     public boolean stopsHaunting() {
-        return this == PUT_ON_TREE || this == SET_FREE;
+        return this == PUT_ON_TREE || this == SET_FREE || this == KEPT;
     }
 
     public static Ending byName(String name) {

@@ -84,6 +84,8 @@ public final class VoiceHandler {
         if (!listening()) return;
         if (!u.whispered() && u.peakDb() < FacelessConfig.TALK_DB.get() - 10) return; // just background noise
         Clip clip = keepClip(player, u);
+        // (talking to the others, if he's obsessed with them: he's jealous of whoever's near enough to hear)
+        com.faceless.haunt.Obsession.spokeTo(player, Math.max(2, u.pcm().length / 48000));
         if (!AssemblyAI.enabled()) return;
         AssemblyAI.transcribe(player.getServer(), player.getUUID(), u.pcm(), (text, words) -> {
             // what it was, for the clip he kept; each word of it, for the things he'll make them say (see VoiceLures)

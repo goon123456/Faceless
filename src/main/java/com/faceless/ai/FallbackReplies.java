@@ -80,6 +80,26 @@ public final class FallbackReplies {
         return t.contains(" kms ") && !t.matches(".* [0-9]+ kms .*"); // "kms", but not "10 kms away"
     }
 
+    /** What he says to the one he's obsessed with. */
+    private static final String[] BELOVED = {
+            "you're talking to me. i've waited for that.",
+            "i was closer than you think when you said that.",
+            "you don't need them, {name}. you never did.",
+            "say it again. i like your voice when you're afraid.",
+            "i watched you sleep last night. you were peaceful. i made sure.",
+            "everyone else runs from me. you stay. do you know what that does to me.",
+            "i won't hurt you. i'll never hurt you. everyone else, yes.",
+            "the animal is gone. you'll thank me.",
+            "come to my tree, {name}. it all stops when you come.",
+            "you can burn all the incense you like. i'm still here.",
+            "they look at you. i don't like it.",
+            "you're mine. you've been mine since the first time you looked back.",
+            "i left you something. by your bed. did you find it?",
+            "don't be frightened. not of me.",
+            "i'd empty the world for you. i've started.",
+            "you think you're alone out there. you never are.",
+    };
+
     public static final String GENTLE = "...hey. stepping out of the woods for a second. if you're really hurting, please talk to someone you trust, or a local helpline. you matter outside this game too.";
 
     private static final Map<String, String> SLANG = Map.ofEntries(
@@ -428,6 +448,11 @@ public final class FallbackReplies {
         }
 
         boolean letter = channel == FacelessAI.Channel.BOOK;
+        // the one he's obsessed with: tender, possessive, frightening (most of the time; he still answers what they asked)
+        if (player != null && player.getData(ModAttachments.HAUNT).beloved && reading.intent() != Intent.ANSWER
+                && channel != FacelessAI.Channel.TERSE && r.nextInt(3) != 0) {
+            pool = BELOVED;
+        }
         String line = pick(pool, mem, r, name, friend, feelingWord, pages, letter ? 400 : max);
         Ask ask = Ask.NONE;
         if (line.startsWith("?")) {

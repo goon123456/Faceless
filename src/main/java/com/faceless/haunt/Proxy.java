@@ -76,7 +76,13 @@ public final class Proxy {
         /** Only ever given by an admin (a command): sixty-four diamonds in a circle of his totems, in one day. */
         SACRIFICE(false, Integer.MAX_VALUE),
         /** Only from an admin (the admin panel): whatever they wrote, in his name. They decide when it's done. */
-        CUSTOM(false, Integer.MAX_VALUE);
+        CUSTOM(false, Integer.MAX_VALUE),
+        /** (His obsession: see Obsession.) Follow someone, close but never seen, for so many seconds. */
+        STALK(true, 0),
+        /** (His obsession.) Bring the one he's obsessed with his gift: drop it by their bed, or at their feet. */
+        DELIVER_GIFT(true, 0),
+        /** (His obsession.) Empty a village: every villager in it, at the place he gives. */
+        KILL_VILLAGE(false, 1);
 
         /** Needs another player on the server. */
         public final boolean multiplayer;
@@ -90,6 +96,11 @@ public final class Proxy {
 
         public boolean adminOnly() {
             return this == SACRIFICE || this == CUSTOM;
+        }
+
+        /** Only handed out for his obsession (with someone, or somewhere, to do it to), never picked at random. */
+        public boolean obsession() {
+            return this == STALK || this == DELIVER_GIFT || this == KILL_VILLAGE;
         }
 
         @Nullable
@@ -165,7 +176,7 @@ public final class Proxy {
     /** Wary or curious, a few pages taken, no ending: he might choose you. */
     public static boolean eligible(HauntData data, long now) {
         Him.Tier tier = Him.Tier.of(data.affection);
-        return data.ending == Ending.NONE && !data.forest.active
+        return data.ending == Ending.NONE && !data.forest.active && !data.beloved
                 && tier == Him.Tier.WARY
                 && (data.pagesCollected >= 2 || data.escapes > 0) && data.storyDays(now) >= 2;
     }
@@ -354,7 +365,7 @@ public final class Proxy {
     public static List<Mission> available(boolean othersOnline, int level) {
         List<Mission> list = new ArrayList<>();
         for (Mission m : Mission.values()) {
-            if (!m.adminOnly() && m.minLevel <= level && (!m.multiplayer || othersOnline)) list.add(m);
+            if (!m.adminOnly() && !m.obsession() && m.minLevel <= level && (!m.multiplayer || othersOnline)) list.add(m);
         }
         return list;
     }
@@ -450,6 +461,24 @@ public final class Proxy {
                 data.missionTarget = bucket ? "bucket" : "bottles";
                 data.missionGoal = bucket ? 3 : 2 + lvl;
             }
+            case STALK, DELIVER_GIFT, KILL_VILLAGE -> {
+                // (an admin asked for it: about the one he's obsessed with, or where this proxy is)
+                Obsession.Record rec = Obsession.get(player.getServer());
+                String who = rec.name.isEmpty() && other != null ? other.getGameProfile().getName() : rec.name;
+                BlockPos here = player.blockPosition();
+                if (m == Mission.KILL_VILLAGE) {
+                    data.missionTarget = here.getX() + " " + here.getY() + " " + here.getZ();
+                    data.missionGoal = Math.max(1, player.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.npc.Villager.class,
+                            new net.minecraft.world.phys.AABB(here).inflate(64)).size());
+                } else {
+                    data.missionTarget = who;
+                    data.missionGoal = m == Mission.STALK ? 90 + 30 * lvl : 1;
+                    if (m == Mission.DELIVER_GIFT && rec.beloved != null && player.getServer().getPlayerList().getPlayer(rec.beloved) instanceof ServerPlayer b) {
+                        for (ItemStack s : Obsession.giftFor(b, rec)) if (!player.getInventory().add(s)) player.drop(s, false);
+                    }
+                }
+                where(player, data);
+            }
             case SACRIFICE -> {
                 data.missionGoal = SACRIFICE_DIAMONDS;
                 data.missionTarget = BuiltInRegistries.ITEM.getKey(Items.DIAMOND).toString();
@@ -459,6 +488,49 @@ public final class Proxy {
         Him.whisper(player, shortOrder(data));
         ProxyTalk.onAssign(player, data);
         com.faceless.config.FacelessConfig.hint(player, Component.literal("(your journal has the details)").withStyle(ChatFormatting.DARK_GRAY));
+    }
+
+    /** One of his obsession's jobs (see Obsession.offerJob): about this person, or this place, this much of it. */
+    public static void assignJob(ServerPlayer player, HauntData data, long now, Mission m, String target, int goal) {
+        data.missionType = m.name();
+        data.missionProgress = 0;
+        data.missionTarget = target;
+        data.missionGoal = Math.max(1, goal);
+        data.questRewardMode = 0;
+        data.questReward = ItemStack.EMPTY;
+        data.missionStart = now;
+        data.missionNotes = 0;
+        data.missionDeadline = now + deadline(level(data));
+        data.lureSeconds = 0;
+        where(player, data);
+        Him.whisper(player, shortOrder(data));
+        ProxyTalk.onAssign(player, data);
+        com.faceless.config.FacelessConfig.hint(player, Component.literal("(your journal has the details)").withStyle(ChatFormatting.DARK_GRAY));
+    }
+
+    /** Where the job is, for the journal: the village, or the bed (and, as of when they look, the whereabouts) of whoever it's about. */
+    static void where(ServerPlayer player, HauntData data) {
+        Mission m = Mission.byName(data.missionType);
+        data.missionHasPos = false;
+        if (m == null) return;
+        if (m == Mission.KILL_VILLAGE) {
+            String[] xyz = data.missionTarget.split(" ");
+            if (xyz.length == 3) {
+                data.missionX = Integer.parseInt(xyz[0]);
+                data.missionY = Integer.parseInt(xyz[1]);
+                data.missionZ = Integer.parseInt(xyz[2]);
+                data.missionHasPos = true;
+            }
+            return;
+        }
+        if (m != Mission.STALK && m != Mission.DELIVER_GIFT && m != Mission.KILL_PLAYER) return;
+        ServerPlayer who = player.getServer().getPlayerList().getPlayerByName(data.missionTarget);
+        if (who == null) return;
+        BlockPos at = m == Mission.DELIVER_GIFT ? PageManager.home(who) : who.blockPosition();
+        data.missionX = at.getX();
+        data.missionY = at.getY();
+        data.missionZ = at.getZ();
+        data.missionHasPos = true;
     }
 
     /** The impossible one: how many diamonds, and how many of his totems around them. */
@@ -494,6 +566,9 @@ public final class Proxy {
                     : data.missionTarget + " burns things to keep me out. break " + data.missionGoal + " of them.";
             case SACRIFICE -> "bring me sixty-four diamonds. lay them inside a circle of my totems. you have one day.";
             case CUSTOM -> data.missionTarget.isEmpty() ? "..." : data.missionTarget;
+            case STALK -> "follow " + data.missionTarget + ". close. never let them see you.";
+            case DELIVER_GIFT -> "take " + data.missionTarget + " what i gave you. leave it by their bed.";
+            case KILL_VILLAGE -> "there's a village that keeps them from me. empty it. every one.";
         };
     }
 
@@ -560,10 +635,27 @@ public final class Proxy {
                         .append("(within 7 blocks of you) and drop the diamonds on the ground there. When ").append(SACRIFICE_DIAMONDS)
                         .append(" lie there, he takes them. If you can't, he takes you to the woods. Laid: ");
                 case CUSTOM -> sb.append("He'll know when it's done.");
+                case STALK -> sb.append("""
+                        Stay between 6 and 24 blocks from them,
+                        where they can't see you. Every second
+                        counts; seen, and you lose some of it.
+
+                        Seconds: """);
+                case DELIVER_GIFT -> sb.append("""
+                        His gift is in your pack (marked in red).
+                        Drop it within 4 blocks of their bed, or
+                        at their feet. Don't keep it.
+
+                        Delivered: """);
+                case KILL_VILLAGE -> sb.append("Every villager there (within 64 blocks of the place). Killed: ");
             }
             if (m != Mission.CUSTOM) {
                 sb.append(data.missionProgress).append(" / ").append(data.missionGoal);
                 sb.append("\n\nWear his mask").append(needsHood(data) ? " and the hood" : "").append(" while you work, or it doesn't count.");
+            }
+            if (data.missionHasPos) {
+                sb.append("\n\n").append(m == Mission.KILL_VILLAGE ? "The village: " : m == Mission.DELIVER_GIFT ? "Their bed: " : "Last seen at: ")
+                        .append(data.missionX).append(" ").append(data.missionY).append(" ").append(data.missionZ);
             }
             long left = Math.max(0, data.missionDeadline - now);
             sb.append("\n\nTime left: about ").append(String.format(Locale.ROOT, "%.1f", left / (double) HauntData.DAY)).append(" days.");
@@ -588,13 +680,15 @@ public final class Proxy {
 
     public static void openJournal(ServerPlayer player) {
         HauntData data = player.getData(ModAttachments.HAUNT);
+        if (data.proxy) where(player, data); // (where they are now)
         Net.send(player, new NotePayload(journalText(data, player.getServer().overworld().getGameTime())));
     }
 
     private static void missionTick(ServerPlayer player, HauntData data, long now) {
         Mission m = Mission.byName(data.missionType);
         if (m == null) {
-            if (now >= data.nextMission) assign(player, data, now, null);
+            // his obsession's work comes first
+            if (now >= data.nextMission && !Obsession.offerJob(player, data, now)) assign(player, data, now, null);
             return;
         }
         if (now > data.missionDeadline) {
@@ -618,6 +712,39 @@ public final class Proxy {
             if (m == Mission.SACRIFICE) sacrifice(player, data, now);
         }
         if (m == Mission.LURE) lure(player, data, now);
+        if (m == Mission.STALK) stalk(player, data);
+        if (m == Mission.DELIVER_GIFT && player.tickCount % 100 == 0) delivered(player, data);
+    }
+
+    /** Close to them, and never seen: a second's work. Seen: some of it lost. */
+    private static void stalk(ServerPlayer player, HauntData data) {
+        ServerPlayer target = player.getServer().getPlayerList().getPlayerByName(data.missionTarget);
+        if (target == null || target.level() != player.level()) return;
+        double d = target.distanceTo(player);
+        if (d > 24 || d < 6) return;
+        if (Torment.isInView(target, player.getEyePosition()) && SightingFinder.canSee(target, player.getEyePosition())) {
+            data.missionProgress = Math.max(0, data.missionProgress - 5);
+            return;
+        }
+        progress(player, data, Mission.STALK, 1);
+    }
+
+    /** His gift, dropped by this proxy, lying by their bed or at their feet. */
+    private static void delivered(ServerPlayer player, HauntData data) {
+        ServerPlayer target = player.getServer().getPlayerList().getPlayerByName(data.missionTarget);
+        if (target == null) return;
+        BlockPos bed = PageManager.home(target);
+        for (var level : new ServerLevel[] {player.serverLevel()}) {
+            var near = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, player.getBoundingBox().inflate(32), i ->
+                    target.getUUID().equals(Obsession.giftFor(i.getItem())) && player.getUUID().equals(i.getOwner() == null ? null : i.getOwner().getUUID()));
+            for (var item : near) {
+                if (item.blockPosition().distSqr(bed) < 16 || item.distanceTo(target) < 4) {
+                    item.setUnlimitedLifetime();
+                    progress(player, data, Mission.DELIVER_GIFT, 1);
+                    return;
+                }
+            }
+        }
     }
 
     /** Some of the mission got done. */
@@ -1044,6 +1171,10 @@ public final class Proxy {
         HauntData data = killer.getData(ModAttachments.HAUNT);
         if (!data.proxy) return;
         if (event.getEntity() instanceof AbstractVillager) progress(killer, data, Mission.KILL_VILLAGERS, 1);
+        if (event.getEntity() instanceof AbstractVillager && Mission.byName(data.missionType) == Mission.KILL_VILLAGE && data.missionHasPos
+                && event.getEntity().blockPosition().distSqr(new BlockPos(data.missionX, data.missionY, data.missionZ)) < 80 * 80) {
+            progress(killer, data, Mission.KILL_VILLAGE, 1);
+        }
         if (event.getEntity() instanceof ServerPlayer victim && victim.getGameProfile().getName().equals(data.missionTarget)) {
             progress(killer, data, Mission.KILL_PLAYER, 1);
         }

@@ -86,6 +86,8 @@ public final class Wards extends SavedData {
 
     /** {@code who} put the one at {@code pos} down. */
     public static void placedBy(Level level, BlockPos pos, @Nullable net.minecraft.world.entity.LivingEntity who) {
+        // (if he loves them, every ward they put up is them pushing him away)
+        if (who instanceof net.minecraft.server.level.ServerPlayer sp) com.faceless.haunt.Obsession.refuse(sp, 1);
         if (!(level instanceof ServerLevel server) || !(who instanceof net.minecraft.world.entity.player.Player)) return;
         Wards w = get(server);
         w.owners.put(pos.immutable(), who.getUUID());

@@ -203,7 +203,13 @@ public final class FacelessAI {
     /** Everything he is and knows, for the AI. */
     static String system(Senses.Snapshot s, String author, Channel channel, List<String> actions) {
         String name = s.calledName().isEmpty() ? s.name() : s.calledName();
-        String heart = s.proxy()
+        String heart = s.beloved()
+                ? "You are obsessed with them. Of everyone, they are the one who resisted you, and you have fixed on them: you "
+                        + "watch them sleep, your masked proxies follow them, and you have been taking away everything they keep close "
+                        + "(their animals, their village, the people they spend time with) so that there is only you. Toward them you "
+                        + "are tender, possessive and quietly frightening: soft words, never sexual, never cruel to them, but cruel "
+                        + "about everyone else. You will never harm them yourself. You want them to come to your tree."
+                : s.proxy()
                 ? s.tier() == Him.Tier.FAVORITE
                         ? "They are your favorite proxy: they have done more of your work than anyone ever has. You are pleased with "
                                 + "them, the way someone is pleased with a good tool: cold, approving, demanding, a little less cruel than "
@@ -257,13 +263,14 @@ public final class FacelessAI {
                 to leave, they must find eight more pages there with a dying flashlight, and then a door opens.
                 - nothing can kill you: not weapons, not fire, not falling.
                 - you hate light: torches, lanterns, flashlights.
-                - you care for no one. the closest anyone comes is being your favorite proxy, after a very long time of doing \
-                your work.
+                - %s
                 - some people become your proxies. they wear your blank white mask and do your work in the world.
                 - you have no face to show. never describe one.
 
                 WHAT YOU KNOW RIGHT NOW
-                """.formatted(name, heart));
+                """.formatted(name, heart, s.beloved()
+                        ? "you have only ever wanted one person: this one. you would end the world around them to keep them."
+                        : "you care for no one. the closest anyone comes is being your favorite proxy, after a very long time of doing your work."));
         b.append(s.forAI()).append("\n\nTHIS MESSAGE\nIt reached you as ").append(describe(channel)).append('.');
         if (!author.equals(s.name())) b.append(" It was written by their friend ").append(author).append(", about or on behalf of ").append(name).append('.');
         b.append("""

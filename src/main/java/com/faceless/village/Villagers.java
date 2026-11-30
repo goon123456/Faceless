@@ -82,7 +82,7 @@ public final class Villagers {
     }
 
     /** What their job is called, in a sentence ("farmer"; "villager" with none). */
-    static String jobWord(Villager v) {
+    public static String jobWord(Villager v) {
         String job = job(v);
         return job.equals("none") || job.equals("nitwit") || job.isEmpty() ? "villager" : job.replace('_', ' ');
     }

@@ -538,6 +538,37 @@ public final class HauntManager {
                     com.faceless.network.Net.send(p, new com.faceless.network.AdminStatePayload(state));
                     return 1;
                 }))
+                // The dark romance: where it stands; make someone his obsession; push it on a step; he asks now; give in; break it; end it.
+                .then(Commands.literal("obsession")
+                        .executes(ctx -> {
+                            ctx.getSource().sendSuccess(() -> Component.literal(Obsession.describe(ctx.getSource().getServer())), false);
+                            return 1;
+                        })
+                        .then(forPlayer("choose", (ctx, p) -> {
+                            Obsession.choose(p, ctx.getSource().getServer().overworld().getGameTime());
+                            ctx.getSource().sendSuccess(() -> Component.literal(Obsession.describe(ctx.getSource().getServer())), false);
+                            return 1;
+                        }))
+                        .then(forPlayer("step", (ctx, p) -> {
+                            String s = Obsession.step(p);
+                            ctx.getSource().sendSuccess(() -> Component.literal(s), false);
+                            return 1;
+                        }))
+                        .then(forPlayer("givein", (ctx, p) -> {
+                            Obsession.giveIn(p);
+                            ctx.getSource().sendSuccess(() -> Component.literal(p.getGameProfile().getName() + " went to him."), false);
+                            return 1;
+                        }))
+                        .then(forPlayer("break", (ctx, p) -> {
+                            Obsession.breakIt(p);
+                            ctx.getSource().sendSuccess(() -> Component.literal("His love for " + p.getGameProfile().getName() + " has turned into a hunt."), false);
+                            return 1;
+                        }))
+                        .then(Commands.literal("end").executes(ctx -> {
+                            Obsession.end(ctx.getSource().getServer());
+                            ctx.getSource().sendSuccess(() -> Component.literal("He isn't obsessed with anyone now."), false);
+                            return 1;
+                        })))
                 // For testing: the ground as a long rain leaves it, at once (and it goes on raining).
                 .then(forPlayer("puddles", (ctx, p) -> {
                     int n = soak(p, com.faceless.world.Puddles.RAIN_MOST, false);

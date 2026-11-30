@@ -55,7 +55,7 @@ public final class VillagerHunt {
     }
 
     private static boolean vulnerable(ServerPlayer p, HauntData d) {
-        return p.isAlive() && !p.isSpectator() && !p.isCreative() && !p.isSleeping() && !HimMode.active(p)
+        return p.isAlive() && !p.isSpectator() && !p.isCreative() && !p.isSleeping() && !HimMode.active(p) && !d.beloved
                 && !d.proxy && !d.forest.active && !d.ending.stopsHaunting();
     }
 

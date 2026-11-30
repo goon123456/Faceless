@@ -136,6 +136,9 @@ public final class ProxyTalk {
         } else {
             switch (m) {
                 case KILL_VILLAGERS -> { lines.add("they won't miss them. the village will."); lines.add("quietly. at night."); }
+                case STALK -> { lines.add("closer. they don't know how close you are."); lines.add("tell me what they do when they think they're alone."); }
+                case DELIVER_GIFT -> { lines.add("don't open it. it isn't yours."); lines.add("leave it where they'll find it when they wake."); }
+                case KILL_VILLAGE -> { lines.add("every one. they keep them from me."); lines.add("when it's quiet there, they'll come to me."); }
                 case KILL_PLAYER -> { lines.add(data.missionTarget + " is getting careless."); lines.add("you know where " + data.missionTarget + " sleeps."); }
                 case MARK_TREES -> { lines.add("my sign. on every tree you pass."); lines.add("press harder. i want it to last."); }
                 case POST_SIGNS -> { lines.add("let them read it and wonder who wrote it."); lines.add("where they'll see it in the morning."); }

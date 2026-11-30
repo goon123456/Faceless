@@ -75,6 +75,11 @@ public class HauntData implements INBTSerializable<CompoundTag> {
     public long nextMaskOffer;
     /** The current mission (a Proxy.Mission name, or empty), who or what it's about, and how far along it is. */
     public String missionType = "", missionTarget = "";
+    /** Where the mission is (a village to empty, a bed, where someone was last seen), if it's anywhere. */
+    public int missionX, missionY, missionZ;
+    public boolean missionHasPos;
+    /** He's obsessed with them (see Obsession; worked out every second, not saved). */
+    public boolean beloved;
     public int missionGoal, missionProgress, missionsDone;
     public long missionDeadline, nextMission, huntedUntil, nextLostTime;
     /** His sickness (see Sickness): how bad (0 well, up to 3), when it next eases a stage, and how long a drink of blood keeps it quiet. */
@@ -235,6 +240,7 @@ public class HauntData implements INBTSerializable<CompoundTag> {
         px.putLong("nextMaskOffer", nextMaskOffer);
         px.putString("mission", missionType);
         px.putString("target", missionTarget);
+        if (missionHasPos) px.putIntArray("where", new int[] {missionX, missionY, missionZ});
         px.putInt("goal", missionGoal);
         px.putInt("progress", missionProgress);
         px.putInt("done", missionsDone);
@@ -360,6 +366,13 @@ public class HauntData implements INBTSerializable<CompoundTag> {
         nextMaskOffer = px.getLong("nextMaskOffer");
         missionType = px.getString("mission");
         missionTarget = px.getString("target");
+        int[] where = px.getIntArray("where");
+        missionHasPos = where.length == 3;
+        if (missionHasPos) {
+            missionX = where[0];
+            missionY = where[1];
+            missionZ = where[2];
+        }
         missionGoal = px.getInt("goal");
         missionProgress = px.getInt("progress");
         missionsDone = px.getInt("done");

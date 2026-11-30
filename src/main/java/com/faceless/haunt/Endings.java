@@ -61,7 +61,7 @@ public final class Endings {
 
     /** This trip, there's no way out (they've escaped three times already). */
     public static boolean noDoor(HauntData data) {
-        return enabled() && data.ending == Ending.NONE && !data.proxy && data.escapes >= LAST_TRIP - 1;
+        return enabled() && data.ending == Ending.NONE && !data.proxy && !data.beloved && data.escapes >= LAST_TRIP - 1;
     }
 
     // ================================================================ the fourth time
@@ -118,6 +118,14 @@ public final class Endings {
                 player.getServer().getPlayerList().broadcastSystemMessage(Component.literal(name + " was put on his tree.")
                         .withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC), false);
             }
+            case KEPT -> {
+                // they went to him: no body, no tree; only gone, into his woods, where they can watch and nothing more
+                data.killedFromMode = player.gameMode.getGameModeForPlayer().getId();
+                player.setGameMode(GameType.SPECTATOR);
+                Posters.postMissing(player);
+                player.getServer().getPlayerList().broadcastSystemMessage(Component.literal(name + " went to him.")
+                        .withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC), false);
+            }
             case BECOMING_HIS -> {
                 bindMask(player);
                 if (!data.proxy) Proxy.become(player, data, now);
@@ -166,6 +174,11 @@ public final class Endings {
         if (was == Ending.NONE && data.erasedBackup == null) return false;
         long now = player.getServer().overworld().getGameTime();
         switch (was) {
+            case KEPT -> {
+                player.setGameMode(GameType.byId(data.killedFromMode == GameType.SPECTATOR.getId()
+                        ? GameType.SURVIVAL.getId() : data.killedFromMode));
+                PageManager.sendHome(player);
+            }
             case PUT_ON_TREE -> {
                 player.setGameMode(GameType.byId(data.killedFromMode == GameType.SPECTATOR.getId()
                         ? GameType.SURVIVAL.getId() : data.killedFromMode));

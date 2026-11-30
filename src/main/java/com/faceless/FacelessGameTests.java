@@ -3436,4 +3436,76 @@ public class FacelessGameTests {
         helper.assertTrue(far > n * 0.4, "mostly a long way off: " + far);
         helper.succeed();
     }
+
+    /**
+     * The dark romance: he fixes on the one who resists him most (never his proxy), it grows in steps, he grows jealous
+     * of the people they spend time with (warned, then watched, then, once he's possessive, marked for death), his
+     * gifts are marked as his, his proxies are handed the work, and enough refusals turn it into a hunt.
+     */
+    @GameTest(template = "empty", batch = "obsession", timeoutTicks = 200)
+    public static void obsessionPicksGrowsAndBreaks(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        var server = level.getServer();
+        long now = server.overworld().getGameTime();
+        BlockPos c = helper.absolutePos(new BlockPos(1, 1, 1));
+        com.faceless.haunt.Obsession.end(server);
+        ServerPlayer fighter = survivalPlayer(level, "Fighter", c);
+        ServerPlayer friend = survivalPlayer(level, "Friend", c.offset(2, 0, 0));
+        ServerPlayer proxy = survivalPlayer(level, "Masked", c.offset(-2, 0, 0));
+        try {
+            com.faceless.haunt.HauntData fd = fighter.getData(com.faceless.registry.ModAttachments.HAUNT);
+            fd.stageOverride = 3;
+            fd.foughtHim = 4;
+            fd.escapes = 2; // (resists hardest of anyone)
+            friend.getData(com.faceless.registry.ModAttachments.HAUNT).stageOverride = 3;
+            com.faceless.haunt.HauntData pd = proxy.getData(com.faceless.registry.ModAttachments.HAUNT);
+            pd.stageOverride = 3;
+            pd.foughtHim = 9;
+            pd.proxy = true; // (fought harder still, but he never loves his own)
+            helper.assertTrue(com.faceless.haunt.Obsession.resistance(fighter, fd) >= com.faceless.haunt.Obsession.RESISTS, "fighting him counts");
+            com.faceless.haunt.Obsession.Record r = com.faceless.haunt.Obsession.get(server);
+            r.nextChoice = 0;
+            com.faceless.haunt.Obsession.pickNow(server);
+            helper.assertTrue(fighter.getUUID().equals(r.beloved), "he fixes on the one who resists him hardest, not his proxy: " + r.name);
+            helper.assertTrue(com.faceless.haunt.Obsession.isBeloved(fighter) && com.faceless.haunt.Obsession.spares(fighter), "and never harms them");
+            helper.assertTrue(r.stage() == com.faceless.haunt.Obsession.NOTICED, "it starts with watching");
+            // weeks of it: a step at a time
+            com.faceless.haunt.Obsession.step(fighter);
+            com.faceless.haunt.Obsession.step(fighter);
+            helper.assertTrue(r.stage() == com.faceless.haunt.Obsession.JEALOUS, "jealous by the third step");
+            // his gifts are his, and for them
+            var gifts = com.faceless.haunt.Obsession.giftFor(fighter, r);
+            helper.assertTrue(!gifts.isEmpty(), "a gift");
+            for (var g : gifts) helper.assertTrue(fighter.getUUID().equals(com.faceless.haunt.Obsession.giftFor(g)), "marked as his, for them: " + g);
+            // a friend who spends their time with them: warned, then watched; not to the death until he's possessive
+            int step = com.faceless.haunt.Obsession.RIVAL_STEP;
+            com.faceless.haunt.Obsession.jealous(fighter, r, friend, step, r.stage(), now);
+            helper.assertTrue(r.rivals.get(friend.getUUID())[1] == 1, "first a warning");
+            com.faceless.haunt.Obsession.jealous(fighter, r, friend, step * 2, r.stage(), now);
+            helper.assertTrue(r.rivals.get(friend.getUUID())[1] == 2, "then they're watched, not killed (not yet)");
+            helper.assertTrue(r.jobs.stream().anyMatch(j -> j.type().equals("STALK") && j.target().equals("Friend")), "a proxy is sent to watch them");
+            com.faceless.haunt.Obsession.step(fighter);
+            com.faceless.haunt.Obsession.jealous(fighter, r, friend, 1, r.stage(), now);
+            helper.assertTrue(r.rivals.get(friend.getUUID())[1] == 3 && r.jobs.stream().anyMatch(j -> j.type().equals("KILL_PLAYER")),
+                    "possessive: their death is ordered");
+            // his proxy, with nothing to do, is handed his obsession's work
+            pd.missionType = "";
+            helper.assertTrue(com.faceless.haunt.Obsession.offerJob(proxy, pd, now), "the proxy gets one of his jobs");
+            var m = com.faceless.haunt.Proxy.Mission.byName(pd.missionType);
+            helper.assertTrue(m == com.faceless.haunt.Proxy.Mission.STALK || m == com.faceless.haunt.Proxy.Mission.KILL_PLAYER
+                    || m == com.faceless.haunt.Proxy.Mission.DELIVER_GIFT, "one of his obsession's: " + pd.missionType);
+            helper.assertTrue(com.faceless.haunt.Proxy.journalText(pd, now).contains(pd.missionTarget), "the journal says who");
+            // never offered to the one it's about
+            helper.assertTrue(!com.faceless.haunt.Proxy.available(true, 6).contains(com.faceless.haunt.Proxy.Mission.STALK),
+                    "never handed out at random");
+            // enough refusals: it breaks, and he hunts them
+            com.faceless.haunt.Obsession.refuse(fighter, com.faceless.haunt.Obsession.BREAKS);
+            helper.assertTrue(r.beloved == null && !com.faceless.haunt.Obsession.isBeloved(fighter), "it breaks");
+            helper.assertTrue(fd.affection == -100, "and his love is hate now: " + fd.affection);
+        } finally {
+            com.faceless.haunt.Obsession.end(server);
+            for (ServerPlayer p : new ServerPlayer[] {fighter, friend, proxy}) server.getPlayerList().remove(p);
+        }
+        helper.succeed();
+    }
 }

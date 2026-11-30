@@ -11,6 +11,7 @@ public final class EndingLore {
             case PUT_ON_TREE -> "On His Tree";
             case BECOMING_HIS -> "Becoming His";
             case SET_FREE -> "Set Free";
+            case KEPT -> "Kept";
             case NONE -> "...";
         };
     }
@@ -24,6 +25,9 @@ public final class EndingLore {
                     + "It doesn't come off. You work for him now.";
             case SET_FREE -> "You put the mask on " + p + ".\n\nIt fit them, the way it fit you.\n\n"
                     + "He has no more use for you. He doesn't look back. Neither should you.";
+            case KEPT -> "You went to his tree at night, and you put down what he gave you, and you waited.\n\n"
+                    + "He came. It is very quiet now. Nothing else is left that you love, and nothing else ever will be.\n\n"
+                    + "He keeps you.";
             case NONE -> "";
         };
     }

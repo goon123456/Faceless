@@ -52,7 +52,7 @@ public final class HisTree {
 
     /** One of his spindly trees, grown somewhere open near {@code home} (not right on top of it). */
     @Nullable
-    private static SpindlyTree.Grown growNear(ServerLevel level, BlockPos home, RandomSource r) {
+    public static SpindlyTree.Grown growNear(ServerLevel level, BlockPos home, RandomSource r) {
         for (int attempt = 0; attempt < 80; attempt++) {
             double a = r.nextDouble() * Math.PI * 2, d = 7 + r.nextDouble() * (attempt < 40 ? 12 : 22);
             int x = home.getX() + (int) Math.round(Math.cos(a) * d), z = home.getZ() + (int) Math.round(Math.sin(a) * d);

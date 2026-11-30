@@ -33,6 +33,7 @@ public final class Settings {
         o.add(new Opt("atmosphere", "Weather, crows, seeing things", FacelessConfig.ATMOSPHERE, 0, 0));
         o.add(new Opt("darkness", "The dark is truly dark", FacelessConfig.DARKNESS, 0, 0));
         o.add(new Opt("punishFullbright", "He kills fullbright cheaters", FacelessConfig.PUNISH_FULLBRIGHT, 0, 0));
+        o.add(new Opt("romance", "His dark obsession (romance)", FacelessConfig.ROMANCE, 0, 0));
         o.add(new Opt("puddles", "Puddles in heavy rain", FacelessConfig.PUDDLES, 0, 0));
         o.add(new Opt("rain", "Rain falls as real drops", FacelessConfig.REAL_RAIN, 0, 0));
         o.add(new Opt("thunder", "Thunder rolls in from far off", FacelessConfig.THUNDER, 0, 0));

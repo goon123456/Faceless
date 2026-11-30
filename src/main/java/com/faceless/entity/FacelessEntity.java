@@ -756,6 +756,7 @@ public class FacelessEntity extends PathfinderMob {
         if (executioner) return false; // nothing interrupts that
         if (!level().isClientSide && source.getEntity() instanceof ServerPlayer attacker && isVictim(attacker)) {
             attacker.getData(ModAttachments.HAUNT).foughtHim++; // he remembers: the last trip ends on his tree
+            com.faceless.haunt.Obsession.refuse(attacker, 3); // (and if he loves them: that's a refusal, a hard one)
         }
         if (!level().isClientSide && hunter && source.getEntity() instanceof ServerPlayer attacker && isVictim(attacker)) {
             DeadForest.caught(attacker);

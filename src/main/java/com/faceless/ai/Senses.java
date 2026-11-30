@@ -32,7 +32,7 @@ public final class Senses {
                            String dimension, String time, String weather, String biome, String place, boolean home, boolean village,
                            boolean hurt, boolean hungry, String holding, boolean light, boolean masked,
                            List<String> nearbyPlayers, int monsters, boolean himNear, boolean lookingAtHim,
-                           List<String> events, List<String> memories) {
+                           List<String> events, List<String> memories, boolean beloved) {
 
         /** For the AI: what you (he) know right now, in plain sentences. */
         public String forAI() {
@@ -134,7 +134,7 @@ public final class Senses {
                 d.hasPage && pos.distSqr(new BlockPos(d.pageX, d.pageY, d.pageZ)) < 48 * 48, d.escapes, ending,
                 dimension, time, weather, biome, place, home, village,
                 p.getHealth() <= 6f, p.getFoodData().getFoodLevel() <= 6, holding, light, MaskItem.wearing(p),
-                others, monsters, !him.isEmpty(), looking, events, known);
+                others, monsters, !him.isEmpty(), looking, events, known, d.beloved);
     }
 
     static boolean isLight(ItemStack stack) {

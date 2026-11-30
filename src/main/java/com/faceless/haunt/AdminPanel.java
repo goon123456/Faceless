@@ -322,6 +322,22 @@ public final class AdminPanel {
                 else Endings.play(p, e);
                 return who + ": " + name(e.name()) + ".";
             }
+            case "obsess":
+                Obsession.choose(p, now);
+                return Obsession.describe(p.getServer());
+            case "obsess_step":
+                return Obsession.step(p);
+            case "obsess_givein":
+                if (!Obsession.isBeloved(p)) return "He isn't obsessed with " + who + ".";
+                Obsession.giveIn(p);
+                return who + " went to him.";
+            case "obsess_break":
+                if (!Obsession.isBeloved(p)) return "He isn't obsessed with " + who + ".";
+                Obsession.breakIt(p);
+                return "His love for " + who + " has turned into a hunt.";
+            case "obsess_end":
+                Obsession.end(p.getServer());
+                return "He isn't obsessed with anyone now.";
             case "undo_ending":
                 return Endings.undo(p) ? who + "'s ending is undone." : who + " hasn't had an ending.";
             case "fakechat": {
@@ -374,6 +390,7 @@ public final class AdminPanel {
         ListTag endings = new ListTag();
         for (Ending e : Ending.values()) if (e != Ending.NONE) endings.add(StringTag.valueOf(e.name()));
         t.put("endings", endings);
+        t.putString("obsession", Obsession.describe(server));
         ListTag saved = new ListTag();
         for (QuestBook.Entry e : QuestBook.get(server).entries()) {
             CompoundTag q = new CompoundTag();

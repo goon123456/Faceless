@@ -76,7 +76,7 @@ public final class Butcher {
 
     /** Every second. */
     public static void tick(ServerPlayer player, HauntData data, int stage, long now) {
-        if (Him.tier(player) != Him.Tier.HOSTILE || stage < 1) return;
+        if (Him.tier(player) != Him.Tier.HOSTILE || stage < 1 || data.beloved) return; // (the one he's obsessed with, he never harms)
         if (!eligible(player, data, now)) return;
         if (data.nextTear == 0) {
             data.nextTear = now + HauntData.DAY * FacelessConfig.rarity(); // he's only just started hating you

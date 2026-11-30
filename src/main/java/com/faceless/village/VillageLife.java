@@ -85,6 +85,7 @@ public final class VillageLife {
 
     /** At night, if he has shown himself to someone nearby: masked, at the edge of the village. By day: themselves. */
     static void keepWatch(Villager v, VillagerSoul s, ServerLevel level, long now) {
+        if (com.faceless.haunt.Obsession.watching(v)) return; // (sent to watch someone for him: they stay where they are)
         if (VillagerHunt.hunting(v) || com.faceless.haunt.Backstab.inScene(v)) {
             if (s.masked) VillagerHunt.tick(v, s, level, now);
             return;
