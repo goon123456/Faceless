@@ -20,6 +20,10 @@ public record MindPayload(int kind, int ticks) implements CustomPacketPayload {
     public static final int ITEMS = 4;
     /** Not a trick: how far the haunting has got with you, 0..100 ({@code ticks} is the number). Your side sets the mood by it (see client/Ambience). */
     public static final int LEVEL = 5;
+    /** He's there in a puddle's reflection, across the water from you: and nowhere else. */
+    public static final int REFLECTION = 6;
+    /** Footsteps come splashing across the water toward you, with nothing making them. */
+    public static final int WATER_STEPS = 7;
 
     public static final Type<MindPayload> TYPE = new Type<>(Faceless.id("mind"));
     public static final StreamCodec<ByteBuf, MindPayload> CODEC =

@@ -59,6 +59,7 @@ public final class Rain {
 
     @Nullable private static ShaderInstance shader;
     private static final ResourceLocation VANILLA_RAIN = ResourceLocation.withDefaultNamespace("textures/environment/rain.png");
+    private static final ResourceLocation VANILLA_SNOW = ResourceLocation.withDefaultNamespace("textures/environment/snow.png");
     /** The game's own rain picture is swapped for a clear one just now. */
     private static boolean hidden;
     /** Ours is being drawn (worked out once a tick). */
@@ -118,6 +119,8 @@ public final class Rain {
         if (hide == hidden) return;
         hidden = hide;
         Minecraft.getInstance().getTextureManager().register(VANILLA_RAIN, hide ? new DynamicTexture(new NativeImage(1, 1, true)) : new SimpleTexture(VANILLA_RAIN));
+        // (the snow too: it's drawn here as well, flake by flake)
+        Minecraft.getInstance().getTextureManager().register(VANILLA_SNOW, hide ? new DynamicTexture(new NativeImage(1, 1, true)) : new SimpleTexture(VANILLA_SNOW));
     }
 
     /** For the mixin, if there is one (see mixin/LevelRendererRainMixin): the game needn't lay out rain columns at all. */
@@ -132,6 +135,9 @@ public final class Rain {
     /** How far the rain has fallen in all, and how far the wind has carried it (blocks): what every drop's place is worked out from. */
     private static double fall, fallO, driftX, driftXO, driftZ, driftZO;
     private static float windX = 1f, windZ;
+    /** The snow's own fall and drift (it comes down slowly, and the wind takes it a long way sideways). */
+    private static double snowFall, snowFallO, snowDriftX, snowDriftXO, snowDriftZ, snowDriftZO;
+    private static boolean snowing;
     private static int age;
     private static float budget = 1f;
     private static int lastQuads;
@@ -178,10 +184,18 @@ public final class Rain {
         driftZO = driftZ;
         driftX += windX * lean * speed;
         driftZ += windZ * lean * speed;
+        snowFallO = snowFall;
+        snowFall += 0.085;
+        snowDriftXO = snowDriftX;
+        snowDriftZO = snowDriftZ;
+        float blow = 0.015f + 0.11f * (float) Math.min(1.0, wind.strength()) * (0.7f + 0.6f * gust); // (a blizzard drives it nearly flat)
+        snowDriftX += windX * blow;
+        snowDriftZ += windZ * blow;
         flashO = flash;
         flash = level.getSkyFlashTime() > 0 ? 1f : Math.max(flash * 0.45f, Thunder.flash(1f) * 0.55f); // (far lightning lights the rain too, less)
         // never more than the budget: thinned a little at a time, and let back as slowly
-        if (lastQuads > MAX_QUADS) budget = Math.max(0.3f, budget * 0.93f);
+        // (and on a machine that's struggling, fewer drops: a slow game is worse than thinner rain)
+        if (lastQuads > MAX_QUADS || Minecraft.getInstance().getFps() < 24) budget = Math.max(0.3f, budget * 0.93f);
         else if (lastQuads < MAX_QUADS * 0.8f) budget = Math.min(1f, budget * 1.03f);
         if (builds >= 200) {
             Faceless.LOGGER.debug("Rain: {} streaks, {} microseconds a frame to lay out", lastQuads, buildNanos / builds / 1000);
@@ -256,6 +270,14 @@ public final class Rain {
         layer(buffer, level, RainField.CLOSE, RainField.CLOSE.r1());
         layer(buffer, level, RainField.NEAR, fancy ? RainField.NEAR.r1() : 14f);
         if (fancy) layer(buffer, level, RainField.FAR, RainField.FAR.r1());
+        // the snow, where it's snow that falls: the same field of drops, slower, wandering, white
+        snowing = true;
+        fallNow = Mth.lerp((double) partial, snowFallO, snowFall);
+        driftXNow = Mth.lerp((double) partial, snowDriftXO, snowDriftX);
+        driftZNow = Mth.lerp((double) partial, snowDriftZO, snowDriftZ);
+        layer(buffer, level, RainField.CLOSE, RainField.CLOSE.r1());
+        layer(buffer, level, RainField.NEAR, fancy ? RainField.NEAR.r1() : 14f);
+        snowing = false;
         lastQuads = quads;
         MeshData mesh = buffer.build(); // (null when there was nothing to draw)
         buildNanos += System.nanoTime() - began;
@@ -351,22 +373,28 @@ public final class Rain {
                         double wy = base + n * (double) period;
                         int bx = Mth.floor(wx), bz = Mth.floor(wz);
                         int column = Columns.at(level, bx, bz, far);
-                        if (wy < Columns.top[column] || !Columns.rain[column]) continue; // landed, or under a roof; or it's snow here, or nothing
+                        if (wy < Columns.top[column] || (snowing ? !Columns.snow[column] : !Columns.rain[column])) continue; // landed, or under a roof; or it's the other kind here, or nothing
+                        if (snowing) {
+                            // a flake wanders as it falls: each its own way
+                            double sway = (word & 0xFF) * 0.0245 + wy * 0.9;
+                            wx += Math.sin(sway) * 0.35;
+                            wz += Math.cos(sway * 1.3) * 0.35;
+                        }
                         float hx = (float) (wx - camX), hy = (float) (wy - camY), hz = (float) (wz - camZ);
                         // which way it's going, to the eye: its fall and its drift, less the eye's own movement
-                        float vx = velX - camVX, vy = -speed * fast - camVY, vz = velZ - camVZ;
+                        float vx = snowing ? -camVX : velX - camVX, vy = (snowing ? -0.085f * fast : -speed * fast) - camVY, vz = snowing ? -camVZ : velZ - camVZ;
                         float vl = Mth.sqrt(vx * vx + vy * vy + vz * vz);
                         if (vl < 1e-3f) continue;
-                        float len = Math.min(2.6f, vl * exposure) * layer.lenMul();
+                        float len = snowing ? 0.05f + 0.03f * ((word >>> 12 & 0xF) / 15f) : Math.min(2.6f, vl * exposure) * layer.lenMul();
                         float dx = vx / vl, dy = vy / vl, dz = vz / vl;
                         float zc = hx * fx + hy * fy + hz * fz;
                         if (zc < -len) continue;
                         float xc = hx * lx + hy * ly + hz * lz, yc = hx * ux + hy * uy + hz * uz, m = len + 0.3f;
                         if (Math.abs(xc) - zc * tanH > m || Math.abs(yc) - zc * tanV > m) continue;
                         float dist = Mth.sqrt(hx * hx + hy * hy + hz * hz);
-                        float wide = layer.wMin() + (layer.wMax() - layer.wMin()) * ((word >>> 20 & 0xFF) * (1f / 255f));
+                        float wide = snowing ? len * 1.1f : layer.wMin() + (layer.wMax() - layer.wMin()) * ((word >>> 20 & 0xFF) * (1f / 255f));
                         float least = 2f * pixel * dist; // (never thinner than two pixels: fainter instead, so a far streak doesn't crawl)
-                        float alpha = layer.alpha() * shown * (0.65f + 0.35f * ((word >>> 28) * (1f / 15f))) * Math.min(1f, wide / least) * smooth(0.5f, 2f, dist);
+                        float alpha = (snowing ? 1.6f : 1f) * layer.alpha() * shown * (0.65f + 0.35f * ((word >>> 28) * (1f / 15f))) * Math.min(1f, wide / least) * smooth(0.5f, 2f, dist);
                         if (alpha < 0.012f) continue;
                         // across the streak and across the line of sight
                         float mx = hx - dx * len * 0.5f, my = hy - dy * len * 0.5f, mz = hz - dz * len * 0.5f;
@@ -396,10 +424,11 @@ public final class Rain {
                         int light = LightTexture.pack(block, 15);
                         int a = (int) (Mth.sqrt(alpha) * 255f); // (the shader squares it: more steps for the faint ones)
                         float uo = (word >>> 3 & 7) * 2f; // (whole turns: which drop it is, for the shader to vary them by)
-                        buffer.addVertex(hx - sx, hy - sy, hz - sz).setUv(uo, 1f).setColor(205, 220, 235, a).setLight(light);
-                        buffer.addVertex(hx + sx, hy + sy, hz + sz).setUv(uo + 1f, 1f).setColor(205, 220, 235, a).setLight(light);
-                        buffer.addVertex(tx + sx, ty + sy, tz + sz).setUv(uo + 1f, 0f).setColor(205, 220, 235, a).setLight(light);
-                        buffer.addVertex(tx - sx, ty - sy, tz - sz).setUv(uo, 0f).setColor(205, 220, 235, a).setLight(light);
+                        int cr = snowing ? 240 : 205, cg = snowing ? 244 : 220, cb = snowing ? 250 : 235;
+                        buffer.addVertex(hx - sx, hy - sy, hz - sz).setUv(uo, 1f).setColor(cr, cg, cb, a).setLight(light);
+                        buffer.addVertex(hx + sx, hy + sy, hz + sz).setUv(uo + 1f, 1f).setColor(cr, cg, cb, a).setLight(light);
+                        buffer.addVertex(tx + sx, ty + sy, tz + sz).setUv(uo + 1f, 0f).setColor(cr, cg, cb, a).setLight(light);
+                        buffer.addVertex(tx - sx, ty - sy, tz - sz).setUv(uo, 0f).setColor(cr, cg, cb, a).setLight(light);
                         if (++quads >= MAX_QUADS * 2) return;
                     }
                 }
@@ -422,7 +451,7 @@ public final class Rain {
     private static final class Columns {
         private static final int SIZE = 128, MASK = SIZE - 1;
         static final int[] top = new int[SIZE * SIZE];
-        static final boolean[] rain = new boolean[SIZE * SIZE];
+        static final boolean[] rain = new boolean[SIZE * SIZE], snow = new boolean[SIZE * SIZE];
         private static final int[] keyX = new int[SIZE * SIZE], keyZ = new int[SIZE * SIZE], stamp = new int[SIZE * SIZE];
         private static final BlockPos.MutableBlockPos POS = new BlockPos.MutableBlockPos();
         static int camY;
@@ -445,7 +474,9 @@ public final class Rain {
                 top[i] = height;
                 // (judged where the game judges it: at the foot of the column it would draw: LevelRenderer.renderSnowAndRain)
                 POS.set(x, Math.max(height, camY - (Minecraft.useFancyGraphics() ? 10 : 5)), z);
-                rain[i] = level.getBiome(POS).value().getPrecipitationAt(POS) == Biome.Precipitation.RAIN;
+                Biome.Precipitation falls = level.getBiome(POS).value().getPrecipitationAt(POS);
+                rain[i] = falls == Biome.Precipitation.RAIN;
+                snow[i] = falls == Biome.Precipitation.SNOW;
             }
             return i;
         }

@@ -637,6 +637,8 @@ public final class HauntManager {
                         .then(mindCommand("names", com.faceless.network.MindPayload.NAMES))
                         .then(mindCommand("steps", com.faceless.network.MindPayload.STEPS))
                         .then(mindCommand("items", com.faceless.network.MindPayload.ITEMS))
+                        .then(mindCommand("reflection", com.faceless.network.MindPayload.REFLECTION))
+                        .then(mindCommand("watersteps", com.faceless.network.MindPayload.WATER_STEPS))
                         .then(forPlayer("stranger", (ctx, p) -> Strangers.appear(p, true) ? 1 : 0))
                         .then(forPlayer("crows", (ctx, p) -> Atmosphere.startle(p, p.serverLevel(), p.getRandom(),
                                 p.position().add(p.getViewVector(1f).multiply(1, 0, 1).normalize().scale(10))) ? 1 : 0)))

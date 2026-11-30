@@ -73,7 +73,10 @@ public final class Weather {
 
         // ---- how thick: the haunting's own night fog, and the rain's (by day too), and a little before dawn anyway
         float haunt = night ? Ambience.level() : 0f;
-        float want = open * Math.max(Math.max(haunt, raining * (0.72f + 0.2f * level.getThunderLevel(1f))), night ? 0.12f : 0f);
+        // (snow driven by a storm is thicker than any rain: a blizzard hides everything past a few blocks, him included)
+        boolean snow = raining > 0f && level.getBiome(eye).value().getPrecipitationAt(eye) == net.minecraft.world.level.biome.Biome.Precipitation.SNOW;
+        float thick = snow ? 0.8f + 0.2f * level.getThunderLevel(1f) : 0.72f + 0.2f * level.getThunderLevel(1f);
+        float want = open * Math.max(Math.max(haunt, raining * thick), night ? 0.12f : 0f);
         fog += (want - fog) * 0.012f;
         rain += (raining - rain) * 0.05f;
         if (fog < 0.003f) fog = 0f;

@@ -70,6 +70,10 @@ public class FacelessClient {
         NeoForge.EVENT_BUS.addListener(Rain::onRenderStage);
         NeoForge.EVENT_BUS.addListener(Rain::onLoggingOut);
         NeoForge.EVENT_BUS.addListener(RainDetail::onClientTick);
+        NeoForge.EVENT_BUS.addListener(WaterScares::onClientTick);
+        NeoForge.EVENT_BUS.addListener(SnowPrints::onClientTick);
+        NeoForge.EVENT_BUS.addListener(SnowPrints::onRenderStage);
+        NeoForge.EVENT_BUS.addListener(SnowPrints::onLoggingOut);
         NeoForge.EVENT_BUS.addListener(WindowDrops::onRenderStage);
         NeoForge.EVENT_BUS.addListener(WindowDrops::onClientTick);
         NeoForge.EVENT_BUS.addListener(ForestClient::onRenderFog);

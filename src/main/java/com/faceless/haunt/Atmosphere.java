@@ -244,6 +244,11 @@ public final class Atmosphere {
             if (other != player && !other.isSpectator() && other.distanceToSqr(player) < 32 * 32) company = true;
         }
         if (r.nextInt(5) == 0 && Strangers.appear(player, false)) return; // someone who isn't there
+        // standing water about (it's rained a while): his tricks with it, sometimes
+        if (com.faceless.world.Puddles.wetness(player.serverLevel()) > 0.2f && r.nextInt(3) == 0) {
+            trick(player, r.nextBoolean() ? MindPayload.REFLECTION : MindPayload.WATER_STEPS, r);
+            return;
+        }
         int kind = switch (r.nextInt(company ? 5 : 4)) {
             case 0, 1 -> MindPayload.FAKE_HIM;
             case 2 -> MindPayload.STEPS;
@@ -260,6 +265,8 @@ public final class Atmosphere {
             case MindPayload.STEPS -> 20 * (12 + r.nextInt(10));
             case MindPayload.ITEMS -> 20 * (8 + r.nextInt(8));
             case MindPayload.NAMES -> 20 * (5 + r.nextInt(5));
+            case MindPayload.REFLECTION -> 20 * (6 + r.nextInt(5));
+            case MindPayload.WATER_STEPS -> 20 * 16;
             default -> 30;
         };
         Net.send(player, new MindPayload(kind, ticks));

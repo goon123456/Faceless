@@ -125,6 +125,12 @@ public final class PuddleSurface {
         // everything waiting to be drawn goes down first, so it's in the picture the water mirrors
         mc.renderBuffers().bufferSource().endBatch();
         boolean mirror = DevTune.get("puddle.skyonly", 0f) < 0.5f && copyScene(mc);
+        if (mirror && copy != null) {
+            // what only the water shows (see WaterScares): drawn into the copy, and the main picture bound again after
+            copy.bindWrite(false);
+            WaterScares.drawIntoMirror(mc, cam, event.getPartialTick().getGameTimeDeltaPartialTick(false));
+            mc.getMainRenderTarget().bindWrite(false);
+        }
 
         float partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
         float rain = level.getRainLevel(partial), thunder = level.getThunderLevel(partial);
