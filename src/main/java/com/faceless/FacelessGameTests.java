@@ -3507,6 +3507,12 @@ public class FacelessGameTests {
             // never offered to the one it's about
             helper.assertTrue(!com.faceless.haunt.Proxy.available(true, 6).contains(com.faceless.haunt.Proxy.Mission.STALK),
                     "never handed out at random");
+            // what's left at his tree tells him something
+            var O = com.faceless.haunt.Obsession.class;
+            helper.assertTrue(com.faceless.haunt.Obsession.feeling(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND)).name().equals("PLEASED"), "diamonds please him");
+            helper.assertTrue(com.faceless.haunt.Obsession.feeling(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.POPPY)).name().equals("SOOTHED"), "flowers soothe him");
+            helper.assertTrue(com.faceless.haunt.Obsession.feeling(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.TORCH)).name().equals("INSULTED"), "light insults him");
+            helper.assertTrue(com.faceless.haunt.Obsession.feeling(new net.minecraft.world.item.ItemStack(com.faceless.registry.ModBlocks.SALT.get())).name().equals("INSULTED"), "so does salt");
             // enough refusals: it breaks, and he hunts them
             com.faceless.haunt.Obsession.refuse(fighter, com.faceless.haunt.Obsession.BREAKS);
             helper.assertTrue(r.beloved == null && !com.faceless.haunt.Obsession.isBeloved(fighter), "it breaks");

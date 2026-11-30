@@ -83,7 +83,7 @@ public final class Obsession {
     public static final class Record extends SavedData {
         @Nullable public UUID beloved;
         public String name = "";
-        public long chosenAt, nextChoice, nextLetter, nextGift, nextPetKill, nextCull, askedAt;
+        public long chosenAt, nextChoice, nextLetter, nextGift, nextPetKill, nextCull, askedAt, nextDecorate;
         public int attention, refusals;
         public boolean asked;
         @Nullable public BlockPos tree;
@@ -113,6 +113,7 @@ public final class Obsession {
             r.nextPetKill = t.getLong("nextPetKill");
             r.nextCull = t.getLong("nextCull");
             r.askedAt = t.getLong("askedAt");
+            r.nextDecorate = t.getLong("nextDecorate");
             r.attention = t.getInt("attention");
             r.refusals = t.getInt("refusals");
             r.asked = t.getBoolean("asked");
@@ -144,6 +145,7 @@ public final class Obsession {
             t.putLong("nextPetKill", nextPetKill);
             t.putLong("nextCull", nextCull);
             t.putLong("askedAt", askedAt);
+            t.putLong("nextDecorate", nextDecorate);
             t.putInt("attention", attention);
             t.putInt("refusals", refusals);
             t.putBoolean("asked", asked);
@@ -283,6 +285,7 @@ public final class Obsession {
         r.chosenAt = now;
         r.nextLetter = now + 24000L / 2;
         r.nextGift = now + 24000L * 3;
+        r.nextDecorate = now + 24000L * 2;
         r.setDirty();
     }
 
@@ -326,6 +329,8 @@ public final class Obsession {
             if (now >= r.nextGift) gift(b, r, now);
         }
         if (stage >= ASKS) asking(b, r, now);
+        if (now % 40 == 0) offerings(b, r, now);
+        if (stage >= WATCHED && now >= r.nextDecorate) decorate(b, r, now);
         if (now % 600 == 0) expireJobs(b, r, now);
     }
 
@@ -491,6 +496,110 @@ public final class Obsession {
         r.setDirty();
         if (hasJob(r, "DELIVER_GIFT")) return;
         r.jobs.add(new Job("DELIVER_GIFT", r.name, 1, now));
+    }
+
+    // ---------------------------------------------------------------- he decorates their home
+
+    /**
+     * While they're away (and their home is loaded: someone else is near it, or they're not far), he dresses it for
+     * them: candles on the floor round their bed, dead brush and lilies of the valley outside, as for a grave. Only ever into empty air,
+     * on something they can stand on; nothing of theirs is moved or replaced.
+     */
+    private static void decorate(ServerPlayer b, Record r, long now) {
+        ServerLevel level = b.getServer().overworld();
+        BlockPos home = PageManager.home(b);
+        if (b.level() == level && b.blockPosition().distSqr(home) < 48 * 48 || !level.isLoaded(home)) return;
+        r.nextDecorate = now + 24000L * (2 + b.getRandom().nextInt(2));
+        r.setDirty();
+        RandomSource rand = b.getRandom();
+        int candles = 0, roses = 0;
+        for (int i = 0; i < 200 && (candles < 4 || roses < 5); i++) {
+            int x = home.getX() + rand.nextInt(15) - 7, z = home.getZ() + rand.nextInt(15) - 7;
+            // (outside: on the ground under the open sky; inside: anywhere about the bed's own height)
+            BlockPos at = rand.nextBoolean() ? new BlockPos(x, level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, x, z), z)
+                    : new BlockPos(x, home.getY() + rand.nextInt(3) - 1, z);
+            if (!level.isLoaded(at) || !level.getBlockState(at).isAir() || Villagers.watched(level, at)) continue;
+            BlockPos under = at.below();
+            boolean indoors = !level.canSeeSky(at);
+            if (indoors && candles < 4 && at.distSqr(home) < 5 * 5 && level.getBlockState(under).isFaceSturdy(level, under, net.minecraft.core.Direction.UP)) {
+                var candle = net.minecraft.world.level.block.Blocks.BLACK_CANDLE.defaultBlockState()
+                        .setValue(net.minecraft.world.level.block.CandleBlock.CANDLES, 1 + rand.nextInt(3))
+                        .setValue(net.minecraft.world.level.block.CandleBlock.LIT, true);
+                if (candle.canSurvive(level, at)) {
+                    level.setBlock(at, candle, 3);
+                    candles++;
+                }
+            } else if (!indoors && roses < 5) {
+                // (dead brush and lilies of the valley, for a grave: not his wither roses, which would hurt them, and he never does)
+                var rose = (rand.nextInt(3) == 0 ? net.minecraft.world.level.block.Blocks.LILY_OF_THE_VALLEY : net.minecraft.world.level.block.Blocks.DEAD_BUSH).defaultBlockState();
+                if (rose.canSurvive(level, at)) {
+                    level.setBlock(at, rose, 3);
+                    roses++;
+                }
+            }
+        }
+        if (candles + roses > 0) {
+            leaveByBed(b, book("i made it nicer for you. you'll see when you're home.", "home"), true);
+        }
+    }
+
+    // ---------------------------------------------------------------- what they leave at his tree
+
+    /**
+     * Something they've put down at one of his trees, for him: he takes it when nobody's looking, and it tells him
+     * something. Flowers or food soothe him; something precious, or meat and bone, please him (and he gives back
+     * sooner); something to hurt him or keep him out (a weapon, fire, light, salt, incense, a charm) insults him. His
+     * own gifts brought back are for giving in (see asking), not this.
+     */
+    private static void offerings(ServerPlayer b, Record r, long now) {
+        ServerLevel level = b.serverLevel();
+        BlockPos tree = r.tree != null ? r.tree : com.faceless.world.SpindlyTrees.nearest(level, b.blockPosition(), 48);
+        if (tree == null || b.blockPosition().distSqr(tree) > 48 * 48) return;
+        for (ItemEntity item : level.getEntitiesOfClass(ItemEntity.class, new AABB(tree).inflate(5, 4, 5),
+                i -> i.getOwner() == b && giftFor(i.getItem()) == null && i.getAge() > 60)) {
+            if (Torment.isInView(b, item.position())) continue; // (he takes it while they're not looking)
+            ItemStack s = item.getItem();
+            item.discard();
+            Feeling f = feeling(s);
+            switch (f) {
+                case SOOTHED -> {
+                    r.refusals = Math.max(0, r.refusals - 2);
+                    r.nextLetter = Math.min(r.nextLetter, now + 2400);
+                    Him.whisper(b, "you brought me something.");
+                }
+                case PLEASED -> {
+                    r.refusals = Math.max(0, r.refusals - 3);
+                    r.nextGift = Math.min(r.nextGift, now + 1200);
+                    Him.whisper(b, "you understand me. i'll give you something back.");
+                }
+                case INSULTED -> {
+                    Him.whisper(b, "you'd bring that to me. here.");
+                    refuse(b, 2);
+                }
+                default -> Him.whisper(b, "...i'll keep it.");
+            }
+            r.setDirty();
+            return; // (one a visit)
+        }
+    }
+
+    public enum Feeling { SOOTHED, PLEASED, INSULTED, KEPT }
+
+    /** What an offering means to him. */
+    public static Feeling feeling(ItemStack s) {
+        var item = s.getItem();
+        if (s.is(net.minecraft.tags.ItemTags.SWORDS) || s.is(net.minecraft.tags.ItemTags.AXES) || item == Items.BOW || item == Items.CROSSBOW
+                || item == Items.TORCH || item == Items.LANTERN || item == Items.SOUL_TORCH || item == Items.FLINT_AND_STEEL || item == Items.FIRE_CHARGE
+                || item == Items.TNT || item instanceof net.minecraft.world.item.BlockItem bi && com.faceless.world.Wards.is(bi.getBlock().defaultBlockState())) {
+            return Feeling.INSULTED;
+        }
+        if (item == Items.DIAMOND || item == Items.EMERALD || item == Items.GOLD_INGOT || item == Items.NETHERITE_INGOT || item == Items.TOTEM_OF_UNDYING
+                || item == Items.BONE || item == Items.ROTTEN_FLESH || item == Items.SKELETON_SKULL || item == Items.PLAYER_HEAD
+                || s.is(net.minecraft.tags.ItemTags.MEAT)) {
+            return Feeling.PLEASED;
+        }
+        if (s.is(net.minecraft.tags.ItemTags.FLOWERS) || s.has(DataComponents.FOOD)) return Feeling.SOOTHED;
+        return Feeling.KEPT;
     }
 
     // ---------------------------------------------------------------- watched: his proxies follow them
@@ -936,7 +1045,7 @@ public final class Obsession {
         int stage = r.stage();
         if (stage >= ASKS) return describe(b.getServer());
         r.attention = STAGE_AT[stage + 1];
-        r.nextLetter = r.nextGift = 0;
+        r.nextLetter = r.nextGift = r.nextDecorate = 0;
         onStage(b, r, stage + 1, b.getServer().overworld().getGameTime());
         r.setDirty();
         return describe(b.getServer());
