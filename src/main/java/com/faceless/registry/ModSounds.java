@@ -34,6 +34,12 @@ public final class ModSounds {
     /** An owl in the trees at night, and wolves howling far off (see client/NightCalls). */
     public static final DeferredHolder<SoundEvent, SoundEvent> OWL = register("owl");
     public static final DeferredHolder<SoundEvent, SoundEvent> HOWL = register("howl");
+    /** The night chorus (see client/NightCalls): crickets all night, one close by, frogs, a poorwill, coyotes far off. */
+    public static final DeferredHolder<SoundEvent, SoundEvent> NIGHT_CRICKETS = register("night_crickets");
+    public static final DeferredHolder<SoundEvent, SoundEvent> CRICKET = register("cricket");
+    public static final DeferredHolder<SoundEvent, SoundEvent> FROG = register("frog");
+    public static final DeferredHolder<SoundEvent, SoundEvent> POORWILL = register("poorwill");
+    public static final DeferredHolder<SoundEvent, SoundEvent> COYOTES = register("coyotes");
     public static final DeferredHolder<SoundEvent, SoundEvent> WIND = register("wind");
     /** Your own breathing, in the dark: calm, out of breath, frightened (see client/PlayerBreath). */
     public static final DeferredHolder<SoundEvent, SoundEvent> BREATH_CALM = register("breath.calm");

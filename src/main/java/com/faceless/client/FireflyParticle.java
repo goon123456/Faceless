@@ -65,7 +65,7 @@ public class FireflyParticle extends TextureSheetParticle {
         yo = y;
         zo = z;
         if (age++ >= lifetime) dying = true;
-        if (!dying && MothParticle.him != null && MothParticle.him.distanceToSqr(x, y, z) < 40 * 40) dying = true; // (he's near: out)
+        if (!dying && (NightCalls.hushed() || MothParticle.him != null && MothParticle.him.distanceToSqr(x, y, z) < 40 * 40)) dying = true; // (he's near: out)
         // glowing and fading in its own slow time: a pulse, sometimes dark a while
         float pulse = Mth.sin(age * rate + phase);
         float glow = pulse > 0 ? pulse : 0f;
@@ -95,7 +95,7 @@ public class FireflyParticle extends TextureSheetParticle {
     /** Called from client/Drift each tick: on a warm dry night, now and then a firefly over the grass near you. */
     static void tick(ClientLevel level, LocalPlayer p) {
         if (alive < 0) alive = 0;
-        if (MothParticle.him != null || alive >= 40 || RAND.nextInt(3) != 0) return;
+        if (MothParticle.him != null || NightCalls.hushed() || alive >= 40 || RAND.nextInt(3) != 0) return;
         long time = level.getDayTime() % 24000L;
         if (time < 13000L || time > 23000L || level.isRaining()) return;
         AT.set(p.getBlockX() + RAND.nextInt(33) - 16, 0, p.getBlockZ() + RAND.nextInt(33) - 16);
