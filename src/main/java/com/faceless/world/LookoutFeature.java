@@ -5,24 +5,16 @@ import com.faceless.config.FacelessConfig;
 import com.mojang.serialization.Codec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.Style;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.server.network.Filterable;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.RandomizableContainer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.component.WrittenBookContent;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.LadderBlock;
-import net.minecraft.world.level.block.LecternBlock;
 import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.SlabBlock;
-import net.minecraft.world.level.block.entity.LecternBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -40,8 +32,8 @@ import java.util.Map;
  * An old fire lookout, forty-one blocks tall: four straight spruce legs, each face braced with an X in three stages;
  * one-wide stairs winding round the outside of the legs from the ground, up through the deck; at the top a deck
  * on joists over the legs with a one-block walkway round the cabin, railed all round, and a cabin in the middle of it with windows all
- * round, a door out to the deck, and a hipped roof. Up there, the lookout's log lies open on its stand (what they saw, the last few
- * weeks they were up there), and a barrel of what they kept. From the windows you can see over the woods. Sometimes
+ * round, a door out to the deck, and a hipped roof. Up there, someone's home as they left it,
+ * and a barrel of what they kept. From the windows you can see over the woods. Sometimes
  * someone's standing down there, looking up (see haunt/Landmarks).
  *
  * <p>Built only into empty air, all of it, on ground level enough for its legs; if a tree or anything at all is in the
@@ -151,7 +143,7 @@ public class LookoutFeature extends Feature<NoneFeatureConfiguration> {
         }
         plan.put(new BlockPos(cx, floor + 4 + c + 2, cz), Blocks.LIGHTNING_ROD.defaultBlockState());
         // ---- inside: someone lived up here. A bed against the west wall; an icebox (iron, its iron door shut) in the
-        // north-east corner and a stove beside it; a sink; the log on its stand; a table and chair; a barrel of what
+        // north-east corner and a stove beside it; a sink; a table and chair; a barrel of what
         // they kept with a candle on it; a rug; a lantern hanging from the ceiling; a clock on
         // the wall.
         int y1 = floor + 1, w = c - 1; // (the room is -w..w each way)
@@ -166,8 +158,7 @@ public class LookoutFeature extends Feature<NoneFeatureConfiguration> {
         plan.put(new BlockPos(cx + w - 1, y1, cz - w + 1), iron.setValue(net.minecraft.world.level.block.DoorBlock.HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.LOWER));
         plan.put(new BlockPos(cx + w - 1, y1 + 1, cz - w + 1), iron.setValue(net.minecraft.world.level.block.DoorBlock.HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER));
         plan.put(new BlockPos(cx + w, y1, cz - w + 2), Blocks.SMOKER.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.WEST));
-        BlockPos stand = new BlockPos(cx + w, y1, cz + 1), barrel = new BlockPos(cx - w, y1, cz + w);
-        plan.put(stand, Blocks.LECTERN.defaultBlockState().setValue(LecternBlock.FACING, Direction.WEST).setValue(LecternBlock.HAS_BOOK, true));
+        BlockPos barrel = new BlockPos(cx - w, y1, cz + w);
         plan.put(new BlockPos(cx + w, y1, cz + w), Blocks.WATER_CAULDRON.defaultBlockState().setValue(net.minecraft.world.level.block.LayeredCauldronBlock.LEVEL, 1));
         plan.put(new BlockPos(cx + w - 1, y1, cz + w), Blocks.CRAFTING_TABLE.defaultBlockState());
         plan.put(barrel, Blocks.BARREL.defaultBlockState().setValue(BlockStateProperties.FACING, Direction.UP));
@@ -229,7 +220,6 @@ public class LookoutFeature extends Feature<NoneFeatureConfiguration> {
                 level.setBlock(p, net.minecraft.world.level.block.Block.updateFromNeighbourShapes(st, level, p), 2);
             }
         }
-        if (level.getBlockEntity(stand) instanceof LecternBlockEntity lectern) lectern.setBook(log(r));
         RandomizableContainer.setBlockEntityLootTable(level, r, barrel, LOOT);
         // a clock on the north wall
         net.minecraft.world.entity.decoration.ItemFrame frame = new net.minecraft.world.entity.decoration.ItemFrame(level.getLevel(), clock, Direction.SOUTH);
@@ -248,21 +238,4 @@ public class LookoutFeature extends Feature<NoneFeatureConfiguration> {
         };
     }
 
-    /** The lookout's log: the last weeks they were up there. */
-    public static ItemStack log(RandomSource r) {
-        String[] who = {"R. Hale", "J. Ostrander", "M. Kessler", "D. Pruitt", "A. Lindqvist"};
-        String name = who[r.nextInt(who.length)];
-        List<String> pages = new ArrayList<>(List.of(
-                "LOOKOUT LOG\n\nStation 14\n\nObserver: " + name + "\n\nVisibility good. No smoke. Logged the usual: wind NW, light. Elk in the burn scar at dawn.",
-                "Day 9\n\nNo smoke.\n\nSomeone standing at the treeline south of the tower around dusk. Too far to wave. Didn't move while I watched. Gone when I came back with the glasses.",
-                "Day 12\n\nSouth treeline again. Same spot. He's tall. Taller than he should be at that distance, I keep checking the scale against the pines.\n\nNo one's supposed to be out here.",
-                "Day 15\n\nRadio's been bad. Static every time I try the base. Twice I heard something in it that wasn't static.\n\nHe's closer. North side now.",
-                "Day 17\n\nHe was at the foot of the tower this morning. Right at the bottom of the stairs. Looking up.\n\nHe doesn't have a\n\nI've wedged the door. I'm not going down.",
-                "Day ?\n\nHe doesn't climb. He doesn't need to. Every time I look out he's in a different window.\n\nIf you're reading this don't stay after dark.\n\nDon't look down."));
-        List<Filterable<Component>> out = new ArrayList<>();
-        for (String p : pages) out.add(Filterable.passThrough(Component.literal(p).withStyle(Style.EMPTY)));
-        ItemStack book = new ItemStack(Items.WRITTEN_BOOK);
-        book.set(DataComponents.WRITTEN_BOOK_CONTENT, new WrittenBookContent(Filterable.passThrough("Lookout Log"), name, 1, out, true));
-        return book;
-    }
 }

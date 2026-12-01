@@ -1784,14 +1784,10 @@ public class FacelessGameTests {
                 var st = level.getBlockState(q);
                 if (st.is(Blocks.SPRUCE_STAIRS) && q.getY() < c.getY() + com.faceless.world.LookoutFeature.FLOOR) ladders++;
                 if (st.is(Blocks.GLASS_PANE)) glass++;
-                if (st.is(Blocks.LECTERN)) {
-                    lecterns++;
-                    var book = ((net.minecraft.world.level.block.entity.LecternBlockEntity) level.getBlockEntity(q)).getBook();
-                    helper.assertTrue(book.is(net.minecraft.world.item.Items.WRITTEN_BOOK), "the lookout's log on its stand");
-                }
+                if (st.is(Blocks.LECTERN) || st.is(Blocks.BARREL)) lecterns++;
             }
             helper.assertTrue(ladders >= 28 && glass >= 40 && lecterns == 1
-                    && level.getBlockState(c.above(41)).is(Blocks.LIGHTNING_ROD) && level.getBlockState(c.offset(6, 32, 6)).is(Blocks.SPRUCE_FENCE) && level.getBlockState(c.offset(0, 32, 6)).isAir(), "stairs up, windows round, the log: " + ladders + " " + glass + " " + lecterns);
+                    && level.getBlockState(c.above(41)).is(Blocks.LIGHTNING_ROD) && level.getBlockState(c.offset(6, 32, 6)).is(Blocks.SPRUCE_FENCE) && level.getBlockState(c.offset(0, 32, 6)).isAir(), "stairs up, windows round, the barrel: " + ladders + " " + glass + " " + lecterns);
             BlockPos up = c.above(com.faceless.world.LookoutFeature.FLOOR + 1);
             helper.assertTrue(com.faceless.haunt.Landmarks.inLookout(level, up), "up in the cabin");
             helper.assertTrue(!com.faceless.haunt.Landmarks.inLookout(level, c), "not on the ground");
