@@ -37,8 +37,9 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * An old fire lookout: four tall spruce legs braced twice on the way up, a ladder up the middle, and at the top a
- * little cabin with windows all round. Up there, the lookout's log lies open on its stand (what they saw, the last few
+ * An old fire lookout, thirty-five blocks tall: four spruce legs narrowing in three stages, each face braced with a
+ * thin X, a ladder up the middle; at the top a deck fifteen across on joists out past the legs, railed all round,
+ * and a cabin in the middle of it with windows all round, a door out to the deck, and a hipped roof. Up there, the lookout's log lies open on its stand (what they saw, the last few
  * weeks they were up there), and a barrel of what they kept. From the windows you can see over the woods. Sometimes
  * someone's standing down there, looking up (see haunt/Landmarks).
  *
@@ -48,7 +49,7 @@ import java.util.Map;
 public class LookoutFeature extends Feature<NoneFeatureConfiguration> {
     public static final ResourceKey<LootTable> LOOT = ResourceKey.create(Registries.LOOT_TABLE, Faceless.id("chests/lookout"));
     /** How high the cabin floor is over the ground. */
-    public static final int FLOOR = 12;
+    public static final int FLOOR = 25;
 
     public LookoutFeature(Codec<NoneFeatureConfiguration> codec) {
         super(codec);
@@ -60,75 +61,131 @@ public class LookoutFeature extends Feature<NoneFeatureConfiguration> {
         return build(ctx.level(), ctx.origin(), ctx.random());
     }
 
+    /** How wide the deck is either side of the middle (15 across), and the legs at each stage on the way up (15, 11, 9 across). */
+    private static final int DECK = 7;
+    private static final int[] LEG = {7, 5, 4};
+    /** Each stage of the legs is this tall; the deck is on top of the third. */
+    private static final int STAGE = 8;
+
     public static boolean build(WorldGenLevel level, BlockPos origin, RandomSource r) {
-        int x0 = origin.getX() - 2, z0 = origin.getZ() - 2;
-        int g = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, origin.getX(), origin.getZ());
-        // its legs stand on the ground: each corner's ground no more than a block off
-        int[] cornerGround = new int[4];
-        int[][] corners = {{0, 0}, {4, 0}, {0, 4}, {4, 4}};
+        int cx = origin.getX(), cz = origin.getZ();
+        int g = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, cx, cz);
+        int floor = g + FLOOR;
+        // its legs stand on the ground: each foot's ground no more than a block off
+        int[][] feet = {{-1, -1}, {1, -1}, {-1, 1}, {1, 1}};
+        int[] footGround = new int[4];
         for (int i = 0; i < 4; i++) {
-            int h = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x0 + corners[i][0], z0 + corners[i][1]);
-            BlockPos under = new BlockPos(x0 + corners[i][0], h - 1, z0 + corners[i][1]);
+            int x = cx + feet[i][0] * LEG[0], z = cz + feet[i][1] * LEG[0];
+            int h = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+            BlockPos under = new BlockPos(x, h - 1, z);
             if (Math.abs(h - g) > 1 || !level.getBlockState(under).isFaceSturdy(level, under, Direction.UP)
                     || !level.getBlockState(under).getFluidState().isEmpty()) return false;
-            cornerGround[i] = h;
+            footGround[i] = h;
         }
-        BlockPos spineBase = new BlockPos(x0 + 2, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x0 + 2, z0 + 2), z0 + 2);
-        if (Math.abs(spineBase.getY() - g) > 1 || !level.getBlockState(spineBase.below()).isFaceSturdy(level, spineBase.below(), Direction.UP)) return false;
-        int floor = g + FLOOR;
+        int spineGround = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, cx, cz);
+        if (!level.getBlockState(new BlockPos(cx, spineGround - 1, cz)).isFaceSturdy(level, new BlockPos(cx, spineGround - 1, cz), Direction.UP)) return false;
 
         Map<BlockPos, BlockState> plan = new LinkedHashMap<>();
-        BlockState up = Blocks.SPRUCE_LOG.defaultBlockState();
-        BlockState planks = Blocks.SPRUCE_PLANKS.defaultBlockState();
-        // the legs, ground to roof
-        for (int i = 0; i < 4; i++) {
-            for (int y = cornerGround[i]; y <= floor + 3; y++) plan.put(new BlockPos(x0 + corners[i][0], y, z0 + corners[i][1]), up);
-        }
-        // braced twice on the way up
-        for (int y : new int[] {g + 4, g + 8}) {
-            for (int a = 1; a <= 3; a++) {
-                BlockState alongX = up.setValue(RotatedPillarBlock.AXIS, Direction.Axis.X), alongZ = up.setValue(RotatedPillarBlock.AXIS, Direction.Axis.Z);
-                plan.put(new BlockPos(x0 + a, y, z0), alongX);
-                plan.put(new BlockPos(x0 + a, y, z0 + 4), alongX);
-                plan.put(new BlockPos(x0, y, z0 + a), alongZ);
-                plan.put(new BlockPos(x0 + 4, y, z0 + a), alongZ);
+        BlockState log = Blocks.SPRUCE_LOG.defaultBlockState(), planks = Blocks.SPRUCE_PLANKS.defaultBlockState(), fence = Blocks.SPRUCE_FENCE.defaultBlockState();
+        BlockState beamX = log.setValue(RotatedPillarBlock.AXIS, Direction.Axis.X), beamZ = log.setValue(RotatedPillarBlock.AXIS, Direction.Axis.Z);
+        // ---- the legs: three stages, each a little narrower, braced across every face with a thin X
+        for (int k = 0; k < 3; k++) {
+            int h = LEG[k], y0 = g + k * STAGE + 1, y1 = g + (k + 1) * STAGE; // (the stage's beams at its top)
+            for (int[] f : feet) {
+                int fromY = k == 0 ? footGround[java.util.Arrays.asList(feet).indexOf(f)] : y0;
+                for (int y = fromY; y <= y1; y++) plan.put(new BlockPos(cx + f[0] * h, y, cz + f[1] * h), log);
+                // (where it steps in, a block to carry it over)
+                if (k > 0) plan.put(new BlockPos(cx + f[0] * h, y0 - 1, cz + f[1] * h), log);
+            }
+            for (int a = -h + 1; a <= h - 1; a++) {
+                plan.put(new BlockPos(cx + a, y1, cz - h), beamX);
+                plan.put(new BlockPos(cx + a, y1, cz + h), beamX);
+                plan.put(new BlockPos(cx - h, y1, cz + a), beamZ);
+                plan.put(new BlockPos(cx + h, y1, cz + a), beamZ);
+            }
+            // the X on each face: two diagonal beams, corner to corner, a block to each column (a clean line)
+            int cols = 2 * h - 1, rows = y1 - y0;
+            for (int side = 0; side < 4; side++) {
+                BlockState beam = side < 2 ? beamX : beamZ;
+                for (int i = 0; i < cols; i++) {
+                    int a = -h + 1 + i, y = y0 + Math.round(i * (rows - 1) / (float) (cols - 1));
+                    plan.putIfAbsent(face(cx, cz, side, h, a, y), beam);
+                    plan.putIfAbsent(face(cx, cz, side, h, -a, y), beam);
+                }
             }
         }
-        // the spine up the middle, with the ladder on its north side, up through a hole in the floor
-        for (int y = spineBase.getY(); y < floor; y++) plan.put(new BlockPos(x0 + 2, y, z0 + 2), up);
+        // ---- the spine up the middle, the ladder on its north side, up through the floor into the cabin
+        for (int y = spineGround; y < floor; y++) plan.put(new BlockPos(cx, y, cz), log);
         BlockState ladder = Blocks.LADDER.defaultBlockState().setValue(LadderBlock.FACING, Direction.NORTH);
-        for (int y = spineBase.getY(); y <= floor; y++) plan.put(new BlockPos(x0 + 2, y, z0 + 1), ladder);
-        // the cabin: a floor, a wall to the waist, windows all round, a wall over them, a roof that overhangs
-        for (int a = 0; a <= 4; a++) for (int b = 0; b <= 4; b++) {
-            boolean corner = (a == 0 || a == 4) && (b == 0 || b == 4), edge = a == 0 || a == 4 || b == 0 || b == 4;
-            if (corner) continue;
-            BlockPos at = new BlockPos(x0 + a, floor, z0 + b);
-            if (!(a == 2 && b == 1)) plan.put(at, planks);
-            if (edge) {
-                plan.put(at.above(1), planks);
-                plan.put(at.above(2), Blocks.GLASS.defaultBlockState());
-                plan.put(at.above(3), planks);
+        for (int y = spineGround; y <= floor; y++) plan.put(new BlockPos(cx, y, cz - 1), ladder);
+        // ---- the deck: joists out past the legs, planks over them, a railing round the edge
+        for (int a = -DECK; a <= DECK; a++) {
+            for (int b = -DECK; b <= DECK; b++) {
+                if (a % 2 == 0) plan.putIfAbsent(new BlockPos(cx + a, floor - 1, cz + b), beamZ);
+                BlockPos at = new BlockPos(cx + a, floor, cz + b);
+                if (!(a == 0 && b == -1)) plan.put(at, planks);
+                if (Math.abs(a) == DECK || Math.abs(b) == DECK) plan.put(at.above(), fence);
             }
         }
-        for (int a = -1; a <= 5; a++) for (int b = -1; b <= 5; b++) {
-            plan.put(new BlockPos(x0 + a, floor + 4, z0 + b), Blocks.SPRUCE_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, net.minecraft.world.level.block.state.properties.SlabType.BOTTOM));
+        // ---- the cabin: 7 across, a wall to the waist, windows all round, a door out to the deck on the south side
+        int c = 3;
+        for (int a = -c; a <= c; a++) for (int b = -c; b <= c; b++) {
+            boolean corner = Math.abs(a) == c && Math.abs(b) == c, edge = Math.abs(a) == c || Math.abs(b) == c;
+            if (!edge) continue;
+            for (int y = 1; y <= 3; y++) {
+                BlockPos at = new BlockPos(cx + a, floor + y, cz + b);
+                plan.put(at, corner ? log : y == 1 ? planks : Blocks.GLASS_PANE.defaultBlockState());
+            }
         }
-        // inside: the log on its stand, a barrel, a candle long out
-        BlockPos stand = new BlockPos(x0 + 3, floor + 1, z0 + 3), barrel = new BlockPos(x0 + 1, floor + 1, z0 + 3);
+        BlockState door = Blocks.SPRUCE_DOOR.defaultBlockState().setValue(net.minecraft.world.level.block.DoorBlock.FACING, Direction.SOUTH);
+        plan.put(new BlockPos(cx, floor + 1, cz + c), door.setValue(net.minecraft.world.level.block.DoorBlock.HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.LOWER));
+        plan.put(new BlockPos(cx, floor + 2, cz + c), door.setValue(net.minecraft.world.level.block.DoorBlock.HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER));
+        // ---- the roof: a ceiling, then a hipped roof stepping in from an overhang to a point, a lightning rod on top
+        for (int ring = c + 1, y = floor + 4; ring >= 0; ring--, y++) {
+            for (int a = -ring; a <= ring; a++) for (int b = -ring; b <= ring; b++) {
+                BlockPos at = new BlockPos(cx + a, y, cz + b);
+                if (ring == 0 || (Math.abs(a) < ring && Math.abs(b) < ring)) {
+                    plan.put(at, planks);
+                    continue;
+                }
+                Direction in = Math.abs(b) == ring && Math.abs(b) >= Math.abs(a) ? (b < 0 ? Direction.SOUTH : Direction.NORTH) : (a < 0 ? Direction.EAST : Direction.WEST);
+                plan.put(at, Blocks.SPRUCE_STAIRS.defaultBlockState().setValue(net.minecraft.world.level.block.StairBlock.FACING, in));
+            }
+        }
+        plan.put(new BlockPos(cx, floor + 4 + c + 2, cz), Blocks.LIGHTNING_ROD.defaultBlockState());
+        // ---- inside: the log on its stand, a barrel, a candle long out, a seat by the window
+        BlockPos stand = new BlockPos(cx + 2, floor + 1, cz + 2), barrel = new BlockPos(cx - 2, floor + 1, cz + 2);
         plan.put(stand, Blocks.LECTERN.defaultBlockState().setValue(LecternBlock.FACING, Direction.NORTH).setValue(LecternBlock.HAS_BOOK, true));
         plan.put(barrel, Blocks.BARREL.defaultBlockState().setValue(BlockStateProperties.FACING, Direction.UP));
         plan.put(barrel.above(), Blocks.CANDLE.defaultBlockState());
-        plan.put(new BlockPos(x0 + 1, floor + 1, z0 + 1), Blocks.SPRUCE_STAIRS.defaultBlockState()
-                .setValue(net.minecraft.world.level.block.StairBlock.FACING, Direction.WEST)); // a seat by the window
+        plan.put(new BlockPos(cx - 2, floor + 1, cz - 2), Blocks.SPRUCE_STAIRS.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.StairBlock.FACING, Direction.EAST));
 
         // all of it into empty air, or none of it
         for (BlockPos p : plan.keySet()) {
             if (!level.isEmptyBlock(p) || !level.getBlockState(p).getFluidState().isEmpty()) return false;
         }
         for (Map.Entry<BlockPos, BlockState> e : plan.entrySet()) level.setBlock(e.getKey(), e.getValue(), 2);
+        // fences, windows and the roof's stairs joined up to what's round them
+        for (BlockPos p : plan.keySet()) {
+            BlockState st = level.getBlockState(p);
+            if (st.is(Blocks.SPRUCE_FENCE) || st.is(Blocks.GLASS_PANE) || st.is(Blocks.SPRUCE_STAIRS)) {
+                level.setBlock(p, net.minecraft.world.level.block.Block.updateFromNeighbourShapes(st, level, p), 2);
+            }
+        }
         if (level.getBlockEntity(stand) instanceof LecternBlockEntity lectern) lectern.setBook(log(r));
         RandomizableContainer.setBlockEntityLootTable(level, r, barrel, LOOT);
         return true;
+    }
+
+    /** A spot on face {@code side} (0 north, 1 south, 2 west, 3 east) of a stage {@code h} out from the middle: {@code a} along it, at height {@code y}. */
+    private static BlockPos face(int cx, int cz, int side, int h, int a, int y) {
+        return switch (side) {
+            case 0 -> new BlockPos(cx + a, y, cz - h);
+            case 1 -> new BlockPos(cx + a, y, cz + h);
+            case 2 -> new BlockPos(cx - h, y, cz + a);
+            default -> new BlockPos(cx + h, y, cz + a);
+        };
     }
 
     /** The lookout's log: the last weeks they were up there. */

@@ -91,7 +91,7 @@ public final class Landmarks {
         if (open < 5 || !level.getBlockState(feet.below(9)).isAir() && !level.getBlockState(feet.below(9)).is(Blocks.SPRUCE_LOG)
                 && !level.getBlockState(feet.below(9)).is(Blocks.LADDER)) return false;
         for (BlockPos p : BlockPos.betweenClosed(feet.offset(-3, 1, -3), feet.offset(3, 1, 3))) {
-            if (level.getBlockState(p).is(Blocks.GLASS)) return true;
+            if (level.getBlockState(p).is(Blocks.GLASS) || level.getBlockState(p).is(Blocks.GLASS_PANE)) return true;
         }
         return false;
     }
