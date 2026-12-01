@@ -61,9 +61,9 @@ public class LookoutFeature extends Feature<NoneFeatureConfiguration> {
         return build(ctx.level(), ctx.origin(), ctx.random());
     }
 
-    /** How wide the deck is either side of the middle (15 across), and the legs at each stage on the way up (15, 11, 9 across). */
+    /** How wide the deck is either side of the middle (15 across), and the legs at each stage on the way up (straight up, 11 across). */
     private static final int DECK = 7;
-    private static final int[] LEG = {7, 5, 4};
+    private static final int[] LEG = {5, 5, 5};
     /** Each stage of the legs is this tall; the deck is on top of the third. */
     private static final int STAGE = 8;
 
