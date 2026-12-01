@@ -153,13 +153,35 @@ public class LookoutFeature extends Feature<NoneFeatureConfiguration> {
             }
         }
         plan.put(new BlockPos(cx, floor + 4 + c + 2, cz), Blocks.LIGHTNING_ROD.defaultBlockState());
-        // ---- inside: the log on its stand, a barrel, a candle long out, a seat by the window
-        BlockPos stand = new BlockPos(cx + 2, floor + 1, cz + 2), barrel = new BlockPos(cx - 2, floor + 1, cz + 2);
-        plan.put(stand, Blocks.LECTERN.defaultBlockState().setValue(LecternBlock.FACING, Direction.NORTH).setValue(LecternBlock.HAS_BOOK, true));
+        // ---- inside: someone lived up here. A bed against the west wall; an icebox (iron, its iron door shut) in the
+        // north-east corner and a stove beside it; a sink; the log on its stand; a table and chair; a barrel of what
+        // they kept with a candle on it; a rug; a lantern hanging from the ceiling; their coat on a stand; a clock on
+        // the wall. (The way from the ladder to the door is left clear.)
+        int y1 = floor + 1;
+        BlockState bed = Blocks.BROWN_BED.defaultBlockState().setValue(net.minecraft.world.level.block.BedBlock.FACING, Direction.NORTH);
+        plan.put(new BlockPos(cx - 2, y1, cz - 2), bed.setValue(net.minecraft.world.level.block.BedBlock.PART, net.minecraft.world.level.block.state.properties.BedPart.HEAD));
+        plan.put(new BlockPos(cx - 2, y1, cz - 1), bed.setValue(net.minecraft.world.level.block.BedBlock.PART, net.minecraft.world.level.block.state.properties.BedPart.FOOT));
+        plan.put(new BlockPos(cx + 2, y1, cz - 2), Blocks.IRON_BLOCK.defaultBlockState());
+        plan.put(new BlockPos(cx + 2, y1 + 1, cz - 2), Blocks.IRON_BLOCK.defaultBlockState());
+        BlockState iron = Blocks.IRON_DOOR.defaultBlockState().setValue(net.minecraft.world.level.block.DoorBlock.FACING, Direction.SOUTH)
+                .setValue(net.minecraft.world.level.block.DoorBlock.HINGE, net.minecraft.world.level.block.state.properties.DoorHingeSide.RIGHT);
+        plan.put(new BlockPos(cx + 2, y1, cz - 1), iron.setValue(net.minecraft.world.level.block.DoorBlock.HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.LOWER));
+        plan.put(new BlockPos(cx + 2, y1 + 1, cz - 1), iron.setValue(net.minecraft.world.level.block.DoorBlock.HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER));
+        plan.put(new BlockPos(cx + 2, y1, cz), Blocks.SMOKER.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.WEST));
+        BlockPos stand = new BlockPos(cx + 2, y1, cz + 1), barrel = new BlockPos(cx - 2, y1, cz + 2);
+        plan.put(stand, Blocks.LECTERN.defaultBlockState().setValue(LecternBlock.FACING, Direction.WEST).setValue(LecternBlock.HAS_BOOK, true));
+        plan.put(new BlockPos(cx + 2, y1, cz + 2), Blocks.WATER_CAULDRON.defaultBlockState().setValue(net.minecraft.world.level.block.LayeredCauldronBlock.LEVEL, 1));
+        plan.put(new BlockPos(cx + 1, y1, cz + 2), Blocks.CRAFTING_TABLE.defaultBlockState());
         plan.put(barrel, Blocks.BARREL.defaultBlockState().setValue(BlockStateProperties.FACING, Direction.UP));
         plan.put(barrel.above(), Blocks.CANDLE.defaultBlockState());
-        plan.put(new BlockPos(cx - 2, floor + 1, cz - 2), Blocks.SPRUCE_STAIRS.defaultBlockState()
-                .setValue(net.minecraft.world.level.block.StairBlock.FACING, Direction.EAST));
+        plan.put(new BlockPos(cx - 2, y1, cz + 1), Blocks.SPRUCE_STAIRS.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.StairBlock.FACING, Direction.WEST)); // the chair, back to the wall
+        plan.put(new BlockPos(cx - 1, y1, cz + 1), Blocks.SPRUCE_FENCE.defaultBlockState());   // the table
+        plan.put(new BlockPos(cx - 1, y1 + 1, cz + 1), Blocks.SPRUCE_PRESSURE_PLATE.defaultBlockState());
+        plan.put(new BlockPos(cx - 1, y1, cz - 1), Blocks.RED_CARPET.defaultBlockState());     // the rug by the bed
+        plan.put(new BlockPos(cx - 1, y1, cz), Blocks.RED_CARPET.defaultBlockState());
+        plan.put(new BlockPos(cx, floor + 3, cz), Blocks.LANTERN.defaultBlockState().setValue(net.minecraft.world.level.block.LanternBlock.HANGING, true));
+        BlockPos coat = new BlockPos(cx + 1, y1, cz - 2), clock = new BlockPos(cx, y1 + 1, cz - 2);
 
         // all of it into empty air, or none of it
         for (BlockPos p : plan.keySet()) {
@@ -175,6 +197,19 @@ public class LookoutFeature extends Feature<NoneFeatureConfiguration> {
         }
         if (level.getBlockEntity(stand) instanceof LecternBlockEntity lectern) lectern.setBook(log(r));
         RandomizableContainer.setBlockEntityLootTable(level, r, barrel, LOOT);
+        // their coat and hat on a stand by the icebox; a clock on the north wall over the ladder
+        net.minecraft.world.entity.decoration.ArmorStand stand2 = new net.minecraft.world.entity.decoration.ArmorStand(level.getLevel(),
+                coat.getX() + 0.5, coat.getY(), coat.getZ() + 0.5);
+        stand2.setYRot(180f);
+        ItemStack jacket = new ItemStack(Items.LEATHER_CHESTPLATE), hat = new ItemStack(Items.LEATHER_HELMET);
+        jacket.set(DataComponents.DYED_COLOR, new net.minecraft.world.item.component.DyedItemColor(0x5a4a2e, false));
+        hat.set(DataComponents.DYED_COLOR, new net.minecraft.world.item.component.DyedItemColor(0x4a5a34, false));
+        stand2.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, jacket);
+        stand2.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, hat);
+        level.addFreshEntity(stand2);
+        net.minecraft.world.entity.decoration.ItemFrame frame = new net.minecraft.world.entity.decoration.ItemFrame(level.getLevel(), clock, Direction.SOUTH);
+        frame.setItem(new ItemStack(Items.CLOCK), false);
+        level.addFreshEntity(frame);
         return true;
     }
 
