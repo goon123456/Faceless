@@ -158,12 +158,13 @@ public class LookoutFeature extends Feature<NoneFeatureConfiguration> {
         BlockState bed = Blocks.BROWN_BED.defaultBlockState().setValue(net.minecraft.world.level.block.BedBlock.FACING, Direction.NORTH);
         plan.put(new BlockPos(cx - w, y1, cz - w), bed.setValue(net.minecraft.world.level.block.BedBlock.PART, net.minecraft.world.level.block.state.properties.BedPart.HEAD));
         plan.put(new BlockPos(cx - w, y1, cz - w + 1), bed.setValue(net.minecraft.world.level.block.BedBlock.PART, net.minecraft.world.level.block.state.properties.BedPart.FOOT));
-        plan.put(new BlockPos(cx + w, y1, cz - w), Blocks.IRON_BLOCK.defaultBlockState());
-        plan.put(new BlockPos(cx + w, y1 + 1, cz - w), Blocks.IRON_BLOCK.defaultBlockState());
-        BlockState iron = Blocks.IRON_DOOR.defaultBlockState().setValue(net.minecraft.world.level.block.DoorBlock.FACING, Direction.SOUTH)
-                .setValue(net.minecraft.world.level.block.DoorBlock.HINGE, net.minecraft.world.level.block.state.properties.DoorHingeSide.RIGHT);
-        plan.put(new BlockPos(cx + w, y1, cz - w + 1), iron.setValue(net.minecraft.world.level.block.DoorBlock.HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.LOWER));
-        plan.put(new BlockPos(cx + w, y1 + 1, cz - w + 1), iron.setValue(net.minecraft.world.level.block.DoorBlock.HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER));
+        // the icebox against the east wall, beside the stove, its iron door to the room
+        plan.put(new BlockPos(cx + w, y1, cz - w + 1), Blocks.IRON_BLOCK.defaultBlockState());
+        plan.put(new BlockPos(cx + w, y1 + 1, cz - w + 1), Blocks.IRON_BLOCK.defaultBlockState());
+        BlockState iron = Blocks.IRON_DOOR.defaultBlockState().setValue(net.minecraft.world.level.block.DoorBlock.FACING, Direction.WEST)
+                .setValue(net.minecraft.world.level.block.DoorBlock.HINGE, net.minecraft.world.level.block.state.properties.DoorHingeSide.LEFT);
+        plan.put(new BlockPos(cx + w - 1, y1, cz - w + 1), iron.setValue(net.minecraft.world.level.block.DoorBlock.HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.LOWER));
+        plan.put(new BlockPos(cx + w - 1, y1 + 1, cz - w + 1), iron.setValue(net.minecraft.world.level.block.DoorBlock.HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER));
         plan.put(new BlockPos(cx + w, y1, cz - w + 2), Blocks.SMOKER.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.WEST));
         BlockPos stand = new BlockPos(cx + w, y1, cz + 1), barrel = new BlockPos(cx - w, y1, cz + w);
         plan.put(stand, Blocks.LECTERN.defaultBlockState().setValue(LecternBlock.FACING, Direction.WEST).setValue(LecternBlock.HAS_BOOK, true));
