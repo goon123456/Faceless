@@ -133,6 +133,7 @@ public final class CarriedLight {
                     // A beam, not a floodlight: a spot where it lands and a dim trail to it, sixteen blocks at most. And
                     // when he's near it stutters: the closer he is, the more of the time it's out.
                     double near = himNear(player, now);
+                    drain(player, near < HIM_FLICKER);
                     boolean out = near < HIM_FLICKER && player.getRandom().nextDouble() < 0.15 + 0.55 * (1 - near / HIM_FLICKER);
                     if (!out) {
                         int dim = near < HIM_FLICKER ? player.getRandom().nextInt(3) : 0;
@@ -259,5 +260,26 @@ public final class CarriedLight {
         }
         event.setCanceled(true);
         event.setCancellationResult(net.minecraft.world.InteractionResult.FAIL);
+    }
+
+    /**
+     * A lit flashlight (out in the world: in his forest it has its own battery) runs down: a little every two seconds,
+     * three times as fast with him near. Flat, it goes out, and won't come on again without fresh batteries.
+     */
+    private static void drain(ServerPlayer player, boolean himNear) {
+        if (player.isCreative() || player.tickCount % (himNear ? 14 : 40) != 0) return;
+        for (net.minecraft.world.InteractionHand h : net.minecraft.world.InteractionHand.values()) {
+            net.minecraft.world.item.ItemStack s = player.getItemInHand(h);
+            if (!FlashlightItem.isLit(s)) continue;
+            s.setDamageValue(Math.min(s.getMaxDamage() - 1, s.getDamageValue() + 1));
+            if (FlashlightItem.flat(s)) {
+                FlashlightItem.setOn(s, false);
+                player.level().playSound(null, player.blockPosition(), net.minecraft.sounds.SoundEvents.STONE_BUTTON_CLICK_OFF,
+                        net.minecraft.sounds.SoundSource.PLAYERS, 0.7f, 0.8f);
+                player.displayClientMessage(net.minecraft.network.chat.Component.translatable("item.faceless.flashlight.dead")
+                        .withStyle(net.minecraft.ChatFormatting.GRAY), true);
+            }
+            return;
+        }
     }
 }

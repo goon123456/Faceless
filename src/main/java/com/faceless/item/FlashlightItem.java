@@ -28,6 +28,11 @@ public class FlashlightItem extends Item {
         return data != null && data.value() == 1;
     }
 
+    /** Its battery's flat. */
+    public static boolean flat(ItemStack stack) {
+        return stack.getDamageValue() >= stack.getMaxDamage() - 1;
+    }
+
     /** "On" is stored as custom model data 1, which also switches the item to its lit texture. */
     public static void setOn(ItemStack stack, boolean on) {
         if (on) stack.set(DataComponents.CUSTOM_MODEL_DATA, new CustomModelData(1));
@@ -39,6 +44,13 @@ public class FlashlightItem extends Item {
         ItemStack stack = player.getItemInHand(hand);
         if (!level.isClientSide) {
             boolean on = !isLit(stack);
+            // (out in the world, a flat battery won't light; in his forest the light has its own battery)
+            if (on && flat(stack) && !com.faceless.haunt.DeadForest.isForest(level)) {
+                level.playSound(null, player.blockPosition(), SoundEvents.STONE_BUTTON_CLICK_ON, SoundSource.PLAYERS, 0.7f, 0.8f);
+                player.displayClientMessage(net.minecraft.network.chat.Component.translatable("item.faceless.flashlight.dead")
+                        .withStyle(net.minecraft.ChatFormatting.GRAY), true);
+                return InteractionResultHolder.fail(stack);
+            }
             setOn(stack, on);
             level.playSound(null, player.blockPosition(),
                     on ? SoundEvents.STONE_BUTTON_CLICK_ON : SoundEvents.STONE_BUTTON_CLICK_OFF,

@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "faceless:block/trail_ribbon"
+    },
+    "facing=east": {
+      "model": "faceless:block/trail_ribbon",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "faceless:block/trail_ribbon",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "faceless:block/trail_ribbon",
+      "y": 270
+    }
+  }
+}

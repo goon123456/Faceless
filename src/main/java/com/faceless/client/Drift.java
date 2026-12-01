@@ -29,6 +29,7 @@ public final class Drift {
         if (p == null || mc.level == null || mc.isPaused() || mc.options.particles().get() == ParticleStatus.MINIMAL) return;
         var level = mc.level;
         MothParticle.tick(level, p);
+        FireflyParticle.tick(level, p);
         // ---- leaves
         double wind = Wind.now(level).strength();
         int tries = (int) (6 + 14 * wind);

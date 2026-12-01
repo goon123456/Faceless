@@ -144,5 +144,15 @@
   "item.faceless.walkie_talkie.channel": "Channel %s",
   "item.faceless.walkie_talkie.help": "Hold it while you talk in chat. Crouch and use it to change channel.",
   "item.faceless.walkie_talkie.tuned": "Tuned to channel %s",
-  "item.faceless.walkie_talkie.hint": "Channel %s: hold it while you talk in chat"
+  "item.faceless.walkie_talkie.hint": "Channel %s: hold it while you talk in chat",
+  "item.faceless.battery": "Battery",
+  "item.faceless.battery.full": "Your flashlight doesn't need it.",
+  "item.faceless.battery.used": "Fresh batteries. The flashlight's full.",
+  "item.faceless.flashlight.dead": "The flashlight's dead. It needs batteries.",
+  "item.faceless.flare": "Flare",
+  "entity.faceless.flare": "Flare",
+  "block.faceless.trail_ribbon": "Trail Ribbon",
+  "block.faceless.radio": "Old Radio Set",
+  "subtitles.faceless.owl": "Owl hoots",
+  "subtitles.faceless.howl": "Wolves howl, far off"
 }

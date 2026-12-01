@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "faceless:block/radio"
+    },
+    "facing=east": {
+      "model": "faceless:block/radio",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "faceless:block/radio",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "faceless:block/radio",
+      "y": 270
+    }
+  }
+}

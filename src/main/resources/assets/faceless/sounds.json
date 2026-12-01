@@ -291,5 +291,39 @@
       "faceless:breath_scared1",
       "faceless:breath_scared2"
     ]
+  },
+  "owl": {
+    "subtitle": "subtitles.faceless.owl",
+    "sounds": [
+      {
+        "name": "faceless:owl1",
+        "attenuation_distance": 48
+      },
+      {
+        "name": "faceless:owl2",
+        "attenuation_distance": 48
+      },
+      {
+        "name": "faceless:owl3",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "howl": {
+    "subtitle": "subtitles.faceless.howl",
+    "sounds": [
+      {
+        "name": "faceless:howl1",
+        "attenuation_distance": 96
+      },
+      {
+        "name": "faceless:howl2",
+        "attenuation_distance": 96
+      },
+      {
+        "name": "faceless:howl3",
+        "attenuation_distance": 96
+      }
+    ]
   }
 }

@@ -35,6 +35,7 @@ public class FacelessClient {
             e.registerSpriteSet(com.faceless.registry.ModParticles.DUST.get(), LeafParticle.DustProvider::new);
             e.registerSpriteSet(com.faceless.registry.ModParticles.BREATH.get(), LeafParticle.BreathProvider::new);
             e.registerSpriteSet(com.faceless.registry.ModParticles.MOTH.get(), MothParticle.Provider::new);
+            e.registerSpriteSet(com.faceless.registry.ModParticles.FIREFLY.get(), FireflyParticle.Provider::new);
         });
         modBus.addListener(FacelessPlayers::onRegisterKeys);
         modBus.addListener(MaskLift::onAddLayers);
@@ -93,6 +94,7 @@ public class FacelessClient {
         NeoForge.EVENT_BUS.addListener(FacelessClient::onHimGone);
         NeoForge.EVENT_BUS.addListener(MindClient::onClientTick);
         NeoForge.EVENT_BUS.addListener(Landmarks::onClientTick);
+        NeoForge.EVENT_BUS.addListener(NightCalls::onClientTick);
         NeoForge.EVENT_BUS.addListener(MindClient::onLoggingOut);
         NeoForge.EVENT_BUS.addListener(MindClient::onNameTag);
         NeoForge.EVENT_BUS.addListener(MindClient::onTooltip);
@@ -154,6 +156,7 @@ public class FacelessClient {
         event.registerBlockEntityRenderer(com.faceless.registry.ModBlocks.MISSING_POSTER_ENTITY.get(), MissingPosterRenderer::new);
         event.registerBlockEntityRenderer(com.faceless.registry.ModBlocks.BLOOD_ENTITY.get(), BloodRenderer::new);
         event.registerEntityRenderer(ModEntities.PAGE.get(), PageRenderer::new);
+        event.registerEntityRenderer(ModEntities.FLARE.get(), net.minecraft.client.renderer.entity.ThrownItemRenderer::new);
         event.registerEntityRenderer(ModEntities.DOPPELGANGER.get(), DoppelgangerRenderer::new);
         event.registerEntityRenderer(ModEntities.CORPSE.get(), CorpseRenderer::new);
         event.registerEntityRenderer(ModEntities.REMAINS.get(), RemainsRenderer::new);

@@ -21,6 +21,9 @@ public final class ModFeatures {
     /** An old fire lookout tower. */
     public static final DeferredHolder<Feature<?>, com.faceless.world.LookoutFeature> LOOKOUT = FEATURES.register("lookout",
             () -> new com.faceless.world.LookoutFeature(NoneFeatureConfiguration.CODEC));
+    /** An old radio shack. */
+    public static final DeferredHolder<Feature<?>, com.faceless.world.RadioShackFeature> RADIO_SHACK = FEATURES.register("radio_shack",
+            () -> new com.faceless.world.RadioShackFeature(NoneFeatureConfiguration.CODEC));
     /** An old well. */
     public static final DeferredHolder<Feature<?>, com.faceless.world.WellFeature> WELL = FEATURES.register("well",
             () -> new com.faceless.world.WellFeature(NoneFeatureConfiguration.CODEC));

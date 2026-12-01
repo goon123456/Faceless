@@ -93,6 +93,12 @@ public final class ModBlocks {
             BlockBehaviour.Properties.of().mapColor(MapColor.SNOW).noCollission().instabreak().sound(SoundType.BONE_BLOCK)));
     public static final DeferredBlock<WallDecalBlock> NAILED_PAGES = block("nailed_pages", () -> new WallDecalBlock(
             BlockBehaviour.Properties.of().mapColor(MapColor.SAND).noCollission().instabreak().sound(SoundType.GRASS)));
+    /** An old radio set, in the radio shacks (see haunt/Radio). */
+    public static final DeferredBlock<com.faceless.block.RadioBlock> RADIO = block("radio", () -> new com.faceless.block.RadioBlock(
+            BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_BROWN).strength(1.5f).sound(SoundType.WOOD).noOcclusion()));
+    /** A bright ribbon tied on a tree, to find your way back (see haunt/Ribbons). */
+    public static final DeferredBlock<WallDecalBlock> TRAIL_RIBBON = block("trail_ribbon", () -> new WallDecalBlock(
+            BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_ORANGE).noCollission().instabreak().sound(SoundType.WOOL)));
     public static final DeferredBlock<StickTotemBlock> STICK_TOTEM = block("stick_totem", () -> new StickTotemBlock(
             BlockBehaviour.Properties.of().mapColor(MapColor.WOOD).noCollission().instabreak().sound(SoundType.SCAFFOLDING)
                     .noOcclusion()));

@@ -24,6 +24,14 @@ public final class ModEntities {
                     .updateInterval(2)
                     .build("faceless"));
 
+    public static final DeferredHolder<EntityType<?>, EntityType<com.faceless.entity.FlareEntity>> FLARE =
+            ENTITIES.register("flare", () -> EntityType.Builder
+                    .<com.faceless.entity.FlareEntity>of(com.faceless.entity.FlareEntity::new, MobCategory.MISC)
+                    .sized(0.25f, 0.25f)
+                    .clientTrackingRange(8)
+                    .updateInterval(10)
+                    .build("flare"));
+
     public static final DeferredHolder<EntityType<?>, EntityType<PageEntity>> PAGE =
             ENTITIES.register("page", () -> EntityType.Builder
                     .<PageEntity>of(PageEntity::new, MobCategory.MISC)

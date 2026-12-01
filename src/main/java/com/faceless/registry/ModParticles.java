@@ -19,6 +19,8 @@ public final class ModParticles {
     public static final DeferredHolder<ParticleType<?>, SimpleParticleType> DUST = PARTICLES.register("dust", () -> new SimpleParticleType(false));
     /** A breath showing in the cold (see client/PlayerBreath). */
     public static final DeferredHolder<ParticleType<?>, SimpleParticleType> BREATH = PARTICLES.register("breath", () -> new SimpleParticleType(false));
+    /** A firefly over the grass on a warm night (see client/FireflyParticle). */
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> FIREFLY = PARTICLES.register("firefly", () -> new SimpleParticleType(true));
     /** A moth round a light at night (see client/MothParticle). */
     public static final DeferredHolder<ParticleType<?>, SimpleParticleType> MOTH = PARTICLES.register("moth", () -> new SimpleParticleType(true));
     /** A drop of rain water hanging from a leaf or an eave, then falling (see client/RainDetail). */

@@ -31,6 +31,9 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> FOOTSTEP = register("footstep");
     public static final DeferredHolder<SoundEvent, SoundEvent> TWIG = register("twig");
     public static final DeferredHolder<SoundEvent, SoundEvent> CROW = register("crow");
+    /** An owl in the trees at night, and wolves howling far off (see client/NightCalls). */
+    public static final DeferredHolder<SoundEvent, SoundEvent> OWL = register("owl");
+    public static final DeferredHolder<SoundEvent, SoundEvent> HOWL = register("howl");
     public static final DeferredHolder<SoundEvent, SoundEvent> WIND = register("wind");
     /** Your own breathing, in the dark: calm, out of breath, frightened (see client/PlayerBreath). */
     public static final DeferredHolder<SoundEvent, SoundEvent> BREATH_CALM = register("breath.calm");

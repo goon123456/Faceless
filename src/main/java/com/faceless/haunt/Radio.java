@@ -88,6 +88,15 @@ public final class Radio {
                     .append(Component.literal(heard).withStyle(ChatFormatting.GRAY)));
             crackle(to, 0.35f);
         }
+        // and every radio set within earshot of it picks it up, on any channel
+        for (ServerPlayer to : from.getServer().getPlayerList().getPlayers()) {
+            if (to == from || to.level() != from.level() || listening(to, channel) || radioNear(to, 8) == null) continue;
+            double d = to.distanceTo(from);
+            to.sendSystemMessage(Component.literal("[radio set, " + channel + "] ").withStyle(ChatFormatting.DARK_GREEN)
+                    .append(Component.literal(from.getGameProfile().getName() + ": ").withStyle(ChatFormatting.GREEN))
+                    .append(Component.literal(garble(text, (d - CLEAR) / (LOST - CLEAR), to.getRandom())).withStyle(ChatFormatting.GRAY)));
+            crackle(to, 0.3f);
+        }
     }
 
     /** "[radio 3] " */
@@ -118,6 +127,7 @@ public final class Radio {
     /** Once a second, for each haunted player in the overworld. */
     public static void tick(ServerPlayer player, HauntData data, long now, int stage) {
         if (stage < 1 || player.isSpectator()) return;
+        shack(player, now);
         List<Integer> chans = channels(player);
         if (chans.isEmpty()) return;
         State s = STATES.computeIfAbsent(player.getUUID(), k -> new State());
@@ -163,6 +173,79 @@ public final class Radio {
         player.sendSystemMessage(said);
         crackle(player, 0.6f);
         com.faceless.ai.Events.note(player, "radio", "a voice came over their walkie-talkie that wasn't anyone's");
+    }
+
+    // ================================================================ the radio sets in the shacks
+
+    /** A radio set within {@code r} blocks of them, or null. */
+    @Nullable
+    public static net.minecraft.core.BlockPos radioNear(ServerPlayer p, int r) {
+        net.minecraft.core.BlockPos feet = p.blockPosition();
+        for (net.minecraft.core.BlockPos q : net.minecraft.core.BlockPos.betweenClosed(feet.offset(-r, -3, -r), feet.offset(r, 3, r))) {
+            if (p.level().getBlockState(q).is(com.faceless.registry.ModBlocks.RADIO.get())) return q.immutable();
+        }
+        return null;
+    }
+
+    private static final Map<UUID, Long> NEXT_TUNE = new ConcurrentHashMap<>(), NEXT_NUMBERS = new ConcurrentHashMap<>();
+
+    /** They turned the dial: static, a scrap of something, and (not too often) the numbers. */
+    public static void tune(ServerPlayer p, net.minecraft.core.BlockPos radio) {
+        long now = p.getServer().overworld().getGameTime();
+        sound(p, ModSounds.TV_STATIC.get(), 0.6f, 0.9f + p.getRandom().nextFloat() * 0.4f);
+        sound(p, SoundEvents.LEVER_CLICK, 0.4f, 1.5f);
+        if (now < NEXT_TUNE.getOrDefault(p.getUUID(), 0L)) {
+            p.displayClientMessage(Component.literal("static").withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC), true);
+            return;
+        }
+        NEXT_TUNE.put(p.getUUID(), now + 20 * 90);
+        numbers(p, radio);
+    }
+
+    /** A flat voice, between the static, reading out where something is: one of his trees, your own bed, the old tower. */
+    public static void numbers(ServerPlayer p, net.minecraft.core.BlockPos radio) {
+        net.minecraft.server.level.ServerLevel level = p.serverLevel();
+        RandomSource r = p.getRandom();
+        net.minecraft.core.BlockPos where = null;
+        int pick = r.nextInt(10);
+        if (pick < 5) where = com.faceless.world.SpindlyTrees.nearest(level, radio, 800);
+        if (where == null && pick < 8 && p.getRespawnPosition() != null && p.getRespawnDimension() == level.dimension()) where = p.getRespawnPosition();
+        if (where == null) {
+            // somewhere out in the trees
+            double a = r.nextDouble() * Math.PI * 2, far = 150 + r.nextInt(350);
+            int x = radio.getX() + (int) (Math.cos(a) * far), z = radio.getZ() + (int) (Math.sin(a) * far);
+            where = new net.minecraft.core.BlockPos(x, 64, z);
+        }
+        String spoken = say(where.getX()) + " ... " + say(where.getY()) + " ... " + say(where.getZ());
+        p.sendSystemMessage(Component.literal("[radio set] ").withStyle(ChatFormatting.DARK_GREEN)
+                .append(Component.literal("a flat voice, between the static: ").withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC))
+                .append(Component.literal(spoken).withStyle(ChatFormatting.GRAY)));
+        p.sendSystemMessage(Component.literal("[radio set] ").withStyle(ChatFormatting.DARK_GREEN)
+                .append(Component.literal("(" + where.getX() + ", " + where.getY() + ", " + where.getZ() + ")").withStyle(ChatFormatting.DARK_GRAY)));
+        crackle(p, 0.6f);
+        com.faceless.ai.Events.note(p, "radio", "a voice on an old radio set read them out coordinates");
+    }
+
+    /** "-118" as a voice on a numbers station reads it: "minus one one eight". */
+    static String say(int n) {
+        String[] digits = {"zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"};
+        StringBuilder b = new StringBuilder(n < 0 ? "minus " : "");
+        String s = Integer.toString(Math.abs(n));
+        for (int i = 0; i < s.length(); i++) b.append(i > 0 ? " " : "").append(digits[s.charAt(i) - '0']);
+        return b.toString();
+    }
+
+    /** Near a radio set, now and then, without anyone touching it: the numbers come on by themselves. */
+    private static void shack(ServerPlayer player, long now) {
+        if (now % 200 >= 20) return; // (every ten seconds or so)
+        net.minecraft.core.BlockPos radio = radioNear(player, 6);
+        if (radio == null) return;
+        if (now < NEXT_NUMBERS.getOrDefault(player.getUUID(), 0L)) {
+            sound(player, ModSounds.TV_STATIC.get(), 0.25f, 0.8f);
+            return;
+        }
+        NEXT_NUMBERS.put(player.getUUID(), now + 20 * (120 + player.getRandom().nextInt(180)));
+        numbers(player, radio);
     }
 
     private static long gap(RandomSource r) {

@@ -73,6 +73,7 @@ public final class HauntManager {
         Atmosphere.tick(player, data, now, stage);
         Landmarks.tick(player, data, now, stage);
         Radio.tick(player, data, now, stage);
+        Ribbons.tick(player, data, now, stage);
         Framing.tick(player, data, now, stage);
         MissingTrail.tick(player, data, now, stage);
         Company.splitUp(player, data, now, stage);
@@ -662,7 +663,8 @@ public final class HauntManager {
                 // Builds an old lookout tower or an old well a few blocks in front of you (if there's room, and for the well ground to dig)
                 .then(Commands.literal("place")
                         .then(forPlayer("lookout", (ctx, p) -> placed(ctx, com.faceless.world.LookoutFeature.build(p.serverLevel(), ahead(p, 5), p.getRandom()))))
-                        .then(forPlayer("well", (ctx, p) -> placed(ctx, com.faceless.world.WellFeature.build(p.serverLevel(), ahead(p, 3), p.getRandom())))))
+                        .then(forPlayer("well", (ctx, p) -> placed(ctx, com.faceless.world.WellFeature.build(p.serverLevel(), ahead(p, 3), p.getRandom()))))
+                        .then(forPlayer("radioshack", (ctx, p) -> placed(ctx, com.faceless.world.RadioShackFeature.build(p.serverLevel(), ahead(p, 4), p.getRandom())))))
                 // Calls a player away in a friend's voice, now (needs voice chat, and a clip of someone who isn't near them).
                 .then(forPlayer("voicelure", (ctx, p) -> {
                     if (com.faceless.voice.VoiceLures.start(p, now(p))) {

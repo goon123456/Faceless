@@ -5,7 +5,6 @@ import com.faceless.block.BloodBlock;
 import com.faceless.config.FacelessConfig;
 import com.faceless.entity.FacelessEntity;
 import com.faceless.entity.RemainsEntity;
-import com.faceless.network.JumpscarePayload;
 import com.faceless.network.Net;
 import com.faceless.registry.ModBlocks;
 import com.faceless.registry.ModEntities;
@@ -172,8 +171,7 @@ public final class Butcher {
         Tear tear = new Tear(victim.serverLevel(), victim.getUUID(), victim.getUUID(), victim.position(), victim.getYRot(), null);
         tear.kind = pick(tear.level, kind);
         if (!begin(tear, victim)) return false;
-        Net.send(victim, new JumpscarePayload(5));
-        // They see his face, then nothing. They hear the rest.
+        // (no jumpscare: it just goes dark, and they hear the rest)
         victim.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, SNAP + 20, 0, false, false, false));
         return true;
     }
