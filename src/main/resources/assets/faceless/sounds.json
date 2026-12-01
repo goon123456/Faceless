@@ -397,5 +397,19 @@
         "attenuation_distance": 96
       }
     ]
+  },
+  "cricket_patch": {
+    "sounds": [
+      {
+        "name": "faceless:crickets1",
+        "stream": true,
+        "attenuation_distance": 22
+      },
+      {
+        "name": "faceless:crickets2",
+        "stream": true,
+        "attenuation_distance": 22
+      }
+    ]
   }
 }

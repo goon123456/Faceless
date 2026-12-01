@@ -37,6 +37,8 @@ public final class ModSounds {
     /** The night chorus (see client/NightCalls): crickets all night, one close by, frogs, a poorwill, coyotes far off. */
     public static final DeferredHolder<SoundEvent, SoundEvent> NIGHT_CRICKETS = register("night_crickets");
     public static final DeferredHolder<SoundEvent, SoundEvent> CRICKET = register("cricket");
+    /** A patch of crickets somewhere in the grass round you: a loop that sits in one place. */
+    public static final DeferredHolder<SoundEvent, SoundEvent> CRICKET_PATCH = register("cricket_patch");
     public static final DeferredHolder<SoundEvent, SoundEvent> FROG = register("frog");
     public static final DeferredHolder<SoundEvent, SoundEvent> POORWILL = register("poorwill");
     public static final DeferredHolder<SoundEvent, SoundEvent> COYOTES = register("coyotes");

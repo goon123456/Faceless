@@ -41,8 +41,14 @@ public final class NightCalls {
     /** Ticks since he was last near (counts up from 0 when he goes); the night comes back over the first minute or so. */
     private static int sinceHim = Integer.MAX_VALUE / 2;
     private static boolean hushed;
-    @Nullable private static Chorus chorus;
+    /** The background: two loops, a little out of tune and out of step with each other, so the repeat never lines up. */
+    private static final Chorus[] BED = new Chorus[2];
+    private static final float[] BED_LEVEL = {0.32f, 0.24f}, BED_PITCH = {1f, 0.955f};
+    /** Patches of crickets in the grass round you, each in its own place (you hear them from that side, louder as you near). */
+    private static final Chorus[] PATCH = new Chorus[4];
     private static float chorusWant;
+    /** Calls waiting to be heard a moment from now (so they overlap, answer each other): when, and what. */
+    private static final java.util.List<Object[]> LATER = new java.util.ArrayList<>();
 
     /** Is the night holding its breath (he's near)? */
     public static boolean hushed() {
@@ -54,7 +60,9 @@ public final class NightCalls {
         LocalPlayer p = mc.player;
         ClientLevel level = mc.level;
         if (p == null || level == null) {
-            chorus = null;
+            java.util.Arrays.fill(BED, null);
+            java.util.Arrays.fill(PATCH, null);
+            LATER.clear();
             return;
         }
         if (mc.isPaused()) return;
@@ -79,9 +87,27 @@ public final class NightCalls {
         // back after him: nothing for ten seconds, then up over the next forty
         float back = Mth.clamp((sinceHim - 200) / 800f, 0f, 1f);
         chorusWant = hushed ? 0f : want * back;
-        if (chorusWant > 0.01f && (chorus == null || chorus.isStopped())) {
-            chorus = new Chorus();
-            mc.getSoundManager().play(chorus);
+        for (int i = 0; i < BED.length; i++) {
+            if (chorusWant > 0.01f && (BED[i] == null || BED[i].isStopped())) {
+                BED[i] = new Chorus(ModSounds.NIGHT_CRICKETS.get(), BED_LEVEL[i], BED_PITCH[i], null);
+                mc.getSoundManager().play(BED[i]);
+            }
+        }
+        patches(mc, level, p);
+        // the calls already on their way (an answer, the rest of a chorus of frogs)
+        for (java.util.Iterator<Object[]> it = LATER.iterator(); it.hasNext();) {
+            Object[] c = it.next();
+            if (hushed) {
+                it.remove();
+                continue;
+            }
+            if ((int) c[0] > 0) {
+                c[0] = (int) c[0] - 1;
+                continue;
+            }
+            it.remove();
+            BlockPos q = (BlockPos) c[2];
+            level.playLocalSound(q.getX() + 0.5, q.getY(), q.getZ() + 0.5, (SoundEvent) c[1], SoundSource.AMBIENT, (float) c[3], (float) c[4], false);
         }
         if (night < 0.5f || hushed || back < 1f || !level.dimensionType().hasSkyLight()) return;
 
@@ -90,11 +116,15 @@ public final class NightCalls {
         boolean raining = level.isRaining();
         if (nextOwl == 0) {
             nextOwl = 20 * (25 + RAND.nextInt(70));
-            if (wooded && !raining) inTrees(level, p, ModSounds.OWL.get(), 1.6f);
+            if (wooded && !raining) {
+                inTrees(level, p, ModSounds.OWL.get(), 1.6f, 0);
+                // and sometimes another answers it, from somewhere else
+                if (RAND.nextInt(3) != 0) inTrees(level, p, ModSounds.OWL.get(), 1.3f, 40 + RAND.nextInt(80));
+            }
         }
         if (nextBird == 0) {
             nextBird = 20 * (60 + RAND.nextInt(120));
-            if (warm && !raining) inTrees(level, p, ModSounds.POORWILL.get(), 1.4f);
+            if (warm && !raining) inTrees(level, p, ModSounds.POORWILL.get(), 1.4f, RAND.nextInt(40));
         }
         if (nextCricket == 0) {
             nextCricket = 20 * (15 + RAND.nextInt(40));
@@ -118,14 +148,14 @@ public final class NightCalls {
     }
 
     /** Up in a tree somewhere near: the crown of one fifteen to thirty-five blocks off, if there is one. */
-    private static void inTrees(ClientLevel level, LocalPlayer p, SoundEvent sound, float volume) {
+    private static void inTrees(ClientLevel level, LocalPlayer p, SoundEvent sound, float volume, int delay) {
         for (int i = 0; i < 12; i++) {
             double a = RAND.nextDouble() * Math.PI * 2, far = 15 + RAND.nextInt(20);
             int x = Mth.floor(p.getX() + Math.cos(a) * far), z = Mth.floor(p.getZ() + Math.sin(a) * far);
             int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z) - 1;
             BlockPos crown = new BlockPos(x, top, z);
             if (!level.getBlockState(crown).is(BlockTags.LEAVES) && !level.getBlockState(crown).is(BlockTags.LOGS)) continue;
-            level.playLocalSound(x + 0.5, top, z + 0.5, sound, SoundSource.AMBIENT, volume, 0.95f + RAND.nextFloat() * 0.1f, false);
+            LATER.add(new Object[] {delay, sound, crown, volume, 0.93f + RAND.nextFloat() * 0.14f});
             return;
         }
     }
@@ -137,7 +167,9 @@ public final class NightCalls {
             int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);
             BlockPos ground = new BlockPos(x, top - 1, z);
             if (Math.abs(top - p.getBlockY()) > 4 || !(level.getBlockState(ground).is(BlockTags.DIRT) || level.getBlockState(ground.above()).is(BlockTags.REPLACEABLE))) continue;
-            level.playLocalSound(x + 0.5, top, z + 0.5, ModSounds.CRICKET.get(), SoundSource.AMBIENT, 0.7f, 0.9f + RAND.nextFloat() * 0.25f, false);
+            LATER.add(new Object[] {0, ModSounds.CRICKET.get(), new BlockPos(x, top, z), 0.6f + RAND.nextFloat() * 0.3f, 0.88f + RAND.nextFloat() * 0.3f});
+            if (RAND.nextBoolean()) LATER.add(new Object[] {20 + RAND.nextInt(80), ModSounds.CRICKET.get(), new BlockPos(x + RAND.nextInt(7) - 3, top, z + RAND.nextInt(7) - 3),
+                    0.5f + RAND.nextFloat() * 0.3f, 0.88f + RAND.nextFloat() * 0.3f});
             return;
         }
     }
@@ -149,32 +181,70 @@ public final class NightCalls {
             int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);
             BlockPos surface = new BlockPos(x, top - 1, z);
             if (Math.abs(top - p.getBlockY()) > 12 || !level.getFluidState(surface).is(FluidTags.WATER)) continue;
-            level.playLocalSound(x + 0.5, top, z + 0.5, ModSounds.FROG.get(), SoundSource.AMBIENT, 1.3f, 0.9f + RAND.nextFloat() * 0.2f, false);
+            // a chorus of them along the water: two to five, each its own frog, starting over one another
+            int n = 2 + RAND.nextInt(4);
+            for (int k = 0; k < n; k++) {
+                BlockPos spot = surface.offset(RAND.nextInt(9) - 4, 1, RAND.nextInt(9) - 4);
+                LATER.add(new Object[] {k == 0 ? 0 : RAND.nextInt(70), ModSounds.FROG.get(), spot, 0.8f + RAND.nextFloat() * 0.6f, 0.85f + RAND.nextFloat() * 0.3f});
+            }
             return;
         }
     }
 
-    /** The crickets, all round you, all night: one long loop whose loudness follows the night (and him). */
-    private static final class Chorus extends AbstractTickableSoundInstance {
-        private int silent;
+    /** Keeps a few patches of crickets going in the grass round you, each somewhere of its own; moves one on when you've left it behind. */
+    private static void patches(Minecraft mc, ClientLevel level, LocalPlayer p) {
+        for (int i = 0; i < PATCH.length; i++) {
+            Chorus c = PATCH[i];
+            if (c != null && !c.isStopped() && p.distanceToSqr(c.getX(), c.getY(), c.getZ()) > 28 * 28) c.leaving = true;
+            if (chorusWant <= 0.01f || (c != null && !c.isStopped())) continue;
+            if (RAND.nextInt(40) != 0) continue; // (not all at once: one here, one there)
+            for (int t = 0; t < 8; t++) {
+                double a = RAND.nextDouble() * Math.PI * 2, far = 5 + RAND.nextDouble() * 15;
+                int x = Mth.floor(p.getX() + Math.cos(a) * far), z = Mth.floor(p.getZ() + Math.sin(a) * far);
+                int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);
+                BlockPos ground = new BlockPos(x, top - 1, z);
+                if (Math.abs(top - p.getBlockY()) > 8 || !(level.getBlockState(ground).is(BlockTags.DIRT) || level.getBlockState(ground.above()).is(BlockTags.REPLACEABLE))) continue;
+                PATCH[i] = new Chorus(ModSounds.CRICKET_PATCH.get(), 0.6f + RAND.nextFloat() * 0.5f, 0.88f + RAND.nextFloat() * 0.26f, new BlockPos(x, top, z));
+                mc.getSoundManager().play(PATCH[i]);
+                break;
+            }
+        }
+    }
 
-        Chorus() {
-            super(ModSounds.NIGHT_CRICKETS.get(), SoundSource.AMBIENT, SoundInstance.createUnseededRandom());
+    /**
+     * A loop of crickets whose loudness follows the night (and him): all round you (no place), or sat in one patch of
+     * grass. Up slowly, down slowly; but when he comes, cut off at once.
+     */
+    private static final class Chorus extends AbstractTickableSoundInstance {
+        private final float level;
+        private int silent;
+        boolean leaving;
+
+        Chorus(SoundEvent sound, float level, float pitch, @Nullable BlockPos at) {
+            super(sound, SoundSource.AMBIENT, SoundInstance.createUnseededRandom());
+            this.level = level;
             this.looping = true;
             this.delay = 0;
             this.volume = 0.001f;
-            this.relative = true;
-            this.attenuation = SoundInstance.Attenuation.NONE;
+            this.pitch = pitch;
+            if (at == null) {
+                this.relative = true;
+                this.attenuation = SoundInstance.Attenuation.NONE;
+            } else {
+                this.x = at.getX() + 0.5;
+                this.y = at.getY() + 0.2;
+                this.z = at.getZ() + 0.5;
+                this.attenuation = SoundInstance.Attenuation.LINEAR;
+            }
         }
 
         @Override
         public void tick() {
-            // up slowly, and down slowly at dawn; but when he comes, cut off at once (a tick or two)
-            float to = chorusWant;
-            if (hushed) volume = Math.max(0f, volume - 0.25f);
-            else volume += Mth.clamp(to - volume, -0.004f, 0.004f);
+            float to = leaving ? 0f : chorusWant * level / 0.55f;
+            if (hushed) volume = Math.max(0f, volume - 0.3f);
+            else volume += Mth.clamp(to - volume, -0.004f, 0.003f + RAND.nextFloat() * 0.002f);
             if (volume <= 0.002f && to <= 0.01f) {
-                if (++silent > (hushed ? 0 : 60)) {
+                if (++silent > (hushed ? 0 : 40)) {
                     volume = 0f;
                     stop();
                 }
