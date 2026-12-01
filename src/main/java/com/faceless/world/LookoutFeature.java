@@ -39,7 +39,7 @@ import java.util.Map;
 /**
  * An old fire lookout, forty-one blocks tall: four straight spruce legs, each face braced with an X in three stages;
  * one-wide stairs winding round the outside of the legs from the ground, up through the deck; at the top a deck
- * nineteen across on joists out past the legs, railed all round, and a cabin in the middle of it with windows all
+ * on joists over the legs with a one-block walkway round the cabin, railed all round, and a cabin in the middle of it with windows all
  * round, a door out to the deck, and a hipped roof. Up there, the lookout's log lies open on its stand (what they saw, the last few
  * weeks they were up there), and a barrel of what they kept. From the windows you can see over the woods. Sometimes
  * someone's standing down there, looking up (see haunt/Landmarks).
@@ -62,8 +62,8 @@ public class LookoutFeature extends Feature<NoneFeatureConfiguration> {
         return build(ctx.level(), ctx.origin(), ctx.random());
     }
 
-    /** How wide the deck is either side of the middle (19 across), and the legs at each stage on the way up (straight up, 13 across). */
-    private static final int DECK = 9;
+    /** How wide the deck is either side of the middle (13 across: a walkway one block wide round the cabin, then the railing), and the legs at each stage on the way up (straight up, 13 across). */
+    private static final int DECK = 6;
     private static final int[] LEG = {6, 6, 6};
     /** Each stage of the legs is this tall; the deck is on top of the third. */
     private static final int STAGE = 10;
@@ -204,6 +204,8 @@ public class LookoutFeature extends Feature<NoneFeatureConfiguration> {
                     : Blocks.SPRUCE_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, net.minecraft.world.level.block.state.properties.SlabType.TOP));
             steps.add(p);
         }
+        // a gap in the railing where they come up, by the cabin door
+        plan.remove(new BlockPos(cx, floor + 1, cz + DECK));
         // headroom over every step (through the deck, near the top), kept clear
         for (BlockPos p : steps) {
             for (int up = 1; up <= 3; up++) {

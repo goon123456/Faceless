@@ -1791,13 +1791,13 @@ public class FacelessGameTests {
                 }
             }
             helper.assertTrue(ladders >= 28 && glass >= 40 && lecterns == 1
-                    && level.getBlockState(c.above(41)).is(Blocks.LIGHTNING_ROD) && level.getBlockState(c.offset(9, 32, 9)).is(Blocks.SPRUCE_FENCE), "stairs up, windows round, the log: " + ladders + " " + glass + " " + lecterns);
+                    && level.getBlockState(c.above(41)).is(Blocks.LIGHTNING_ROD) && level.getBlockState(c.offset(6, 32, 6)).is(Blocks.SPRUCE_FENCE) && level.getBlockState(c.offset(0, 32, 6)).isAir(), "stairs up, windows round, the log: " + ladders + " " + glass + " " + lecterns);
             BlockPos up = c.above(com.faceless.world.LookoutFeature.FLOOR + 1);
             helper.assertTrue(com.faceless.haunt.Landmarks.inLookout(level, up), "up in the cabin");
             helper.assertTrue(!com.faceless.haunt.Landmarks.inLookout(level, c), "not on the ground");
             // a tree in the way: no tower, and nothing of one
             ground.run();
-            level.setBlock(c.offset(8, 31, 8), Blocks.OAK_LOG.defaultBlockState(), 2); // (where the deck goes)
+            level.setBlock(c.offset(5, 31, 5), Blocks.OAK_LOG.defaultBlockState(), 2); // (where the deck goes)
             helper.assertTrue(!com.faceless.world.LookoutFeature.build(level, c, r), "not through a tree");
             for (BlockPos q : BlockPos.betweenClosed(c.offset(-10, 0, -10), c.offset(10, 44, 10))) {
                 helper.assertTrue(!level.getBlockState(q).is(Blocks.SPRUCE_STAIRS) && !level.getBlockState(q).is(Blocks.SPRUCE_LOG), "none of it built: " + q);
