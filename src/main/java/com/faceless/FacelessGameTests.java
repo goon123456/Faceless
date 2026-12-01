@@ -1771,7 +1771,7 @@ public class FacelessGameTests {
         BlockPos c = helper.absolutePos(new BlockPos(1, 1, 1)).offset(-1200, 40, 600);
         whenReady(helper, c, 24, () -> {
             Runnable ground = () -> {
-                for (BlockPos q : BlockPos.betweenClosed(c.offset(-8, -18, -8), c.offset(30, 38, 8))) {
+                for (BlockPos q : BlockPos.betweenClosed(c.offset(-10, -18, -10), c.offset(32, 44, 10))) {
                     level.setBlock(q, q.getY() == c.getY() - 1 ? Blocks.GRASS_BLOCK.defaultBlockState()
                             : q.getY() < c.getY() - 1 ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
                 }
@@ -1780,9 +1780,9 @@ public class FacelessGameTests {
             var r = net.minecraft.util.RandomSource.create(5);
             helper.assertTrue(com.faceless.world.LookoutFeature.build(level, c, r), "a lookout, on level ground");
             int ladders = 0, glass = 0, lecterns = 0;
-            for (BlockPos q : BlockPos.betweenClosed(c.offset(-8, 0, -8), c.offset(8, 36, 8))) {
+            for (BlockPos q : BlockPos.betweenClosed(c.offset(-10, 0, -10), c.offset(10, 44, 10))) {
                 var st = level.getBlockState(q);
-                if (st.is(Blocks.LADDER)) ladders++;
+                if (st.is(Blocks.SPRUCE_STAIRS) && q.getY() < c.getY() + com.faceless.world.LookoutFeature.FLOOR) ladders++;
                 if (st.is(Blocks.GLASS_PANE)) glass++;
                 if (st.is(Blocks.LECTERN)) {
                     lecterns++;
@@ -1790,22 +1790,22 @@ public class FacelessGameTests {
                     helper.assertTrue(book.is(net.minecraft.world.item.Items.WRITTEN_BOOK), "the lookout's log on its stand");
                 }
             }
-            helper.assertTrue(ladders >= 26 && glass >= 30 && lecterns == 1
-                    && level.getBlockState(c.above(34)).is(Blocks.LIGHTNING_ROD) && level.getBlockState(c.offset(7, 26, 7)).is(Blocks.SPRUCE_FENCE), "ladder up, windows round, the log: " + ladders + " " + glass + " " + lecterns);
+            helper.assertTrue(ladders >= 28 && glass >= 40 && lecterns == 1
+                    && level.getBlockState(c.above(41)).is(Blocks.LIGHTNING_ROD) && level.getBlockState(c.offset(9, 32, 9)).is(Blocks.SPRUCE_FENCE), "stairs up, windows round, the log: " + ladders + " " + glass + " " + lecterns);
             BlockPos up = c.above(com.faceless.world.LookoutFeature.FLOOR + 1);
             helper.assertTrue(com.faceless.haunt.Landmarks.inLookout(level, up), "up in the cabin");
             helper.assertTrue(!com.faceless.haunt.Landmarks.inLookout(level, c), "not on the ground");
             // a tree in the way: no tower, and nothing of one
             ground.run();
-            level.setBlock(c.offset(6, 25, 6), Blocks.OAK_LOG.defaultBlockState(), 2); // (where the deck goes)
+            level.setBlock(c.offset(8, 31, 8), Blocks.OAK_LOG.defaultBlockState(), 2); // (where the deck goes)
             helper.assertTrue(!com.faceless.world.LookoutFeature.build(level, c, r), "not through a tree");
-            for (BlockPos q : BlockPos.betweenClosed(c.offset(-8, 0, -8), c.offset(8, 36, 8))) {
-                helper.assertTrue(!level.getBlockState(q).is(Blocks.LADDER) && !level.getBlockState(q).is(Blocks.SPRUCE_LOG), "none of it built: " + q);
+            for (BlockPos q : BlockPos.betweenClosed(c.offset(-10, 0, -10), c.offset(10, 44, 10))) {
+                helper.assertTrue(!level.getBlockState(q).is(Blocks.SPRUCE_STAIRS) && !level.getBlockState(q).is(Blocks.SPRUCE_LOG), "none of it built: " + q);
             }
 
             // the well
             ground.run();
-            BlockPos w = c.offset(12, 0, 4);
+            BlockPos w = c.offset(14, 0, 4);
             helper.assertTrue(com.faceless.world.WellFeature.build(level, w, r), "a well, in open ground");
             int depth = com.faceless.world.WellFeature.wellDepth(level, w);
             helper.assertTrue(depth >= 9 && depth <= 13, "a deep shaft down to water: " + depth);
@@ -1817,15 +1817,15 @@ public class FacelessGameTests {
             }
             helper.assertTrue(ring == 8 && level.getBlockState(w.above(2)).is(Blocks.CHAIN), "a ring of old stones, a chain hanging: " + ring);
             // a cave beside where the shaft would go: no well, nothing dug
-            BlockPos w2 = c.offset(20, 0, 4);
+            BlockPos w2 = c.offset(21, 0, 4);
             level.setBlock(w2.offset(1, -6, 0), Blocks.AIR.defaultBlockState(), 2);
             helper.assertTrue(!com.faceless.world.WellFeature.build(level, w2, r) && level.getBlockState(w2.below()).is(Blocks.GRASS_BLOCK)
                     && level.getBlockState(w2.below(3)).is(Blocks.STONE), "not into a cave");
             // grass growing where it'd go: left alone
-            BlockPos w3 = c.offset(26, 0, 4);
+            BlockPos w3 = c.offset(27, 0, 4);
             level.setBlock(w3, Blocks.SHORT_GRASS.defaultBlockState(), 2);
             helper.assertTrue(!com.faceless.world.WellFeature.build(level, w3, r) && level.getBlockState(w3).is(Blocks.SHORT_GRASS), "never through a plant");
-            for (BlockPos q : BlockPos.betweenClosed(c.offset(-8, -18, -8), c.offset(30, 38, 8))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
+            for (BlockPos q : BlockPos.betweenClosed(c.offset(-10, -18, -10), c.offset(32, 44, 10))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
 
             // the walkie-talkies: a channel each, clear close by, broken up far off
             var radio = new net.minecraft.world.item.ItemStack(com.faceless.registry.ModItems.WALKIE_TALKIE.get());

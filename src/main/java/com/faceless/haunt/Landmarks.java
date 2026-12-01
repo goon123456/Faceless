@@ -90,7 +90,7 @@ public final class Landmarks {
         for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) if (level.getBlockState(feet.offset(a, -5, b)).isAir()) open++;
         if (open < 5 || !level.getBlockState(feet.below(9)).isAir() && !level.getBlockState(feet.below(9)).is(Blocks.SPRUCE_LOG)
                 && !level.getBlockState(feet.below(9)).is(Blocks.LADDER)) return false;
-        for (BlockPos p : BlockPos.betweenClosed(feet.offset(-3, 1, -3), feet.offset(3, 1, 3))) {
+        for (BlockPos p : BlockPos.betweenClosed(feet.offset(-4, 1, -4), feet.offset(4, 1, 4))) {
             if (level.getBlockState(p).is(Blocks.GLASS) || level.getBlockState(p).is(Blocks.GLASS_PANE)) return true;
         }
         return false;

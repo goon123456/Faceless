@@ -37,9 +37,10 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * An old fire lookout, thirty-five blocks tall: four spruce legs narrowing in three stages, each face braced with a
- * thin X, a ladder up the middle; at the top a deck fifteen across on joists out past the legs, railed all round,
- * and a cabin in the middle of it with windows all round, a door out to the deck, and a hipped roof. Up there, the lookout's log lies open on its stand (what they saw, the last few
+ * An old fire lookout, forty-one blocks tall: four straight spruce legs, each face braced with an X in three stages;
+ * one-wide stairs winding round the outside of the legs from the ground, up through the deck; at the top a deck
+ * nineteen across on joists out past the legs, railed all round, and a cabin in the middle of it with windows all
+ * round, a door out to the deck, and a hipped roof. Up there, the lookout's log lies open on its stand (what they saw, the last few
  * weeks they were up there), and a barrel of what they kept. From the windows you can see over the woods. Sometimes
  * someone's standing down there, looking up (see haunt/Landmarks).
  *
@@ -49,7 +50,7 @@ import java.util.Map;
 public class LookoutFeature extends Feature<NoneFeatureConfiguration> {
     public static final ResourceKey<LootTable> LOOT = ResourceKey.create(Registries.LOOT_TABLE, Faceless.id("chests/lookout"));
     /** How high the cabin floor is over the ground. */
-    public static final int FLOOR = 25;
+    public static final int FLOOR = 31;
 
     public LookoutFeature(Codec<NoneFeatureConfiguration> codec) {
         super(codec);
@@ -61,11 +62,13 @@ public class LookoutFeature extends Feature<NoneFeatureConfiguration> {
         return build(ctx.level(), ctx.origin(), ctx.random());
     }
 
-    /** How wide the deck is either side of the middle (15 across), and the legs at each stage on the way up (straight up, 11 across). */
-    private static final int DECK = 7;
-    private static final int[] LEG = {5, 5, 5};
+    /** How wide the deck is either side of the middle (19 across), and the legs at each stage on the way up (straight up, 13 across). */
+    private static final int DECK = 9;
+    private static final int[] LEG = {6, 6, 6};
     /** Each stage of the legs is this tall; the deck is on top of the third. */
-    private static final int STAGE = 8;
+    private static final int STAGE = 10;
+    /** The stairs wind round the outside of the legs, this far out from the middle; the cabin is this far out (9 across). */
+    private static final int RING = 7, CABIN = 4;
 
     public static boolean build(WorldGenLevel level, BlockPos origin, RandomSource r) {
         int cx = origin.getX(), cz = origin.getZ();
@@ -82,8 +85,6 @@ public class LookoutFeature extends Feature<NoneFeatureConfiguration> {
                     || !level.getBlockState(under).getFluidState().isEmpty()) return false;
             footGround[i] = h;
         }
-        int spineGround = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, cx, cz);
-        if (!level.getBlockState(new BlockPos(cx, spineGround - 1, cz)).isFaceSturdy(level, new BlockPos(cx, spineGround - 1, cz), Direction.UP)) return false;
 
         Map<BlockPos, BlockState> plan = new LinkedHashMap<>();
         BlockState log = Blocks.SPRUCE_LOG.defaultBlockState(), planks = Blocks.SPRUCE_PLANKS.defaultBlockState(), fence = Blocks.SPRUCE_FENCE.defaultBlockState();
@@ -114,21 +115,17 @@ public class LookoutFeature extends Feature<NoneFeatureConfiguration> {
                 }
             }
         }
-        // ---- the spine up the middle, the ladder on its north side, up through the floor into the cabin
-        for (int y = spineGround; y < floor; y++) plan.put(new BlockPos(cx, y, cz), log);
-        BlockState ladder = Blocks.LADDER.defaultBlockState().setValue(LadderBlock.FACING, Direction.NORTH);
-        for (int y = spineGround; y <= floor; y++) plan.put(new BlockPos(cx, y, cz - 1), ladder);
         // ---- the deck: joists out past the legs, planks over them, a railing round the edge
         for (int a = -DECK; a <= DECK; a++) {
             for (int b = -DECK; b <= DECK; b++) {
                 if (a % 2 == 0) plan.putIfAbsent(new BlockPos(cx + a, floor - 1, cz + b), beamZ);
                 BlockPos at = new BlockPos(cx + a, floor, cz + b);
-                if (!(a == 0 && b == -1)) plan.put(at, planks);
+                plan.put(at, planks);
                 if (Math.abs(a) == DECK || Math.abs(b) == DECK) plan.put(at.above(), fence);
             }
         }
         // ---- the cabin: 7 across, a wall to the waist, windows all round, a door out to the deck on the south side
-        int c = 3;
+        int c = CABIN;
         for (int a = -c; a <= c; a++) for (int b = -c; b <= c; b++) {
             boolean corner = Math.abs(a) == c && Math.abs(b) == c, edge = Math.abs(a) == c || Math.abs(b) == c;
             if (!edge) continue;
@@ -156,37 +153,72 @@ public class LookoutFeature extends Feature<NoneFeatureConfiguration> {
         // ---- inside: someone lived up here. A bed against the west wall; an icebox (iron, its iron door shut) in the
         // north-east corner and a stove beside it; a sink; the log on its stand; a table and chair; a barrel of what
         // they kept with a candle on it; a rug; a lantern hanging from the ceiling; their coat on a stand; a clock on
-        // the wall. (The way from the ladder to the door is left clear.)
-        int y1 = floor + 1;
+        // the wall.
+        int y1 = floor + 1, w = c - 1; // (the room is -w..w each way)
         BlockState bed = Blocks.BROWN_BED.defaultBlockState().setValue(net.minecraft.world.level.block.BedBlock.FACING, Direction.NORTH);
-        plan.put(new BlockPos(cx - 2, y1, cz - 2), bed.setValue(net.minecraft.world.level.block.BedBlock.PART, net.minecraft.world.level.block.state.properties.BedPart.HEAD));
-        plan.put(new BlockPos(cx - 2, y1, cz - 1), bed.setValue(net.minecraft.world.level.block.BedBlock.PART, net.minecraft.world.level.block.state.properties.BedPart.FOOT));
-        plan.put(new BlockPos(cx + 2, y1, cz - 2), Blocks.IRON_BLOCK.defaultBlockState());
-        plan.put(new BlockPos(cx + 2, y1 + 1, cz - 2), Blocks.IRON_BLOCK.defaultBlockState());
+        plan.put(new BlockPos(cx - w, y1, cz - w), bed.setValue(net.minecraft.world.level.block.BedBlock.PART, net.minecraft.world.level.block.state.properties.BedPart.HEAD));
+        plan.put(new BlockPos(cx - w, y1, cz - w + 1), bed.setValue(net.minecraft.world.level.block.BedBlock.PART, net.minecraft.world.level.block.state.properties.BedPart.FOOT));
+        plan.put(new BlockPos(cx + w, y1, cz - w), Blocks.IRON_BLOCK.defaultBlockState());
+        plan.put(new BlockPos(cx + w, y1 + 1, cz - w), Blocks.IRON_BLOCK.defaultBlockState());
         BlockState iron = Blocks.IRON_DOOR.defaultBlockState().setValue(net.minecraft.world.level.block.DoorBlock.FACING, Direction.SOUTH)
                 .setValue(net.minecraft.world.level.block.DoorBlock.HINGE, net.minecraft.world.level.block.state.properties.DoorHingeSide.RIGHT);
-        plan.put(new BlockPos(cx + 2, y1, cz - 1), iron.setValue(net.minecraft.world.level.block.DoorBlock.HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.LOWER));
-        plan.put(new BlockPos(cx + 2, y1 + 1, cz - 1), iron.setValue(net.minecraft.world.level.block.DoorBlock.HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER));
-        plan.put(new BlockPos(cx + 2, y1, cz), Blocks.SMOKER.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.WEST));
-        BlockPos stand = new BlockPos(cx + 2, y1, cz + 1), barrel = new BlockPos(cx - 2, y1, cz + 2);
+        plan.put(new BlockPos(cx + w, y1, cz - w + 1), iron.setValue(net.minecraft.world.level.block.DoorBlock.HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.LOWER));
+        plan.put(new BlockPos(cx + w, y1 + 1, cz - w + 1), iron.setValue(net.minecraft.world.level.block.DoorBlock.HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER));
+        plan.put(new BlockPos(cx + w, y1, cz - w + 2), Blocks.SMOKER.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.WEST));
+        BlockPos stand = new BlockPos(cx + w, y1, cz + 1), barrel = new BlockPos(cx - w, y1, cz + w);
         plan.put(stand, Blocks.LECTERN.defaultBlockState().setValue(LecternBlock.FACING, Direction.WEST).setValue(LecternBlock.HAS_BOOK, true));
-        plan.put(new BlockPos(cx + 2, y1, cz + 2), Blocks.WATER_CAULDRON.defaultBlockState().setValue(net.minecraft.world.level.block.LayeredCauldronBlock.LEVEL, 1));
-        plan.put(new BlockPos(cx + 1, y1, cz + 2), Blocks.CRAFTING_TABLE.defaultBlockState());
+        plan.put(new BlockPos(cx + w, y1, cz + w), Blocks.WATER_CAULDRON.defaultBlockState().setValue(net.minecraft.world.level.block.LayeredCauldronBlock.LEVEL, 1));
+        plan.put(new BlockPos(cx + w - 1, y1, cz + w), Blocks.CRAFTING_TABLE.defaultBlockState());
         plan.put(barrel, Blocks.BARREL.defaultBlockState().setValue(BlockStateProperties.FACING, Direction.UP));
         plan.put(barrel.above(), Blocks.CANDLE.defaultBlockState());
-        plan.put(new BlockPos(cx - 2, y1, cz + 1), Blocks.SPRUCE_STAIRS.defaultBlockState()
+        plan.put(new BlockPos(cx - w, y1, cz + 1), Blocks.SPRUCE_STAIRS.defaultBlockState()
                 .setValue(net.minecraft.world.level.block.StairBlock.FACING, Direction.WEST)); // the chair, back to the wall
-        plan.put(new BlockPos(cx - 1, y1, cz + 1), Blocks.SPRUCE_FENCE.defaultBlockState());   // the table
-        plan.put(new BlockPos(cx - 1, y1 + 1, cz + 1), Blocks.SPRUCE_PRESSURE_PLATE.defaultBlockState());
-        plan.put(new BlockPos(cx - 1, y1, cz - 1), Blocks.RED_CARPET.defaultBlockState());     // the rug by the bed
-        plan.put(new BlockPos(cx - 1, y1, cz), Blocks.RED_CARPET.defaultBlockState());
+        plan.put(new BlockPos(cx - w + 1, y1, cz + 1), Blocks.SPRUCE_FENCE.defaultBlockState());   // the table
+        plan.put(new BlockPos(cx - w + 1, y1 + 1, cz + 1), Blocks.SPRUCE_PRESSURE_PLATE.defaultBlockState());
+        plan.put(new BlockPos(cx - w + 1, y1, cz - w), Blocks.RED_CARPET.defaultBlockState());     // the rug by the bed
+        plan.put(new BlockPos(cx - w + 1, y1, cz - w + 1), Blocks.RED_CARPET.defaultBlockState());
+        plan.put(new BlockPos(cx - 1, y1, cz - w), Blocks.BOOKSHELF.defaultBlockState());
+        plan.put(new BlockPos(cx + 1, y1, cz - w), Blocks.CHEST.defaultBlockState().setValue(net.minecraft.world.level.block.ChestBlock.FACING, Direction.SOUTH));
         plan.put(new BlockPos(cx, floor + 3, cz), Blocks.LANTERN.defaultBlockState().setValue(net.minecraft.world.level.block.LanternBlock.HANGING, true));
-        BlockPos coat = new BlockPos(cx + 1, y1, cz - 2), clock = new BlockPos(cx, y1 + 1, cz - 2);
+        BlockPos coat = new BlockPos(cx + w - 1, y1, cz - w + 2), clock = new BlockPos(cx, y1 + 1, cz - w);
+
+        // ---- the stairs: one block wide, round and round the outside of the legs from the ground up to the deck,
+        // a step up and then a landing, all the way; they come up through the deck outside the cabin, by its door
+        java.util.List<int[]> ring = new java.util.ArrayList<>();
+        for (int a = -RING; a < RING; a++) ring.add(new int[] {a, -RING});
+        for (int b = -RING; b < RING; b++) ring.add(new int[] {RING, b});
+        for (int a = RING; a > -RING; a--) ring.add(new int[] {a, RING});
+        for (int b = RING; b > -RING; b--) ring.add(new int[] {-RING, b});
+        int cells = 2 * (FLOOR + 1), n = ring.size();
+        int end = 2 * RING + 2 * RING + RING; // (the middle of the south side, by the door)
+        java.util.Set<BlockPos> clear = new java.util.HashSet<>();
+        java.util.List<BlockPos> steps = new java.util.ArrayList<>();
+        for (int i = 0; i < cells; i++) {
+            int[] at = ring.get(Math.floorMod(end - (cells - 1) + i, n)), next = ring.get(Math.floorMod(end - (cells - 1) + i + 1, n));
+            int y = g + i / 2;
+            BlockPos p = new BlockPos(cx + at[0], y, cz + at[1]);
+            if (y <= g + 1 && !level.isEmptyBlock(p)) continue; // (the first step or two, where the ground's a little higher)
+            Direction up = Direction.fromDelta(next[0] - at[0], 0, next[1] - at[1]);
+            plan.put(p, i % 2 == 0 && up != null
+                    ? Blocks.SPRUCE_STAIRS.defaultBlockState().setValue(net.minecraft.world.level.block.StairBlock.FACING, up)
+                    : Blocks.SPRUCE_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, net.minecraft.world.level.block.state.properties.SlabType.TOP));
+            steps.add(p);
+        }
+        // headroom over every step (through the deck, near the top), kept clear
+        for (BlockPos p : steps) {
+            for (int up = 1; up <= 3; up++) {
+                BlockPos q = p.above(up);
+                if (steps.contains(q)) continue;
+                plan.remove(q);
+                clear.add(q);
+            }
+        }
 
         // all of it into empty air, or none of it
         for (BlockPos p : plan.keySet()) {
             if (!level.isEmptyBlock(p) || !level.getBlockState(p).getFluidState().isEmpty()) return false;
         }
+        for (BlockPos p : clear) if (!level.isEmptyBlock(p)) return false;
         for (Map.Entry<BlockPos, BlockState> e : plan.entrySet()) level.setBlock(e.getKey(), e.getValue(), 2);
         // fences, windows and the roof's stairs joined up to what's round them
         for (BlockPos p : plan.keySet()) {
@@ -197,7 +229,7 @@ public class LookoutFeature extends Feature<NoneFeatureConfiguration> {
         }
         if (level.getBlockEntity(stand) instanceof LecternBlockEntity lectern) lectern.setBook(log(r));
         RandomizableContainer.setBlockEntityLootTable(level, r, barrel, LOOT);
-        // their coat and hat on a stand by the icebox; a clock on the north wall over the ladder
+        // their coat and hat on a stand by the icebox; a clock on the north wall
         net.minecraft.world.entity.decoration.ArmorStand stand2 = new net.minecraft.world.entity.decoration.ArmorStand(level.getLevel(),
                 coat.getX() + 0.5, coat.getY(), coat.getZ() + 0.5);
         stand2.setYRot(180f);
@@ -232,7 +264,7 @@ public class LookoutFeature extends Feature<NoneFeatureConfiguration> {
                 "Day 9\n\nNo smoke.\n\nSomeone standing at the treeline south of the tower around dusk. Too far to wave. Didn't move while I watched. Gone when I came back with the glasses.",
                 "Day 12\n\nSouth treeline again. Same spot. He's tall. Taller than he should be at that distance, I keep checking the scale against the pines.\n\nNo one's supposed to be out here.",
                 "Day 15\n\nRadio's been bad. Static every time I try the base. Twice I heard something in it that wasn't static.\n\nHe's closer. North side now.",
-                "Day 17\n\nHe was at the foot of the tower this morning. Right at the bottom of the ladder. Looking up.\n\nHe doesn't have a\n\nI've pulled the ladder hatch shut. I'm not going down.",
+                "Day 17\n\nHe was at the foot of the tower this morning. Right at the bottom of the stairs. Looking up.\n\nHe doesn't have a\n\nI've wedged the door. I'm not going down.",
                 "Day ?\n\nHe doesn't climb. He doesn't need to. Every time I look out he's in a different window.\n\nIf you're reading this don't stay after dark.\n\nDon't look down."));
         List<Filterable<Component>> out = new ArrayList<>();
         for (String p : pages) out.add(Filterable.passThrough(Component.literal(p).withStyle(Style.EMPTY)));
