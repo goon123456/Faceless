@@ -152,7 +152,7 @@ public class LookoutFeature extends Feature<NoneFeatureConfiguration> {
         plan.put(new BlockPos(cx, floor + 4 + c + 2, cz), Blocks.LIGHTNING_ROD.defaultBlockState());
         // ---- inside: someone lived up here. A bed against the west wall; an icebox (iron, its iron door shut) in the
         // north-east corner and a stove beside it; a sink; the log on its stand; a table and chair; a barrel of what
-        // they kept with a candle on it; a rug; a lantern hanging from the ceiling; their coat on a stand; a clock on
+        // they kept with a candle on it; a rug; a lantern hanging from the ceiling; a clock on
         // the wall.
         int y1 = floor + 1, w = c - 1; // (the room is -w..w each way)
         BlockState bed = Blocks.BROWN_BED.defaultBlockState().setValue(net.minecraft.world.level.block.BedBlock.FACING, Direction.NORTH);
@@ -177,10 +177,9 @@ public class LookoutFeature extends Feature<NoneFeatureConfiguration> {
         plan.put(new BlockPos(cx - w + 1, y1 + 1, cz + 1), Blocks.SPRUCE_PRESSURE_PLATE.defaultBlockState());
         plan.put(new BlockPos(cx - w + 1, y1, cz - w), Blocks.RED_CARPET.defaultBlockState());     // the rug by the bed
         plan.put(new BlockPos(cx - w + 1, y1, cz - w + 1), Blocks.RED_CARPET.defaultBlockState());
-        plan.put(new BlockPos(cx - 1, y1, cz - w), Blocks.BOOKSHELF.defaultBlockState());
         plan.put(new BlockPos(cx + 1, y1, cz - w), Blocks.CHEST.defaultBlockState().setValue(net.minecraft.world.level.block.ChestBlock.FACING, Direction.SOUTH));
         plan.put(new BlockPos(cx, floor + 3, cz), Blocks.LANTERN.defaultBlockState().setValue(net.minecraft.world.level.block.LanternBlock.HANGING, true));
-        BlockPos coat = new BlockPos(cx + w - 1, y1, cz - w + 2), clock = new BlockPos(cx, y1 + 1, cz - w);
+        BlockPos clock = new BlockPos(cx, y1 + 1, cz - w);
 
         // ---- the stairs: one block wide, round and round the outside of the legs from the ground up to the deck,
         // a step up and then a landing, all the way; they come up through the deck outside the cabin, by its door
@@ -231,16 +230,7 @@ public class LookoutFeature extends Feature<NoneFeatureConfiguration> {
         }
         if (level.getBlockEntity(stand) instanceof LecternBlockEntity lectern) lectern.setBook(log(r));
         RandomizableContainer.setBlockEntityLootTable(level, r, barrel, LOOT);
-        // their coat and hat on a stand by the icebox; a clock on the north wall
-        net.minecraft.world.entity.decoration.ArmorStand stand2 = new net.minecraft.world.entity.decoration.ArmorStand(level.getLevel(),
-                coat.getX() + 0.5, coat.getY(), coat.getZ() + 0.5);
-        stand2.setYRot(180f);
-        ItemStack jacket = new ItemStack(Items.LEATHER_CHESTPLATE), hat = new ItemStack(Items.LEATHER_HELMET);
-        jacket.set(DataComponents.DYED_COLOR, new net.minecraft.world.item.component.DyedItemColor(0x5a4a2e, false));
-        hat.set(DataComponents.DYED_COLOR, new net.minecraft.world.item.component.DyedItemColor(0x4a5a34, false));
-        stand2.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, jacket);
-        stand2.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, hat);
-        level.addFreshEntity(stand2);
+        // a clock on the north wall
         net.minecraft.world.entity.decoration.ItemFrame frame = new net.minecraft.world.entity.decoration.ItemFrame(level.getLevel(), clock, Direction.SOUTH);
         frame.setItem(new ItemStack(Items.CLOCK), false);
         level.addFreshEntity(frame);
