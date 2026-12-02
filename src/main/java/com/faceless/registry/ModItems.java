@@ -70,7 +70,7 @@ public final class ModItems {
     public static final DeferredItem<com.faceless.item.FlareItem> FLARE = ITEMS.register("flare",
             () -> new com.faceless.item.FlareItem(new Item.Properties().stacksTo(16)));
     public static final DeferredItem<com.faceless.item.WalkieTalkieItem> WALKIE_TALKIE = ITEMS.register("walkie_talkie",
-            () -> new com.faceless.item.WalkieTalkieItem(new Item.Properties().stacksTo(1)));
+            () -> new com.faceless.item.WalkieTalkieItem(new Item.Properties().stacksTo(16)));
     public static final DeferredItem<com.faceless.item.CamcorderItem> CAMCORDER = ITEMS.register("camcorder",
             () -> new com.faceless.item.CamcorderItem(new Item.Properties().stacksTo(1)));
 

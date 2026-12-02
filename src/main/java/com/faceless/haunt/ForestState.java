@@ -10,6 +10,8 @@ public class ForestState {
     public static final int PAGES = 8;
 
     public boolean active;
+    /** Which version of his woods this trip is in (see ModDimensions.FORESTS). */
+    public int variant;
     public int pages;
     /** Bit i set = forest page i has been taken. */
     public int takenMask;
@@ -72,6 +74,7 @@ public class ForestState {
     public CompoundTag save() {
         CompoundTag tag = new CompoundTag();
         tag.putBoolean("active", active);
+        tag.putInt("variant", variant);
         tag.putInt("pages", pages);
         tag.putInt("taken", takenMask);
         tag.putIntArray("sx", spotX);
@@ -88,6 +91,7 @@ public class ForestState {
     }
 
     public void load(CompoundTag tag) {
+        variant = tag.getInt("variant");
         reset();
         active = tag.getBoolean("active");
         pages = tag.getInt("pages");

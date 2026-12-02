@@ -1,0 +1,30 @@
+{
+  "type": "faceless:dead_forest",
+  "generator": {
+    "type": "minecraft:flat",
+    "settings": {
+      "biome": "faceless:dead_forest_snow",
+      "features": true,
+      "lakes": false,
+      "layers": [
+        {
+          "block": "minecraft:bedrock",
+          "height": 1
+        },
+        {
+          "block": "minecraft:dirt",
+          "height": 60
+        },
+        {
+          "block": "minecraft:grass_block",
+          "height": 1
+        },
+        {
+          "block": "minecraft:snow",
+          "height": 1
+        }
+      ],
+      "structure_overrides": []
+    }
+  }
+}

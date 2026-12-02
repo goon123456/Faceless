@@ -420,6 +420,10 @@ public final class HauntManager {
                 .then(Commands.literal("forest")
                         .executes(HauntManager::cmdForest)
                         .then(Commands.literal("leave").executes(HauntManager::cmdForestLeave))
+                        // straight into one version of his woods: bare, snow or burned
+                        .then(Commands.literal("bare").executes(ctx -> { DeadForest.nextVariant = 0; return cmdForest(ctx); }))
+                        .then(Commands.literal("snow").executes(ctx -> { DeadForest.nextVariant = 1; return cmdForest(ctx); }))
+                        .then(Commands.literal("burned").executes(ctx -> { DeadForest.nextVariant = 2; return cmdForest(ctx); }))
                         .then(Commands.literal("exit").executes(HauntManager::cmdForestExit)))
                 .then(Commands.literal("regard")
                         .executes(HauntManager::cmdAffection)

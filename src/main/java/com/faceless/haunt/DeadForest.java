@@ -69,18 +69,45 @@ public final class DeadForest {
     private DeadForest() {}
 
     public static boolean isForest(Level level) {
-        return level.dimension() == ModDimensions.DEAD_FOREST;
+        return ModDimensions.isForest(level.dimension());
     }
 
+    /** The first version of his woods (the bare, foggy one). */
     @Nullable
     public static ServerLevel level(MinecraftServer server) {
         return server.getLevel(ModDimensions.DEAD_FOREST);
     }
 
+    /** Version {@code variant} of his woods: 0 bare and foggy, 1 under deep snow, 2 burned black. */
+    @Nullable
+    public static ServerLevel level(MinecraftServer server, int variant) {
+        ServerLevel l = server.getLevel(ModDimensions.FORESTS.get(Math.floorMod(variant, ModDimensions.FORESTS.size())));
+        return l != null ? l : level(server);
+    }
+
+    /** Which version a trip goes to: the one a friend's already in (so you're taken to the same place), or any. */
+    /** For testing: the next trip goes to this version (then back to choosing). */
+    public static int nextVariant = -1;
+
+    private static int pickVariant(ServerPlayer player) {
+        if (nextVariant >= 0) {
+            int v = nextVariant;
+            nextVariant = -1;
+            return v;
+        }
+        for (ServerPlayer other : player.getServer().getPlayerList().getPlayers()) {
+            if (other == player) continue;
+            ForestState of = other.getData(com.faceless.registry.ModAttachments.HAUNT).forest;
+            if (of.active) return of.variant;
+        }
+        return player.getRandom().nextInt(ModDimensions.FORESTS.size());
+    }
+
     // ================================================================ entering
 
     public static boolean enter(ServerPlayer player, HauntData data) {
-        ServerLevel forest = level(player.getServer());
+        if (!data.forest.active) data.forest.variant = pickVariant(player);
+        ServerLevel forest = level(player.getServer(), data.forest.variant);
         if (forest == null) {
             Faceless.LOGGER.error("Dead Forest dimension is missing; is the mod's data pack loaded?");
             return false;
@@ -386,7 +413,7 @@ public final class DeadForest {
     public static void finish(ServerPlayer player, HauntData data, boolean escaped, boolean ending) {
         ForestState f = data.forest;
         clearLight(player);
-        ServerLevel forest = level(player.getServer());
+        ServerLevel forest = level(player.getServer(), f.variant);
         if (forest != null) {
             AABB everywhere = new AABB(-HALF - 64, 0, -HALF - 64, HALF + 64, 128, HALF + 64);
             forest.getEntitiesOfClass(PageEntity.class, everywhere, p -> p.isOwner(player)).forEach(PageEntity::discard);
@@ -656,8 +683,9 @@ public final class DeadForest {
 
     public static void clearLight(ServerPlayer player) {
         List<BeamLight> lights = BEAM.remove(player.getUUID());
-        ServerLevel forest = level(player.getServer());
-        if (lights == null || forest == null) return;
+        if (lights == null) return;
+        ServerLevel forest = level(player.getServer(), player.getData(com.faceless.registry.ModAttachments.HAUNT).forest.variant);
+        if (forest == null) return;
         for (BeamLight light : lights) {
             if (forest.getBlockState(light.pos).is(Blocks.LIGHT)) {
                 forest.setBlock(light.pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);

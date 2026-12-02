@@ -1,0 +1,44 @@
+{
+  "carvers": {},
+  "downfall": 0.0,
+  "effects": {
+    "fog_color": 2764342,
+    "sky_color": 0,
+    "water_color": 2105376,
+    "water_fog_color": 1052688,
+    "grass_color": 5991262,
+    "foliage_color": 5923928,
+    "mood_sound": {
+      "block_search_extent": 8,
+      "offset": 2.0,
+      "sound": "minecraft:ambient.cave",
+      "tick_delay": 3000
+    },
+    "music": {
+      "sound": "faceless:music.dead_forest",
+      "min_delay": 200,
+      "max_delay": 1200,
+      "replace_current_music": true
+    }
+  },
+  "features": [
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+      "faceless:dead_trees",
+      "faceless:dead_poles",
+      "minecraft:patch_dead_bush"
+    ]
+  ],
+  "has_precipitation": true,
+  "spawn_costs": {},
+  "spawners": {},
+  "temperature": -0.7
+}

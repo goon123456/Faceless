@@ -33,7 +33,7 @@ public final class ForestClient {
 
     public static boolean inForest() {
         Minecraft mc = Minecraft.getInstance();
-        return mc.level != null && mc.level.dimension() == ModDimensions.DEAD_FOREST;
+        return mc.level != null && ModDimensions.isForest(mc.level.dimension());
     }
 
     public static boolean active() {

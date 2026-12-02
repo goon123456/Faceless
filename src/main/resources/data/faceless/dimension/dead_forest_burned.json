@@ -1,0 +1,26 @@
+{
+  "type": "faceless:dead_forest",
+  "generator": {
+    "type": "minecraft:flat",
+    "settings": {
+      "biome": "faceless:dead_forest_burned",
+      "features": true,
+      "lakes": false,
+      "layers": [
+        {
+          "block": "minecraft:bedrock",
+          "height": 1
+        },
+        {
+          "block": "minecraft:dirt",
+          "height": 60
+        },
+        {
+          "block": "minecraft:coarse_dirt",
+          "height": 1
+        }
+      ],
+      "structure_overrides": []
+    }
+  }
+}
