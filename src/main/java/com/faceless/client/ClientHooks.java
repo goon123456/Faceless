@@ -42,6 +42,11 @@ public final class ClientHooks {
         StaticEffect.sick(what, ticks);
     }
 
+    /** Someone near is (or isn't) on one of his branches (see ImpalePose). */
+    public static void impaled(int entity, boolean on) {
+        ImpalePose.set(entity, on);
+    }
+
     /** The impaling (see ImpaleScreen). */
     public static void impale(int phase, int tries, float zone) {
         ImpaleScreen.handle(phase, tries, zone);

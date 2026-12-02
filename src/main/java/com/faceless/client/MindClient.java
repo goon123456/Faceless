@@ -163,6 +163,7 @@ public final class MindClient {
     public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
         puppet = null;
         Landmarks.onLoggingOut();
+        ImpalePose.clear();
         Darkness.fromServer(false);
         Darkness.seesInDark(false);
         inverted = 0;

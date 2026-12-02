@@ -164,6 +164,7 @@ public final class Impaling {
             ServerPlayer p = event.getServer().getPlayerList().getPlayer(e.getKey());
             Pin pin = e.getValue();
             if (p == null || !p.isAlive() || p.level() != pin.level) {
+                if (p != null) seen(p, false);
                 it.remove();
                 continue;
             }
@@ -179,6 +180,8 @@ public final class Impaling {
             float yaw = pin.tree.out().toYRot();
             if (pin.age == 40) p.teleportTo(p.serverLevel(), at.x, at.y, at.z, yaw, 10f);
             else if (p.position().distanceToSqr(at) > 0.01) p.teleportTo(p.serverLevel(), at.x, at.y, at.z, p.getYRot(), p.getXRot());
+            if (pin.age == 41 || pin.age % 100 == 0) seen(p, true); // (and again now and then, for anyone who's come near since)
+            p.setYBodyRot(yaw);
             p.setDeltaMovement(Vec3.ZERO);
             p.fallDistance = 0;
         }
@@ -232,8 +235,16 @@ public final class Impaling {
         pin.lastTry = pin.age;
     }
 
+    /** Tells everyone near that {@code p} is (or isn't) on a branch: they see the point through them, their hands on it. */
+    private static void seen(ServerPlayer p, boolean on) {
+        for (ServerPlayer o : p.serverLevel().players()) {
+            if (o.distanceToSqr(p) < 160 * 160) Net.send(o, new com.faceless.network.ImpaledPayload(p.getId(), on));
+        }
+    }
+
     private static void release(ServerPlayer p, Pin pin) {
         PINS.remove(p.getUUID());
+        seen(p, false);
         Net.send(p, new ImpalePayload(ImpalePayload.END, 0, 0f));
         // off the end of the branch, and down to the ground at the foot of it
         Direction out = pin.tree.out();
@@ -272,6 +283,7 @@ public final class Impaling {
     public static boolean bodyOnBranch(ServerPlayer dead, CorpseEntity body) {
         Pin pin = PINS.remove(dead.getUUID());
         if (pin == null) return false;
+        seen(dead, false);
         Net.send(dead, new ImpalePayload(ImpalePayload.END, 0, 0f));
         body.setLie(CorpseEntity.Lie.IMPALED);
         body.setAnchor(pin.tree.impale());
