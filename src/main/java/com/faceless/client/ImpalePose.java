@@ -87,7 +87,9 @@ public final class ImpalePose {
         PoseStack ps = event.getPoseStack();
         ps.pushPose();
         ps.translate(Mth.lerp(partial, p.xo, p.getX()) - cam.x, Mth.lerp(partial, p.yo, p.getY()) - cam.y, Mth.lerp(partial, p.zo, p.getZ()) - cam.z);
-        ps.mulPose(com.mojang.math.Axis.YP.rotationDegrees(180f - Mth.rotLerp(partial, p.yBodyRotO, p.yBodyRot)));
+        // (square to where you're looking: you can't turn on it, so body and eyes face the same way)
+        p.yBodyRot = p.yBodyRotO = p.getYRot();
+        ps.mulPose(com.mojang.math.Axis.YP.rotationDegrees(180f - p.getViewYRot(partial)));
         ps.scale(-1f, -1f, 1f);
         ps.translate(0f, -1.501f, 0f);
         // (out of your eyes: a little forward and down, as your own arm sits in first person)
@@ -101,6 +103,7 @@ public final class ImpalePose {
         m.leftArm.render(ps, skin, light, OverlayTexture.NO_OVERLAY);
         m.rightSleeve.render(ps, skin, light, OverlayTexture.NO_OVERLAY);
         m.leftSleeve.render(ps, skin, light, OverlayTexture.NO_OVERLAY);
+        // the branch whole: up from under you, through where your chest is, out to the point
         m.body.translateAndRotate(ps);
         Point.drawPoint(ps, buffers, light);
         buffers.endBatch();
@@ -117,7 +120,7 @@ public final class ImpalePose {
     /** The branch through them: the pale wood behind, and out of the front of the chest, its point, dark with blood. */
     private static final class Point extends RenderLayer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> {
         private static final ResourceLocation BARK = Faceless.id("textures/block/spindly_bark.png");
-        private static ModelPart sWood, sWet, sTip;
+        private static ModelPart sWood, sWet, sTip, sCore;
         private final ModelPart wood, wet, tip;
 
         Point(RenderLayerParent<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> parent) {
@@ -126,6 +129,7 @@ public final class ImpalePose {
             // (model space: the body's front is -z; the chest about 4 down from the neck)
             mesh.getRoot().addOrReplaceChild("wood", CubeListBuilder.create().texOffs(0, 0).addBox(-1.5f, 3f, 1.6f, 3, 3, 6), PartPose.ZERO);
             mesh.getRoot().addOrReplaceChild("wet", CubeListBuilder.create().texOffs(8, 8).addBox(-1.5f, 3f, -11f, 3, 3, 9.2f), PartPose.ZERO);
+            mesh.getRoot().addOrReplaceChild("core", CubeListBuilder.create().texOffs(0, 0).addBox(-1.5f, 3f, -2.2f, 3, 3, 4f), PartPose.ZERO);
             mesh.getRoot().addOrReplaceChild("tip", CubeListBuilder.create().texOffs(16, 16).addBox(-0.9f, 3.6f, -14f, 1.8f, 1.8f, 3.2f), PartPose.ZERO);
             ModelPart root = LayerDefinition.create(mesh, 32, 32).bakeRoot();
             wood = root.getChild("wood");
@@ -134,13 +138,15 @@ public final class ImpalePose {
             sWood = wood;
             sWet = wet;
             sTip = tip;
+            sCore = root.getChild("core");
         }
 
         /** The point, at the body's own place (the pose stack already there). */
         static void drawPoint(PoseStack ps, MultiBufferSource buffers, int light) {
             if (sWood == null) return;
             var vc = buffers.getBuffer(RenderType.entityCutoutNoCull(BARK));
-            // (not the branch behind you: from in your own eyes it would only show at the bottom of the view)
+            sWood.render(ps, vc, light, OverlayTexture.NO_OVERLAY);
+            sCore.render(ps, vc, light, OverlayTexture.NO_OVERLAY, 0xFF6A1E1A);
             sWet.render(ps, vc, light, OverlayTexture.NO_OVERLAY, 0xFF8A2A24);
             sTip.render(ps, vc, light, OverlayTexture.NO_OVERLAY, 0xFF5E0C0A);
         }

@@ -68,8 +68,7 @@ public final class SpindlyTree {
         if (!earth && !(anyGround && ground.isFaceSturdy(level, base.below(), Direction.UP))) return null;
         int total = 12 + r.nextInt(5);
         for (int y = 0; y <= total; y++) if (!level.getBlockState(base.above(y)).isAir()) return null;
-        int leader = 2 + r.nextInt(2);
-        int trunkHeight = total - leader - 1;
+        int trunkHeight = 5 + r.nextInt(3);
         Plan plan = new Plan();
         List<BlockPos> trunk = new ArrayList<>();
         for (int y = 0; y < trunkHeight; y++) {
@@ -94,36 +93,35 @@ public final class SpindlyTree {
         plan.grow(low, near, Part.BRANCH);
         plan.grow(near, impale, Part.BRANCH);
 
-        // the top: the trunk thins to a branch, crooked, and then a twig
+        // the crown: the trunk forks into big limbs, up and out at a slant, each forking again
         BlockPos top = trunk.get(trunkHeight - 1);
-        BlockPos crown = reach(level, plan, top, Direction.UP, leader + 1 + r.nextInt(2), leader, r, true);
-        // the fingers: four to six from the top part of the trunk, out and then curling up; a couple more off the crown
-        int fingers = 4 + r.nextInt(3);
-        int lowest = Math.max(4, (int) (trunkHeight * 0.55));
+        limb(level, plan, top, Direction.UP, Direction.Plane.HORIZONTAL.getRandomDirection(r), 6 + r.nextInt(3), 0.7f, r, 2);
+        int scaffolds = 3 + r.nextInt(2);
         int first = r.nextInt(4);
-        for (int i = 0; i < fingers; i++) {
+        for (int i = 0; i < scaffolds; i++) {
             Direction d = sides.get((first + i) % 4);
-            for (int attempt = 0; attempt < 3; attempt++) {
-                BlockPos from = trunk.get(lowest + r.nextInt(trunkHeight - lowest));
-                if (!reach(level, plan, from, d, 6 + r.nextInt(4), 2 + r.nextInt(2), r, false).equals(from)) break;
-            }
+            BlockPos from = trunk.get(trunkHeight - 1 - (i >= 2 ? 1 + r.nextInt(2) : r.nextInt(2)));
+            limb(level, plan, from, d, d, 8 + r.nextInt(4), 0.38f + r.nextFloat() * 0.17f, r, 2);
         }
-        // lower down, a stump or two where branches broke off long ago (never over the body)
-        int stubs = 1 + r.nextInt(3);
-        for (int i = 0; i < stubs && lowest > low.getY() - base.getY() + 3; i++) {
-            BlockPos from = trunk.get(low.getY() - base.getY() + 2 + r.nextInt(lowest - (low.getY() - base.getY()) - 2));
+        // a lower limb or two, further out before they climb
+        int lower = r.nextInt(3);
+        for (int i = 0; i < lower; i++) {
+            int at = low.getY() - base.getY() + 2 + r.nextInt(Math.max(1, trunkHeight - (low.getY() - base.getY()) - 3));
+            if (at >= trunkHeight) continue;
             Direction d = sides.get(r.nextInt(4));
             if (d == out) continue;
+            limb(level, plan, trunk.get(at), d, d, 4 + r.nextInt(3), 0.35f, r, 1);
+        }
+        // and a stump where one broke off long ago (never over the body)
+        if (r.nextBoolean()) {
+            Direction d = sides.get(r.nextInt(4));
+            BlockPos from = trunk.get(Math.min(trunkHeight - 2, low.getY() - base.getY() + 1 + r.nextInt(2)));
             BlockPos c = from.relative(d);
-            if (free(level, plan, c, from)) plan.grow(from, c, Part.BRANCH);
+            if (d != out && free(level, plan, c, from)) plan.grow(from, c, Part.BRANCH);
         }
-        List<BlockPos> crooked = new ArrayList<>();
-        for (Map.Entry<BlockPos, Part> e : plan.parts.entrySet()) {
-            if (e.getValue() == Part.BRANCH && e.getKey().getY() > top.getY()) crooked.add(e.getKey());
-        }
-        for (int i = 0; i < 2 && !crooked.isEmpty(); i++) {
-            reach(level, plan, crooked.get(r.nextInt(crooked.size())), Direction.Plane.HORIZONTAL.getRandomDirection(r), 2 + r.nextInt(2), 0, r, false);
-        }
+        int highest = base.getY();
+        for (BlockPos p : plan.parts.keySet()) highest = Math.max(highest, p.getY());
+        BlockPos crown = new BlockPos(base.getX(), highest, base.getZ());
         if (crown.getY() - base.getY() < 10) return null; // (it couldn't get up: something's in the way)
 
         // into the world, joined up as planned (and left that way: nothing else joins on)
@@ -142,46 +140,41 @@ public final class SpindlyTree {
     }
 
     /**
-     * A crooked branch growing from {@code from}, starting {@code first}: thick for {@code thick} blocks, then thin twig.
-     * It grows in runs: a finger goes out a way, then up, then out a little more (or crooks aside), then up again,
-     * reaching; the crown mostly up, with a jog to one side now and then. Where it'd run into anything (or brush another
-     * branch) it turns, or stops. Its end might split into a fingertip or two. Where it ended.
+     * A limb growing from {@code from}: first {@code first}, then on toward {@code heading}, climbing as it goes
+     * ({@code rise} of its steps up, spread evenly, so it runs at a slant), with a kink aside now and then. Partway it
+     * forks ({@code forks} more times down), the fork going off to one side and up. Its last couple of steps are twig.
+     * Where it'd run into anything (or brush another part of the tree) it turns up, or stops. Where it ended.
      */
-    private static BlockPos reach(LevelAccessor level, Plan plan, BlockPos from, Direction first, int length, int thick, RandomSource r,
-                                  boolean crown) {
+    private static BlockPos limb(LevelAccessor level, Plan plan, BlockPos from, Direction first, Direction heading, int length, float rise,
+                                 RandomSource r, int forks) {
         BlockPos at = from;
-        Direction heading = first.getAxis().isHorizontal() ? first : Direction.Plane.HORIZONTAL.getRandomDirection(r);
-        Direction side = r.nextBoolean() ? heading.getClockWise() : heading.getCounterClockWise();
-        Direction dir = first;
-        int run = crown ? 2 + r.nextInt(2) : 2 + r.nextInt(2);
+        float climb = r.nextFloat() * 0.5f;
+        int forkAt = forks > 0 ? 2 + r.nextInt(3) : -1, forkAgain = forks > 1 && length > 7 ? forkAt + 3 + r.nextInt(2) : -1;
         for (int i = 0; i < length; i++) {
+            Direction dir;
+            if (i == 0) {
+                dir = first;
+            } else {
+                climb += rise;
+                if (climb >= 1f) {
+                    climb -= 1f;
+                    dir = Direction.UP;
+                } else {
+                    dir = r.nextFloat() < 0.12f ? (r.nextBoolean() ? heading.getClockWise() : heading.getCounterClockWise()) : heading;
+                }
+            }
             BlockPos next = at.relative(dir);
             if (!free(level, plan, next, at)) {
-                // blocked: up instead (or, going up, out)
-                dir = i == 0 ? dir : dir == Direction.UP ? heading : Direction.UP;
+                if (i == 0) break;
+                dir = dir == Direction.UP ? heading : Direction.UP;
                 next = at.relative(dir);
-                if (i == 0 || !free(level, plan, next, at)) break;
-                run = 1 + r.nextInt(2);
+                if (!free(level, plan, next, at)) break;
             }
-            plan.grow(at, next, i < thick ? Part.BRANCH : Part.TWIG);
+            plan.grow(at, next, i < length - 2 ? Part.BRANCH : Part.TWIG);
             at = next;
-            if (--run > 0) continue;
-            // the end of a run: turn
-            if (crown) {
-                dir = dir == Direction.UP ? side : Direction.UP;
-                run = dir == Direction.UP ? 2 + r.nextInt(2) : 1;
-            } else if (dir == Direction.UP) {
-                dir = r.nextFloat() < 0.75f ? heading : side;
-                run = 1 + r.nextInt(3);
-            } else {
-                dir = r.nextFloat() < 0.75f ? Direction.UP : dir == heading ? side : heading;
-                run = dir == Direction.UP ? 1 + r.nextInt(2) : 1;
-            }
-        }
-        if (at != from && !crown) {
-            for (Direction tip : new Direction[] {Direction.UP, side}) {
-                BlockPos c = at.relative(tip);
-                if (r.nextFloat() < 0.4f && free(level, plan, c, at)) plan.grow(at, c, Part.TWIG);
+            if (i == forkAt || i == forkAgain) {
+                Direction side = r.nextBoolean() ? heading.getClockWise() : heading.getCounterClockWise();
+                limb(level, plan, at, side, r.nextFloat() < 0.5f ? side : heading, 4 + r.nextInt(3), 0.45f + r.nextFloat() * 0.2f, r, forks - 1);
             }
         }
         return at;

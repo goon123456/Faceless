@@ -1699,7 +1699,7 @@ public class FacelessGameTests {
             int trunk = 0;
             while (level.getBlockState(c.above(trunk)).is(com.faceless.registry.ModBlocks.SPINDLY_TRUNK.get())) trunk++;
             int rooted = 0;
-            helper.assertTrue(trunk >= 8, "a trunk: " + trunk);
+            helper.assertTrue(trunk >= 5 && trunk <= 7, "a trunk, forking into limbs: " + trunk);
             for (BlockPos p : tree.blocks()) {
                 var st = level.getBlockState(p);
                 helper.assertTrue(com.faceless.world.SpindlyTree.part(st), "all of it his tree's wood: " + st);

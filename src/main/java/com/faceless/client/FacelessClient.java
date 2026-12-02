@@ -17,6 +17,7 @@ public class FacelessClient {
         container.registerExtensionPoint(net.neoforged.neoforge.client.gui.IConfigScreenFactory.class,
                 (mod, parent) -> SettingsGate.open(container, parent));
         modBus.addListener(FacelessClient::onRegisterRenderers);
+        modBus.addListener(SpindlyMesh::onModifyBakingResult);
         modBus.addListener(FacelessClient::onRegisterLayers);
         modBus.addListener(FacelessClient::onRegisterGuiLayers);
         modBus.addListener(FacelessClient::onRegisterDimensionEffects);
