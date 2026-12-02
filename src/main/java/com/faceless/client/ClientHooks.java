@@ -43,13 +43,13 @@ public final class ClientHooks {
     }
 
     /** Someone near is (or isn't) on one of his branches (see ImpalePose). */
-    public static void impaled(int entity, boolean on) {
-        ImpalePose.set(entity, on);
+    public static void impaled(int entity, boolean on, int way, int left) {
+        ImpalePose.set(entity, on, way, left);
     }
 
     /** The impaling (see ImpaleScreen). */
-    public static void impale(int phase, int tries, float zone) {
-        ImpaleScreen.handle(phase, tries, zone);
+    public static void impale(int phase, int tries, float zone, int way, int left) {
+        ImpaleScreen.handle(phase, tries, zone, way, left);
     }
 
     public static void nightmare(int ticks) {

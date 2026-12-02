@@ -164,5 +164,6 @@
   "subtitles.faceless.impale_drag": "Something is dragged",
   "subtitles.faceless.impale_stab": "Something wet tears",
   "faceless.impale.pull": "PULL YOURSELF FREE",
+  "faceless.impale.left": "%s branches still through you",
   "faceless.impale.hint": "Press SPACE when the line is in the pale mark"
 }

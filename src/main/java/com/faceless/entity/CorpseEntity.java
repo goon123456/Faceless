@@ -66,6 +66,8 @@ public class CorpseEntity extends Entity {
     private static final EntityDataAccessor<Integer> CARRIER = SynchedEntityData.defineId(CorpseEntity.class, EntityDataSerializers.INT);
     /** Cut open (the wrists; an animal's throat): it's bleeding out. */
     private static final EntityDataAccessor<Boolean> CUT = SynchedEntityData.defineId(CorpseEntity.class, EntityDataSerializers.BOOLEAN);
+    /** Run through on one of his trees: how (see ImpaleWay). */
+    private static final EntityDataAccessor<Byte> WAY = SynchedEntityData.defineId(CorpseEntity.class, EntityDataSerializers.BYTE);
 
     public final Inside items = new Inside(this);
     private int age;
@@ -121,6 +123,7 @@ public class CorpseEntity extends Entity {
         builder.define(POSE, new CompoundTag());
         builder.define(CARRIER, -1);
         builder.define(CUT, false);
+        builder.define(WAY, (byte) 0);
     }
 
     // ================================================================ what it is
@@ -135,6 +138,14 @@ public class CorpseEntity extends Entity {
 
     public Lie lie() {
         return Lie.of(entityData.get(LIE));
+    }
+
+    public com.faceless.death.ImpaleWay way() {
+        return com.faceless.death.ImpaleWay.of(entityData.get(WAY));
+    }
+
+    public void setWay(com.faceless.death.ImpaleWay way) {
+        entityData.set(WAY, (byte) way.ordinal());
     }
 
     public void setLie(Lie lie) {
@@ -246,6 +257,21 @@ public class CorpseEntity extends Entity {
         if (holds.isEmpty()) return null;
         double[] at = holds.get(0);
         Ragdoll.Shape shape = Ragdoll.Shape.values()[Mth.clamp(pose.getByte("shape"), 0, Ragdoll.Shape.values().length - 1)];
+        var way = way();
+        double[][] pts = Ragdoll.points(pose);
+        if (shape.person() && pts != null && way != com.faceless.death.ImpaleWay.CHEST && way != com.faceless.death.ImpaleWay.CROWN) {
+            double hx = (pts[0][Ragdoll.HIP_L] + pts[0][Ragdoll.HIP_R]) / 2, hy = (pts[1][Ragdoll.HIP_L] + pts[1][Ragdoll.HIP_R]) / 2,
+                    hz = (pts[2][Ragdoll.HIP_L] + pts[2][Ragdoll.HIP_R]) / 2;
+            double sx = (pts[0][Ragdoll.SH_L] + pts[0][Ragdoll.SH_R]) / 2, sy = (pts[1][Ragdoll.SH_L] + pts[1][Ragdoll.SH_R]) / 2,
+                    sz = (pts[2][Ragdoll.SH_L] + pts[2][Ragdoll.SH_R]) / 2;
+            double y0 = Math.toRadians(getYRot());
+            return switch (way) {
+                // (down the stake from between their legs; off the underside of them; off the point out of their throat)
+                case STAKE -> new Vec3(hx, hy - 0.15, hz);
+                case BACK -> new Vec3(Mth.lerp(0.7, sx, hx), Mth.lerp(0.7, sy, hy) - 0.2, Mth.lerp(0.7, sz, hz));
+                default -> new Vec3(sx - Math.sin(y0) * 0.45, sy + 0.05, sz + Math.cos(y0) * 0.45);
+            };
+        }
         double surface = shape.person() ? shape.torsoR * pose.getDouble("scale") : pose.getFloat("w") / 2.0;
         double a = Math.toRadians(getYRot()), out = surface + 0.3;
         return new Vec3(at[1] - Math.sin(a) * out, at[2] - 0.03, at[3] + Math.cos(a) * out);
@@ -492,7 +518,12 @@ public class CorpseEntity extends Entity {
                 } else {
                     ax = getX(); ay = getY() + 1.2; az = getZ();
                 }
-                rd = runThrough(shape, w, h, yaw, ax, ay, az, r);
+                var way = way();
+                if (!shape.person() || way == com.faceless.death.ImpaleWay.CHEST || way == com.faceless.death.ImpaleWay.CROWN) {
+                    rd = runThrough(shape, w, h, yaw, ax, ay, az, r);
+                } else {
+                    rd = impaled(way, shape, w, h, yaw, ax, ay, az);
+                }
             }
             default -> {
                 rd = Ragdoll.standing(shape, w, h, yaw, getX(), getY(), getZ(), Ragdoll.onItsBack(shape, w, h));
@@ -592,6 +623,58 @@ public class CorpseEntity extends Entity {
         // arms and legs just hang
         for (int i : new int[] {Ragdoll.HAND_L, Ragdoll.HAND_R, Ragdoll.FOOT_L, Ragdoll.FOOT_R}) {
             rd.push(i, fx * 0.02 + (r.nextDouble() - 0.5) * 0.03, 0, fz * 0.02 + (r.nextDouble() - 0.5) * 0.03);
+        }
+        return rd;
+    }
+
+    /**
+     * A person run through some other way than through the chest (see ImpaleWay), the branch block at {@code (ax, ay,
+     * az)} (its middle), pointing out {@code yaw}: sat on its upturned point, the stake up through them; laid face up
+     * over its end, it up through the small of their back, head, arms and legs left to hang; or against the trunk, it
+     * through their neck. Pinned on it; the rest hangs.
+     */
+    private static Ragdoll impaled(com.faceless.death.ImpaleWay way, Ragdoll.Shape shape, double w, double h, double yaw, double ax, double ay,
+                                   double az) {
+        double k = shape == Ragdoll.Shape.PERSON ? 0.9375 / 16 : h / shape.height;
+        double a = Math.toRadians(yaw);
+        double ox = -Math.sin(a), oz = Math.cos(a); // (out along the branch)
+        Ragdoll rd;
+        switch (way) {
+            case STAKE -> {
+                // the crotch just over the branch's end, the stake up through them; upright, and stays so
+                rd = Ragdoll.standing(shape, w, h, yaw, ax, ay + 0.4, az, false);
+                for (int i : new int[] {Ragdoll.HIP_L, Ragdoll.HIP_R, Ragdoll.SH_L, Ragdoll.SH_R, Ragdoll.HEAD}) rd.pin(i);
+            }
+            case BACK -> {
+                // laid out: head toward the end of the branch, feet toward the trunk, face up, the belly over the point
+                rd = Ragdoll.standing(shape, w, h, yaw + 180, ax, ay, az, false);
+                double[][] p = rd.points();
+                Ragdoll.Frame f = Ragdoll.frame(shape, p);
+                double[] up = {ox, 0, oz}, back = {0, -1, 0};
+                double[] right = {up[1] * back[2] - up[2] * back[1], up[2] * back[0] - up[0] * back[2], up[0] * back[1] - up[1] * back[0]};
+                double belly = (shape.shY - shape.hipY) * k * 0.3;
+                double cx = ax - up[0] * belly, cy = ay + 0.95, cz = az - up[2] * belly;
+                for (int i = 0; i < p[0].length; i++) {
+                    double vx = p[0][i] - f.ox(), vy = p[1][i] - f.oy(), vz = p[2][i] - f.oz();
+                    double lr = vx * f.right()[0] + vy * f.right()[1] + vz * f.right()[2];
+                    double lu = vx * f.up()[0] + vy * f.up()[1] + vz * f.up()[2];
+                    double lb = vx * f.back()[0] + vy * f.back()[1] + vz * f.back()[2];
+                    p[0][i] = cx + right[0] * lr + up[0] * lu + back[0] * lb;
+                    p[1][i] = cy + right[1] * lr + up[1] * lu + back[1] * lb;
+                    p[2][i] = cz + right[2] * lr + up[2] * lu + back[2] * lb;
+                }
+                rd.place(p);
+                for (int i : new int[] {Ragdoll.HIP_L, Ragdoll.HIP_R, Ragdoll.SH_L, Ragdoll.SH_R}) rd.pin(i);
+                // (and down they go: head back, arms and legs)
+                rd.push(Ragdoll.HEAD, 0, -0.05, 0);
+                for (int i : new int[] {Ragdoll.HAND_L, Ragdoll.HAND_R, Ragdoll.FOOT_L, Ragdoll.FOOT_R}) rd.push(i, 0, -0.04, 0);
+            }
+            default -> {
+                // THROAT: their back to the trunk, the branch through their neck, feet off the ground
+                double x = ax - ox * 0.4, z = az - oz * 0.4;
+                rd = Ragdoll.standing(shape, w, h, yaw, x, ay - shape.neckY * k, z, false);
+                for (int i : new int[] {Ragdoll.HEAD, Ragdoll.SH_L, Ragdoll.SH_R}) rd.pin(i);
+            }
         }
         return rd;
     }
@@ -870,6 +953,7 @@ public class CorpseEntity extends Entity {
         forHim = tag.hasUUID("ForHim") ? tag.getUUID("ForHim") : null;
         countedFor = tag.contains("CountedFor") ? tag.getLong("CountedFor") : -1;
         entityData.set(CUT, tag.getBoolean("Cut"));
+        entityData.set(WAY, tag.getByte("Way"));
         pooled = tag.getBoolean("Pooled");
         NonNullList<ItemStack> list = NonNullList.withSize(items.getContainerSize(), ItemStack.EMPTY);
         net.minecraft.world.ContainerHelper.loadAllItems(tag, list, registryAccess());
@@ -881,6 +965,7 @@ public class CorpseEntity extends Entity {
     protected void addAdditionalSaveData(CompoundTag tag) {
         tag.put("Looks", looks());
         tag.putByte("Lie", entityData.get(LIE));
+        tag.putByte("Way", entityData.get(WAY));
         tag.putByte("Stage", stage());
         tag.putBoolean("Drained", drained());
         tag.putLong("Died", died());

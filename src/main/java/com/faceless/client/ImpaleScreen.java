@@ -34,16 +34,20 @@ public class ImpaleScreen extends Screen {
     private boolean waiting = true;
     private float flash;
     private String result = "";
+    /** How they're on it; how many branches are still through them (up in the crown, three). */
+    private com.faceless.death.ImpaleWay way = com.faceless.death.ImpaleWay.CHEST;
+    private int left = 1;
 
     private ImpaleScreen() {
         super(Component.empty());
     }
 
     /** From the server. */
-    public static void handle(int phase, int tries, float zone) {
+    public static void handle(int phase, int tries, float zone, int way, int left) {
         Minecraft mc = Minecraft.getInstance();
         if (phase == ImpalePayload.START) {
             open = new ImpaleScreen();
+            open.way = com.faceless.death.ImpaleWay.of(way);
             if (camera == null) camera = mc.options.getCameraType();
             mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
             if (!mc.options.hideGui) {
@@ -59,6 +63,8 @@ public class ImpaleScreen extends Screen {
             }
             open.tries = tries;
             open.zone = zone;
+            open.way = com.faceless.death.ImpaleWay.of(way);
+            open.left = left;
             open.mark = 0.2f + RAND.nextFloat() * 0.6f;
             open.tryStart = open.age;
             open.waiting = false;
@@ -113,6 +119,8 @@ public class ImpaleScreen extends Screen {
         float t = age + partial;
         // black, then slowly back
         float dark = t < 20 ? t / 20f : t < 95 ? 1f : Mth.clamp(1f - (t - 95) / 60f, 0f, 1f);
+        // (on the stake there's no getting off: a little while seeing where you are, and then it goes dark for good)
+        if (way == com.faceless.death.ImpaleWay.STAKE && t > 215) dark = Math.max(dark, Mth.clamp((t - 215) / 60f, 0f, 1f));
         if (dark > 0f) g.fill(0, 0, w, h, ((int) (dark * 255) << 24));
         // red at the edges when it goes in (and a little each time it tears)
         if (flash > 0f) {
@@ -132,6 +140,7 @@ public class ImpaleScreen extends Screen {
         int bw = Math.min(260, w - 40), bx = (w - bw) / 2, by = h - 60;
         g.drawCenteredString(font, Component.translatable("faceless.impale.pull"), w / 2, by - 30, 0xFFD8D0C8);
         g.drawCenteredString(font, Component.translatable("faceless.impale.hint"), w / 2, by - 18, 0xFF8A8078);
+        if (left > 1) g.drawCenteredString(font, Component.translatable("faceless.impale.left", left), w / 2, by - 42, 0xFFB04040);
         g.fill(bx - 1, by - 1, bx + bw + 1, by + 11, 0xFF000000);
         g.fill(bx, by, bx + bw, by + 10, 0xFF2A0F0F);
         int z0 = bx + (int) ((mark - zone / 2) * bw), z1 = bx + (int) ((mark + zone / 2) * bw);

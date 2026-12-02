@@ -2,6 +2,7 @@ package com.faceless.haunt;
 
 import com.faceless.Faceless;
 import com.faceless.config.FacelessConfig;
+import com.faceless.death.ImpaleWay;
 import com.faceless.entity.CorpseEntity;
 import com.faceless.network.ImpalePayload;
 import com.faceless.network.JumpscarePayload;
@@ -42,16 +43,26 @@ public final class Impaling {
     public static final ResourceKey<DamageType> IMPALED = ResourceKey.create(Registries.DAMAGE_TYPE, Faceless.id("impaled"));
     public static final int TRIES = 4;
     /** Ticks from the start: black (and the dragging) until the branch; the fade back; the first try. */
-    private static final int STAB = 75, TRY_AT = 150, GIVE_UP = 20 * 40;
+    private static final int STAB = 75, TRY_AT = 150, GIVE_UP = 20 * 40, STAKE_DEATH = 280;
 
     private static final class Pin {
         final SpindlyTree.Grown tree;
         final Level level;
-        int age, tries = TRIES;
+        /** How they're on it; the branch block it's at (see hangAt); which way it points out; branches still through them. */
+        final ImpaleWay way;
+        final BlockPos anchor;
+        final Direction dir;
+        int left;
+        int age, tries;
         int waitTry = -1, lastTry;
-        Pin(SpindlyTree.Grown tree, Level level) {
+        Pin(SpindlyTree.Grown tree, Level level, ImpaleWay way, BlockPos anchor, Direction dir) {
             this.tree = tree;
             this.level = level;
+            this.way = way;
+            this.anchor = anchor;
+            this.dir = dir;
+            this.left = way.count();
+            this.tries = way.tries();
         }
     }
 
@@ -82,12 +93,26 @@ public final class Impaling {
         return player.getRandom().nextInt(3) == 0;
     }
 
-    /** Starts it: grows one of his trees near them (into open air), and they're on it. False if there's nowhere. */
+    /** Starts it, some way or other (see ImpaleWay). */
     public static boolean start(ServerPlayer player) {
+        return start(player, null);
+    }
+
+    /** Which way, mostly: through the chest the most, the stake (no getting off it) the least. */
+    private static ImpaleWay pick(net.minecraft.util.RandomSource r) {
+        int n = r.nextInt(100);
+        return n < 30 ? ImpaleWay.CHEST : n < 50 ? ImpaleWay.CROWN : n < 70 ? ImpaleWay.BACK : n < 88 ? ImpaleWay.THROAT : ImpaleWay.STAKE;
+    }
+
+    /** Starts it ({@code way}, or any): onto the nearest of his trees (one grows if he has none), and they're on it. False if there's nowhere. */
+    public static boolean start(ServerPlayer player, @Nullable ImpaleWay way) {
         ServerLevel level = player.serverLevel();
         // the nearest of his trees to where he took them (one with its low branch free)
-        SpindlyTree.Grown tree = nearestTree(level, player.blockPosition());
         var r = player.getRandom();
+        if (way == null) way = pick(r);
+        // (one with the room for it, if there's one near; else any)
+        SpindlyTree.Grown tree = nearestTree(level, player.blockPosition(), way, r);
+        if (tree == null) tree = nearestTree(level, player.blockPosition());
         // (none of his trees anywhere yet: one grows, there and then)
         for (int i = 0; i < 40 && tree == null; i++) {
             double a = r.nextDouble() * Math.PI * 2, far = 6 + r.nextDouble() * 18;
@@ -98,10 +123,12 @@ public final class Impaling {
         }
         if (tree == null) return false;
         com.faceless.world.SpindlyTrees.remember(level, tree.base());
-        PINS.put(player.getUUID(), new Pin(tree, level));
+        Pin pin = place(level, tree, way, r);
+        Faceless.LOGGER.debug("Impaling {}: wanted {}, got {} at {} facing {}", player.getName().getString(), way, pin.way, pin.anchor, pin.dir);
+        PINS.put(player.getUUID(), pin);
         LAST.put(player.getUUID(), player.getServer().overworld().getGameTime());
         Net.send(player, new JumpscarePayload(5));
-        Net.send(player, new ImpalePayload(ImpalePayload.START, TRIES, 0f));
+        Net.send(player, new ImpalePayload(ImpalePayload.START, pin.tries, 0f, pin.way.ordinal(), pin.left));
         player.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 60, 0, false, false));
         com.faceless.ai.Events.note(player, "impaled", "you ran them through on one of your trees and left them there to pull themselves off");
         return true;
@@ -113,8 +140,14 @@ public final class Impaling {
      */
     @Nullable
     static SpindlyTree.Grown nearestTree(ServerLevel level, BlockPos from) {
+        return nearestTree(level, from, ImpaleWay.CHEST, null);
+    }
+
+    /** As above, one where there's the room to put someone on it {@code way}. */
+    @Nullable
+    static SpindlyTree.Grown nearestTree(ServerLevel level, BlockPos from, ImpaleWay way, @Nullable net.minecraft.util.RandomSource r) {
         java.util.List<BlockPos> tried = new java.util.ArrayList<>();
-        for (int n = 0; n < 8; n++) {
+        for (int n = 0; n < 24; n++) {
             BlockPos base = nearestExcept(level, from, tried);
             if (base == null) return null;
             tried.add(base);
@@ -127,7 +160,9 @@ public final class Impaling {
                     if (!level.getBlockState(tip.relative(d)).isAir() || !level.getBlockState(tip.relative(d).below()).isAir()) continue;
                     boolean taken = !level.getEntitiesOfClass(CorpseEntity.class, new net.minecraft.world.phys.AABB(tip).inflate(1.5)).isEmpty();
                     if (taken) continue;
-                    return new SpindlyTree.Grown(base, tip, d, 0, java.util.List.of());
+                    SpindlyTree.Grown tree = new SpindlyTree.Grown(base, tip, d, 0, java.util.List.of());
+                    if (way != ImpaleWay.CHEST && r != null && place(level, tree, way, r).way != way) continue;
+                    return tree;
                 }
             }
         }
@@ -149,12 +184,67 @@ public final class Impaling {
         return best;
     }
 
-    /** Where they hang: their feet below the branch, the branch through their chest, facing out along it. */
-    private static Vec3 hangAt(SpindlyTree.Grown tree) {
-        BlockPos b = tree.impale();
-        // (just off the end of it, so the body fits upright: run onto the point, not into the wood)
-        Vec3 out = Vec3.atLowerCornerOf(tree.out().getNormal()).scale(0.55);
-        return new Vec3(b.getX() + 0.5 + out.x, b.getY() - 0.8, b.getZ() + 0.5 + out.z);
+    /**
+     * Where on {@code tree} they go, {@code way} (or, if there isn't the room for that, through the chest on the low
+     * branch): the branch block it's at, and which way it points.
+     */
+    private static Pin place(ServerLevel level, SpindlyTree.Grown tree, ImpaleWay way, net.minecraft.util.RandomSource r) {
+        BlockPos tip = tree.impale();
+        Direction out = tree.out();
+        switch (way) {
+            case CROWN -> {
+                var perch = SpindlyTree.crownPerch(level, tree.base(), r,
+                        b -> level.getEntitiesOfClass(CorpseEntity.class, new net.minecraft.world.phys.AABB(b).inflate(1.5)).isEmpty());
+                if (perch != null) return new Pin(tree, level, way, perch.branch(), perch.out());
+            }
+            case STAKE -> {
+                if (air(level, tip.above(), tip.above(2))) return new Pin(tree, level, way, tip, out);
+            }
+            case BACK -> {
+                if (air(level, tip.above(), tip.relative(out).above(), tip.relative(out.getOpposite()).above())) return new Pin(tree, level, way, tip, out);
+            }
+            case THROAT -> {
+                BlockPos near = tip.relative(out.getOpposite());
+                if (air(level, near.below())) return new Pin(tree, level, way, near, out);
+            }
+            default -> {}
+        }
+        return new Pin(tree, level, ImpaleWay.CHEST, tip, out);
+    }
+
+    private static boolean air(ServerLevel level, BlockPos... at) {
+        for (BlockPos p : at) if (!level.getBlockState(p).isAir()) return false;
+        return true;
+    }
+
+    /**
+     * Where they hang (their feet), by how: off the end of the branch, it through their chest (run onto the point, not
+     * into the wood); sat on its upturned point; laid face up over its end (their eyes where their head hangs off the
+     * far side: see client/ImpalePose); against the trunk under it, it through their neck.
+     */
+    private static Vec3 hangAt(Pin pin) {
+        BlockPos b = pin.anchor;
+        Vec3 c = Vec3.atCenterOf(b), out = Vec3.atLowerCornerOf(pin.dir.getNormal());
+        return switch (pin.way) {
+            case CHEST, CROWN -> new Vec3(c.x + out.x * 0.55, b.getY() - 0.8, c.z + out.z * 0.55);
+            case STAKE -> new Vec3(c.x, b.getY() + 0.9, c.z);
+            case BACK -> new Vec3(c.x + out.x * 0.8, b.getY() + 1.05 + 0.5 - 1.62, c.z + out.z * 0.8);
+            case THROAT -> new Vec3(c.x - out.x * 0.4, b.getY() - 0.91, c.z - out.z * 0.4);
+        };
+    }
+
+    /** Which way they face on it (their feet's way, laid on their back), and how far down they're looking. */
+    private static float yawOf(Pin pin) {
+        return (pin.way == ImpaleWay.BACK ? pin.dir.getOpposite() : pin.dir).toYRot();
+    }
+
+    private static float pitchOf(Pin pin) {
+        return switch (pin.way) {
+            case STAKE -> 62f;
+            case BACK -> 28f;
+            case THROAT -> 30f;
+            default -> 32f;
+        };
     }
 
     public static void onServerTick(ServerTickEvent.Post event) {
@@ -174,11 +264,11 @@ public final class Impaling {
 
     private static void tick(ServerPlayer p, Pin pin) {
         pin.age++;
-        Vec3 at = hangAt(pin.tree);
+        Vec3 at = hangAt(pin);
         // held there: on the branch, not moving
         if (pin.age >= 40) {
-            float yaw = pin.tree.out().toYRot();
-            if (pin.age == 40) p.teleportTo(p.serverLevel(), at.x, at.y, at.z, yaw, 32f); // (looking down at it)
+            float yaw = yawOf(pin);
+            if (pin.age == 40) p.teleportTo(p.serverLevel(), at.x, at.y, at.z, yaw, pitchOf(pin)); // (looking at it)
             else if (p.position().distanceToSqr(at) > 0.01) p.teleportTo(p.serverLevel(), at.x, at.y, at.z, yaw, p.getXRot());
             if (pin.age == 41 || pin.age % 100 == 0) seen(p, true); // (and again now and then, for anyone who's come near since)
             p.setYBodyRot(yaw);
@@ -188,13 +278,20 @@ public final class Impaling {
         if (pin.age == STAB) {
             // the branch goes through
             hurtTo(p, Math.max(4f, p.getHealth() * 0.6f));
-            com.faceless.death.Bleeding.spray(p.serverLevel(), p.position().add(0, 1.3, 0), Vec3.directionFromRotation(0, pin.tree.out().toYRot()), 20, p.getRandom());
+            com.faceless.death.Bleeding.spray(p.serverLevel(), p.position().add(0, 1.3, 0), Vec3.directionFromRotation(0, pin.dir.toYRot()), 20, p.getRandom());
         }
         if (pin.age > STAB && pin.age % 30 == 0) com.faceless.death.Bleeding.drip(p.serverLevel(), p.position().add(0, 0.9, 0), p.getRandom());
+        // through the throat: you can't breathe, and it's getting worse
+        if (pin.way == ImpaleWay.THROAT && pin.age > STAB && pin.age % 60 == 0 && p.getHealth() > 1f) hurtTo(p, p.getHealth() - 1f);
+        // on the stake there's no getting off: a little while, and then it's over
+        if (pin.way == ImpaleWay.STAKE) {
+            if (pin.age == STAKE_DEATH) die(p);
+            return;
+        }
         if (pin.age == TRY_AT || (pin.waitTry > 0 && pin.age == pin.waitTry)) {
             pin.waitTry = -1;
             pin.lastTry = pin.age;
-            Net.send(p, new ImpalePayload(ImpalePayload.TRY, pin.tries, zone(pin.tries)));
+            Net.send(p, new ImpalePayload(ImpalePayload.TRY, pin.tries, zone(pin.tries) * pin.way.zoneScale(), pin.way.ordinal(), pin.left));
         }
         // (no answer for a long while: that's a miss)
         if (pin.lastTry > 0 && pin.waitTry < 0 && pin.age - pin.lastTry > GIVE_UP) attempt(p, false);
@@ -215,18 +312,24 @@ public final class Impaling {
         Pin pin = PINS.get(p.getUUID());
         if (pin == null || pin.waitTry > 0 || pin.lastTry <= 0) return;
         if (free) {
+            if (pin.left > 1) {
+                // off one of them (up in the crown): the next
+                pin.left--;
+                p.level().playSound(null, p.blockPosition(), com.faceless.registry.ModSounds.IMPALE_STAB.get(), net.minecraft.sounds.SoundSource.PLAYERS, 0.5f, 0.7f);
+                com.faceless.death.Bleeding.spray(p.serverLevel(), p.position().add(0, 0.9, 0), Vec3.directionFromRotation(0, pin.dir.toYRot()), 6, p.getRandom());
+                seen(p, true);
+                pin.waitTry = pin.age + 30;
+                pin.lastTry = pin.age;
+                return;
+            }
             release(p, pin);
             return;
         }
         pin.tries--;
         p.level().playSound(null, p.blockPosition(), com.faceless.registry.ModSounds.IMPALE_STAB.get(), net.minecraft.sounds.SoundSource.PLAYERS, 0.6f, 1.15f);
-        com.faceless.death.Bleeding.spray(p.serverLevel(), p.position().add(0, 1.3, 0), Vec3.directionFromRotation(0, pin.tree.out().toYRot()), 8, p.getRandom());
+        com.faceless.death.Bleeding.spray(p.serverLevel(), p.position().add(0, 1.3, 0), Vec3.directionFromRotation(0, pin.dir.toYRot()), 8, p.getRandom());
         if (pin.tries <= 0) {
-            // the last of it
-            DamageSource s = new DamageSource(p.level().registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(IMPALED));
-            p.hurt(s, Float.MAX_VALUE);
-            if (!p.isAlive()) return; // (the body: see bodyOnBranch, called from Corpses)
-            p.setHealth(0f);
+            die(p);
             return;
         }
         // each miss tears you further: a third of what's left, more each time
@@ -235,20 +338,31 @@ public final class Impaling {
         pin.lastTry = pin.age;
     }
 
-    /** Tells everyone near that {@code p} is (or isn't) on a branch: they see the point through them, their hands on it. */
+    /** The last of it. */
+    private static void die(ServerPlayer p) {
+        DamageSource s = new DamageSource(p.level().registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(IMPALED));
+        p.hurt(s, Float.MAX_VALUE);
+        if (!p.isAlive()) return; // (the body: see bodyOnBranch, called from Corpses)
+        p.setHealth(0f);
+    }
+
+    /** Tells everyone near that {@code p} is (or isn't) on a branch, and how: they see it through them. */
     private static void seen(ServerPlayer p, boolean on) {
+        Pin pin = PINS.get(p.getUUID());
+        int way = pin == null ? 0 : pin.way.ordinal(), left = pin == null ? 1 : pin.left;
         for (ServerPlayer o : p.serverLevel().players()) {
-            if (o.distanceToSqr(p) < 160 * 160) Net.send(o, new com.faceless.network.ImpaledPayload(p.getId(), on));
+            if (o.distanceToSqr(p) < 160 * 160) Net.send(o, new com.faceless.network.ImpaledPayload(p.getId(), on, way, left));
         }
     }
 
     private static void release(ServerPlayer p, Pin pin) {
         PINS.remove(p.getUUID());
         seen(p, false);
-        Net.send(p, new ImpalePayload(ImpalePayload.END, 0, 0f));
-        // off the end of the branch, and down to the ground at the foot of it
-        Direction out = pin.tree.out();
-        BlockPos b = pin.tree.impale().relative(out);
+        Net.send(p, new ImpalePayload(ImpalePayload.END, 0, 0f, 0, 0));
+        // off the end of the branch, and down to the ground under it
+        Direction out = pin.dir;
+        Vec3 h = hangAt(pin).add(Vec3.atLowerCornerOf(out.getNormal()).scale(0.6));
+        BlockPos b = BlockPos.containing(h);
         ServerLevel level = p.serverLevel();
         int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, b.getX(), b.getZ());
         p.teleportTo(level, b.getX() + 0.5, y, b.getZ() + 0.5, out.toYRot(), 20f);
@@ -284,11 +398,12 @@ public final class Impaling {
         Pin pin = PINS.remove(dead.getUUID());
         if (pin == null) return false;
         seen(dead, false);
-        Net.send(dead, new ImpalePayload(ImpalePayload.END, 0, 0f));
+        Net.send(dead, new ImpalePayload(ImpalePayload.END, 0, 0f, 0, 0));
         body.setLie(CorpseEntity.Lie.IMPALED);
-        body.setAnchor(pin.tree.impale());
-        BlockPos at = pin.tree.impale();
-        body.moveTo(at.getX() + 0.5, at.getY() - 0.7, at.getZ() + 0.5, pin.tree.out().toYRot(), 0f);
+        body.setWay(pin.way);
+        body.setAnchor(pin.anchor);
+        BlockPos at = pin.anchor;
+        body.moveTo(at.getX() + 0.5, at.getY() - 0.7, at.getZ() + 0.5, pin.dir.toYRot(), 0f);
         return true;
     }
 

@@ -673,6 +673,11 @@ public final class HauntManager {
                         .then(forPlayer("tower", (ctx, p) -> send(p, com.faceless.network.MindPayload.TOWER, 20 * 14)))
                         // run through on one of his trees, now, whatever he thinks of you
                         .then(forPlayer("impale", (ctx, p) -> com.faceless.haunt.Impaling.start(p) ? 1 : 0))
+                        .then(forPlayer("impale_chest", (ctx, p) -> com.faceless.haunt.Impaling.start(p, com.faceless.death.ImpaleWay.CHEST) ? 1 : 0))
+                        .then(forPlayer("impale_crown", (ctx, p) -> com.faceless.haunt.Impaling.start(p, com.faceless.death.ImpaleWay.CROWN) ? 1 : 0))
+                        .then(forPlayer("impale_stake", (ctx, p) -> com.faceless.haunt.Impaling.start(p, com.faceless.death.ImpaleWay.STAKE) ? 1 : 0))
+                        .then(forPlayer("impale_back", (ctx, p) -> com.faceless.haunt.Impaling.start(p, com.faceless.death.ImpaleWay.BACK) ? 1 : 0))
+                        .then(forPlayer("impale_throat", (ctx, p) -> com.faceless.haunt.Impaling.start(p, com.faceless.death.ImpaleWay.THROAT) ? 1 : 0))
                         .then(forPlayer("stranger", (ctx, p) -> Strangers.appear(p, true) ? 1 : 0))
                         .then(forPlayer("crows", (ctx, p) -> Atmosphere.startle(p, p.serverLevel(), p.getRandom(),
                                 p.position().add(p.getViewVector(1f).multiply(1, 0, 1).normalize().scale(10))) ? 1 : 0)))

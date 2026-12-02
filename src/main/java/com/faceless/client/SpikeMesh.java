@@ -1,0 +1,114 @@
+package com.faceless.client;
+
+import com.faceless.Faceless;
+import com.faceless.death.ImpaleWay;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
+
+/**
+ * A branch through someone, drawn like his trees' limbs (see SpindlyMesh): round, pale bark up to where it goes into
+ * them, then dark with their blood, a swollen torn ring where it comes out, tapering to a needle point.
+ */
+public final class SpikeMesh {
+    private SpikeMesh() {}
+
+    static final ResourceLocation BARK = Faceless.id("textures/block/spindly_bark.png");
+    private static final int SIDES = 10, STEPS = 18;
+
+    /** Where a body's places are and which way is its right, up and back, in whatever space it's being drawn in. */
+    public interface Body {
+        double[] at(int place);
+
+        double[] right();
+
+        double[] up();
+
+        double[] back();
+
+        /** How big they are next to a player (1). */
+        double scale();
+    }
+
+    /** Every branch through a body that's {@code way}, the first {@code left} of them. */
+    public static void draw(MultiBufferSource buffers, PoseStack.Pose pose, Body body, ImpaleWay way, int left, int light) {
+        VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(BARK));
+        for (ImpaleWay.Spike s : way.spikes(left)) {
+            double[] a = place(body, s.from(), s.fr(), s.fu(), s.fb()), b = place(body, s.to(), s.tr(), s.tu(), s.tb());
+            draw(vc, pose, a, b, s.r() * body.scale(), s.blood(), light);
+        }
+    }
+
+    private static double[] place(Body body, int at, double r, double u, double b) {
+        double[] p = body.at(at), R = body.right(), U = body.up(), B = body.back();
+        double k = body.scale();
+        return new double[] {p[0] + (R[0] * r + U[0] * u + B[0] * b) * k, p[1] + (R[1] * r + U[1] * u + B[1] * b) * k,
+                p[2] + (R[2] * r + U[2] * u + B[2] * b) * k};
+    }
+
+    /** One branch, from {@code a} (its base, behind) to {@code b} (its point), {@code r} thick, bloody from {@code blood} of the way along. */
+    public static void draw(VertexConsumer vc, PoseStack.Pose pose, double[] a, double[] b, double r, float blood, int light) {
+        double dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2];
+        double len = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        if (len < 1e-4) return;
+        double[] t = {dx / len, dy / len, dz / len};
+        double[] ref = Math.abs(t[1]) < 0.9 ? new double[] {0, 1, 0} : new double[] {1, 0, 0};
+        double d = ref[0] * t[0] + ref[1] * t[1] + ref[2] * t[2];
+        double[] n = {ref[0] - t[0] * d, ref[1] - t[1] * d, ref[2] - t[2] * d};
+        double nl = Math.sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
+        n[0] /= nl; n[1] /= nl; n[2] /= nl;
+        double[] m = {t[1] * n[2] - t[2] * n[1], t[2] * n[0] - t[0] * n[2], t[0] * n[1] - t[1] * n[0]};
+        // (a slight crook, as wood has: bowed a little up off its line)
+        float[][] ring = new float[STEPS + 1][];
+        for (int i = 0; i <= STEPS; i++) {
+            float s = i / (float) STEPS;
+            double bow = Math.sin(s * Math.PI) * len * 0.035;
+            ring[i] = new float[] {(float) (a[0] + dx * s + n[0] * bow), (float) (a[1] + dy * s + n[1] * bow), (float) (a[2] + dz * s + n[2] * bow),
+                    (float) (radius(s, blood) * r), colour(s, blood)};
+        }
+        for (int i = 0; i < STEPS; i++) {
+            for (int k = 0; k < SIDES; k++) {
+                double a0 = Math.PI * 2 * k / SIDES, a1 = Math.PI * 2 * (k + 1) / SIDES;
+                float v0 = (float) (i * len / STEPS % 1.0), v1 = v0 + (float) (len / STEPS);
+                vertex(vc, pose, ring[i], n, m, a0, k / (float) SIDES, v0, light);
+                vertex(vc, pose, ring[i], n, m, a1, (k + 1) / (float) SIDES, v0, light);
+                vertex(vc, pose, ring[i + 1], n, m, a1, (k + 1) / (float) SIDES, v1, light);
+                vertex(vc, pose, ring[i + 1], n, m, a0, k / (float) SIDES, v1, light);
+            }
+        }
+    }
+
+    /** Its thickness along it (1 the full width): whole to the body, swollen where it tears out of them, then to a point. */
+    private static double radius(float s, float blood) {
+        float out = blood + (1 - blood) * 0.28f; // (about where it comes out the far side)
+        double r = s < out ? 1 : 1 - (s - out) / (1 - out) * 0.97;
+        double wound = Math.max(0, 1 - Math.abs(s - out) / 0.05);
+        return r + wound * 0.35;
+    }
+
+    private static float colour(float s, float blood) {
+        int c;
+        if (s < blood - 0.06f) c = 0xFFFFFFFF;
+        else if (s < blood) c = lerp((s - (blood - 0.06f)) / 0.06f, 0xFFFFFFFF, 0xFF6A1E1A);
+        else c = lerp((s - blood) / (1 - blood), 0xFF8A2A24, 0xFF4A0907);
+        return Float.intBitsToFloat(c);
+    }
+
+    private static int lerp(float t, int a, int b) {
+        t = Mth.clamp(t, 0f, 1f);
+        int r = (int) Mth.lerp(t, (a >> 16) & 255, (b >> 16) & 255), g = (int) Mth.lerp(t, (a >> 8) & 255, (b >> 8) & 255),
+                bl = (int) Mth.lerp(t, a & 255, b & 255);
+        return 0xFF000000 | r << 16 | g << 8 | bl;
+    }
+
+    private static void vertex(VertexConsumer vc, PoseStack.Pose pose, float[] c, double[] n, double[] m, double a, float u, float v, int light) {
+        double cs = Math.cos(a), sn = Math.sin(a);
+        float nx = (float) (n[0] * cs + m[0] * sn), ny = (float) (n[1] * cs + m[1] * sn), nz = (float) (n[2] * cs + m[2] * sn);
+        vc.addVertex(pose, c[0] + nx * c[3], c[1] + ny * c[3], c[2] + nz * c[3]).setColor(Float.floatToRawIntBits(c[4])).setUv(u, v)
+                .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, nx, ny, nz);
+    }
+}

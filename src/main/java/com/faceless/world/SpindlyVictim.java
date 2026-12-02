@@ -57,6 +57,41 @@ public final class SpindlyVictim {
         return body;
     }
 
+    /**
+     * Not always through the chest on the low branch: up in the crown on three at once; sat down onto the branch's
+     * upturned point, it up through them and out of the top of the head; laid face up over its end, it up through the
+     * back; or against the trunk, it through the neck (see ImpaleWay). Only where there's the room for it.
+     */
+    private static void another(LevelAccessor level, SpindlyTree.Grown tree, CorpseEntity body, RandomSource r) {
+        int n = r.nextInt(100);
+        com.faceless.death.ImpaleWay way = n < 35 ? com.faceless.death.ImpaleWay.CHEST : n < 55 ? com.faceless.death.ImpaleWay.CROWN
+                : n < 70 ? com.faceless.death.ImpaleWay.STAKE : n < 85 ? com.faceless.death.ImpaleWay.BACK : com.faceless.death.ImpaleWay.THROAT;
+        BlockPos tip = tree.impale(), anchor = null;
+        Direction out = tree.out();
+        switch (way) {
+            case CROWN -> {
+                var perch = SpindlyTree.crownPerch(level, tree.base(), r, b -> true);
+                if (perch != null) {
+                    anchor = perch.branch();
+                    out = perch.out();
+                }
+            }
+            case STAKE -> anchor = air(level, tip.above(), tip.above(2)) ? tip : null;
+            case BACK -> anchor = air(level, tip.above(), tip.relative(out).above(), tip.relative(out.getOpposite()).above()) ? tip : null;
+            case THROAT -> anchor = air(level, tip.relative(out.getOpposite()).below()) ? tip.relative(out.getOpposite()) : null;
+            default -> {}
+        }
+        if (anchor == null) return; // (no room: through the chest, as it was)
+        body.setWay(way);
+        body.setAnchor(anchor);
+        body.moveTo(anchor.getX() + 0.5, anchor.getY() - 0.7, anchor.getZ() + 0.5, out.toYRot(), 0f);
+    }
+
+    private static boolean air(LevelAccessor level, BlockPos... at) {
+        for (BlockPos p : at) if (!level.getBlockState(p).isAir()) return false;
+        return true;
+    }
+
     /** Their camcorder, the tape still in it: their last run, to the tree at {@code tree}. */
     public static ItemStack camcorder(BlockPos tree) {
         ItemStack st = new ItemStack(ModItems.CAMCORDER.get());
@@ -129,7 +164,9 @@ public final class SpindlyVictim {
 
     /** The body on {@code tree} (anyone, or looking like {@code looks}) and its camcorder by it, into the world {@code level}. */
     public static CorpseEntity dress(ServerLevel server, LevelAccessor level, SpindlyTree.Grown tree, RandomSource r, @Nullable CompoundTag looks) {
+        boolean anyone = looks == null;
         CorpseEntity body = body(server, tree, r, looks);
+        if (anyone && body.person()) another(level, tree, body, r);
         level.addFreshEntity(body);
         ItemFrame frame = dropped(server, level, tree, r);
         if (frame != null) level.addFreshEntity(frame);

@@ -183,9 +183,9 @@ public class Faceless {
                     }
                 }));
         registrar.playToClient(com.faceless.network.ImpalePayload.TYPE, com.faceless.network.ImpalePayload.CODEC,
-                (payload, context) -> context.enqueueWork(() -> com.faceless.client.ClientHooks.impale(payload.phase(), payload.tries(), payload.zone())));
+                (payload, context) -> context.enqueueWork(() -> com.faceless.client.ClientHooks.impale(payload.phase(), payload.tries(), payload.zone(), payload.way(), payload.left())));
         registrar.playToClient(com.faceless.network.ImpaledPayload.TYPE, com.faceless.network.ImpaledPayload.CODEC,
-                (payload, context) -> context.enqueueWork(() -> com.faceless.client.ClientHooks.impaled(payload.entity(), payload.on())));
+                (payload, context) -> context.enqueueWork(() -> com.faceless.client.ClientHooks.impaled(payload.entity(), payload.on(), payload.way(), payload.left())));
         registrar.playToServer(com.faceless.network.ImpaleTryPayload.TYPE, com.faceless.network.ImpaleTryPayload.CODEC,
                 (payload, context) -> context.enqueueWork(() -> {
                     if (context.player() instanceof net.minecraft.server.level.ServerPlayer sp) com.faceless.haunt.Impaling.attempt(sp, payload.free());

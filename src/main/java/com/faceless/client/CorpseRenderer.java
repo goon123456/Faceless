@@ -146,9 +146,65 @@ public class CorpseRenderer extends EntityRenderer<CorpseEntity> {
         ropes(body, shape, scale, f, holds, p, ex, ey, ez, ps, buffers, light);
         if (impaled) {
             double[] at = {holds.get(0)[1] - ex, holds.get(0)[2] - ey, holds.get(0)[3] - ez};
-            spike(body, shape, scale, info, at, ps, buffers, light);
-            wound(body, shape, scale, f, at, ps, buffers, light);
+            var way = body.way();
+            if (!shape.person()) {
+                spike(body, shape, scale, info, at, ps, buffers, light);
+            } else {
+                // the branches through them, round like the trees' limbs (see ImpaleWay)
+                SpikeMesh.draw(buffers, ps.last(), places(shape, scale, p, f), way, way.count(), light);
+            }
+            if (way == com.faceless.death.ImpaleWay.CHEST || way == com.faceless.death.ImpaleWay.CROWN) wound(body, shape, scale, f, at, ps, buffers, light);
         }
+    }
+
+    /** Where on a ragdolled person a branch goes in or out (see ImpaleWay), and their right, up and back. */
+    private static SpikeMesh.Body places(Ragdoll.Shape shape, double scale, double[][] p, Ragdoll.Frame f) {
+        double[] sh = mid(p, Ragdoll.SH_L, Ragdoll.SH_R), hip = mid(p, Ragdoll.HIP_L, Ragdoll.HIP_R), up = f.up();
+        double rel = scale / (0.9375 / 16);
+        double[][] at = new double[6][];
+        at[com.faceless.death.ImpaleWay.NECK] = add(sh, up, 0.07 * rel);
+        at[com.faceless.death.ImpaleWay.BREAST] = lerp(sh, hip, 0.27);
+        at[com.faceless.death.ImpaleWay.BELLY] = lerp(sh, hip, 0.7);
+        at[com.faceless.death.ImpaleWay.CROTCH] = add(hip, up, -0.03 * rel);
+        double[] head = {p[0][Ragdoll.HEAD], p[1][Ragdoll.HEAD], p[2][Ragdoll.HEAD]};
+        double[] hu = {head[0] - sh[0], head[1] - sh[1], head[2] - sh[2]};
+        double hl = Math.sqrt(hu[0] * hu[0] + hu[1] * hu[1] + hu[2] * hu[2]);
+        at[com.faceless.death.ImpaleWay.CROWN_OF_HEAD] = hl < 1e-6 ? head : add(head, new double[] {hu[0] / hl, hu[1] / hl, hu[2] / hl}, shape.headR * scale);
+        at[com.faceless.death.ImpaleWay.THIGH] = lerp(new double[] {p[0][Ragdoll.HIP_R], p[1][Ragdoll.HIP_R], p[2][Ragdoll.HIP_R]},
+                new double[] {p[0][Ragdoll.FOOT_R], p[1][Ragdoll.FOOT_R], p[2][Ragdoll.FOOT_R]}, 0.3);
+        return new SpikeMesh.Body() {
+            public double[] at(int place) {
+                return at[place];
+            }
+
+            public double[] right() {
+                return f.right();
+            }
+
+            public double[] up() {
+                return f.up();
+            }
+
+            public double[] back() {
+                return f.back();
+            }
+
+            public double scale() {
+                return rel;
+            }
+        };
+    }
+
+    private static double[] mid(double[][] p, int a, int b) {
+        return new double[] {(p[0][a] + p[0][b]) / 2, (p[1][a] + p[1][b]) / 2, (p[2][a] + p[2][b]) / 2};
+    }
+
+    private static double[] lerp(double[] a, double[] b, double t) {
+        return new double[] {a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t};
+    }
+
+    private static double[] add(double[] a, double[] d, double k) {
+        return new double[] {a[0] + d[0] * k, a[1] + d[1] * k, a[2] + d[2] * k};
     }
 
     /** Over the shoulder of {@code by}: where its points are this frame (in the world), swinging as they walk. */
@@ -202,7 +258,9 @@ public class CorpseRenderer extends EntityRenderer<CorpseEntity> {
         // turned on the branch by the wind across it (its legs blown downwind), and a slow settling either way
         double across = wind.x() * kz - wind.z() * kx;
         double roll = 0.02 * Math.sin(t * 0.031 + phase) + across * Math.min(0.32, s * 0.2 * gust) + s * s * 0.025 * Math.sin(t * (0.3 + 0.3 * s) + phase * 3);
-        turnAbout(p, ax, ay, az, kx, 0, kz, roll);
+        var way = body.way();
+        boolean whole = !shape.person() || way == com.faceless.death.ImpaleWay.CHEST || way == com.faceless.death.ImpaleWay.CROWN;
+        if (whole) turnAbout(p, ax, ay, az, kx, 0, kz, roll); // (on a stake, over a branch end, by the neck: they don't turn on it)
         if (!shape.person()) return;
         // arms and legs swing downwind from the shoulder and the hip (or, still, just barely stir)
         double wx = s > 0.01 ? wind.x() : kz, wz = s > 0.01 ? wind.z() : -kx;
@@ -215,7 +273,8 @@ public class CorpseRenderer extends EntityRenderer<CorpseEntity> {
                     + s * 0.07 * Math.sin(t * (0.37 + 0.11 * i) + ph * 2);
             turnOne(p, end, p[0][joint], p[1][joint], p[2][joint], -wz, 0, wx, swing);
         }
-        // and the head nods on the chest
+        // and the head nods on the chest (not with a branch through it, or the neck)
+        if (way == com.faceless.death.ImpaleWay.STAKE || way == com.faceless.death.ImpaleWay.THROAT) return;
         double nod = 0.03 * Math.sin(t * 0.027 + phase2) + Math.min(0.2, s * 0.12 * gust);
         turnOne(p, Ragdoll.HEAD, (p[0][Ragdoll.SH_L] + p[0][Ragdoll.SH_R]) / 2, (p[1][Ragdoll.SH_L] + p[1][Ragdoll.SH_R]) / 2,
                 (p[2][Ragdoll.SH_L] + p[2][Ragdoll.SH_R]) / 2, -wz, 0, wx, nod);

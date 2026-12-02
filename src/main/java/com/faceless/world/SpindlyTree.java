@@ -235,6 +235,31 @@ public final class SpindlyTree {
         return null;
     }
 
+    /** A place up in a tree's crown for someone to be run through: the end of a limb pointing {@code out} into open air. */
+    public record Perch(BlockPos branch, Direction out) {}
+
+    /**
+     * Somewhere up in the crown of the tree whose foot is {@code base} (six or more blocks up) where a limb's end points
+     * out sideways into open air, with open air under it and around where a body would hang; one that {@code free}
+     * says is free. Null if there's nowhere.
+     */
+    @Nullable
+    public static Perch crownPerch(LevelAccessor level, BlockPos base, RandomSource r, java.util.function.Predicate<BlockPos> free) {
+        List<Perch> found = new ArrayList<>();
+        for (BlockPos b : BlockPos.betweenClosed(base.offset(-7, 6, -7), base.offset(7, 20, 7))) {
+            BlockState s = level.getBlockState(b);
+            if (!(s.getBlock() instanceof SpindlyBranchBlock)) continue;
+            for (Direction d : Direction.Plane.HORIZONTAL) {
+                if (s.getValue(PipeBlock.PROPERTY_BY_DIRECTION.get(d))) continue;
+                BlockPos o = b.relative(d);
+                if (!level.getBlockState(o).isAir() || !level.getBlockState(o.below()).isAir() || !level.getBlockState(o.above()).isAir()
+                        || !level.getBlockState(o.below(2)).isAir()) continue;
+                if (free.test(b)) found.add(new Perch(b.immutable(), d));
+            }
+        }
+        return found.isEmpty() ? null : found.get(r.nextInt(found.size()));
+    }
+
     /** Is this one of his spindly tree's blocks? */
     public static boolean part(BlockState state) {
         return SpindlyBranchBlock.joins(state);
