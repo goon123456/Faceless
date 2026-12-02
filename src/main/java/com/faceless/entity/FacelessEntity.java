@@ -772,7 +772,7 @@ public class FacelessEntity extends PathfinderMob {
             Him.add(attacker, -15, "you hurt him.");
             com.faceless.ai.Events.note(attacker, "hit", "they hit you");
             // You should not have touched him.
-            if (stage >= 2) com.faceless.network.Net.send(attacker, new JumpscarePayload(stage + 1));
+            if (stage >= 2) com.faceless.haunt.Impaling.jumpscare(attacker, stage + 1); // (hated: sometimes worse: see Impaling)
             attacker.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 200, 0, false, false));
             discard();
         }

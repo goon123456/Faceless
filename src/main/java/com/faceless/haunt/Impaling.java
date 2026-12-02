@@ -1,0 +1,241 @@
+package com.faceless.haunt;
+
+import com.faceless.Faceless;
+import com.faceless.config.FacelessConfig;
+import com.faceless.entity.CorpseEntity;
+import com.faceless.network.ImpalePayload;
+import com.faceless.network.JumpscarePayload;
+import com.faceless.network.Net;
+import com.faceless.world.SpindlyTree;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import javax.annotation.Nullable;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageType;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+
+/**
+ * When he truly hates you (and only rarely): his jumpscare, and then nothing. The screen goes black and everything's
+ * gone, even your hotbar; something heavy is dragged over the ground; a wet sound; red at the edges of your eyes; and
+ * slowly you can see again. You're run through on the low branch of one of his trees, feet off the ground.
+ *
+ * <p>Pull yourself free: four tries (client/ImpaleScreen, a timing bar whose mark narrows each time). Every miss tears
+ * you further; the fourth is the last. Get free and you drop to the foot of the tree, hurt and bleeding, your things
+ * still on you. Don't, and you stay on the branch like the others he's left there, your things in your body.
+ */
+public final class Impaling {
+    private Impaling() {}
+
+    public static final ResourceKey<DamageType> IMPALED = ResourceKey.create(Registries.DAMAGE_TYPE, Faceless.id("impaled"));
+    public static final int TRIES = 4;
+    /** Ticks from the start: black (and the dragging) until the branch; the fade back; the first try. */
+    private static final int STAB = 75, TRY_AT = 150, GIVE_UP = 20 * 40;
+
+    private static final class Pin {
+        final SpindlyTree.Grown tree;
+        final Level level;
+        int age, tries = TRIES;
+        int waitTry = -1, lastTry;
+        Pin(SpindlyTree.Grown tree, Level level) {
+            this.tree = tree;
+            this.level = level;
+        }
+    }
+
+    private static final Map<UUID, Pin> PINS = new ConcurrentHashMap<>();
+    private static final Map<UUID, Long> LAST = new ConcurrentHashMap<>();
+
+    /** Is {@code player} on one of his branches right now? */
+    public static boolean pinned(ServerPlayer player) {
+        return PINS.containsKey(player.getUUID());
+    }
+
+    /**
+     * His jumpscare for {@code player}: if he hates them, now and then (at most every couple of days), this instead.
+     * Use wherever he'd jumpscare someone.
+     */
+    public static void jumpscare(ServerPlayer player, int strength) {
+        if (wants(player) && start(player)) return;
+        Net.send(player, new JumpscarePayload(strength));
+    }
+
+    /** Would he do this to them now, instead of what he'd otherwise do? (Hates them; overworld; not too lately; one time in three.) */
+    public static boolean wants(ServerPlayer player) {
+        if (player.isCreative() || player.isSpectator() || player.level().dimension() != Level.OVERWORLD || pinned(player)) return false;
+        if (Him.tier(player) != Him.Tier.HOSTILE) return false;
+        long now = player.getServer().overworld().getGameTime();
+        long last = LAST.getOrDefault(player.getUUID(), -HauntData.DAY * 10);
+        if (now - last < HauntData.DAY * 2L * FacelessConfig.rarity() / Math.max(1, FacelessConfig.pace())) return false;
+        return player.getRandom().nextInt(3) == 0;
+    }
+
+    /** Starts it: grows one of his trees near them (into open air), and they're on it. False if there's nowhere. */
+    public static boolean start(ServerPlayer player) {
+        ServerLevel level = player.serverLevel();
+        SpindlyTree.Grown tree = null;
+        var r = player.getRandom();
+        for (int i = 0; i < 40 && tree == null; i++) {
+            double a = r.nextDouble() * Math.PI * 2, far = 6 + r.nextDouble() * 18;
+            int x = (int) Math.floor(player.getX() + Math.cos(a) * far), z = (int) Math.floor(player.getZ() + Math.sin(a) * far);
+            int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+            if (Math.abs(y - player.getBlockY()) > 10) continue;
+            tree = SpindlyTree.grow(level, new BlockPos(x, y, z), r, true);
+        }
+        if (tree == null) return false;
+        com.faceless.world.SpindlyTrees.remember(level, tree.base());
+        PINS.put(player.getUUID(), new Pin(tree, level));
+        LAST.put(player.getUUID(), player.getServer().overworld().getGameTime());
+        Net.send(player, new JumpscarePayload(5));
+        Net.send(player, new ImpalePayload(ImpalePayload.START, TRIES, 0f));
+        player.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 60, 0, false, false));
+        com.faceless.ai.Events.note(player, "impaled", "you ran them through on one of your trees and left them there to pull themselves off");
+        return true;
+    }
+
+    /** Where they hang: their feet below the branch, the branch through their chest, facing out along it. */
+    private static Vec3 hangAt(SpindlyTree.Grown tree) {
+        BlockPos b = tree.impale();
+        // (just off the end of it, so the body fits upright: run onto the point, not into the wood)
+        Vec3 out = Vec3.atLowerCornerOf(tree.out().getNormal()).scale(0.55);
+        return new Vec3(b.getX() + 0.5 + out.x, b.getY() - 0.8, b.getZ() + 0.5 + out.z);
+    }
+
+    public static void onServerTick(ServerTickEvent.Post event) {
+        if (PINS.isEmpty()) return;
+        for (var it = PINS.entrySet().iterator(); it.hasNext();) {
+            var e = it.next();
+            ServerPlayer p = event.getServer().getPlayerList().getPlayer(e.getKey());
+            Pin pin = e.getValue();
+            if (p == null || !p.isAlive() || p.level() != pin.level) {
+                it.remove();
+                continue;
+            }
+            tick(p, pin);
+        }
+    }
+
+    private static void tick(ServerPlayer p, Pin pin) {
+        pin.age++;
+        Vec3 at = hangAt(pin.tree);
+        // held there: on the branch, not moving
+        if (pin.age >= 40) {
+            float yaw = pin.tree.out().toYRot();
+            if (pin.age == 40) p.teleportTo(p.serverLevel(), at.x, at.y, at.z, yaw, 10f);
+            else if (p.position().distanceToSqr(at) > 0.01) p.teleportTo(p.serverLevel(), at.x, at.y, at.z, p.getYRot(), p.getXRot());
+            p.setDeltaMovement(Vec3.ZERO);
+            p.fallDistance = 0;
+        }
+        if (pin.age == STAB) {
+            // the branch goes through
+            hurtTo(p, Math.max(4f, p.getHealth() * 0.6f));
+            com.faceless.death.Bleeding.spray(p.serverLevel(), p.position().add(0, 1.3, 0), Vec3.directionFromRotation(0, pin.tree.out().toYRot()), 20, p.getRandom());
+        }
+        if (pin.age > STAB && pin.age % 30 == 0) com.faceless.death.Bleeding.drip(p.serverLevel(), p.position().add(0, 0.9, 0), p.getRandom());
+        if (pin.age == TRY_AT || (pin.waitTry > 0 && pin.age == pin.waitTry)) {
+            pin.waitTry = -1;
+            pin.lastTry = pin.age;
+            Net.send(p, new ImpalePayload(ImpalePayload.TRY, pin.tries, zone(pin.tries)));
+        }
+        // (no answer for a long while: that's a miss)
+        if (pin.lastTry > 0 && pin.waitTry < 0 && pin.age - pin.lastTry > GIVE_UP) attempt(p, false);
+    }
+
+    /** How wide the mark is, by tries left: narrower each time. */
+    static float zone(int tries) {
+        return switch (tries) {
+            case 4 -> 0.20f;
+            case 3 -> 0.15f;
+            case 2 -> 0.11f;
+            default -> 0.08f;
+        };
+    }
+
+    /** Their try, from the timing bar. */
+    public static void attempt(ServerPlayer p, boolean free) {
+        Pin pin = PINS.get(p.getUUID());
+        if (pin == null || pin.waitTry > 0 || pin.lastTry <= 0) return;
+        if (free) {
+            release(p, pin);
+            return;
+        }
+        pin.tries--;
+        p.level().playSound(null, p.blockPosition(), com.faceless.registry.ModSounds.IMPALE_STAB.get(), net.minecraft.sounds.SoundSource.PLAYERS, 0.6f, 1.15f);
+        com.faceless.death.Bleeding.spray(p.serverLevel(), p.position().add(0, 1.3, 0), Vec3.directionFromRotation(0, pin.tree.out().toYRot()), 8, p.getRandom());
+        if (pin.tries <= 0) {
+            // the last of it
+            DamageSource s = new DamageSource(p.level().registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(IMPALED));
+            p.hurt(s, Float.MAX_VALUE);
+            if (!p.isAlive()) return; // (the body: see bodyOnBranch, called from Corpses)
+            p.setHealth(0f);
+            return;
+        }
+        // each miss tears you further: a third of what's left, more each time
+        hurtTo(p, Math.max(1f, p.getHealth() * (pin.tries / (pin.tries + 1.4f))));
+        pin.waitTry = pin.age + 30;
+        pin.lastTry = pin.age;
+    }
+
+    private static void release(ServerPlayer p, Pin pin) {
+        PINS.remove(p.getUUID());
+        Net.send(p, new ImpalePayload(ImpalePayload.END, 0, 0f));
+        // off the end of the branch, and down to the ground at the foot of it
+        Direction out = pin.tree.out();
+        BlockPos b = pin.tree.impale().relative(out);
+        ServerLevel level = p.serverLevel();
+        int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, b.getX(), b.getZ());
+        p.teleportTo(level, b.getX() + 0.5, y, b.getZ() + 0.5, out.toYRot(), 20f);
+        hurtTo(p, Math.min(p.getHealth(), 6f));
+        level.playSound(null, p.blockPosition(), com.faceless.registry.ModSounds.IMPALE_STAB.get(), net.minecraft.sounds.SoundSource.PLAYERS, 0.8f, 0.8f);
+        com.faceless.death.Bleeding.spray(level, p.position().add(0, 1.0, 0), Vec3.directionFromRotation(0, out.toYRot()), 14, p.getRandom());
+        p.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 20 * 60, 1, false, false));
+        p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 20 * 30, 1, false, false));
+        p.addEffect(new MobEffectInstance(MobEffects.HUNGER, 20 * 40, 0, false, false));
+        // bleeding: a little at a time for half a minute, never quite to death
+        for (int i = 1; i <= 10; i++) {
+            Correspondence.later(p, i * 60, q -> {
+                if (q.getHealth() > 2f) hurtTo(q, q.getHealth() - 1f);
+                com.faceless.death.Bleeding.drip(q.serverLevel(), q.position().add(0, 0.8, 0), q.getRandom());
+            });
+        }
+        Him.whisper(p, p.getRandom().nextBoolean() ? "not yet, then." : "you'll be back on it.");
+    }
+
+    /** Takes them down to {@code health} (never up), as a wound, without the knock-back of a hit. */
+    private static void hurtTo(ServerPlayer p, float health) {
+        if (health >= p.getHealth()) return;
+        p.setHealth(health);
+        p.hurtMarked = false;
+        p.level().broadcastEntityEvent(p, (byte) 2); // (the red flash of a hurt)
+    }
+
+    /**
+     * They died on the branch: their body stays on it, like his others, their things in it (Corpses does the rest).
+     * Called from Corpses.onDeath with the body it's made. True if it was this.
+     */
+    public static boolean bodyOnBranch(ServerPlayer dead, CorpseEntity body) {
+        Pin pin = PINS.remove(dead.getUUID());
+        if (pin == null) return false;
+        Net.send(dead, new ImpalePayload(ImpalePayload.END, 0, 0f));
+        body.setLie(CorpseEntity.Lie.IMPALED);
+        body.setAnchor(pin.tree.impale());
+        BlockPos at = pin.tree.impale();
+        body.moveTo(at.getX() + 0.5, at.getY() - 0.7, at.getZ() + 0.5, pin.tree.out().toYRot(), 0f);
+        return true;
+    }
+
+    public static void forget(UUID player) {
+        PINS.remove(player);
+    }
+}

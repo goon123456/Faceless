@@ -42,6 +42,11 @@ public final class ClientHooks {
         StaticEffect.sick(what, ticks);
     }
 
+    /** The impaling (see ImpaleScreen). */
+    public static void impale(int phase, int tries, float zone) {
+        ImpaleScreen.handle(phase, tries, zone);
+    }
+
     public static void nightmare(int ticks) {
         NightmareClient.set(ticks);
     }

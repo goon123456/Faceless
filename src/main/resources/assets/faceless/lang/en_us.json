@@ -158,5 +158,11 @@
   "subtitles.faceless.cricket": "Cricket chirps",
   "subtitles.faceless.frog": "Frogs call",
   "subtitles.faceless.poorwill": "Night bird calls",
-  "entity.faceless.proxy": "Proxy"
+  "entity.faceless.proxy": "Proxy",
+  "death.attack.faceless.impaled": "%1$s was run through on one of his trees",
+  "death.attack.faceless.impaled.player": "%1$s was run through on one of his trees",
+  "subtitles.faceless.impale_drag": "Something is dragged",
+  "subtitles.faceless.impale_stab": "Something wet tears",
+  "faceless.impale.pull": "PULL YOURSELF FREE",
+  "faceless.impale.hint": "Press SPACE when the line is in the pale mark"
 }

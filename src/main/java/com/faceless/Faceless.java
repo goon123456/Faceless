@@ -98,6 +98,7 @@ public class Faceless {
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Obsession::onChat);
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Radio::onChat);
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Ribbons::onPlace);
+        NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Impaling::onServerTick);
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Obsession::onDeath);
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Obsession::onKill);
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Obsession::onGiftGone);
@@ -180,6 +181,12 @@ public class Faceless {
                     if (context.player() instanceof net.minecraft.server.level.ServerPlayer sp) {
                         com.faceless.village.VillagerTalk.onChoice(sp, payload.villager(), payload.key());
                     }
+                }));
+        registrar.playToClient(com.faceless.network.ImpalePayload.TYPE, com.faceless.network.ImpalePayload.CODEC,
+                (payload, context) -> context.enqueueWork(() -> com.faceless.client.ClientHooks.impale(payload.phase(), payload.tries(), payload.zone())));
+        registrar.playToServer(com.faceless.network.ImpaleTryPayload.TYPE, com.faceless.network.ImpaleTryPayload.CODEC,
+                (payload, context) -> context.enqueueWork(() -> {
+                    if (context.player() instanceof net.minecraft.server.level.ServerPlayer sp) com.faceless.haunt.Impaling.attempt(sp, payload.free());
                 }));
         registrar.playToServer(com.faceless.network.MaskOffPayload.TYPE, com.faceless.network.MaskOffPayload.CODEC,
                 (payload, context) -> context.enqueueWork(() -> {

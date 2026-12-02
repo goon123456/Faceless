@@ -34,6 +34,9 @@ public final class ModSounds {
     /** An owl in the trees at night, and wolves howling far off (see client/NightCalls). */
     public static final DeferredHolder<SoundEvent, SoundEvent> OWL = register("owl");
     public static final DeferredHolder<SoundEvent, SoundEvent> HOWL = register("howl");
+    /** The impaling (haunt/Impaling): something dragged in the dark, and the branch going through. */
+    public static final DeferredHolder<SoundEvent, SoundEvent> IMPALE_DRAG = register("impale_drag");
+    public static final DeferredHolder<SoundEvent, SoundEvent> IMPALE_STAB = register("impale_stab");
     /** The night chorus (see client/NightCalls): crickets all night, one close by, frogs, a poorwill. */
     public static final DeferredHolder<SoundEvent, SoundEvent> NIGHT_CRICKETS = register("night_crickets");
     public static final DeferredHolder<SoundEvent, SoundEvent> CRICKET = register("cricket");

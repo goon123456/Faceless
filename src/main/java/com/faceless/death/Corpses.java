@@ -72,6 +72,14 @@ public final class Corpses {
         }
         if (farmed(level, dead)) return;
         CorpseEntity body = bodyOf(dead);
+        // died on his branch: the body stays on it, like his others (haunt/Impaling)
+        if (dead instanceof net.minecraft.server.level.ServerPlayer sp && com.faceless.haunt.Impaling.bodyOnBranch(sp, body)) {
+            level.addFreshEntity(body);
+            FRESH.put(dead.getUUID(), body);
+            HAD.put(sp.getUUID(), had(sp));
+            Bleeding.pool(level, dead);
+            return;
+        }
         if (source.getEntity() instanceof net.minecraft.server.level.ServerPlayer killer) body.setKiller(killer.getUUID());
         boolean backstab = source.is(Backstab.BACKSTAB);
         CorpseEntity.Lie lie = lieFor(dead, backstab);

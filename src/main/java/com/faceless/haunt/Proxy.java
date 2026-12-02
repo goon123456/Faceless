@@ -982,7 +982,7 @@ public final class Proxy {
      */
     static void castOut(ServerPlayer player, HauntData data, long now) {
         Him.whisper(player, "i'm finished with you. i'll find another.");
-        Net.send(player, new JumpscarePayload(4));
+        Impaling.jumpscare(player, 4);
         release(player, data, now);
         data.missionsDone = 0;
         data.proxyFails = 0;

@@ -671,6 +671,8 @@ public final class HauntManager {
                         .then(forPlayer("wellsound", (ctx, p) -> send(p, com.faceless.network.MindPayload.WELL, 0)))
                         .then(forPlayer("wellface", (ctx, p) -> send(p, com.faceless.network.MindPayload.WELL, 1)))
                         .then(forPlayer("tower", (ctx, p) -> send(p, com.faceless.network.MindPayload.TOWER, 20 * 14)))
+                        // run through on one of his trees, now, whatever he thinks of you
+                        .then(forPlayer("impale", (ctx, p) -> com.faceless.haunt.Impaling.start(p) ? 1 : 0))
                         .then(forPlayer("stranger", (ctx, p) -> Strangers.appear(p, true) ? 1 : 0))
                         .then(forPlayer("crows", (ctx, p) -> Atmosphere.startle(p, p.serverLevel(), p.getRandom(),
                                 p.position().add(p.getViewVector(1f).multiply(1, 0, 1).normalize().scale(10))) ? 1 : 0)))

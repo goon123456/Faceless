@@ -103,6 +103,11 @@ public final class Butcher {
             return;
         }
         // (again in two days; hunted, the next day; marked, every night)
+        // now and then, instead: his tree, and they have to pull themselves off it (see Impaling)
+        if (Impaling.wants(player) && Impaling.start(player)) {
+            data.nextTear = now + HauntData.DAY * FacelessConfig.rarity() * 2L / Math.min(patience, 2) / (patience >= 4 ? 2 : 1);
+            return;
+        }
         if (tear(player)) data.nextTear = now + HauntData.DAY * FacelessConfig.rarity() * 2L / Math.min(patience, 2) / (patience >= 4 ? 2 : 1);
     }
 

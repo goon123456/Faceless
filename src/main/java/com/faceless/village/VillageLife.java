@@ -223,7 +223,7 @@ public final class VillageLife {
         d.vengeance = false;
         HauntManager.spawnSighting(p, 3, true);
         Torment.trigger(p, ScareKind.BREATH, 3, true);
-        Correspondence.later(p, 100, q -> Net.send(q, new JumpscarePayload(4)));
+        Correspondence.later(p, 100, q -> com.faceless.haunt.Impaling.jumpscare(q, 4));
     }
 
     // ================================================================ fear

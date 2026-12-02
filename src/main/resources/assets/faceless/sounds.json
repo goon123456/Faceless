@@ -398,5 +398,19 @@
         "attenuation_distance": 22
       }
     ]
+  },
+  "impale_drag": {
+    "subtitle": "subtitles.faceless.impale_drag",
+    "sounds": [
+      "faceless:impale_drag1",
+      "faceless:impale_drag2"
+    ]
+  },
+  "impale_stab": {
+    "subtitle": "subtitles.faceless.impale_stab",
+    "sounds": [
+      "faceless:impale_stab1",
+      "faceless:impale_stab2"
+    ]
   }
 }
