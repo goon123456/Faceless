@@ -71,6 +71,42 @@ public final class ImpalePose {
         }
     }
 
+    /**
+     * In your own eyes, on the branch: look down and there it is, the point standing out of your chest, your own two
+     * hands on it (the change-view key is shut off while it lasts: see ImpaleScreen).
+     */
+    public static void onRenderLevel(net.neoforged.neoforge.client.event.RenderLevelStageEvent event) {
+        if (event.getStage() != net.neoforged.neoforge.client.event.RenderLevelStageEvent.Stage.AFTER_ENTITIES) return;
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        var p = mc.player;
+        if (p == null || !on(p) || !mc.options.getCameraType().isFirstPerson() || mc.getCameraEntity() != p) return;
+        if (!(mc.getEntityRenderDispatcher().getRenderer(p) instanceof PlayerRenderer renderer)) return;
+        PlayerModel<AbstractClientPlayer> m = renderer.getModel();
+        float partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
+        var cam = event.getCamera().getPosition();
+        PoseStack ps = event.getPoseStack();
+        ps.pushPose();
+        ps.translate(Mth.lerp(partial, p.xo, p.getX()) - cam.x, Mth.lerp(partial, p.yo, p.getY()) - cam.y, Mth.lerp(partial, p.zo, p.getZ()) - cam.z);
+        ps.mulPose(com.mojang.math.Axis.YP.rotationDegrees(180f - Mth.rotLerp(partial, p.yBodyRotO, p.yBodyRot)));
+        ps.scale(-1f, -1f, 1f);
+        ps.translate(0f, -1.501f, 0f);
+        // (out of your eyes: a little forward and down, as your own arm sits in first person)
+        ps.translate(0f, 0.22f, -0.42f);
+        for (ModelPart part : new ModelPart[] {m.rightArm, m.leftArm, m.rightSleeve, m.leftSleeve}) part.resetPose();
+        afterSetupAnim(p, m);
+        int light = net.minecraft.client.renderer.LevelRenderer.getLightColor(p.level(), p.blockPosition().above());
+        MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
+        var skin = buffers.getBuffer(RenderType.entityTranslucent(p.getSkin().texture()));
+        m.rightArm.render(ps, skin, light, OverlayTexture.NO_OVERLAY);
+        m.leftArm.render(ps, skin, light, OverlayTexture.NO_OVERLAY);
+        m.rightSleeve.render(ps, skin, light, OverlayTexture.NO_OVERLAY);
+        m.leftSleeve.render(ps, skin, light, OverlayTexture.NO_OVERLAY);
+        m.body.translateAndRotate(ps);
+        Point.drawPoint(ps, buffers, light);
+        buffers.endBatch();
+        ps.popPose();
+    }
+
     /** Mod bus: every player gets the layer. */
     public static void onAddLayers(EntityRenderersEvent.AddLayers event) {
         for (var skin : event.getSkins()) {
@@ -81,6 +117,7 @@ public final class ImpalePose {
     /** The branch through them: the pale wood behind, and out of the front of the chest, its point, dark with blood. */
     private static final class Point extends RenderLayer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> {
         private static final ResourceLocation BARK = Faceless.id("textures/block/spindly_bark.png");
+        private static ModelPart sWood, sWet, sTip;
         private final ModelPart wood, wet, tip;
 
         Point(RenderLayerParent<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> parent) {
@@ -94,6 +131,18 @@ public final class ImpalePose {
             wood = root.getChild("wood");
             wet = root.getChild("wet");
             tip = root.getChild("tip");
+            sWood = wood;
+            sWet = wet;
+            sTip = tip;
+        }
+
+        /** The point, at the body's own place (the pose stack already there). */
+        static void drawPoint(PoseStack ps, MultiBufferSource buffers, int light) {
+            if (sWood == null) return;
+            var vc = buffers.getBuffer(RenderType.entityCutoutNoCull(BARK));
+            // (not the branch behind you: from in your own eyes it would only show at the bottom of the view)
+            sWet.render(ps, vc, light, OverlayTexture.NO_OVERLAY, 0xFF8A2A24);
+            sTip.render(ps, vc, light, OverlayTexture.NO_OVERLAY, 0xFF5E0C0A);
         }
 
         @Override

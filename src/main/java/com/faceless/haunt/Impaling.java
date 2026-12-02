@@ -178,8 +178,8 @@ public final class Impaling {
         // held there: on the branch, not moving
         if (pin.age >= 40) {
             float yaw = pin.tree.out().toYRot();
-            if (pin.age == 40) p.teleportTo(p.serverLevel(), at.x, at.y, at.z, yaw, 10f);
-            else if (p.position().distanceToSqr(at) > 0.01) p.teleportTo(p.serverLevel(), at.x, at.y, at.z, p.getYRot(), p.getXRot());
+            if (pin.age == 40) p.teleportTo(p.serverLevel(), at.x, at.y, at.z, yaw, 32f); // (looking down at it)
+            else if (p.position().distanceToSqr(at) > 0.01) p.teleportTo(p.serverLevel(), at.x, at.y, at.z, yaw, p.getXRot());
             if (pin.age == 41 || pin.age % 100 == 0) seen(p, true); // (and again now and then, for anyone who's come near since)
             p.setYBodyRot(yaw);
             p.setDeltaMovement(Vec3.ZERO);

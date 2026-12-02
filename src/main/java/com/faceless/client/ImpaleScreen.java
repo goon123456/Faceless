@@ -23,6 +23,8 @@ public class ImpaleScreen extends Screen {
     private static final RandomSource RAND = RandomSource.create();
     private static ImpaleScreen open;
     private static boolean hidGui;
+    /** The view they had, put back after (it's first person while it lasts). */
+    private static net.minecraft.client.CameraType camera;
 
     private int age;
     /** The try under way: tries left (0: none yet), the mark's middle and width, when it began, whether it's been answered. */
@@ -42,6 +44,8 @@ public class ImpaleScreen extends Screen {
         Minecraft mc = Minecraft.getInstance();
         if (phase == ImpalePayload.START) {
             open = new ImpaleScreen();
+            if (camera == null) camera = mc.options.getCameraType();
+            mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
             if (!mc.options.hideGui) {
                 mc.options.hideGui = true;
                 hidGui = true;
@@ -69,6 +73,10 @@ public class ImpaleScreen extends Screen {
             mc.options.hideGui = false;
             hidGui = false;
         }
+        if (camera != null) {
+            mc.options.setCameraType(camera);
+            camera = null;
+        }
         if (open != null && mc.screen == open) mc.setScreen(null);
         open = null;
     }
@@ -77,6 +85,7 @@ public class ImpaleScreen extends Screen {
     public void tick() {
         age++;
         Minecraft mc = Minecraft.getInstance();
+        if (!mc.options.getCameraType().isFirstPerson()) mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
         if (age == 25) mc.getSoundManager().play(SimpleSoundInstance.forUI(ModSounds.IMPALE_DRAG.get(), 1f, 1f));
         if (age == 75) {
             mc.getSoundManager().play(SimpleSoundInstance.forUI(ModSounds.IMPALE_STAB.get(), 1f, 1f));
@@ -152,13 +161,7 @@ public class ImpaleScreen extends Screen {
             pull();
             return true;
         }
-        // (you can still look at yourself up there: the change-view key works)
-        if (Minecraft.getInstance().options.keyTogglePerspective.matches(key, scan)) {
-            var o = Minecraft.getInstance().options;
-            o.setCameraType(o.getCameraType().cycle());
-            return true;
-        }
-        return true; // (nothing else: not even escape)
+        return true; // (nothing else: not even escape, not even the change-view key: you're in your own eyes for this)
     }
 
     @Override
