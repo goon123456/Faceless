@@ -135,20 +135,17 @@ public class ProxyEntity extends Monster {
         entityData.set(MASKED, masked);
         entityData.set(SKIN, Math.floorMod(which, masked ? MASKED_SKINS : HIKERS.length));
         if (masked) {
-            // (the mask itself is drawn on the face: client/ProxyRenderer; it may drop when they die)
+            // the same mask his players wear, on the face; and a hood
+            setItemSlot(EquipmentSlot.HEAD, new ItemStack(ModItems.MASK.get()));
+            setDropChance(EquipmentSlot.HEAD, 0.08f);
             setItemSlot(EquipmentSlot.CHEST, new ItemStack(ModItems.HOOD.get()));
             setDropChance(EquipmentSlot.CHEST, 0.05f);
         } else {
+            setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
             setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
         }
         setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(ModItems.KNIFE.get()));
         setDropChance(EquipmentSlot.MAINHAND, 0.1f);
-    }
-
-    @Override
-    protected void dropCustomDeathLoot(ServerLevel level, net.minecraft.world.damagesource.DamageSource source, boolean recent) {
-        super.dropCustomDeathLoot(level, source, recent);
-        if (masked() && getRandom().nextFloat() < 0.08f) spawnAtLocation(new ItemStack(ModItems.MASK.get()));
     }
 
     private static final String[] TALK = {"he's watching you too.", "we keep the trees for him.", "don't go out past the fire after dark.",

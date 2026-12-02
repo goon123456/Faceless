@@ -21,8 +21,7 @@ import net.minecraft.resources.ResourceLocation;
  * hikers and campers, his mark drawn on their faces in charcoal.
  */
 public class ProxyRenderer extends HumanoidMobRenderer<ProxyEntity, PlayerModel<ProxyEntity>> {
-    private static final ResourceLocation MARK = Faceless.id("textures/entity/proxy_mark.png"),
-            MASK = Faceless.id("textures/entity/proxy_mask.png");
+    private static final ResourceLocation MARK = Faceless.id("textures/entity/proxy_mark.png");
 
     public ProxyRenderer(EntityRendererProvider.Context context) {
         super(context, new PlayerModel<>(context.bakeLayer(ModelLayers.PLAYER), false), 0.5f);
@@ -38,7 +37,7 @@ public class ProxyRenderer extends HumanoidMobRenderer<ProxyEntity, PlayerModel<
                 : Faceless.id("textures/entity/skins/" + ProxyEntity.HIKERS[Math.floorMod(e.skin(), ProxyEntity.HIKERS.length)] + ".png");
     }
 
-    /** His blank mask on a masked one's face; his mark on an unmasked one's, in charcoal, their eyes gone pale. */
+    /** His mark on an unmasked one's face, in charcoal, and their eyes gone pale. */
     private static final class Mark extends RenderLayer<ProxyEntity, PlayerModel<ProxyEntity>> {
         Mark(RenderLayerParent<ProxyEntity, PlayerModel<ProxyEntity>> parent) {
             super(parent);
@@ -47,20 +46,14 @@ public class ProxyRenderer extends HumanoidMobRenderer<ProxyEntity, PlayerModel<
         @Override
         public void render(PoseStack ps, MultiBufferSource buffers, int light, ProxyEntity e, float limb, float limbAmount, float partial,
                            float age, float yaw, float pitch) {
-            if (e.isInvisible()) return;
+            if (e.masked() || e.isInvisible()) return; // (the masked wear the real mask: CustomHeadLayer)
             var head = getParentModel().head;
             // (a hair bigger than the head itself, so the charcoal sits on the face and doesn't flicker into it)
             float sx = head.xScale, sy = head.yScale, sz = head.zScale;
             head.xScale = sx * 1.02f;
             head.yScale = sy * 1.02f;
             head.zScale = sz * 1.02f;
-            // (the mask sits over everything on the head, hats and hair included)
-            if (e.masked()) {
-                head.xScale = sx * 1.135f;
-                head.yScale = sy * 1.135f;
-                head.zScale = sz * 1.135f;
-            }
-            head.render(ps, buffers.getBuffer(RenderType.entityCutoutNoCull(e.masked() ? MASK : MARK)), light, OverlayTexture.NO_OVERLAY);
+            head.render(ps, buffers.getBuffer(RenderType.entityCutoutNoCull(MARK)), light, OverlayTexture.NO_OVERLAY);
             head.xScale = sx;
             head.yScale = sy;
             head.zScale = sz;
