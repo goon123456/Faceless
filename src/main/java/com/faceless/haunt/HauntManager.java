@@ -52,6 +52,7 @@ public final class HauntManager {
         Deals.tick(player, data, now);
         Habits.tick(player, data, now); // he's always learning where you go
         Adapt.tick(player, data, now);  // and how you keep yourself safe
+        Tactics.tick(player, data, now); // and how you look, and run, and hide
         // (all eight taken, even someone else's: the woods, whatever else is going on)
         if (data.takenAt >= 0) PageManager.handleTaken(player, data, now);
         if (player.level().dimension() == Level.OVERWORLD) PageManager.show(player, data, now);
@@ -94,6 +95,11 @@ public final class HauntManager {
             return;
         }
         if (now < data.nextSighting || hasActiveSighting(player) || Dread.resting(data, now)) return;
+        // crouched and still in the dark, they're hard to hear: he waits (see Tactics)
+        if (Tactics.holdOff(player, data)) {
+            data.nextSighting = now + 600;
+            return;
+        }
         // He waits for the tension to build (up to half a day), so he comes when it hurts most.
         if (data.tension < 20f && now - data.nextSighting < HauntData.DAY / 2) return;
         // He comes no more often for knowing your places; he just waits until you're at one (up to a day).
@@ -161,9 +167,11 @@ public final class HauntManager {
             FacelessEntity.Gesture gesture = Gestures.pick(stage, player.getRandom());
             if (gesture != FacelessEntity.Gesture.NONE && Gestures.show(player, stage, gesture, false)) return true;
         }
-        if (pos == null) pos = SightingFinder.find(player, range[0], range[1], needTrees, false);
+        if (pos == null) pos = SightingFinder.find(player, range[0], range[1], needTrees, false, true,
+                Tactics.preferred(player, data, range[1]), Tactics.looksBack(data));
         if (pos == null && forced) pos = SightingFinder.find(player, 12, 40, false, true);
         if (pos == null) return false;
+        Tactics.watchFlight(player, pos);
 
         ServerLevel level = player.serverLevel();
         FacelessEntity faceless = ModEntities.FACELESS.get().create(level);
@@ -180,7 +188,8 @@ public final class HauntManager {
     public static boolean relocateCloser(FacelessEntity faceless, ServerPlayer player, int stage) {
         double current = faceless.distanceTo(player);
         double max = Math.max(12, current - 6);
-        Vec3 pos = SightingFinder.find(player, Math.max(10, max - 10), max, false, false);
+        HauntData data = player.getData(ModAttachments.HAUNT);
+        Vec3 pos = SightingFinder.find(player, Math.max(10, max - 10), max, false, false, true, null, Tactics.looksBack(data));
         if (pos == null) return false;
         faceless.teleportTo(pos.x, pos.y, pos.z);
         teleportSound(player, pos);

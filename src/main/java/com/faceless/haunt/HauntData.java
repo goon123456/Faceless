@@ -150,6 +150,12 @@ public class HauntData implements INBTSerializable<CompoundTag> {
     public int countersAnnounced;
     /** Not saved: noise fades within seconds anyway. */
     public float noise;
+    /** What he's learned of how you behave (see Tactics): how often you look behind you, which way you run after you've seen him, where you go to ground. */
+    public int lookBacks, watchedSeconds, fleeLeft, fleeRight, fleeAhead;
+    public final java.util.List<Long> refuges = new java.util.ArrayList<>();
+    /** Not saved: last second's facing, seconds hidden (crouched, still, in the dark), sightings put off for it in a row. */
+    public float lastYaw;
+    public int hiddenSeconds, hidingDelays;
 
     /** Habits: seconds spent in each 8x8x8 cell (see Habits). */
     public final Map<Long, Integer> habits = new HashMap<>();
@@ -320,6 +326,10 @@ public class HauntData implements INBTSerializable<CompoundTag> {
         dr.putString("recent", recentScares);
         dr.putIntArray("seconds", new int[] {nightInside, nightOutside, litSeconds, darkSeconds, woodsSeconds, openSeconds, lookAways, stares});
         dr.putInt("announced", countersAnnounced);
+        dr.putIntArray("tactics", new int[] {lookBacks, watchedSeconds, fleeLeft, fleeRight, fleeAhead});
+        long[] rf = new long[refuges.size()];
+        for (int k = 0; k < rf.length; k++) rf[k] = refuges.get(k);
+        dr.putLongArray("refuges", rf);
         tag.put("dread", dr);
         CompoundTag tr = new CompoundTag();
         tr.putLong("nextNightmare", nextNightmare);
@@ -441,6 +451,12 @@ public class HauntData implements INBTSerializable<CompoundTag> {
         nextAlert = dr.getLong("nextAlert");
         nextAdaptFade = dr.getLong("nextAdaptFade");
         recentScares = dr.getString("recent");
+        int[] tac = dr.getIntArray("tactics");
+        if (tac.length == 5) {
+            lookBacks = tac[0]; watchedSeconds = tac[1]; fleeLeft = tac[2]; fleeRight = tac[3]; fleeAhead = tac[4];
+        }
+        refuges.clear();
+        for (long l : dr.getLongArray("refuges")) refuges.add(l);
         int[] sec = dr.getIntArray("seconds");
         if (sec.length == 8) {
             nightInside = sec[0]; nightOutside = sec[1]; litSeconds = sec[2]; darkSeconds = sec[3];

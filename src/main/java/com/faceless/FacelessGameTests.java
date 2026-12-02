@@ -1832,6 +1832,15 @@ public class FacelessGameTests {
             helper.assertTrue(com.faceless.haunt.Radio.garble(said, -0.2, r).equals(said), "close by, every word");
             String far = com.faceless.haunt.Radio.garble(said, 0.8, r);
             helper.assertTrue(far.length() == said.length() && !far.equals(said), "far off, broken up: " + far);
+
+            // what he learns of you: someone always checking behind them, and someone who doesn't
+            var watcher = new com.faceless.haunt.HauntData();
+            watcher.watchedSeconds = 1800;
+            watcher.lookBacks = 60;
+            var calm = new com.faceless.haunt.HauntData();
+            calm.watchedSeconds = 1800;
+            calm.lookBacks = 5;
+            helper.assertTrue(com.faceless.haunt.Tactics.looksBack(watcher) && !com.faceless.haunt.Tactics.looksBack(calm), "he knows who looks behind them");
             helper.succeed();
         });
     }

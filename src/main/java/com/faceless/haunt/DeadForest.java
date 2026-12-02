@@ -520,6 +520,11 @@ public final class DeadForest {
             return;
         }
         RandomSource r = player.getRandom();
+        // crouched, still, your light off: he can't hear you, and doesn't come (not while you hold it)
+        if (player.isCrouching() && player.getDeltaMovement().horizontalDistanceSqr() < 0.0004 && !holdingLitFlashlight(player)) {
+            f.stepsLeft = 0;
+            return;
+        }
         if (f.stepsLeft <= 0) {
             if (now < f.nextWalk) return;
             double dist = hunter.distanceTo(player);
