@@ -137,6 +137,7 @@ public class Faceless {
     private static void onAttributes(EntityAttributeCreationEvent event) {
         event.put(ModEntities.FACELESS.get(), FacelessEntity.createAttributes().build());
         event.put(ModEntities.DOPPELGANGER.get(), com.faceless.entity.DoppelgangerEntity.createAttributes().build());
+        event.put(ModEntities.PROXY.get(), com.faceless.entity.ProxyEntity.createAttributes().build());
     }
 
     private static void onRegisterPayloads(RegisterPayloadHandlersEvent event) {

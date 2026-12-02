@@ -158,6 +158,7 @@ public class FacelessClient {
         event.registerBlockEntityRenderer(com.faceless.registry.ModBlocks.BLOOD_ENTITY.get(), BloodRenderer::new);
         event.registerEntityRenderer(ModEntities.PAGE.get(), PageRenderer::new);
         event.registerEntityRenderer(ModEntities.FLARE.get(), net.minecraft.client.renderer.entity.ThrownItemRenderer::new);
+        event.registerEntityRenderer(ModEntities.PROXY.get(), ProxyRenderer::new);
         event.registerEntityRenderer(ModEntities.DOPPELGANGER.get(), DoppelgangerRenderer::new);
         event.registerEntityRenderer(ModEntities.CORPSE.get(), CorpseRenderer::new);
         event.registerEntityRenderer(ModEntities.REMAINS.get(), RemainsRenderer::new);

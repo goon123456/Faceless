@@ -1841,6 +1841,26 @@ public class FacelessGameTests {
             calm.watchedSeconds = 1800;
             calm.lookBacks = 5;
             helper.assertTrue(com.faceless.haunt.Tactics.looksBack(watcher) && !com.faceless.haunt.Tactics.looksBack(calm), "he knows who looks behind them");
+
+            // his encampment: a fire, tents, crates, and three to five of his people living round it
+            for (BlockPos q : BlockPos.betweenClosed(c.offset(-10, -18, -10), c.offset(32, 44, 10))) {
+                level.setBlock(q, q.getY() == c.getY() - 1 ? Blocks.GRASS_BLOCK.defaultBlockState()
+                        : q.getY() < c.getY() - 1 ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
+            }
+            helper.assertTrue(com.faceless.world.ProxyCampFeature.build(level, c, r), "an encampment, on open ground");
+            int fires = 0, crates = 0;
+            for (BlockPos q : BlockPos.betweenClosed(c.offset(-10, 0, -10), c.offset(10, 4, 10))) {
+                if (level.getBlockState(q).is(Blocks.CAMPFIRE)) fires++;
+                if (level.getBlockState(q).is(Blocks.BARREL)) crates++;
+            }
+            var people = level.getEntitiesOfClass(com.faceless.entity.ProxyEntity.class, new net.minecraft.world.phys.AABB(c).inflate(12));
+            helper.assertTrue(fires == 1 && crates == 2 && people.size() >= 3 && people.size() <= 5, "a fire, crates, his people: " + fires + " " + crates + " " + people.size());
+            for (var e : people) {
+                helper.assertTrue(e.getMainHandItem().is(com.faceless.registry.ModItems.KNIFE.get()), "each with a knife");
+                helper.assertTrue(e.hasRestriction() && e.getRestrictCenter().closerThan(c, 2), "living round the fire");
+                e.discard();
+            }
+            for (BlockPos q : BlockPos.betweenClosed(c.offset(-10, -18, -10), c.offset(32, 44, 10))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
             helper.succeed();
         });
     }

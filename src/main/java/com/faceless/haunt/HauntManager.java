@@ -75,6 +75,7 @@ public final class HauntManager {
         Landmarks.tick(player, data, now, stage);
         Radio.tick(player, data, now, stage);
         Ribbons.tick(player, data, now, stage);
+        ProxyWanderers.tick(player, data, now, stage);
         Framing.tick(player, data, now, stage);
         MissingTrail.tick(player, data, now, stage);
         Company.splitUp(player, data, now, stage);
@@ -677,7 +678,10 @@ public final class HauntManager {
                 .then(Commands.literal("place")
                         .then(forPlayer("lookout", (ctx, p) -> placed(ctx, com.faceless.world.LookoutFeature.build(p.serverLevel(), ahead(p, 5), p.getRandom()))))
                         .then(forPlayer("well", (ctx, p) -> placed(ctx, com.faceless.world.WellFeature.build(p.serverLevel(), ahead(p, 3), p.getRandom()))))
-                        .then(forPlayer("radioshack", (ctx, p) -> placed(ctx, com.faceless.world.RadioShackFeature.build(p.serverLevel(), ahead(p, 4), p.getRandom())))))
+                        .then(forPlayer("radioshack", (ctx, p) -> placed(ctx, com.faceless.world.RadioShackFeature.build(p.serverLevel(), ahead(p, 4), p.getRandom()))))
+                        .then(forPlayer("proxymasked", (ctx, p) -> placeProxy(p, true)))
+                        .then(forPlayer("proxymarked", (ctx, p) -> placeProxy(p, false)))
+                        .then(forPlayer("proxycamp", (ctx, p) -> placed(ctx, com.faceless.world.ProxyCampFeature.build(p.serverLevel(), ahead(p, 12), p.getRandom())))))
                 // Calls a player away in a friend's voice, now (needs voice chat, and a clip of someone who isn't near them).
                 .then(forPlayer("voicelure", (ctx, p) -> {
                     if (com.faceless.voice.VoiceLures.start(p, now(p))) {
@@ -870,6 +874,17 @@ public final class HauntManager {
 
     private static net.minecraft.core.BlockPos ahead(ServerPlayer p, int far) {
         return net.minecraft.core.BlockPos.containing(p.position().add(p.getViewVector(1f).multiply(1, 0, 1).normalize().scale(far)));
+    }
+
+    /** One of his people, a few steps in front of you, masked or marked. */
+    private static int placeProxy(ServerPlayer p, boolean masked) {
+        var e = com.faceless.entity.ProxyEntity.make(p.serverLevel(), ahead(p, 3), null);
+        if (e == null) return 0;
+        e.dress(masked, p.getRandom().nextInt(64));
+        e.setYRot(p.getYRot() + 180f);
+        e.setYHeadRot(p.getYRot() + 180f);
+        p.serverLevel().addFreshEntity(e);
+        return 1;
     }
 
     private static int placed(CommandContext<CommandSourceStack> ctx, boolean ok) {

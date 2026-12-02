@@ -24,6 +24,15 @@ public final class ModEntities {
                     .updateInterval(2)
                     .build("faceless"));
 
+    /** One of his people (see entity/ProxyEntity). */
+    public static final DeferredHolder<EntityType<?>, EntityType<com.faceless.entity.ProxyEntity>> PROXY =
+            ENTITIES.register("proxy", () -> EntityType.Builder
+                    .of(com.faceless.entity.ProxyEntity::new, MobCategory.MONSTER)
+                    .sized(0.6f, 1.8f)
+                    .eyeHeight(1.62f)
+                    .clientTrackingRange(10)
+                    .build("proxy"));
+
     public static final DeferredHolder<EntityType<?>, EntityType<com.faceless.entity.FlareEntity>> FLARE =
             ENTITIES.register("flare", () -> EntityType.Builder
                     .<com.faceless.entity.FlareEntity>of(com.faceless.entity.FlareEntity::new, MobCategory.MISC)
