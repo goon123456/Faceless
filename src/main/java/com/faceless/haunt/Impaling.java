@@ -29,7 +29,8 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 /**
  * When he truly hates you (and only rarely): his jumpscare, and then nothing. The screen goes black and everything's
  * gone, even your hotbar; something heavy is dragged over the ground; a wet sound; red at the edges of your eyes; and
- * slowly you can see again. You're run through on the low branch of one of his trees, feet off the ground.
+ * slowly you can see again. You're run through on the low branch of the nearest of his trees to where he took you,
+ * feet off the ground (if he has no trees anywhere yet, one grows there and then).
  *
  * <p>Pull yourself free: four tries (client/ImpaleScreen, a timing bar whose mark narrows each time). Every miss tears
  * you further; the fourth is the last. Get free and you drop to the foot of the tree, hurt and bleeding, your things
@@ -84,8 +85,10 @@ public final class Impaling {
     /** Starts it: grows one of his trees near them (into open air), and they're on it. False if there's nowhere. */
     public static boolean start(ServerPlayer player) {
         ServerLevel level = player.serverLevel();
-        SpindlyTree.Grown tree = null;
+        // the nearest of his trees to where he took them (one with its low branch free)
+        SpindlyTree.Grown tree = nearestTree(level, player.blockPosition());
         var r = player.getRandom();
+        // (none of his trees anywhere yet: one grows, there and then)
         for (int i = 0; i < 40 && tree == null; i++) {
             double a = r.nextDouble() * Math.PI * 2, far = 6 + r.nextDouble() * 18;
             int x = (int) Math.floor(player.getX() + Math.cos(a) * far), z = (int) Math.floor(player.getZ() + Math.sin(a) * far);
@@ -102,6 +105,48 @@ public final class Impaling {
         player.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 60, 0, false, false));
         com.faceless.ai.Events.note(player, "impaled", "you ran them through on one of your trees and left them there to pull themselves off");
         return true;
+    }
+
+    /**
+     * The nearest of his trees to {@code from} whose low branch (the one straight out from the trunk, a body's height
+     * up) is there and has nobody on it already; null if he has none.
+     */
+    @Nullable
+    static SpindlyTree.Grown nearestTree(ServerLevel level, BlockPos from) {
+        java.util.List<BlockPos> tried = new java.util.ArrayList<>();
+        for (int n = 0; n < 8; n++) {
+            BlockPos base = nearestExcept(level, from, tried);
+            if (base == null) return null;
+            tried.add(base);
+            level.getChunk(base); // (load it: it may be a long way off)
+            for (int up = 1; up <= 5; up++) {
+                for (Direction d : Direction.Plane.HORIZONTAL) {
+                    BlockPos near = base.above(up).relative(d), tip = base.above(up).relative(d, 2);
+                    if (!level.getBlockState(near).is(com.faceless.registry.ModBlocks.SPINDLY_BRANCH.get())
+                            || !level.getBlockState(tip).is(com.faceless.registry.ModBlocks.SPINDLY_BRANCH.get())) continue;
+                    if (!level.getBlockState(tip.relative(d)).isAir() || !level.getBlockState(tip.relative(d).below()).isAir()) continue;
+                    boolean taken = !level.getEntitiesOfClass(CorpseEntity.class, new net.minecraft.world.phys.AABB(tip).inflate(1.5)).isEmpty();
+                    if (taken) continue;
+                    return new SpindlyTree.Grown(base, tip, d, 0, java.util.List.of());
+                }
+            }
+        }
+        return null;
+    }
+
+    @Nullable
+    private static BlockPos nearestExcept(ServerLevel level, BlockPos from, java.util.List<BlockPos> not) {
+        BlockPos best = null;
+        double bestD = Double.MAX_VALUE;
+        for (BlockPos b : com.faceless.world.SpindlyTrees.all(level)) {
+            if (not.contains(b)) continue;
+            double d = b.distSqr(from);
+            if (d < bestD) {
+                bestD = d;
+                best = b;
+            }
+        }
+        return best;
     }
 
     /** Where they hang: their feet below the branch, the branch through their chest, facing out along it. */
