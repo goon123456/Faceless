@@ -118,37 +118,77 @@ public final class ImpalePose {
     }
 
     /** The branch through them: the pale wood behind, and out of the front of the chest, its point, dark with blood. */
+    /**
+     * The branch through them, drawn the way the trees are now (see SpindlyMesh): one round limb of pale bark, in
+     * through the back, out of the chest (a swollen, torn ring of red where it comes out), tapering, dark with blood,
+     * to a needle point a hand's length in front of them, curving a little up as the tree's limbs do.
+     */
     private static final class Point extends RenderLayer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> {
         private static final ResourceLocation BARK = Faceless.id("textures/block/spindly_bark.png");
-        private static ModelPart sWood, sWet, sTip, sCore;
-        private final ModelPart wood, wet, tip;
+        private static final int SIDES = 10, STEPS = 22;
+        /** Along the limb (in model pixels: +z behind them, -z out in front; y down from the neck). */
+        private static final float BACK = 8.5f, FRONT = -14.5f;
 
         Point(RenderLayerParent<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> parent) {
             super(parent);
-            MeshDefinition mesh = new MeshDefinition();
-            // (model space: the body's front is -z; the chest about 4 down from the neck)
-            mesh.getRoot().addOrReplaceChild("wood", CubeListBuilder.create().texOffs(0, 0).addBox(-1.5f, 3f, 1.6f, 3, 3, 6), PartPose.ZERO);
-            mesh.getRoot().addOrReplaceChild("wet", CubeListBuilder.create().texOffs(8, 8).addBox(-1.5f, 3f, -11f, 3, 3, 9.2f), PartPose.ZERO);
-            mesh.getRoot().addOrReplaceChild("core", CubeListBuilder.create().texOffs(0, 0).addBox(-1.5f, 3f, -2.2f, 3, 3, 4f), PartPose.ZERO);
-            mesh.getRoot().addOrReplaceChild("tip", CubeListBuilder.create().texOffs(16, 16).addBox(-0.9f, 3.6f, -14f, 1.8f, 1.8f, 3.2f), PartPose.ZERO);
-            ModelPart root = LayerDefinition.create(mesh, 32, 32).bakeRoot();
-            wood = root.getChild("wood");
-            wet = root.getChild("wet");
-            tip = root.getChild("tip");
-            sWood = wood;
-            sWet = wet;
-            sTip = tip;
-            sCore = root.getChild("core");
+        }
+
+        private static float radius(float z) {
+            float r;
+            if (z > 2f) r = 1.75f;                                    // the branch behind them
+            else if (z > -2.6f) r = 1.7f;                             // in them
+            else if (z > -9f) r = Mth.lerp((-2.6f - z) / 6.4f, 1.6f, 1.05f);
+            else r = Mth.lerp((-9f - z) / (-9f - FRONT), 1.05f, 0.06f); // to the point
+            // the wound: torn and swollen where it comes out of the chest
+            float wound = Math.max(0f, 1f - Math.abs(z + 2.4f) / 1.1f);
+            return r + wound * 0.55f;
+        }
+
+        private static int colour(float z) {
+            // pale bark behind; dark blood through the chest; wet red along the point; nearly black at the tip
+            if (z > 2.6f) return 0xFFFFFFFF;
+            if (z > 1.2f) return lerpColour((z - 1.2f) / 1.4f, 0xFF6A1E1A, 0xFFFFFFFF);
+            if (z > -2.6f) return 0xFF6A1E1A;
+            if (z > -9f) return lerpColour((-2.6f - z) / 6.4f, 0xFF8A2A24, 0xFF73201C);
+            return lerpColour((-9f - z) / (-9f - FRONT), 0xFF73201C, 0xFF4A0907);
+        }
+
+        private static int lerpColour(float t, int a, int b) {
+            t = Mth.clamp(t, 0f, 1f);
+            int r = (int) Mth.lerp(t, (a >> 16) & 255, (b >> 16) & 255), g = (int) Mth.lerp(t, (a >> 8) & 255, (b >> 8) & 255),
+                    bl = (int) Mth.lerp(t, a & 255, b & 255);
+            return 0xFF000000 | r << 16 | g << 8 | bl;
         }
 
         /** The point, at the body's own place (the pose stack already there). */
         static void drawPoint(PoseStack ps, MultiBufferSource buffers, int light) {
-            if (sWood == null) return;
             var vc = buffers.getBuffer(RenderType.entityCutoutNoCull(BARK));
-            sWood.render(ps, vc, light, OverlayTexture.NO_OVERLAY);
-            sCore.render(ps, vc, light, OverlayTexture.NO_OVERLAY, 0xFF6A1E1A);
-            sWet.render(ps, vc, light, OverlayTexture.NO_OVERLAY, 0xFF8A2A24);
-            sTip.render(ps, vc, light, OverlayTexture.NO_OVERLAY, 0xFF5E0C0A);
+            PoseStack.Pose pose = ps.last();
+            float[][] cx = new float[STEPS + 1][], cr = new float[STEPS + 1][];
+            for (int i = 0; i <= STEPS; i++) {
+                float s = i / (float) STEPS, z = Mth.lerp(s, BACK, FRONT);
+                float out = Math.max(0f, (2f - z) / (2f - FRONT));
+                // centre: a slight lift toward the point, and a little crook
+                cx[i] = new float[] {Mth.sin(s * 4.2f) * 0.18f, 4.5f - out * out * 1.1f, z};
+                cr[i] = new float[] {radius(z), colour(z)};
+            }
+            for (int i = 0; i < STEPS; i++) {
+                for (int k = 0; k < SIDES; k++) {
+                    double a0 = Math.PI * 2 * k / SIDES, a1 = Math.PI * 2 * (k + 1) / SIDES;
+                    vertex(vc, pose, cx[i], cr[i], a0, k / (float) SIDES, light);
+                    vertex(vc, pose, cx[i], cr[i], a1, (k + 1) / (float) SIDES, light);
+                    vertex(vc, pose, cx[i + 1], cr[i + 1], a1, (k + 1) / (float) SIDES, light);
+                    vertex(vc, pose, cx[i + 1], cr[i + 1], a0, k / (float) SIDES, light);
+                }
+            }
+        }
+
+        private static void vertex(com.mojang.blaze3d.vertex.VertexConsumer vc, PoseStack.Pose pose, float[] c, float[] rc, double a,
+                                   float u, int light) {
+            float nx = (float) Math.cos(a), ny = (float) Math.sin(a), r = rc[0];
+            float x = (c[0] + nx * r) / 16f, y = (c[1] + ny * r) / 16f, z = c[2] / 16f;
+            vc.addVertex(pose, x, y, z).setColor((int) rc[1]).setUv(u, ((c[2] / 16f) % 1f + 1f) % 1f)
+                    .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, nx, ny, 0f);
         }
 
         @Override
@@ -157,10 +197,7 @@ public final class ImpalePose {
             if (!on(p) || p.isInvisible()) return;
             ps.pushPose();
             getParentModel().body.translateAndRotate(ps);
-            var vc = buffers.getBuffer(RenderType.entityCutoutNoCull(BARK));
-            wood.render(ps, vc, light, OverlayTexture.NO_OVERLAY);
-            wet.render(ps, vc, light, OverlayTexture.NO_OVERLAY, 0xFF8A2A24);
-            tip.render(ps, vc, light, OverlayTexture.NO_OVERLAY, 0xFF5E0C0A);
+            drawPoint(ps, buffers, light);
             ps.popPose();
         }
     }
