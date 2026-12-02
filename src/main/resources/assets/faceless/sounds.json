@@ -385,19 +385,6 @@
       }
     ]
   },
-  "coyotes": {
-    "subtitle": "subtitles.faceless.coyotes",
-    "sounds": [
-      {
-        "name": "faceless:coyotes1",
-        "attenuation_distance": 96
-      },
-      {
-        "name": "faceless:coyotes2",
-        "attenuation_distance": 96
-      }
-    ]
-  },
   "cricket_patch": {
     "sounds": [
       {

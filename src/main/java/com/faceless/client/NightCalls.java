@@ -25,7 +25,7 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 /**
  * The night, alive: crickets all night long (a chorus all round you, muffled indoors, thinner in the rain, none where
  * it snows), a cricket close by in the grass now and then, frogs calling from the water, a poorwill in the trees, an
- * owl, and once in a long while wolves (in the cold) or coyotes howling far off.
+ * owl, and once in a long while wolves howling far off.
  *
  * <p>And when he's close (whether you can see him or not) all of it stops. At once: the crickets cut off mid-chirp,
  * nothing calls, and there is only the wind. It doesn't come back while he's there; when he's gone it creeps back,
@@ -137,7 +137,7 @@ public final class NightCalls {
         if (nextHowl == 0) {
             nextHowl = 20 * (180 + RAND.nextInt(240));
             boolean cold = biome.coldEnoughToSnow(at);
-            SoundEvent howl = cold || RAND.nextBoolean() ? ModSounds.HOWL.get() : ModSounds.COYOTES.get();
+            SoundEvent howl = ModSounds.HOWL.get();
             if (wooded || cold || RAND.nextInt(3) == 0) {
                 // far off, some way round: from forty-odd blocks out, at the edge of hearing
                 double a = RAND.nextDouble() * Math.PI * 2;
