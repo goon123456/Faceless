@@ -307,6 +307,10 @@ public final class AdminPanel {
                 if (!d.proxy) Proxy.become(p, d, now);
                 Favorite.become(p, d, now);
                 return who + " is his favorite now.";
+            case "unfavorite":
+                if (!Favorite.is(d)) return who + " isn't his favorite.";
+                d.missionsDone = Favorite.JOBS - 1; // (one job short: still his proxy, no longer the favorite)
+                return who + " isn't his favorite any more (still his proxy).";
             case "gift":
                 Favorite.leaveGiftNow(p);
                 return "Something is waiting by " + who + "'s bed (or in their pocket).";

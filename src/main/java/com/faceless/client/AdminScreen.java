@@ -377,6 +377,8 @@ public final class AdminScreen extends Screen {
         regard.button("Talk to them", "He starts one of his conversations with " + who + " (they pick their answers).", act("talk", ""));
         regard.button("Make them his favorite", "Counts " + who + " as having done " + com.faceless.haunt.Favorite.JOBS + " jobs for him (they become"
                 + " his proxy if they aren't): rare gifts by their bed, and lighter punishments.", act("favorite", ""));
+        regard.button("No longer his favorite", "Takes away " + who + "'s place as his favorite (one job short of it): no more gifts,"
+                + " punishments as heavy as anyone's. They stay his proxy.", act("unfavorite", ""));
         regard.button("A gift by their bed", "Leaves " + who + " one of his favorite's gifts by their bed (or in their pocket).", act("gift", ""));
         regard.button("Fought him: yes / no", "Whether " + who + " has ever hurt him. If they have, the last trip ends on his tree;"
                 + " if not, they wake up wearing his mask.", act("fought", ""));
