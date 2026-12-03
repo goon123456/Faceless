@@ -73,6 +73,7 @@ public final class VillagerTalk {
         end(p); // anyone else they were talking to
         v.setTradingPlayer(p); // they stop what they're doing and turn to you
         TALKING.put(p.getUUID(), new Talk(v.getId(), now(p)));
+        VillagerChat.forget(p.getUUID());
         say(p, v, s, greeting(p, v, s));
     }
 
@@ -125,6 +126,15 @@ public final class VillagerTalk {
         TALKING.put(p.getUUID(), new Talk(villagerId, now(p)));
         VillagerSoul s = Villagers.soul(v);
         RandomSource r = p.getRandom();
+        if (key.startsWith("say:")) {
+            // typed: they answer (see VillagerChat); a moment's quiet while they think
+            String typed = key.substring(4);
+            if (typed.isBlank()) return;
+            VillagerChat.said(p, v, s, typed, answer -> {
+                if (TALKING.containsKey(p.getUUID()) && v.isAlive()) say(p, v, s, answer, false);
+            });
+            return;
+        }
         if (key.startsWith("reply")) {
             List<VillagerReplies.Reply> rs = REPLIES.get(p.getUUID());
             int i;
@@ -291,6 +301,7 @@ public final class VillagerTalk {
     private static void send(ServerPlayer p, Villager v, VillagerSoul s, String line, List<String> options) {
         String text = line.replace("{player}", p.getGameProfile().getName()).replace("{name}", s.name)
                 .replace("{job}", Villagers.jobWord(v));
+        if (!text.isEmpty()) VillagerChat.note(p, s.name, text);
         String who = s.his() && s.masked ? s.name + ", in his mask" : Villagers.title(v, s);
         Net.send(p, new VillagerTalkPayload(v.getId(), who, text, options));
         // a villager's murmur (and from his, at night, only silence)

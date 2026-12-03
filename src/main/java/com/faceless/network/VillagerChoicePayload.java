@@ -11,7 +11,7 @@ public record VillagerChoicePayload(int villager, String key) implements CustomP
     public static final Type<VillagerChoicePayload> TYPE = new Type<>(Faceless.id("villager_choice"));
     public static final StreamCodec<ByteBuf, VillagerChoicePayload> CODEC = StreamCodec.composite(
             ByteBufCodecs.VAR_INT, VillagerChoicePayload::villager,
-            ByteBufCodecs.stringUtf8(32), VillagerChoicePayload::key,
+            ByteBufCodecs.stringUtf8(256), VillagerChoicePayload::key,
             VillagerChoicePayload::new);
 
     @Override

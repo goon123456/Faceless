@@ -29,6 +29,10 @@ public class VillagerTalkScreen extends Screen {
     private final List<String[]> options = new ArrayList<>();
     private int age;
     private boolean done;
+    /** Where you type your own words; what's in it (kept when the window's redrawn); waiting on their answer to it. */
+    private net.minecraft.client.gui.components.EditBox input;
+    private String typed = "";
+    private boolean thinking;
 
     public VillagerTalkScreen(int villager, String who, String line, List<String> options) {
         super(Component.literal(who));
@@ -42,6 +46,7 @@ public class VillagerTalkScreen extends Screen {
 
     /** They answered: new words, new choices, same window. */
     public void update(String who, String line, List<String> options) {
+        thinking = false;
         set(who, line, options);
         age = 0;
         if (minecraft != null) rebuildWidgets();
@@ -85,7 +90,7 @@ public class VillagerTalkScreen extends Screen {
     }
 
     private int panelH() {
-        return TOP + contentH() + MARGIN + rows() * (BUTTON_H + GAP) - GAP + MARGIN;
+        return TOP + contentH() + MARGIN + rows() * (BUTTON_H + GAP) + BUTTON_H + MARGIN;
     }
 
     private int left() {
@@ -108,6 +113,37 @@ public class VillagerTalkScreen extends Screen {
                     Component.literal(o[1]), () -> choose(o[0])));
         }
         addRenderableWidget(new CloseButton(x + w - 15, top() + 5, () -> choose("bye")));
+        // ...or say something of your own
+        int iy = y + rows() * (BUTTON_H + GAP), sayW = 50;
+        input = new net.minecraft.client.gui.components.EditBox(font, x + MARGIN, iy, w - 2 * MARGIN - sayW - GAP, BUTTON_H,
+                Component.literal("Say something"));
+        input.setMaxLength(200);
+        input.setValue(typed);
+        input.setHint(Component.literal("Say something...").withStyle(net.minecraft.ChatFormatting.DARK_GRAY));
+        input.setResponder(t -> typed = t);
+        addRenderableWidget(input);
+        addRenderableWidget(new TalkButton(x + w - MARGIN - sayW, iy, sayW, BUTTON_H, Component.literal("Say"), this::sayTyped));
+        setInitialFocus(input);
+    }
+
+    private void sayTyped() {
+        String t = typed.trim();
+        if (t.isEmpty() || done || thinking) return;
+        PacketDistributor.sendToServer(new VillagerChoicePayload(villager, "say:" + t));
+        typed = "";
+        if (input != null) input.setValue("");
+        thinking = true;
+        line = "...";
+        age = 0;
+    }
+
+    @Override
+    public boolean keyPressed(int key, int scan, int mods) {
+        if ((key == org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER || key == org.lwjgl.glfw.GLFW.GLFW_KEY_KP_ENTER) && input != null && input.isFocused()) {
+            sayTyped();
+            return true;
+        }
+        return super.keyPressed(key, scan, mods);
     }
 
     private void choose(String key) {

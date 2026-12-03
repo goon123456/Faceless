@@ -34,10 +34,12 @@ public final class SnowPrints {
     private SnowPrints() {}
 
     private static final ResourceLocation PRINT = Faceless.id("textures/misc/snow_print.png");
+    /** An animal's (or any mob's) mark: a small square press in the snow, not a foot. */
+    private static final ResourceLocation MARK = com.faceless.Faceless.id("textures/misc/snow_mark.png");
     /** How long a print stays (ticks), and how many at most. */
     private static final int LASTS = 20 * 60 * 3, MOST = 600;
 
-    private record Print(double x, double y, double z, float yaw, float size, long made) {}
+    private record Print(double x, double y, double z, float yaw, float size, long made, boolean foot) {}
 
     private static final ArrayDeque<Print> PRINTS = new ArrayDeque<>();
     /** Where each walker last left a print, and which foot it was. */
@@ -78,7 +80,9 @@ public final class SnowPrints {
         for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, mc.player.getBoundingBox().inflate(48), e -> e.onGround() && !e.isSpectator())) {
             Vec3 at = e.position();
             Vec3 last = LAST.get(e.getUUID());
-            float stride = Math.max(0.45f, e.getBbWidth() * 0.9f + 0.25f);
+            // how big they are: a cat or a chicken is small and light-footed, a player is a foot, a horse a hoof
+            float build = Mth.clamp((float) Math.sqrt(e.getBbHeight() / 1.8f), 0.4f, 1.2f);
+            float stride = Math.max(0.3f, (e.getBbWidth() * 0.6f + 0.25f) * build);
             if (last != null && last.distanceToSqr(at) < stride * stride) continue;
             LAST.put(e.getUUID(), at);
             if (last == null) continue;
@@ -87,10 +91,10 @@ public final class SnowPrints {
             boolean left = !LEFT.getOrDefault(e.getUUID(), false);
             LEFT.put(e.getUUID(), left);
             float yaw = (float) Math.atan2(at.x - last.x, at.z - last.z);
-            float side = (left ? 1 : -1) * 0.13f * Math.max(1f, e.getBbWidth() / 0.6f);
+            float side = (left ? 1 : -1) * 0.11f * build * Math.max(1f, e.getBbWidth() / 0.6f);
             double ox = Math.cos(yaw) * side, oz = -Math.sin(yaw) * side;
-            float size = Mth.clamp(e.getBbWidth() * 0.55f, 0.18f, 0.6f);
-            PRINTS.addLast(new Print(at.x + ox, top + 0.012, at.z + oz, yaw, size, now));
+            float size = Mth.clamp(e.getBbWidth() * 0.42f * build, 0.08f, 0.42f);
+            PRINTS.addLast(new Print(at.x + ox, top + 0.012, at.z + oz, yaw, size, now, e instanceof net.minecraft.world.entity.player.Player));
             if (PRINTS.size() > MOST) PRINTS.removeFirst();
         }
     }
@@ -102,15 +106,19 @@ public final class SnowPrints {
         Vec3 cam = event.getCamera().getPosition();
         long now = mc.level.getGameTime();
         MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
-        VertexConsumer buf = buffers.getBuffer(RenderType.entityTranslucent(PRINT));
         PoseStack ps = new PoseStack();
         PoseStack.Pose pose = ps.last();
+        for (int pass = 0; pass < 2; pass++) {
+        boolean feet = pass == 0;
+        ResourceLocation tex = feet ? PRINT : MARK;
+        VertexConsumer buf = buffers.getBuffer(RenderType.entityTranslucent(tex));
         for (Print p : PRINTS) {
+            if (p.foot() != feet) continue;
             double dx = p.x() - cam.x, dz = p.z() - cam.z;
             if (dx * dx + dz * dz > 48 * 48) continue;
             float age = (now - p.made()) / (float) LASTS;
             float a = Mth.clamp(1f - age * age, 0f, 1f); // (they fill in, slowly at first)
-            float hw = p.size() * 0.5f, hl = p.size(), s = Mth.sin(p.yaw()), c = Mth.cos(p.yaw());
+            float hw = p.size() * (feet ? 0.32f : 0.4f), hl = p.size() * (feet ? 0.85f : 0.4f), s = Mth.sin(p.yaw()), c = Mth.cos(p.yaw());
             float x = (float) dx, y = (float) (p.y() - cam.y), z = (float) dz;
             int light = LevelRenderer.getLightColor(mc.level, BlockPos.containing(p.x(), p.y() + 0.5, p.z()));
             // the print's corners: across (cos, -sin) and along (sin, cos) the way they were walking
@@ -121,6 +129,7 @@ public final class SnowPrints {
                 buf.addVertex(pose, wx, y, wz).setColor(1f, 1f, 1f, a).setUv(q[2], q[3]).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, 0, 1, 0);
             }
         }
-        buffers.endBatch(RenderType.entityTranslucent(PRINT));
+        buffers.endBatch(RenderType.entityTranslucent(tex));
+        }
     }
 }
