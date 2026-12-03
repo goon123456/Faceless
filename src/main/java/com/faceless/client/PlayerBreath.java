@@ -102,7 +102,7 @@ public final class PlayerBreath {
     }
 
     private static void play(Minecraft mc, SoundEvent what, float volume, float pitch) {
-        mc.getSoundManager().play(SimpleSoundInstance.forUI(what, pitch, volume));
+        // (your own breathing isn't heard any more: it was too much, all the time. The mist in the cold still shows.)
     }
 
     /** Cold enough for breath to show: snow falls here (or would), or it's night and not a warm place. */
