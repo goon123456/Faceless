@@ -2125,10 +2125,12 @@ public class FacelessGameTests {
                 villager[0] = v;
                 start[0] = v.distanceTo(player);
             } else if (t[0] == 90) {
-                helper.assertTrue(Math.abs(villager[0].distanceTo(player) - start[0]) < 0.01, "watched, it hasn't moved");
+                // (watched, it keeps coming: they don't freeze any more)
+                helper.assertTrue(villager[0].distanceTo(player) < start[0] - 1 || com.faceless.haunt.Backstab.inScene(villager[0]),
+                        "watched, it still comes on: " + villager[0].distanceTo(player) + " from " + start[0]);
                 away[0] = true; // and now they look away
             } else if (t[0] > 90 && com.faceless.haunt.Backstab.inScene(villager[0])) {
-                helper.assertTrue(villager[0].distanceTo(player) < 4.5, "right behind them");
+                helper.assertTrue(villager[0].distanceTo(player) < 4.5, "right on them");
                 // (the scene plays out and they die: as tested with the knife; here it's enough that it got to them)
                 level.getServer().getPlayerList().remove(player);
                 villager[0].discard();
