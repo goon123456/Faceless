@@ -46,7 +46,7 @@ public final class Darkness {
         on = true;
         day = Mth.clamp((level.getSkyDarken(1f) - 0.2f) / 0.8f, 0f, 1f);
         float moon = level.getMoonBrightness(); // 1 full .. 0 new
-        night = (0.10f + 0.50f * moon) * (1f - 0.55f * level.getRainLevel(1f));
+        night = (0.03f + 0.22f * moon) * (1f - 0.6f * level.getRainLevel(1f));
         // Lightning: for the instant of a flash, everything under the open sky stands out as if by day (a stroke
         // near enough to light the whole sky: the game's own flash), or part of the way (far lightning, by how
         // bright its flicker is). The dark is back the moment it's over.
@@ -56,11 +56,13 @@ public final class Darkness {
 
     /** How much of its brightness a spot with this much block light and sky light (0..15 each) keeps. */
     public static float keeps(int block, int sky) {
-        // (the first few steps of light count for little: at the very edge of a torch's reach it's still nearly black)
+        // (light falls away fast: right by a torch it's bright, a few blocks off it's dim, and past seven or eight
+        // blocks it's as good as black)
         float b = block / 15f;
-        float fromBlock = Mth.clamp(b * b * 3.2f, 0f, 1f) * lights;
+        float fromBlock = Mth.clamp(b * b * b * 2.4f, 0f, 1f) * lights;
         float open = Mth.clamp(sky / 7f, 0f, 1f); // (how much of the sky reaches here at all)
-        float fromSky = open * open * Mth.lerp(day, night * (sky / 15f), 1f);
+        float s = sky / 15f;
+        float fromSky = open * open * Mth.lerp(day, night * s * s, 1f);
         return Math.max(fromBlock, fromSky);
     }
 
