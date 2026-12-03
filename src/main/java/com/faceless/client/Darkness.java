@@ -42,7 +42,7 @@ public final class Darkness {
         on = false;
         if (level == null || mc.player == null || !world || !level.dimensionType().hasSkyLight() || DeadForest.isForest(level)) return;
         // (who can really see in the dark is the world's to say: a game can be made to think it has night vision)
-        if (sees || FootageReplay.playing()) return;
+        if (sees || FootageReplay.playing() || HimHud.active()) return; // (and he sees in the dark: playing as him, so do you)
         on = true;
         day = Mth.clamp((level.getSkyDarken(1f) - 0.2f) / 0.8f, 0f, 1f);
         float moon = level.getMoonBrightness(); // 1 full .. 0 new
