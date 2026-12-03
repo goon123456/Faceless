@@ -93,18 +93,20 @@ public final class VillagerHunt {
         @Nullable Path path;
         int index, age, nextStep;
         Vec3 aimedAt = Vec3.ZERO;
+        /** Which way round they come at you (a side, fixed for the hunt: not always from behind). */
+        float side = Float.NaN;
+        /** Getting nowhere: ticks since they last got closer, and how close that was. */
+        int stuck;
+        double best = Double.MAX_VALUE;
     }
 
     private static void walk(Villager v, Hunt h, ServerLevel level) {
         if (Backstab.inScene(v) || v.isTrading()) return;
         ServerPlayer p = level.getServer().getPlayerList().getPlayer(h.victim());
         if (p == null || p.level() != level || p.isSleeping()) return; // (asleep: it waits by the bed)
-        // Watched, they stand perfectly still, looking at you. (You could do something about it.)
-        if (seenBy(p, v.position())) {
-            face(v, p);
-            return;
-        }
-        if (v.distanceTo(p) < 3.6f) {
+        Route r = ROUTES.computeIfAbsent(v.getUUID(), k -> new Route());
+        double dist = v.distanceTo(p);
+        if (dist < 2.6f) {
             face(v, p);
             if (!h.forced() && com.faceless.world.Wards.turnAway(level, p.blockPosition(), true)) {
                 forget(v.getUUID()); // what they've put round themselves turns it away, this time
@@ -113,23 +115,34 @@ public final class VillagerHunt {
             if (Backstab.start(v, p, true) == null) forget(v.getUUID());
             return;
         }
-        // Incense, salt, a charm (see Wards): they won't go in where it reaches. They wait at the edge, watching.
+        // Incense, salt, a charm (see Wards): they won't go in where it reaches. They wait at the edge.
         if (!h.forced() && com.faceless.world.Wards.covers(level, p.blockPosition())
                 && com.faceless.world.Wards.covers(level, v.blockPosition().relative(net.minecraft.core.Direction.getNearest(
                         p.getX() - v.getX(), 0, p.getZ() - v.getZ())))) {
-            face(v, p);
             return;
         }
-        // to your back, along the way there (round walls, through doors), walking: a little quicker while you're far off
-        Vec3 back = p.position().add(Vec3.directionFromRotation(0, p.getYRot()).scale(-1.8));
-        Route r = ROUTES.computeIfAbsent(v.getUUID(), k -> new Route());
-        if (r.path == null || ++r.age > 20 || back.distanceToSqr(r.aimedAt) > 4) {
+        // Where they're making for: some way round you (any side, picked for the hunt), close in. From afar they keep
+        // to that side; near, straight at you.
+        if (Float.isNaN(r.side)) r.side = (v.getRandom().nextFloat() - 0.5f) * 300f;
+        Vec3 target = dist > 8 ? p.position().add(Vec3.directionFromRotation(0, p.getYRot() + 180f + r.side).scale(2.5)) : p.position();
+        // stuck: no closer in two seconds, they go for anywhere near you they can get to instead (a new way round)
+        if (dist < r.best - 0.3) {
+            r.best = dist;
+            r.stuck = 0;
+        } else if (++r.stuck > 40) {
+            r.stuck = 0;
+            r.best = dist;
+            r.side = (v.getRandom().nextFloat() - 0.5f) * 300f;
+            r.path = null;
+        }
+        if (r.path == null || r.path.isDone() || ++r.age > 10 || target.distanceToSqr(r.aimedAt) > 2.25) {
             r.age = 0;
-            r.aimedAt = back;
-            r.path = v.getNavigation().createPath(BlockPos.containing(back), 1);
+            r.aimedAt = target;
+            r.path = v.getNavigation().createPath(BlockPos.containing(target), 1);
+            if (r.path == null) r.path = v.getNavigation().createPath(p, 2);
             r.index = 0;
         }
-        Vec3 aim = back;
+        Vec3 aim = target;
         if (r.path != null) {
             while (r.index < r.path.getNodeCount()) {
                 var node = r.path.getNode(r.index);
@@ -142,15 +155,22 @@ public final class VillagerHunt {
                 aim = new Vec3(node.x + 0.5, node.y, node.z + 0.5);
             }
         }
-        double speed = v.distanceTo(p) > 16 ? 0.2 : 0.13;
+        // a stroll while far off (just a villager about their business), then a run at you
+        boolean rushing = dist < 12;
+        double speed = rushing ? 0.3 : dist > 24 ? 0.2 : 0.15;
+        v.setSprinting(rushing);
         if (step(v, level, aim.subtract(v.position()), speed)) {
-            lookWhileWalking(v, p);
-            if (++r.nextStep >= 7 && v.distanceTo(p) < 14) {
+            // they look where they're going, not at you (until they're on you)
+            if (dist < 4) lookWhileWalking(v, p);
+            else v.setYHeadRot(v.getYRot());
+            if (++r.nextStep >= (rushing ? 4 : 7) && dist < 14) {
                 r.nextStep = 0;
                 BlockPos under = BlockPos.containing(v.getX(), v.getY() - 0.1, v.getZ());
                 var sound = level.getBlockState(under).getSoundType(level, under, v).getStepSound();
-                level.playSound(null, v.getX(), v.getY(), v.getZ(), sound, SoundSource.HOSTILE, 0.3f, 0.9f);
+                level.playSound(null, v.getX(), v.getY(), v.getZ(), sound, SoundSource.HOSTILE, rushing ? 0.5f : 0.3f, 0.9f);
             }
+        } else if (r.path != null && r.index < r.path.getNodeCount() - 1) {
+            r.index++; // (this way's blocked: on to the next bit of the way)
         }
     }
 
@@ -244,8 +264,7 @@ public final class VillagerHunt {
             s.masked = true;
         }
         HUNTS.put(v.getUUID(), new Hunt(p.getUUID(), p.serverLevel().getGameTime() + 20 * 150, true));
-        return s.name + " is coming for " + who + ": perfectly still while " + who + " watches, a few steps closer every time "
-                + who + " looks away. Don't look away.";
+        return s.name + " is coming for " + who + ": strolling like any villager from afar, then running at them, from any side.";
     }
 
     /** Why a villager sent by an admin can't get at {@code p} (null: it can). */

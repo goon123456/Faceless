@@ -231,10 +231,23 @@ public final class Backstab {
 
     // ================================================================ nothing else gets in the way
 
-    /** While it happens, nothing else hurts either of them. */
+    /**
+     * While it happens, nothing else hurts the one being stabbed. The one with the knife can be hurt (by anyone but
+     * them): kill them before the last stab and it's over, and the one they had lives.
+     */
     public static void onIncomingDamage(LivingIncomingDamageEvent event) {
         if (event.getSource().is(BACKSTAB)) return;
-        if (inScene(event.getEntity())) event.setCanceled(true);
+        LivingEntity hurt = event.getEntity();
+        for (Scene s : SCENES) {
+            if (s.victim == hurt) {
+                event.setCanceled(true);
+                return;
+            }
+            if (s.attacker == hurt) {
+                if (event.getSource().getEntity() == s.victim) event.setCanceled(true);
+                return;
+            }
+        }
     }
 
     public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
