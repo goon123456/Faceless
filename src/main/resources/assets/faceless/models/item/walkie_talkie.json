@@ -1,6 +1,12 @@
 {
-  "parent": "minecraft:item/handheld",
-  "textures": {
-    "layer0": "faceless:item/walkie_talkie"
+ "loader": "neoforge:separate_transforms",
+ "gui_light": "front",
+ "base": {
+  "parent": "faceless:item/walkie_talkie_3d"
+ },
+ "perspectives": {
+  "gui": {
+   "parent": "faceless:item/walkie_talkie_icon"
   }
+ }
 }

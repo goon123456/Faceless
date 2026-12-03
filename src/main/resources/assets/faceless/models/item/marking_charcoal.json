@@ -1,6 +1,12 @@
 {
-  "parent": "minecraft:item/handheld",
-  "textures": {
-    "layer0": "faceless:item/marking_charcoal"
+ "loader": "neoforge:separate_transforms",
+ "gui_light": "front",
+ "base": {
+  "parent": "faceless:item/marking_charcoal_3d"
+ },
+ "perspectives": {
+  "gui": {
+   "parent": "faceless:item/marking_charcoal_icon"
   }
+ }
 }
