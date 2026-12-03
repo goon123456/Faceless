@@ -46,6 +46,8 @@ public final class VillagerTalk {
     private static final Map<UUID, Talk> TALKING = new ConcurrentHashMap<>();
     /** What each player heard lately (so the same villager doesn't repeat themselves). */
     private static final Map<UUID, Deque<String>> HEARD = new ConcurrentHashMap<>();
+    /** What you could say back to what they last said (see VillagerReplies), if anything. */
+    private static final Map<UUID, List<VillagerReplies.Reply>> REPLIES = new ConcurrentHashMap<>();
 
     // ================================================================ starting and ending
 
@@ -100,6 +102,7 @@ public final class VillagerTalk {
         if (event.getEntity() instanceof ServerPlayer p) {
             end(p);
             HEARD.remove(p.getUUID());
+            REPLIES.remove(p.getUUID());
         }
     }
 
@@ -107,6 +110,7 @@ public final class VillagerTalk {
     public static void onServerStopped(net.neoforged.neoforge.event.server.ServerStoppedEvent event) {
         TALKING.clear();
         HEARD.clear();
+        REPLIES.clear();
     }
 
     // ================================================================ choices
@@ -121,6 +125,14 @@ public final class VillagerTalk {
         TALKING.put(p.getUUID(), new Talk(villagerId, now(p)));
         VillagerSoul s = Villagers.soul(v);
         RandomSource r = p.getRandom();
+        if (key.startsWith("reply")) {
+            List<VillagerReplies.Reply> rs = REPLIES.get(p.getUUID());
+            int i;
+            try { i = Integer.parseInt(key.substring(5)); } catch (NumberFormatException ex) { i = -1; }
+            if (rs != null && i >= 0 && i < rs.size()) say(p, v, s, VillagerReplies.answer(rs.get(i), r), false);
+            else say(p, v, s, VillagerQuests.pick(VillagerLines.ALREADY, r));
+            return;
+        }
         switch (key) {
             case "woods" -> say(p, v, s, woods(p, v, s));
             case "me" -> say(p, v, s, aboutYou(p, v, s));
@@ -260,7 +272,20 @@ public final class VillagerTalk {
     }
 
     private static void say(ServerPlayer p, Villager v, VillagerSoul s, String line) {
-        send(p, v, s, line, options(p, v, s));
+        say(p, v, s, line, true);
+    }
+
+    /** What they say, and the buttons: anything you could say back to it first (unless {@code answerable} is off), then the usual. */
+    private static void say(ServerPlayer p, Villager v, VillagerSoul s, String line, boolean answerable) {
+        List<String> buttons = new ArrayList<>();
+        List<VillagerReplies.Reply> rs = answerable && !(s.his() && s.masked) ? VillagerReplies.to(line, Villagers.mood(p)) : List.of();
+        if (rs.isEmpty()) REPLIES.remove(p.getUUID());
+        else {
+            REPLIES.put(p.getUUID(), rs);
+            buttons.addAll(VillagerReplies.buttons(rs));
+        }
+        buttons.addAll(options(p, v, s));
+        send(p, v, s, line, buttons);
     }
 
     private static void send(ServerPlayer p, Villager v, VillagerSoul s, String line, List<String> options) {
