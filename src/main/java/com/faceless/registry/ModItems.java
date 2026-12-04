@@ -73,6 +73,8 @@ public final class ModItems {
             () -> new com.faceless.item.WalkieTalkieItem(new Item.Properties().stacksTo(16)));
     public static final DeferredItem<com.faceless.item.CamcorderItem> CAMCORDER = ITEMS.register("camcorder",
             () -> new com.faceless.item.CamcorderItem(new Item.Properties().stacksTo(1)));
+    public static final DeferredItem<com.faceless.item.TapeItem> TAPE = ITEMS.register("tape",
+            () -> new com.faceless.item.TapeItem(new Item.Properties().stacksTo(1)));
 
     // ---------------------------------------------------------------- blood
 

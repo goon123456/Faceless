@@ -170,6 +170,7 @@ public final class HimHud {
                     admin("Make them his favorite", Items.TOTEM_OF_UNDYING, "favorite"),
                     admin("No longer his favorite", Items.BARRIER, "unfavorite"),
                     admin("Leave them a gift", Items.CHEST, "gift"),
+                    admin("A tape of them sleeping (nearer each time)", ModItems.TAPE.get(), "tape"),
                     admin("They fought him (toggle)", Items.IRON_SWORD, "fought"),
                     admin("Villagers: not suspicious", Items.EMERALD, "v_sus:0"),
                     admin("Villagers: suspicious", Items.REDSTONE, "v_sus:40"),

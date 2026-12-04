@@ -1,0 +1,12 @@
+{
+ "loader": "neoforge:separate_transforms",
+ "gui_light": "front",
+ "base": {
+  "parent": "faceless:item/tape_3d"
+ },
+ "perspectives": {
+  "gui": {
+   "parent": "faceless:item/tape_icon"
+  }
+ }
+}

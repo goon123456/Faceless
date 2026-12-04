@@ -126,11 +126,193 @@ public final class FootageReplay {
         Faceless.LOGGER.debug("Footage: {} ticks", length);
     }
 
+    /**
+     * A tape of you asleep (see haunt/SleepTapes), {@code which} of four, each nearer: from the treeline, zoomed in on
+     * your house; walking closer; at the window, looking in at you; and last, beside your bed, the camera set down on
+     * its side, and him leaning over you.
+     */
+    public static void startSleep(BlockPos bed, long seed, int which) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || mc.player == null || playing) return;
+        RandomSource r = RandomSource.create(seed);
+        if (!planSleep(mc.level, bed, Mth.clamp(which, 0, 3), r)) return;
+        playing = true;
+        tick = 0;
+        lit = !mc.player.hasEffect(net.minecraft.world.effect.MobEffects.NIGHT_VISION);
+        if (lit) mc.player.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.NIGHT_VISION, 20 * 300, 0, false, false, false));
+        savedCamera = mc.options.getCameraType();
+        mc.options.setCameraType(CameraType.FIRST_PERSON);
+        if (mc.screen != null) mc.setScreen(null);
+        // last night's date
+        java.time.LocalDate day = java.time.LocalDate.now().minusDays(1);
+        stamp = day.getMonth().name().substring(0, 3) + " " + day.getDayOfMonth() + " " + day.getYear();
+        showSleeper(mc, bed);
+    }
+
+    // ---------------------------------------------------------------- you, asleep, on the tape
+
+    private static final int SLEEPER_ID = -771_772;
+    @Nullable private static net.minecraft.client.player.RemotePlayer sleeper;
+
+    private static void showSleeper(Minecraft mc, BlockPos bed) {
+        if (!(mc.level.getBlockState(bed).getBlock() instanceof net.minecraft.world.level.block.BedBlock)) return;
+        // (a copy of you: its own id, so it doesn't clash with you, but your name and your skin)
+        var you = mc.player;
+        sleeper = new net.minecraft.client.player.RemotePlayer(mc.level,
+                new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), you.getGameProfile().getName())) {
+            @Override
+            public net.minecraft.client.resources.PlayerSkin getSkin() {
+                return you.getSkin();
+            }
+
+            @Override
+            public boolean shouldShowName() {
+                return false;
+            }
+        };
+        sleeper.setId(SLEEPER_ID);
+        sleeper.setPos(bed.getX() + 0.5, bed.getY() + 0.6875, bed.getZ() + 0.5);
+        sleeper.setSleepingPos(bed);
+        sleeper.setPose(net.minecraft.world.entity.Pose.SLEEPING);
+        sleeper.setOldPosAndRot();
+        mc.level.addEntity(sleeper);
+    }
+
+    /** No name over you on the tape. */
+    public static void onNameTag(net.neoforged.neoforge.client.event.RenderNameTagEvent event) {
+        if (sleeper != null && event.getEntity() == sleeper) event.setCanRender(net.neoforged.neoforge.common.util.TriState.FALSE);
+    }
+
+    private static void hideSleeper(Minecraft mc) {
+        if (sleeper != null && mc.level != null && sleeper.level() == mc.level) mc.level.removeEntity(SLEEPER_ID, Entity.RemovalReason.DISCARDED);
+        sleeper = null;
+    }
+
+    /** Somewhere to stand {@code dist} (or so) from the bed: on the ground; outside (under the sky) if {@code outside}; with a clear look at it if {@code sees}. */
+    @Nullable
+    private static Vec3 spotNear(ClientLevel level, Vec3 bed, double dist, double spread, boolean outside, boolean sees, RandomSource r) {
+        Vec3 best = null;
+        double bestErr = 1e9;
+        for (int i = 0; i < 160; i++) {
+            double a = r.nextDouble() * Math.PI * 2, d = dist + (r.nextDouble() * 2 - 1) * spread;
+            double x = bed.x + Math.cos(a) * d, z = bed.z + Math.sin(a) * d;
+            if (!level.hasChunkAt(BlockPos.containing(x, bed.y, z))) continue;
+            double y = groundAt(level, x, z, bed.y + (outside ? 3 : 0));
+            if (Double.isNaN(y) || (outside ? Math.abs(y - bed.y) > 8 : Math.abs(y - (bed.y - 0.6)) > 0.3)) continue; // (indoors: on the floor, not up on the bed)
+            Vec3 feet = new Vec3(x, y, z), eye = feet.add(0, 1.6, 0);
+            if (outside && !level.canSeeSky(BlockPos.containing(eye))) continue;
+            if (sees) {
+                var hit = level.clip(new net.minecraft.world.level.ClipContext(eye, bed.add(0, 0.35, 0), net.minecraft.world.level.ClipContext.Block.COLLIDER,
+                        net.minecraft.world.level.ClipContext.Fluid.NONE, net.minecraft.world.phys.shapes.CollisionContext.empty()));
+                if (hit.getType() != net.minecraft.world.phys.HitResult.Type.MISS && hit.getLocation().distanceTo(bed) > 1.3) continue;
+            }
+            double err = Math.abs(d - dist);
+            if (err < bestErr) {
+                bestErr = err;
+                best = feet;
+            }
+        }
+        return best;
+    }
+
+    private static boolean planSleep(ClientLevel level, BlockPos bedPos, int which, RandomSource r) {
+        clear();
+        treeAt = new Vec3(0, -10_000, 0); // (nothing to hide)
+        drop = 0;
+        blue = 0;
+        Vec3 bed = new Vec3(bedPos.getX() + 0.5, bedPos.getY() + 0.6, bedPos.getZ() + 0.5);
+        int night = (2 * 3600 + 40 * 60 + which * 17 * 60 + r.nextInt(600));
+        Vec3 at = switch (which) {
+            case 0 -> spotNear(level, bed, 26, 6, true, false, r);
+            case 1 -> spotNear(level, bed, 15, 4, true, false, r);
+            case 2 -> {
+                Vec3 v = spotNear(level, bed, 4.5, 2.5, true, true, r);   // looking in at the window
+                yield v != null ? v : spotNear(level, bed, 3.5, 1.5, false, true, r); // (no window: the doorway)
+            }
+            default -> spotNear(level, bed, 1.6, 0.4, false, true, r);
+        };
+        if (at == null) at = spotNear(level, bed, which < 2 ? 12 : 2.5, 3, false, false, r);
+        if (at == null) return false;
+        float face = yawTo(at, bed);
+        if (which == 0) {
+            // standing in the trees, the camera on your house, zoomed right in; it holds there
+            for (int t = 0; t < 220; t++) {
+                float sway = (float) Math.sin(t * 0.05) * 0.8f, zoomIn = ease(Mth.clamp(t / 60f, 0f, 1f));
+                frame(at.add(0, 1.6 + 0.01 * Math.sin(t * 0.2), 0), face + sway, 4f + (float) Math.sin(t * 0.03) * 0.6f, 0f, 1f - 0.55f * zoomIn, at, 0, 0f, 1f, night);
+            }
+            CUES.put(150, TWIG);
+        } else if (which == 1) {
+            // walking up, slowly, a few steps, stopping, watching
+            Vec3 to = at.add(bed.subtract(at).multiply(1, 0, 1).normalize().scale(4));
+            double toY = groundAt(level, to.x, to.z, at.y + 2);
+            if (!Double.isNaN(toY)) to = new Vec3(to.x, toY, to.z);
+            else to = at;
+            for (int t = 0; t < 90; t++) {
+                float k = t / 90f;
+                Vec3 p = at.lerp(to, k);
+                frame(p.add(0, 1.6 + 0.04 * Math.sin(t * 0.6), 0), yawTo(p, bed) + (float) Math.sin(t * 0.3) * 1.5f, 5f, 0f, 0.85f, p, 1, 0f, 1f, night);
+            }
+            for (int t = 0; t < 150; t++) frame(to.add(0, 1.6, 0), yawTo(to, bed) + (float) Math.sin(t * 0.04), 6f, 0f, 0.8f - 0.15f * ease(Mth.clamp(t / 80f, 0f, 1f)), to, 0, 0f, 1f, night);
+            CUES.put(170, TWIG);
+        } else if (which == 2) {
+            // at the glass: looking in at you; leaning closer; a tap
+            Vec3 eye = at.add(0, 1.6, 0);
+            double down = Math.toDegrees(Math.atan2(eye.y - bed.y, eye.subtract(bed).horizontalDistance()));
+            for (int t = 0; t < 240; t++) {
+                float lean = ease(Mth.clamp((t - 60) / 100f, 0f, 1f));
+                Vec3 e = eye.add(bed.subtract(eye).multiply(1, 0, 1).normalize().scale(0.5 * lean));
+                frame(e, face + (float) Math.sin(t * 0.05) * 0.6f, (float) down + (float) Math.sin(t * 0.07) * 0.5f, 0f, 1f - 0.3f * lean, at, 0,
+                        t > 170 ? 0.15f : 0f, 1f, night);
+            }
+            CUES.put(175, TWIG);
+            CUES.put(200, STATIC);
+        } else {
+            // beside the bed: it looks down at you a long while; then it's set down on its side, and he leans over you
+            Vec3 eye = at.add(0, 2.9, 0); // (his height; stooped under a low ceiling)
+            for (double h = 0.5; h <= 2.9; h += 0.1) {
+                BlockPos p = BlockPos.containing(at.x, at.y + h + 0.15, at.z);
+                if (!level.getBlockState(p).getCollisionShape(level, p).isEmpty()) {
+                    eye = at.add(0, Math.max(1.6, h - 0.1), 0);
+                    break;
+                }
+            }
+            double down = Math.toDegrees(Math.atan2(eye.y - bed.y, Math.max(0.6, eye.subtract(bed).horizontalDistance())));
+            for (int t = 0; t < 160; t++) {
+                frame(eye.add(0, -0.03 * ease(Mth.clamp(t / 160f, 0f, 1f)), 0), face + (float) Math.sin(t * 0.03) * 0.4f, (float) down, 0f, 0.9f, at, 0,
+                        t > 120 ? (t - 120) / 160f : 0f, 1f, night);
+            }
+            drop = EYE.size();
+            CUES.put(drop + 4, FALL);
+            CUES.put(drop + 40, STING);
+            // set down on the floor, on its side, looking up at the bed
+            // (back from the bed as far as the room allows, up to a block and a bit)
+            Vec3 away = bed.subtract(at).multiply(1, 0, 1).normalize().scale(-1);
+            double back = 0;
+            while (back < 1.2 && level.getBlockState(BlockPos.containing(at.add(away.scale(back + 0.45)).add(0, 0.3, 0))).getCollisionShape(level,
+                    BlockPos.containing(at.add(away.scale(back + 0.45)).add(0, 0.3, 0))).isEmpty()) back += 0.1;
+            Vec3 low = at.add(away.scale(back)).add(0, 0.25, 0);
+            for (int t = 0; t < 120; t++) {
+                float k = ease(Mth.clamp(t / 8f, 0f, 1f));
+                frame(eye.lerp(low, k), Mth.rotLerp(k, face, yawTo(low, bed)), (float) Mth.lerp(k, (float) down, -9f), 14f * k, 1f, at, 0, t > 36 ? Mth.clamp(0.12f + (t - 36) / 300f, 0f, 0.3f) : 0f, 1f, night);
+            }
+            // him, at the bedside, over you
+            // (on the far side of the bed from where it lies, so it sees you both)
+            Vec3 side = bed.add(at.subtract(bed).multiply(1, 0, 1).normalize().scale(-1.1));
+            SEEN.add(new Seen(drop + 36, drop + 120, new Vec3(side.x, at.y, side.z), yawTo(side, bed)));
+        }
+        blue = EYE.size();
+        for (int t = 0; t < 30; t++) frame(EYE.get(blue - 1), LOOK.get(blue - 1)[0], LOOK.get(blue - 1)[1], LOOK.get(blue - 1)[2], 1f, at, 0, 0f, 1f, night);
+        length = EYE.size();
+        if (drop == 0) drop = length; // (no drop: the breathing goes on to the end)
+        return true;
+    }
+
     private static void stop() {
         Minecraft mc = Minecraft.getInstance();
         playing = false;
         clear();
         hidePuppet(mc);
+        hideSleeper(mc);
         if (lit && mc.player != null) mc.player.removeEffect(net.minecraft.world.effect.MobEffects.NIGHT_VISION);
         lit = false;
         if (savedCamera != null) mc.options.setCameraType(savedCamera);
@@ -525,6 +707,7 @@ public final class FootageReplay {
     public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
         if (playing) stop();
         puppet = null;
+        sleeper = null;
     }
 
     private static float[] lookNow(float partial) {

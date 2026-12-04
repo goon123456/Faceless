@@ -136,6 +136,7 @@ public class FacelessClient {
         NeoForge.EVENT_BUS.addListener(HimHud::onClientTick);
         NeoForge.EVENT_BUS.addListener(HimHud::onLoggingOut);
         NeoForge.EVENT_BUS.addListener(FootageReplay::onClientTick);
+        NeoForge.EVENT_BUS.addListener(FootageReplay::onNameTag);
         NeoForge.EVENT_BUS.addListener(FootageReplay::onLoggingOut);
         NeoForge.EVENT_BUS.addListener(FootageReplay::onCameraAngles);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, FootageReplay::onComputeFov);

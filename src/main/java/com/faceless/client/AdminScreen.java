@@ -380,6 +380,7 @@ public final class AdminScreen extends Screen {
         regard.button("No longer his favorite", "Takes away " + who + "'s place as his favorite (one job short of it): no more gifts,"
                 + " punishments as heavy as anyone's. They stay his proxy.", act("unfavorite", ""));
         regard.button("A gift by their bed", "Leaves " + who + " one of his favorite's gifts by their bed (or in their pocket).", act("gift", ""));
+        regard.button("A tape of them sleeping", "Leaves a tape on " + who + "'s pillow: their house at night, filmed nearer each time (4 in all).", act("tape", ""));
         regard.button("Fought him: yes / no", "Whether " + who + " has ever hurt him. If they have, the last trip ends on his tree;"
                 + " if not, they wake up wearing his mask.", act("fought", ""));
         regard.button("Next trip: no door", "Counts " + who + " as having escaped three times: the next trip into his woods has no door.", act("lasttrip", ""));

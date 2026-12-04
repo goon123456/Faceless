@@ -490,6 +490,20 @@ def wall_batch():
               open(os.path.join(ROOT, 'models', 'item', 'ward_charm_3d.json'), 'w'), indent=1)
     missing_poster()
 
+def tape_label(d, x, y, w, h):
+    d.rectangle([x + 2, y + 1, x + w - 3, y + h // 2], fill=(226, 218, 196, 255))
+    d.line([(x + 4, y + h // 4 + 1), (x + w - 6, y + h // 4 + 1)], fill=(120, 30, 30, 255))
+    for cx in (x + w // 3, x + 2 * w // 3):
+        d.ellipse([cx - 3, y + h // 2 + 2, cx + 3, y + h // 2 + 8], fill=(60, 60, 64, 255), outline=(20, 20, 20, 255))
+        d.point([(cx, y + h // 2 + 5)], fill=(210, 210, 210, 255))
+
+def tape():
+    m = Model('tape')
+    m.box((3, 5, 7.3), (13, 11, 8.7), 'plastic_dark', decals={'north': tape_label, 'south': tape_label}, name='shell')
+    m.box((5, 4.6, 7.5), (11, 5, 8.5), 'plastic_mid', name='tape edge')
+    m.build('item', held(0.55, 2))
+    item('tape')
+
 if __name__ == '__main__':
     walkie(); battery(); flare(); journal(); bottle('blood_bottle', 'blood'); bottle('black_bottle', 'ink')
     salt(); incense(); charcoal(); meat_hook()

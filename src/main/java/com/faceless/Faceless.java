@@ -93,11 +93,13 @@ public class Faceless {
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Watchers::onServerTick);
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Watchers::onJoin);
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Nightmare::onWake);
+        NeoForge.EVENT_BUS.addListener(com.faceless.haunt.SleepTapes::onWake);
         // his obsession (the dark romance): see haunt/Obsession
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Obsession::onServerTick);
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Obsession::onWake);
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Obsession::onChat);
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Radio::onChat);
+        NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Torment::onChat);
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Ribbons::onPlace);
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Impaling::onServerTick);
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Obsession::onDeath);
@@ -249,6 +251,8 @@ public class Faceless {
                 }));
         registrar.playToClient(com.faceless.network.FootagePayload.TYPE, com.faceless.network.FootagePayload.CODEC,
                 (payload, context) -> context.enqueueWork(() -> com.faceless.client.ClientHooks.footage(payload.tree(), payload.seed())));
+        registrar.playToClient(com.faceless.network.SleepTapePayload.TYPE, com.faceless.network.SleepTapePayload.CODEC,
+                (payload, context) -> context.enqueueWork(() -> com.faceless.client.ClientHooks.sleepTape(payload.bed(), payload.seed(), payload.which())));
         registrar.playToClient(com.faceless.network.SickPayload.TYPE, com.faceless.network.SickPayload.CODEC,
                 (payload, context) -> context.enqueueWork(() -> com.faceless.client.ClientHooks.sick(payload.what(), payload.ticks())));
         registrar.playToClient(BlackoutPayload.TYPE, BlackoutPayload.CODEC,

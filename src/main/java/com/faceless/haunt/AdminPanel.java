@@ -311,6 +311,14 @@ public final class AdminPanel {
                 if (!Favorite.is(d)) return who + " isn't his favorite.";
                 d.missionsDone = Favorite.JOBS - 1; // (one job short: still his proxy, no longer the favorite)
                 return who + " isn't his favorite any more (still his proxy).";
+            case "tape": {
+                BlockPos bed = p.getRespawnPosition() != null && p.getRespawnDimension() == p.level().dimension()
+                        && p.level().getBlockState(p.getRespawnPosition()).getBlock() instanceof net.minecraft.world.level.block.BedBlock
+                        ? p.getRespawnPosition() : null;
+                if (bed == null) return who + " has no bed to be filmed in.";
+                SleepTapes.leave(p, d, bed, now);
+                return "A tape on " + who + "'s pillow (tape " + Math.min(SleepTapes.LAST + 1, d.tapes) + " of 4).";
+            }
             case "gift":
                 Favorite.leaveGiftNow(p);
                 return "Something is waiting by " + who + "'s bed (or in their pocket).";

@@ -6,6 +6,7 @@ import com.faceless.network.ScarePayload;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.UUID;
 import java.util.Random;
 import java.util.function.Predicate;
 import net.minecraft.ChatFormatting;
@@ -183,6 +184,50 @@ public final class Torment {
             "are you home?", "why did you leave", "follow me", "i'm right behind you", "open the door", "who's that with you",
             "don't go in the woods tonight", "come look at this", "hey", "where'd you go?"};
 
+    /** The last few things each player said in chat (what he gives back in their voice). */
+    private static final java.util.Map<UUID, java.util.ArrayDeque<String>> SAID = new java.util.concurrent.ConcurrentHashMap<>();
+
+    public static void onChat(net.neoforged.neoforge.event.ServerChatEvent event) {
+        String text = event.getRawText().trim();
+        if (text.isEmpty() || text.startsWith("/") || text.length() > 80) return;
+        var q = SAID.computeIfAbsent(event.getPlayer().getUUID(), k -> new java.util.ArrayDeque<>());
+        q.addLast(text);
+        while (q.size() > 12) q.removeFirst();
+    }
+
+    /** Something {@code who} really said lately, or null. */
+    @javax.annotation.Nullable
+    private static String saidBy(UUID who, RandomSource r) {
+        var q = SAID.get(who);
+        if (q == null || q.isEmpty()) return null;
+        List<String> l = new ArrayList<>(q);
+        return l.get(r.nextInt(l.size()));
+    }
+
+    private static final String[] CALLS = {"{you}?", "{you}, over here", "{you} come here quick", "{you}... help", "{you}, it's me",
+            "{you} where are you", "hey {you}", "{you}, i'm out here", "{you} come look"};
+
+    /** A voice from the trees: their name (or yours), their words (or your name), from out of sight, with something moving there. */
+    static boolean voiceFromTrees(ServerPlayer player, String who, @javax.annotation.Nullable String words) {
+        RandomSource r = player.getRandom();
+        String you = player.getGameProfile().getName();
+        String line = words != null ? words : CALLS[r.nextInt(CALLS.length)].replace("{you}", you);
+        Vec3 back = player.getViewVector(1f).multiply(-1, 0, -1).normalize();
+        double ang = (r.nextDouble() - 0.5) * 2.2;
+        Vec3 dir = new Vec3(back.x * Math.cos(ang) - back.z * Math.sin(ang), 0, back.x * Math.sin(ang) + back.z * Math.cos(ang));
+        Vec3 at = player.position().add(dir.scale(18 + r.nextInt(10)));
+        player.connection.send(new net.minecraft.network.protocol.game.ClientboundSoundPacket(
+                net.minecraft.core.Holder.direct(net.minecraft.sounds.SoundEvents.AZALEA_LEAVES_BREAK), net.minecraft.sounds.SoundSource.AMBIENT,
+                at.x, player.getY() + 1, at.z, 0.6f, 0.7f, r.nextLong()));
+        player.connection.send(new net.minecraft.network.protocol.game.ClientboundSoundPacket(
+                com.faceless.registry.ModSounds.WHISPER, net.minecraft.sounds.SoundSource.AMBIENT,
+                at.x, player.getY() + 1.4, at.z, 0.35f, 1.15f, r.nextLong()));
+        String where = Math.abs(ang) > 0.9 ? "off to the side, in the trees" : "behind you, in the trees";
+        player.displayClientMessage(Component.literal(who + " (" + where + "): \"" + line + "\"")
+                .withStyle(net.minecraft.ChatFormatting.GRAY, net.minecraft.ChatFormatting.ITALIC), true);
+        return true;
+    }
+
     /**
      * Only on servers, and only with a friend who is far away (or somewhere else entirely): a line in
      * chat in their name that only you see, or their footsteps walking up behind you.
@@ -196,7 +241,19 @@ public final class Torment {
         RandomSource r = player.getRandom();
         Component friendName;
         if (!far.isEmpty()) {
-            friendName = far.get(r.nextInt(far.size())).getDisplayName();
+            ServerPlayer friend = far.get(r.nextInt(far.size()));
+            friendName = friend.getDisplayName();
+            // half the time: their own words (or your name), called from the trees in their voice
+            if (r.nextBoolean()) return voiceFromTrees(player, friend.getGameProfile().getName(), r.nextBoolean() ? saidBy(friend.getUUID(), r) : null);
+            String real = saidBy(friend.getUUID(), r);
+            if (real != null && r.nextBoolean()) {
+                player.sendSystemMessage(Component.translatable("chat.type.text", friendName, Component.literal(real)));
+                return true;
+            }
+        } else if (player.getServer().getPlayerList().getPlayerCount() == 1 && r.nextInt(3) > 0) {
+            // alone: your own voice, from out in the trees, saying something you said
+            String mine = saidBy(player.getUUID(), r);
+            return voiceFromTrees(player, player.getGameProfile().getName(), mine != null ? mine : "hello?");
         } else if (forced) {
             // Asked for by command: whoever there is (someone nearby, someone offline, or in the end, you).
             String name = FakeFriend.anyone(player);

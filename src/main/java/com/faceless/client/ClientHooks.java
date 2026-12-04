@@ -16,6 +16,11 @@ public final class ClientHooks {
         FootageReplay.start(net.minecraft.core.BlockPos.of(tree), seed);
     }
 
+    /** A tape of you asleep (see haunt/SleepTapes). */
+    public static void sleepTape(long bed, long seed, int which) {
+        FootageReplay.startSleep(net.minecraft.core.BlockPos.of(bed), seed, which);
+    }
+
     public static void seesInDark(boolean really) {
         Darkness.seesInDark(really);
     }

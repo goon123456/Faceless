@@ -139,6 +139,9 @@ public class HauntData implements INBTSerializable<CompoundTag> {
     /** Not saved: the last time he scolded them (so one bad moment isn't punished five times over). */
     public long lastScold;
     public long nextNightmare, nextTear;
+    /** The tapes of them sleeping (see SleepTapes): how many so far, and not before when. */
+    public int tapes;
+    public long nextTape;
     /** A conversation with him in progress: until then, what you type goes only to him. Not saved. */
     public long conversationUntil;
 
@@ -333,6 +336,8 @@ public class HauntData implements INBTSerializable<CompoundTag> {
         tag.put("dread", dr);
         CompoundTag tr = new CompoundTag();
         tr.putLong("nextNightmare", nextNightmare);
+        tr.putInt("tapes", tapes);
+        tr.putLong("nextTape", nextTape);
         tr.putLong("nextTear", nextTear);
         tag.put("trust", tr); // (the name from before: only his timers in it now)
         return tag;
@@ -465,6 +470,8 @@ public class HauntData implements INBTSerializable<CompoundTag> {
         countersAnnounced = dr.getInt("announced");
         CompoundTag tr = tag.getCompound("trust");
         nextNightmare = tr.getLong("nextNightmare");
+        tapes = tr.getInt("tapes");
+        nextTape = tr.getLong("nextTape");
         nextTear = tr.getLong("nextTear");
     }
 
