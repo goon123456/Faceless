@@ -74,6 +74,7 @@ public final class VillageLife {
             for (Villager v : level.getEntitiesOfClass(Villager.class, p.getBoundingBox().inflate(96))) {
                 if (!done.add(v.getId())) continue;
                 VillagerSoul s = Villagers.soul(v); // everyone near a player gets their name (and secret)
+                Captives.everySecond(level, v);
                 if (s.his()) keepWatch(v, s, level, now);
             }
         }

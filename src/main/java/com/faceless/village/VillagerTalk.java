@@ -53,6 +53,7 @@ public final class VillagerTalk {
 
     public static void onInteract(PlayerInteractEvent.EntityInteract event) {
         if (!(event.getTarget() instanceof Villager v) || !(event.getEntity() instanceof ServerPlayer p)) return;
+        if (Captives.is(v)) return; // (see Captives)
         if (!wantsToTalk(p, v, event.getHand())) return;
         event.setCanceled(true);
         event.setCancellationResult(InteractionResult.SUCCESS);

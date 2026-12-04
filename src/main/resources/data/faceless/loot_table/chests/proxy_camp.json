@@ -187,6 +187,191 @@
               }
             }
           ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "faceless:incense",
+          "weight": 3,
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": {
+                "type": "minecraft:uniform",
+                "min": 1,
+                "max": 3
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "faceless:black_bottle",
+          "weight": 2
+        },
+        {
+          "type": "minecraft:item",
+          "name": "faceless:walkie_talkie",
+          "weight": 1
+        },
+        {
+          "type": "minecraft:item",
+          "name": "faceless:journal",
+          "weight": 1
+        },
+        {
+          "type": "minecraft:item",
+          "name": "faceless:ward_charm",
+          "weight": 2
+        },
+        {
+          "type": "minecraft:item",
+          "name": "faceless:blood_bottle",
+          "weight": 2,
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": {
+                "type": "minecraft:uniform",
+                "min": 1,
+                "max": 2
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:empty",
+          "weight": 3
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:written_book",
+          "weight": 2,
+          "functions": [
+            {
+              "function": "minecraft:set_written_book_pages",
+              "pages": [
+                "Keep it lit.\n\nNo one goes past the totems after dark without the mask.\n\nWhat you take from the road goes in the barrels. What you take from the houses goes in the barrels.",
+                "Do not look at him when he comes to the fire. He knows you're looking. Look at the coals.\n\nThe one in the cage is not yours. Do not talk to it."
+              ],
+              "mode": "replace_all"
+            },
+            {
+              "function": "minecraft:set_book_cover",
+              "title": "Rules of the Fire",
+              "author": "the camp",
+              "generation": 2
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:written_book",
+          "weight": 2,
+          "functions": [
+            {
+              "function": "minecraft:set_written_book_pages",
+              "pages": [
+                "Day 9. I stopped trying to find the trail. The others say there isn't one, that the woods move the trail when he wants you to stay.\n\nThey gave me a knife and a place by the fire. I said I wasn't one of them.",
+                "Day 11. I drew the mark on my face this morning. I don't remember deciding to.\n\nIt felt like being forgiven."
+              ],
+              "mode": "replace_all"
+            },
+            {
+              "function": "minecraft:set_book_cover",
+              "title": "Day 9",
+              "author": "a hiker",
+              "generation": 2
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:written_book",
+          "weight": 2,
+          "functions": [
+            {
+              "function": "minecraft:set_written_book_pages",
+              "pages": [
+                "Taken from the road:\n- two lanterns\n- boots (too big)\n- a camera, still working\n- a girl called Wren\n\nTaken from the village:\n- bread\n- a man called Otto\n- \u00a7mOtto\u00a7r",
+                "He took Otto to the tree himself. We didn't have to.\n\nWren is still in the cage. He said wait."
+              ],
+              "mode": "replace_all"
+            },
+            {
+              "function": "minecraft:set_book_cover",
+              "title": "ledger",
+              "author": "?",
+              "generation": 2
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:written_book",
+          "weight": 2,
+          "functions": [
+            {
+              "function": "minecraft:set_written_book_pages",
+              "pages": [
+                "If you're reading this you got past them. Don't stay. They come back at dusk.\n\nThe tree a little way from the fire is HIS. Not one of the woods' trees. His.\n\nDon't touch what's on it.",
+                "If there's someone in the cage, let them out. I couldn't. I was too afraid of what the others would do.\n\nI'm sorry, Wren."
+              ],
+              "mode": "replace_all"
+            },
+            {
+              "function": "minecraft:set_book_cover",
+              "title": "to whoever finds this",
+              "author": "?",
+              "generation": 2
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:written_book",
+          "weight": 2,
+          "functions": [
+            {
+              "function": "minecraft:set_written_book_pages",
+              "pages": [
+                "He doesn't talk. Not with a mouth. You just know what he wants, all at once, like remembering something.\n\nLast night I knew he wanted the man with the lamp on the hill.",
+                "I went. I don't want to write the rest.\n\nThe lamp is in the barrel if anyone wants it."
+              ],
+              "mode": "replace_all"
+            },
+            {
+              "function": "minecraft:set_book_cover",
+              "title": "what he said",
+              "author": "?",
+              "generation": 2
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:written_book",
+          "weight": 2,
+          "functions": [
+            {
+              "function": "minecraft:set_written_book_pages",
+              "pages": [
+                "The radio picks up something at night. Not words. Breathing, and a sound like paper.\n\nThe older ones say that's him moving. They say when you hear it, put the mask on and face the fire.",
+                "I didn't put the mask on.\n\nI'm writing this in the dark. I can see him at the edge of the light. He has been standing there for an hour."
+              ],
+              "mode": "replace_all"
+            },
+            {
+              "function": "minecraft:set_book_cover",
+              "title": "the static",
+              "author": "?",
+              "generation": 2
+            }
+          ]
         }
       ]
     }

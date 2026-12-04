@@ -113,6 +113,7 @@ public class Faceless {
         NeoForge.EVENT_BUS.addListener(com.faceless.death.Bleeding::onDamage);
         NeoForge.EVENT_BUS.addListener(com.faceless.death.DeathSync::onLogin);
         NeoForge.EVENT_BUS.addListener(com.faceless.death.Carrying::onUseBlock);
+        NeoForge.EVENT_BUS.addListener(com.faceless.village.Captives::onInteract);
         NeoForge.EVENT_BUS.addListener(com.faceless.village.VillagerTalk::onInteract);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGH, com.faceless.haunt.Proxy::onInteract); // (before the villager talk window)
         NeoForge.EVENT_BUS.addListener(com.faceless.village.VillagerTalk::onLogout);

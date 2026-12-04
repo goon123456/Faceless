@@ -47,6 +47,14 @@ public final class Villagers {
         return s;
     }
 
+    /** One of the taken (never one of his), named without looking round (safe while the world is being made). */
+    static void ordinary(Villager v, int seed) {
+        VillagerSoul s = v.getData(ModAttachments.VILLAGER);
+        s.seed = seed;
+        s.name = NAMES[Math.floorMod(seed, NAMES.length)];
+        s.kind = VillagerSoul.ORDINARY;
+    }
+
     /** At most one of his to a village. */
     static boolean noneOfHisNear(ServerLevel level, Villager v) {
         for (Villager o : level.getEntitiesOfClass(Villager.class, v.getBoundingBox().inflate(96), o -> o != v)) {

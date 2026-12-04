@@ -449,6 +449,50 @@ public class FacelessGameTests {
     }
 
 
+    /** Proxy camps: their crates hold notes; their captive won't leave while proxies are about, then thanks you. */
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void proxyCampCaptiveAndNotes(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        var table = level.getServer().reloadableRegistries().getLootTable(com.faceless.world.ProxyCampFeature.LOOT);
+        var params = new net.minecraft.world.level.storage.loot.LootParams.Builder(level)
+                .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.ORIGIN, helper.absoluteVec(net.minecraft.world.phys.Vec3.ZERO))
+                .create(net.minecraft.world.level.storage.loot.parameters.LootContextParamSets.CHEST);
+        boolean note = false;
+        for (int i = 0; i < 60 && !note; i++) {
+            for (var st : table.getRandomItems(params)) {
+                var pages = st.get(net.minecraft.core.component.DataComponents.WRITTEN_BOOK_CONTENT);
+                if (st.is(net.minecraft.world.item.Items.WRITTEN_BOOK) && pages != null && !pages.pages().isEmpty()) note = true;
+            }
+        }
+        helper.assertTrue(note, "the crates should hold a note now and then");
+
+        // a whole camp, on open flat ground well away from the test
+        BlockPos campAt = helper.absolutePos(new BlockPos(0, 1, 0)).offset(0, 0, 60);
+        for (BlockPos q : BlockPos.betweenClosed(campAt.offset(-14, -1, -14), campAt.offset(14, -1, 14))) level.setBlock(q, net.minecraft.world.level.block.Blocks.GRASS_BLOCK.defaultBlockState(), 2);
+        for (BlockPos q : BlockPos.betweenClosed(campAt.offset(-14, 0, -14), campAt.offset(14, 12, 14))) level.setBlock(q, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2);
+        boolean built = false;
+        for (int i = 0; i < 10 && !built; i++) built = com.faceless.world.ProxyCampFeature.build(level, campAt, level.getRandom());
+        helper.assertTrue(built, "a camp should build on flat ground: " + com.faceless.world.ProxyCampFeature.why);
+        for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(campAt).inflate(16),
+                e -> e instanceof com.faceless.entity.ProxyEntity || e instanceof net.minecraft.world.entity.npc.Villager)) e.discard();
+
+        BlockPos at = helper.absolutePos(new BlockPos(2, 1, 2));
+        var v = com.faceless.village.Captives.make(level, at);
+        level.addFreshEntity(v);
+        var proxy = com.faceless.entity.ProxyEntity.make(level, at.east(3), at);
+        level.addFreshEntity(proxy);
+        ServerPlayer player = mock(helper);
+        player.moveTo(at.getX() + 2.5, at.getY(), at.getZ() + 0.5);
+        var ev = new net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.EntityInteract(player, net.minecraft.world.InteractionHand.MAIN_HAND, v);
+        com.faceless.village.Captives.onInteract(ev);
+        helper.assertTrue(com.faceless.village.Captives.is(v) && v.isNoAi(), "not while a proxy is about");
+        proxy.discard();
+        com.faceless.village.Captives.onInteract(ev);
+        helper.assertTrue(!com.faceless.village.Captives.is(v) && !v.isNoAi(), "freed once they're gone");
+        helper.assertTrue(player.getInventory().contains(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.EMERALD)), "and they give what they have");
+        helper.succeed();
+    }
+
     /** What you say to a villager they remember, save, pass on to the villager next to them, and bring up later. */
     @GameTest(template = "empty", timeoutTicks = 60)
     public static void villagersGossip(GameTestHelper helper) {

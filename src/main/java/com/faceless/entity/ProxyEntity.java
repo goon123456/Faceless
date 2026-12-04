@@ -93,6 +93,7 @@ public class ProxyEntity extends Monster {
         goalSelector.addGoal(1, new OpenDoorGoal(this, false));
         goalSelector.addGoal(2, new MeleeAttackGoal(this, 1.15, false));
         goalSelector.addGoal(4, new MoveTowardsRestrictionGoal(this, 0.8));
+        goalSelector.addGoal(5, new CampLife(this));
         goalSelector.addGoal(5, new WaterAvoidingRandomStrollGoal(this, 0.7));
         goalSelector.addGoal(6, new LookAtPlayerGoal(this, Player.class, 12f));
         goalSelector.addGoal(7, new RandomLookAroundGoal(this));
@@ -191,6 +192,76 @@ public class ProxyEntity extends Monster {
     }
 
     /** One of them, dressed, at {@code at}, living round {@code home} (if not null). */
+    /**
+     * Life at the camp, by day: they gather round the fire and stand looking into it, go to the crates, carve at a
+     * log. (At night, and when someone walks in, they have other things to do.)
+     */
+    static final class CampLife extends net.minecraft.world.entity.ai.goal.Goal {
+        private final ProxyEntity me;
+        private BlockPos spot;
+        private int stay;
+        private boolean carving;
+
+        CampLife(ProxyEntity me) {
+            this.me = me;
+            setFlags(java.util.EnumSet.of(Flag.MOVE, Flag.LOOK));
+        }
+
+        private boolean day() {
+            long t = me.level().getDayTime() % 24000L;
+            return t < 12500 || t > 23500;
+        }
+
+        @Override
+        public boolean canUse() {
+            if (me.wanderer || !me.hasRestriction() || me.getTarget() != null || !day() || me.getRandom().nextInt(80) != 0) return false;
+            BlockPos fire = me.getRestrictCenter();
+            var r = me.getRandom();
+            carving = r.nextInt(4) == 0;
+            double a = r.nextDouble() * Math.PI * 2, d = carving ? 3 + r.nextDouble() : 2 + r.nextDouble();
+            spot = fire.offset((int) Math.round(Math.cos(a) * d), 0, (int) Math.round(Math.sin(a) * d));
+            stay = 200 + r.nextInt(500);
+            return true;
+        }
+
+        @Override
+        public boolean canContinueToUse() {
+            return stay > 0 && me.getTarget() == null && day();
+        }
+
+        @Override
+        public void start() {
+            me.getNavigation().moveTo(spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5, 0.6);
+        }
+
+        @Override
+        public void tick() {
+            BlockPos fire = me.getRestrictCenter();
+            if (me.distanceToSqr(spot.getX() + 0.5, me.getY(), spot.getZ() + 0.5) > 2.5) {
+                if (me.getNavigation().isDone()) me.getNavigation().moveTo(spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5, 0.6);
+                return;
+            }
+            me.getNavigation().stop();
+            stay--;
+            me.getLookControl().setLookAt(fire.getX() + 0.5, fire.getY() + (carving ? 0.2 : 0.6), fire.getZ() + 0.5);
+            if (carving && me.tickCount % 25 == 0) {
+                // whittling at a stick, shavings at their feet
+                me.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+                if (me.level() instanceof ServerLevel sl) {
+                    sl.sendParticles(new net.minecraft.core.particles.ItemParticleOption(net.minecraft.core.particles.ParticleTypes.ITEM,
+                            new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STICK)), me.getX(), me.getY() + 1.0, me.getZ(), 3, 0.1, 0.1, 0.1, 0.02);
+                    if (me.getRandom().nextInt(3) == 0) sl.playSound(null, me.blockPosition(), net.minecraft.sounds.SoundEvents.AXE_STRIP,
+                            net.minecraft.sounds.SoundSource.HOSTILE, 0.25f, 1.6f);
+                }
+            }
+        }
+
+        @Override
+        public void stop() {
+            spot = null;
+        }
+    }
+
     public static ProxyEntity make(ServerLevel level, BlockPos at, @Nullable BlockPos home) {
         ProxyEntity e = com.faceless.registry.ModEntities.PROXY.get().create(level);
         if (e == null) return null;

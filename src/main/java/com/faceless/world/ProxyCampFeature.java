@@ -48,6 +48,9 @@ public class ProxyCampFeature extends Feature<NoneFeatureConfiguration> {
         return build(ctx.level(), ctx.origin(), ctx.random());
     }
 
+    /** Why the last camp couldn't be built (for tests). */
+    public static String why = "";
+
     public static boolean build(WorldGenLevel level, BlockPos origin, RandomSource r) {
         int g = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, origin.getX(), origin.getZ());
         BlockPos fire = new BlockPos(origin.getX(), g, origin.getZ());
@@ -55,7 +58,10 @@ public class ProxyCampFeature extends Feature<NoneFeatureConfiguration> {
         for (int a = -RING - 2; a <= RING + 2; a += 2) for (int b = -RING - 2; b <= RING + 2; b += 2) {
             int h = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, fire.getX() + a, fire.getZ() + b);
             BlockPos under = new BlockPos(fire.getX() + a, h - 1, fire.getZ() + b);
-            if (Math.abs(h - g) > 1 || !level.getBlockState(under).getFluidState().isEmpty()) return false;
+            if (Math.abs(h - g) > 1 || !level.getBlockState(under).getFluidState().isEmpty()) {
+                why = "uneven ground at " + under;
+                return false;
+            }
         }
         Map<BlockPos, BlockState> plan = new LinkedHashMap<>();
         // the fire, ringed with stones, a log or two to sit on
@@ -99,6 +105,19 @@ public class ProxyCampFeature extends Feature<NoneFeatureConfiguration> {
         plan.put(crate1, Blocks.BARREL.defaultBlockState().setValue(BlockStateProperties.FACING, Direction.UP));
         plan.put(crate2, Blocks.BARREL.defaultBlockState().setValue(BlockStateProperties.FACING, Direction.UP));
         plan.put(crate1.above(), Blocks.CANDLE.defaultBlockState());
+        // sometimes someone they've taken, in a cage of fence posts by the fire (see village/Captives)
+        BlockPos cage = r.nextInt(2) == 0 ? onGround(level, fire.offset(-4, 0, -4)) : null;
+        if (cage != null) {
+            for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) {
+                if (a == 0 && b == 0) continue;
+                BlockPos q = new BlockPos(cage.getX() + a, cage.getY(), cage.getZ() + b);
+                plan.put(q, Blocks.SPRUCE_FENCE.defaultBlockState());
+                plan.put(q.above(), Blocks.SPRUCE_FENCE.defaultBlockState());
+            }
+            plan.put(cage.above(2), Blocks.SPRUCE_SLAB.defaultBlockState());
+            plan.put(cage.above(), Blocks.AIR.defaultBlockState());
+            plan.put(cage, Blocks.AIR.defaultBlockState());
+        }
         // stick totems at the edge of it
         for (int i = 0; i < 4; i++) {
             double a = i * Math.PI / 2 + Math.PI / 4;
@@ -106,9 +125,12 @@ public class ProxyCampFeature extends Feature<NoneFeatureConfiguration> {
                     ModBlocks.STICK_TOTEM.get().defaultBlockState());
         }
         for (BlockPos p : plan.keySet()) {
-            if (!level.isEmptyBlock(p) || !level.getBlockState(p).getFluidState().isEmpty()) return false;
+            if (!level.isEmptyBlock(p) || !level.getBlockState(p).getFluidState().isEmpty()) {
+                why = "not empty at " + p + ": " + level.getBlockState(p);
+                return false;
+            }
         }
-        for (Map.Entry<BlockPos, BlockState> e : plan.entrySet()) level.setBlock(e.getKey(), e.getValue(), 2);
+        for (Map.Entry<BlockPos, BlockState> e : plan.entrySet()) if (!e.getValue().isAir()) level.setBlock(e.getKey(), e.getValue(), 2);
         for (BlockPos p : plan.keySet()) {
             BlockState st = level.getBlockState(p);
             if (st.is(Blocks.SPRUCE_FENCE) || st.is(Blocks.SPRUCE_STAIRS) || st.is(Blocks.COBBLESTONE_WALL)) {
@@ -135,12 +157,17 @@ public class ProxyCampFeature extends Feature<NoneFeatureConfiguration> {
             BlockPos base = onGround(level, fire.offset((int) (Math.cos(a) * 3), 0, (int) (Math.sin(a) * 3)));
             if (plan.containsKey(base) || SpindlyTree.grow(level, base, r, false) != null) break;
         }
+        if (cage != null) {
+            var v = com.faceless.village.Captives.make(level.getLevel(), cage);
+            if (v != null) level.addFreshEntity(v);
+        }
         // and the people who live here
         int people = 3 + r.nextInt(3);
         for (int i = 0; i < people; i++) {
             double a = r.nextDouble() * Math.PI * 2;
             BlockPos at = onGround(level, fire.offset((int) (Math.cos(a) * 4), 0, (int) (Math.sin(a) * 4)));
-            if (!level.isEmptyBlock(at) || !level.isEmptyBlock(at.above())) at = onGround(level, fire.offset(2, 0, 0));
+            // (not up on a tent or a crate: on the ground, with room to stand)
+            if (Math.abs(at.getY() - fire.getY()) > 1 || !level.isEmptyBlock(at) || !level.isEmptyBlock(at.above())) at = fire.offset(i % 2 == 0 ? 2 : -2, 0, i < 2 ? 1 : -1);
             ProxyEntity e = ProxyEntity.make(level.getLevel(), at, fire);
             if (e != null) level.addFreshEntity(e);
         }
