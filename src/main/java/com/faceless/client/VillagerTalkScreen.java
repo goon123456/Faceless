@@ -203,6 +203,19 @@ public class VillagerTalkScreen extends Screen {
         // what they say, in a speech bubble pointing at them
         int bx = bubbleX(), bw = bubbleW();
         bubble(g, bx, py, bw, ch, pTop + PORTRAIT_SIZE / 2 - 6);
+        if (thinking) {
+            // they're thinking of what to say: three dots, bobbing one after another
+            float t = age + partialTick;
+            for (int i = 0; i < 3; i++) {
+                float phase = (t * 0.25f - i * 0.7f) % ((float) Math.PI * 2f);
+                if (phase < 0) phase += (float) Math.PI * 2f;
+                int lift = phase < Math.PI ? Math.round((float) Math.sin(phase) * 3f) : 0;
+                int dx = bx + 9 + i * 7, dy = py + 10 - lift;
+                g.fill(dx, dy, dx + 4, dy + 4, TEXT);
+            }
+            for (var child : renderables) child.render(g, mouseX, mouseY, partialTick);
+            return;
+        }
         int shown = (int) ((age + partialTick) * 2.2f);
         int ty = py + 7, used = 0;
         for (FormattedCharSequence seq : wrapped()) {
