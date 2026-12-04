@@ -321,6 +321,175 @@ def blood_bucket():
     m.build('item', held(0.6, 2))
     item('blood_bucket')
 
+# ================================================================ batch: hung on walls and worn
+MATS['cloth_black'] = Mat('#1d1c20', 6, 0.3)
+MATS['cloth_inside'] = Mat('#0b0a0c', 3, 0.1)
+MATS['cloth_worn'] = Mat('#25231f', 10, 0.25, speck=0.07, speck_col='#45403a')
+MATS['paper'] = Mat('#ddd3b8', 6, 0.18, speck=0.03, speck_col='#8a7a5a')
+MATS['paper_old'] = Mat('#cdbf9c', 8, 0.25, speck=0.06, speck_col='#7a6a4a')
+MATS['ribbon'] = Mat('#e2621a', 8, 0.18)
+MATS['ribbon_dark'] = Mat('#b44a12', 8, 0.18)
+MATS['feather'] = Mat('#d6d1c6', 8, 0.1, grain='v')
+MATS['bead_red'] = Mat('#8e1b1b', 10, 0.3)
+MATS['poster'] = Mat('#e4dcc6', 5, 0.15, speck=0.02, speck_col='#9a8a6a')
+
+def scribble(seed, figure=False):
+    def f(d, x, y, w, h):
+        r = random.Random(seed)
+        ink = (120, 98, 78, 255)
+        for yy in range(y + 2, y + h - 2, 3):
+            xx = x + 1 + r.randint(0, 1)
+            while xx < x + w - 2:
+                ln = r.randint(1, 4); d.line([(xx, yy), (min(x + w - 2, xx + ln), yy)], fill=ink); xx += ln + r.randint(1, 2)
+        if figure:  # a tall figure drawn over the writing, no face
+            cx = x + w // 2; d.line([(cx, y + 3), (cx, y + h - 5)], fill=(10, 8, 8, 255))
+            d.rectangle([cx - 1, y + 2, cx + 1, y + 4], fill=(230, 226, 214, 255), outline=(10, 8, 8, 255))
+            d.line([(cx - 3, y + 7), (cx + 3, y + 7)], fill=(10, 8, 8, 255))
+            d.line([(cx, y + h - 5), (cx - 2, y + h - 2)], fill=(10, 8, 8, 255)); d.line([(cx, y + h - 5), (cx + 2, y + h - 2)], fill=(10, 8, 8, 255))
+    return f
+
+def hood_mark(d, x, y, w, h):
+    # his mark painted on the back: a circle crossed through
+    cx, cy, r = x + w // 2, y + h // 2, min(w, h) // 3
+    d.ellipse([cx - r, cy - r, cx + r, cy + r], outline=(210, 206, 196, 255))
+    d.line([(cx - r, cy - r), (cx + r, cy + r)], fill=(210, 206, 196, 255)); d.line([(cx - r, cy + r), (cx + r, cy - r)], fill=(210, 206, 196, 255))
+
+def hood_face(d, x, y, w, h):
+    d.rectangle([x + 2, y + 2, x + w - 3, y + h - 1], fill=(6, 5, 7, 255))
+
+def tears(d, x, y, w, h):
+    r = random.Random(x * 31 + y)
+    for i in range(4):
+        xx = x + r.randint(1, max(1, w - 2)); d.line([(xx, y + h - 1), (xx + r.randint(-1, 1), y + h - 1 - r.randint(1, 3))], fill=(0, 0, 0, 0))
+
+def hood(name, mat, back=None, torn=False):
+    m = Model(name)
+    # a cowl: the crown, sides falling to the shoulders, a deep dark opening at the front, a little point at the back
+    m.box((4, 12, 5), (12, 14.5, 12), mat, name='crown')
+    m.box((5, 14.5, 6), (11, 15.2, 11.5), mat, name='crown top')
+    m.box((3.2, 4, 5), (4.6, 12.5, 12.2), mat, decals={'down': tears} if torn else {}, name='left side')
+    m.box((11.4, 4, 5), (12.8, 12.5, 12.2), mat, decals={'down': tears} if torn else {}, name='right side')
+    m.box((4.6, 4, 11), (11.4, 12, 12.6), mat, decals={'south': back} if back else {}, name='back')
+    m.box((6, 12.8, 12), (10, 14.2, 13.6), mat, name='point')
+    m.box((4.6, 5, 5.2), (11.4, 12, 5.6), 'cloth_inside', faces=['north'], name='dark inside')
+    m.box((4.2, 11.6, 4.4), (11.8, 12.6, 5.4), mat, name='brim')
+    m.box((2.6, 2.4, 4.6), (13.4, 4.4, 13), mat, decals={'down': tears} if torn else {}, name='shoulders')
+    d = held(0.7, 1, fp_scale=0.3)
+    for k in ('firstperson_righthand', 'firstperson_lefthand'): d[k] = {'rotation': [0, 200, 0], 'translation': [2, 3, -1], 'scale': [0.32] * 3}
+    m.build('item', d)
+    item(name)
+
+def hanging_mask():
+    # the porcelain mask itself (the item's own shape), hung on a nail by a string, tilted a little
+    src = json.load(open(os.path.join(ROOT, 'models', 'item', 'mask.json')))['base']
+    m = Model('mask_hanging')
+    m.box((7.5, 14.6, 14.4), (8.5, 15.6, 16), 'metal_dark', name='nail')
+    m.box((7.7, 14.8, 13.6), (8.3, 15.4, 14.4), 'metal', name='nail head')
+    m.box((6.2, 13.2, 14.6), (7.8, 13.6, 15.0), 'twine', rot=('z', -45, (7.8, 13.4, 14.8)), name='string left')
+    m.box((8.2, 13.2, 14.6), (9.8, 13.6, 15.0), 'twine', rot=('z', 45, (8.2, 13.4, 14.8)), name='string right')
+    path = m.build('block', render_type='minecraft:cutout')
+    model = json.load(open(path))
+    model['textures'].update({'mask': src['textures']['mask'], 'inside': src['textures']['inside']})
+    for el in src['elements']:
+        el = json.loads(json.dumps(el))
+        # the item's mask is centred near z 7; against the wall it sits at z 14-15, a little lower
+        el['from'][2] += 7.3; el['to'][2] += 7.3; el['from'][1] -= 1.2; el['to'][1] -= 1.2
+        if 'rotation' in el: el['rotation']['origin'][2] += 7.3; el['rotation']['origin'][1] -= 1.2
+        model['elements'].append(el)
+    model['ambientocclusion'] = False
+    json.dump(model, open(path, 'w'), indent=1)
+    wall_item('mask_hanging', 'faceless:block/mask_hanging')
+
+def wall_item(name, icon_tex):
+    """a wall thing's item: its flat picture in the inventory, the block itself in the hand"""
+    json.dump({'parent': 'faceless:block/%s' % name, 'display': {
+        'thirdperson_righthand': {'rotation': [0, 180, 0], 'translation': [0, 2, -3], 'scale': [0.45] * 3},
+        'thirdperson_lefthand': {'rotation': [0, 180, 0], 'translation': [0, 2, -3], 'scale': [0.45] * 3},
+        'firstperson_righthand': {'rotation': [0, 160, 0], 'translation': [0, 2, -4], 'scale': [0.5] * 3},
+        'firstperson_lefthand': {'rotation': [0, 160, 0], 'translation': [0, 2, -4], 'scale': [0.5] * 3},
+        'ground': {'rotation': [0, 0, 0], 'translation': [0, 2, -4], 'scale': [0.5] * 3},
+        'fixed': {'rotation': [0, 180, 0], 'translation': [0, 0, 7], 'scale': [1] * 3}}},
+        open(os.path.join(ROOT, 'models', 'item', '%s_3d.json' % name), 'w'), indent=1)
+    item(name, icon_tex)
+
+def nailed_pages():
+    m = Model('nailed_pages')
+    # torn notebook pages, overlapping, each nailed at the top; the edges lift off the wall a little
+    m.box((1.5, 3, 15.0), (8.5, 13, 15.15), 'paper_old', decals={'north': scribble(1)}, rot=('z', 22.5, (5, 13, 15)), name='page left')
+    m.box((7.5, 2, 14.8), (14.5, 12.5, 14.95), 'paper', decals={'north': scribble(2, True)}, rot=('z', -22.5, (11, 12.5, 15)), name='page right')
+    m.box((5, 6, 14.6), (11, 14, 14.75), 'paper', decals={'north': scribble(3)}, name='page middle')
+    m.box((5, 2.5, 14.55), (11, 3.5, 14.8), 'paper', rot=('x', 22.5, (8, 3.5, 14.75)), name='curled corner')
+    for i, (x, y) in enumerate([(4.4, 11.8), (11.2, 11.4), (7.6, 13.2)]):
+        m.box((x, y, 14.2), (x + 0.8, y + 0.8, 16), 'metal_dark', name='nail %d' % i)
+    m.build('block', render_type='minecraft:cutout')
+    wall_item('nailed_pages', 'faceless:block/nailed_pages')
+
+def trail_ribbon():
+    m = Model('trail_ribbon')
+    # a twig pushed into the bark, a strip of bright tape knotted round it, the two ends hanging and lifting
+    m.box((7.3, 10.6, 9), (8.7, 12, 16), 'stick', name='twig')
+    m.box((7, 10.3, 10.5), (9, 12.3, 12), 'ribbon_dark', name='knot')
+    m.box((7.2, 4, 10.8), (8.0, 10.4, 11.0), 'ribbon', rot=('z', 22.5, (7.6, 10.4, 11)), name='tail left')
+    m.box((8.0, 5, 11.2), (8.8, 10.4, 11.4), 'ribbon', rot=('x', -22.5, (8.4, 10.4, 11.3)), name='tail right')
+    m.box((5.5, 11.0, 10.6), (7.0, 11.8, 11.8), 'ribbon', rot=('z', -22.5, (7, 11.4, 11.2)), name='loop')
+    m.build('block', render_type='minecraft:cutout')
+    wall_item('trail_ribbon', 'faceless:block/trail_ribbon')
+
+def ward_charm(wear, flipped):
+    name = 'ward_charm_%d%s' % (wear, '_flipped' if flipped else '')
+    m = Model(name)
+    Y = (lambda y: 16 - y) if flipped else (lambda y: y)
+    def box(a, b, mat, rot=None, **k):
+        ya, yb = sorted((Y(a[1]), Y(b[1])))
+        if rot: rot = (rot[0], -rot[1] if flipped and rot[0] == 'z' else rot[1], (rot[2][0], Y(rot[2][1]), rot[2][2]))
+        m.box((a[0], ya, a[2]), (b[0], yb, b[2]), mat, rot=rot, **k)
+    box((7.5, 14.4, 14.4), (8.5, 15.4, 16), 'metal_dark', name='nail')
+    box((7.8, 12, 14.7), (8.2, 14.6, 15.1), 'twine', name='hanging string')
+    # the hoop: a diamond of bent twigs
+    # the hoop: four bent twigs in a diamond (top 12, right 12, bottom 4, left 4)
+    for (cx, cy, ang) in ((10, 10, -45), (6, 6, -45), (6, 10, 45), (10, 6, 45)):
+        box((cx - 3.1, cy - 0.4, 14.6), (cx + 3.1, cy + 0.4, 15.2), 'stick', rot=('z', ang, (cx, cy, 14.9)), name='hoop %d %d' % (cx, cy))
+    if wear < 2:
+        box((4.8, 7.8, 14.75), (11.2, 8.2, 14.95), 'twine', name='thread across')
+        box((7.8, 4.8, 14.75), (8.2, 11.2, 14.95), 'twine', name='thread down')
+    if wear < 1:
+        box((5.5, 7.8, 14.7), (10.5, 8.2, 14.9), 'twine', rot=('z', 45, (8, 8, 14.8)), name='thread diag')
+        box((5.5, 7.8, 14.7), (10.5, 8.2, 14.9), 'twine', rot=('z', -45, (8, 8, 14.8)), name='thread diag 2')
+        box((7.4, 7.4, 14.5), (8.6, 8.6, 15.1), 'bead_red', name='centre bead')
+    # what hangs below: beads on strings, a feather (fewer as it wears)
+    box((7.8, 1.6, 14.75), (8.2, 4.6, 14.95), 'twine', name='drop string')
+    box((7.4, 2.6, 14.6), (8.6, 3.6, 15.1), 'bone', name='bead')
+    if wear < 2:
+        box((5.3, 3.4, 14.75), (5.7, 5.8, 14.95), 'twine', name='left string')
+        box((4.8, 1.0, 14.6), (6.0, 3.6, 15.0), 'feather', rot=('z', -22.5, (5.4, 3.6, 14.8)), name='feather')
+    if wear < 1:
+        box((10.3, 3.4, 14.75), (10.7, 5.8, 14.95), 'twine', name='right string')
+        box((9.9, 2.6, 14.6), (11.1, 3.6, 15.1), 'bead_red', name='bead 2')
+    m.build('block', render_type='minecraft:cutout')
+
+def missing_poster():
+    # keep the printed sheet (its own picture), give it a little body: paper thickness, a pin at each top corner
+    path = os.path.join(ROOT, 'models', 'block', 'missing_poster.json')
+    model = json.load(open(path))
+    el = model['elements'][0]
+    if len(model['elements']) == 1:
+        el['from'][2] = 15.05; el['to'][2] = 15.2
+        model['textures']['pin'] = 'minecraft:block/red_concrete'
+        for x in (1.2, 13.8):
+            model['elements'].append({'from': [x, 14, 14.6], 'to': [x + 1, 15, 15.05], 'faces': {f: {'texture': '#pin'} for f in ['north', 'east', 'west', 'up', 'down']}})
+        json.dump(model, open(path, 'w'), indent=1)
+
+def wall_batch():
+    hood('hood', 'cloth_black'); hood('hood_worn', 'cloth_worn', torn=True); hood('hood_marked', 'cloth_worn', back=hood_mark, torn=True)
+    hanging_mask(); nailed_pages(); trail_ribbon()
+    for w in range(3):
+        for fl in (False, True): ward_charm(w, fl)
+    wall_item('ward_charm', 'faceless:block/ward_charm_0')
+    # the item holds the fresh one
+    json.dump({'parent': 'faceless:block/ward_charm_0', 'display': json.load(open(os.path.join(ROOT, 'models', 'item', 'ward_charm_3d.json')))['display']},
+              open(os.path.join(ROOT, 'models', 'item', 'ward_charm_3d.json'), 'w'), indent=1)
+    missing_poster()
+
 if __name__ == '__main__':
     walkie(); battery(); flare(); journal(); bottle('blood_bottle', 'blood'); bottle('black_bottle', 'ink')
     salt(); incense(); charcoal(); meat_hook()
@@ -329,3 +498,5 @@ if __name__ == '__main__':
     json.dump({'parent': 'faceless:block/stick_totem'}, open(os.path.join(ROOT, 'models', 'item', 'stick_totem_3d.json'), 'w'))
     item('stick_totem', 'faceless:block/stick_totem')
     print('blocks done')
+    wall_batch()
+    print('wall things done')

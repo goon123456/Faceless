@@ -1,20 +1,26 @@
 {
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "faceless:item/hood"
+ "loader": "neoforge:separate_transforms",
+ "gui_light": "front",
+ "base": {
+  "parent": "faceless:item/hood_3d"
+ },
+ "perspectives": {
+  "gui": {
+   "parent": "faceless:item/hood_icon"
+  }
+ },
+ "overrides": [
+  {
+   "predicate": {
+    "custom_model_data": 1
+   },
+   "model": "faceless:item/hood_worn"
   },
-  "overrides": [
-    {
-      "predicate": {
-        "custom_model_data": 1
-      },
-      "model": "faceless:item/hood_worn"
-    },
-    {
-      "predicate": {
-        "custom_model_data": 2
-      },
-      "model": "faceless:item/hood_marked"
-    }
-  ]
+  {
+   "predicate": {
+    "custom_model_data": 2
+   },
+   "model": "faceless:item/hood_marked"
+  }
+ ]
 }
