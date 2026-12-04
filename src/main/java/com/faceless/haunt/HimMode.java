@@ -32,6 +32,7 @@ public final class HimMode {
     private HimMode() {}
 
     private static final Set<UUID> ACTIVE = new HashSet<>();
+    private static final net.minecraft.resources.ResourceLocation TALL = com.faceless.Faceless.id("him_height");
 
     public static boolean active(net.minecraft.world.entity.player.Player p) {
         return ACTIVE.contains(p.getUUID());
@@ -56,6 +57,12 @@ public final class HimMode {
         p.addEffect(new MobEffectInstance(MobEffects.SATURATION, -1, 0, false, false));
         p.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, -1, 0, false, false, false)); // (he sees in the dark: no swirls, no icon)
         stash(p);
+        // his full height (as tall as the real one: eyes up where his face is, seen whole by everyone)
+        var scale = p.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.SCALE);
+        if (scale != null && !scale.hasModifier(TALL)) {
+            scale.addTransientModifier(new net.minecraft.world.entity.ai.attributes.AttributeModifier(TALL, 3.4 / 1.8 - 1,
+                    net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_MULTIPLIED_BASE));
+        }
         p.serverLevel().sendParticles(ParticleTypes.LARGE_SMOKE, p.getX(), p.getY() + 1, p.getZ(), 25, 0.3, 0.8, 0.3, 0.01);
         Endings.syncFaceless(p.getServer());
         sendState(p);
@@ -70,7 +77,10 @@ public final class HimMode {
         p.removeEffect(MobEffects.SATURATION);
         p.removeEffect(MobEffects.INVISIBILITY);
         p.removeEffect(MobEffects.NIGHT_VISION);
+        if (p.getCamera() != p) p.setCamera(p);
         unstash(p);
+        var scale = p.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.SCALE);
+        if (scale != null) scale.removeModifier(TALL);
         Endings.syncFaceless(p.getServer());
         sendState(p);
         return "You're yourself again.";
@@ -123,6 +133,25 @@ public final class HimMode {
                 return null;
             case "leave":
                 return leave(admin);
+            case "gaze":
+                if (!NO_GAZE.remove(admin.getUUID())) {
+                    NO_GAZE.add(admin.getUUID());
+                    return "Your gaze does nothing to them now.";
+                }
+                return "Whoever you stare at sickens: static, shaking, then the cough.";
+            case "tp": {
+                ServerPlayer to = admin.getServer().getPlayerList().getPlayerByName(arg);
+                if (to == null || to == admin) return "They aren't here.";
+                return behind(admin, to) ? "Behind " + arg + "." : "No room behind " + arg + ".";
+            }
+            case "watch": {
+                ServerPlayer to = admin.getServer().getPlayerList().getPlayerByName(arg);
+                if (to == null || to == admin) return "They aren't here.";
+                admin.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, -1, 0, false, false));
+                if (admin.level() != to.level()) behind(admin, to);
+                admin.setCamera(to);
+                return "Through " + arg + "'s eyes. Sneak to stop (you'll be standing where they are, unseen).";
+            }
             default:
                 break;
         }
@@ -175,6 +204,68 @@ public final class HimMode {
             default:
                 return "Unknown ability.";
         }
+    }
+
+    // ================================================================ behind them, and his gaze
+
+    /** Just behind them, out of their sight, on solid ground, facing them. */
+    private static boolean behind(ServerPlayer admin, ServerPlayer t) {
+        net.minecraft.server.level.ServerLevel level = t.serverLevel();
+        var r = admin.getRandom();
+        double yaw = Math.toRadians(t.getYRot());
+        double fx = -Math.sin(yaw), fz = Math.cos(yaw); // (which way they face)
+        for (int tries = 0; tries < 40; tries++) {
+            double ang = (r.nextDouble() - 0.5) * Math.toRadians(100);
+            double dist = 5 + r.nextDouble() * 6;
+            double bx = -(fx * Math.cos(ang) - fz * Math.sin(ang)), bz = -(fx * Math.sin(ang) + fz * Math.cos(ang));
+            int x = net.minecraft.util.Mth.floor(t.getX() + bx * dist), z = net.minecraft.util.Mth.floor(t.getZ() + bz * dist);
+            for (int dy = 4; dy >= -8; dy--) {
+                net.minecraft.core.BlockPos feet = new net.minecraft.core.BlockPos(x, net.minecraft.util.Mth.floor(t.getY()) + dy, z);
+                if (!level.getBlockState(feet.below()).isFaceSturdy(level, feet.below(), net.minecraft.core.Direction.UP)) continue;
+                boolean room = true;
+                for (int h = 0; h < 4 && room; h++) room = level.getBlockState(feet.above(h)).getCollisionShape(level, feet.above(h)).isEmpty();
+                if (!room) continue;
+                double cx = x + 0.5, cz = z + 0.5;
+                float face = (float) Math.toDegrees(Math.atan2(-(t.getX() - cx), t.getZ() - cz));
+                admin.teleportTo(level, cx, feet.getY(), cz, face, 0f);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static final Set<UUID> NO_GAZE = new HashSet<>();
+    private static final java.util.Map<UUID, Integer> GAZED = new java.util.HashMap<>();
+
+    /** Every second, for an admin who's him: whoever they stare at (seen, not vanished) sickens, the longer the worse. */
+    public static void everySecond(ServerPlayer admin) {
+        if (!active(admin) || NO_GAZE.contains(admin.getUUID()) || admin.hasEffect(MobEffects.INVISIBILITY) || admin.getCamera() != admin) return;
+        net.minecraft.world.phys.Vec3 eye = admin.getEyePosition(), look = admin.getViewVector(1f);
+        ServerPlayer best = null;
+        double bestDot = 0.985;
+        for (ServerPlayer t : admin.serverLevel().players()) {
+            if (t == admin || t.isSpectator() || t.isCreative() || active(t) || t.distanceTo(admin) > 64) continue;
+            net.minecraft.world.phys.Vec3 to = t.getEyePosition().subtract(eye);
+            double dot = to.normalize().dot(look);
+            if (dot > bestDot && t.hasLineOfSight(admin)) {
+                best = t;
+                bestDot = dot;
+            }
+        }
+        java.util.Set<UUID> keep = new HashSet<>();
+        if (best != null) {
+            int s = GAZED.merge(best.getUUID(), 1, Integer::sum);
+            keep.add(best.getUUID());
+            Net.send(best, new com.faceless.network.SickPayload(com.faceless.network.SickPayload.STATIC, 30 + Math.min(60, s * 8)));
+            if (s >= 3) Net.send(best, new com.faceless.network.SickPayload(com.faceless.network.SickPayload.TREMOR, 40));
+            boolean beloved = best.getData(ModAttachments.HAUNT).beloved;
+            if (!beloved && s >= 6 && s % 3 == 0) {
+                Net.send(best, new com.faceless.network.SickPayload(com.faceless.network.SickPayload.COUGH, 0));
+                best.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 120, 0, false, false, true));
+            }
+            if (!beloved && s >= 10) best.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 100, 0, false, false, true));
+        }
+        GAZED.keySet().retainAll(keep); // (look away and it starts over)
     }
 
     @Nullable

@@ -95,7 +95,9 @@ public final class FacelessPlayers {
         PoseStack ps = event.getPoseStack();
         ps.pushPose();
         ps.mulPose(Axis.YP.rotationDegrees(180f - body));
-        ps.scale(0.8f, 0.8f, 0.8f);
+        // full size if they're as tall as him (an admin playing him); a little smaller otherwise
+        float k = p.getScale() > 1.5f ? 1f : 0.8f;
+        ps.scale(k, k, k);
         ps.scale(-1f, -1f, 1f);
         ps.translate(0f, -1.501f, 0f);
         model.pose(Mth.wrapDegrees(head - body), Mth.lerp(pt, p.xRotO, p.getXRot()), p.tickCount + pt, agitation, 0f, p.getId(),

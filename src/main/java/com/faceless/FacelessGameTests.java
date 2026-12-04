@@ -449,6 +449,28 @@ public class FacelessGameTests {
     }
 
 
+    /** Playing as him: his height, the hotbar and off hand put away, all of it back after. */
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void himModeStashesItems(GameTestHelper helper) {
+        ServerPlayer player = mock(helper);
+        player.getInventory().setItem(2, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND, 5));
+        player.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.SHIELD));
+        player.getInventory().setItem(20, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.APPLE));
+        com.faceless.haunt.HimMode.enter(player);
+        helper.assertTrue(player.getInventory().getItem(2).isEmpty() && player.getOffhandItem().isEmpty(), "hotbar and off hand should be put away");
+        helper.assertTrue(player.getInventory().getItem(20).is(net.minecraft.world.item.Items.APPLE), "the rest of the pack stays");
+        helper.assertTrue(player.getScale() > 1.8f, "he should be his full height (" + player.getScale() + ")");
+        helper.assertTrue(player.hasEffect(net.minecraft.world.effect.MobEffects.NIGHT_VISION), "he sees in the dark");
+        player.getInventory().setItem(2, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STICK)); // (picked up meanwhile)
+        com.faceless.haunt.HimMode.leave(player);
+        helper.assertTrue(player.getInventory().getItem(2).is(net.minecraft.world.item.Items.DIAMOND) && player.getInventory().getItem(2).getCount() == 5,
+                "the hotbar comes back");
+        helper.assertTrue(player.getOffhandItem().is(net.minecraft.world.item.Items.SHIELD), "the off hand comes back");
+        helper.assertTrue(player.getInventory().contains(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STICK)), "what was picked up isn't lost");
+        helper.assertTrue(Math.abs(player.getScale() - 1f) < 0.01f && !player.hasEffect(net.minecraft.world.effect.MobEffects.NIGHT_VISION), "back to normal");
+        helper.succeed();
+    }
+
     /** Becoming a proxy, getting and finishing a mission, the reward, and the journal. */
     @GameTest(template = "empty", timeoutTicks = 100)
     public static void proxyPath(GameTestHelper helper) {

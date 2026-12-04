@@ -95,6 +95,6 @@ public final class AdminKey {
         boolean now = InputConstants.isKeyDown(mc.getWindow().getWindow(), code);
         boolean pressed = now && !down;
         down = now;
-        if (pressed && mc.screen == null && mc.player != null && mc.getConnection() != null) mc.getConnection().sendCommand("faceless admin");
+        if (pressed && mc.screen == null && mc.player != null && mc.player.hasPermissions(2) && mc.getConnection() != null) mc.getConnection().sendCommand("faceless admin");
     }
 }

@@ -116,6 +116,28 @@ public final class HimHud {
                 }
                 pageOf(s, all.size(), all::get);
             }
+            case "tp", "watch" -> {
+                Minecraft mc = Minecraft.getInstance();
+                List<Slot> all = new ArrayList<>();
+                if (mc.getConnection() != null && mc.player != null) {
+                    List<String> names = new ArrayList<>();
+                    for (var info : mc.getConnection().getOnlinePlayers()) {
+                        String n = info.getProfile().getName();
+                        if (!n.equals(mc.player.getGameProfile().getName())) names.add(n);
+                    }
+                    names.sort(String.CASE_INSENSITIVE_ORDER);
+                    for (String n : names) {
+                        ItemStack head = new ItemStack(Items.PLAYER_HEAD);
+                        all.add(Slot.use((menu.equals("tp") ? "Behind " : "Watch through ") + n + (menu.equals("tp") ? "" : "'s eyes"), head, menu, n, false));
+                    }
+                }
+                list(s, all);
+            }
+            case "go" -> list(s, List.of(
+                    Slot.use("Step forward (while nobody's looking)", icon(Items.ENDER_PEARL), "step", "", false),
+                    Slot.open("Appear behind someone...", icon(Items.ENDER_EYE), "tp"),
+                    Slot.open("Watch through someone's eyes...", icon(Items.SPYGLASS), "watch"),
+                    Slot.use("Your gaze sickens them (on/off)", icon(Items.FERMENTED_SPIDER_EYE), "gaze", "", false)));
             case "hurt" -> list(s, List.of(
                     Slot.open("Tear them apart...", icon(Items.SHEARS), "cheese"),
                     Slot.open("Put them on one of your trees...", icon(Items.DEAD_BUSH), "impale"),
@@ -182,7 +204,7 @@ public final class HimHud {
                     admin("Obsession: over", Items.BARRIER, "obsess_end")));
             default -> {
                 s.add(Slot.use("Vanish / appear", PotionContents.createItemStack(Items.POTION, Potions.INVISIBILITY), "vanish", "", false));
-                s.add(Slot.use("Step forward (while nobody's looking)", icon(Items.ENDER_PEARL), "step", "", false));
+                s.add(Slot.open("Go to someone / watch through their eyes...", icon(Items.ENDER_PEARL), "go"));
                 s.add(Slot.open("Scares (and your face)", icon(Items.ECHO_SHARD), "scares"));
                 s.add(Slot.use("Whisper to them...", icon(Items.WRITABLE_BOOK), "whisper", "", true));
                 s.add(Slot.open("Hurt them...", icon(Items.SHEARS), "hurt"));
@@ -315,6 +337,7 @@ public final class HimHud {
                 case "back" -> menu = switch (menu) {
                     case "cheese", "impale" -> "hurt";
                     case "quests" -> "proxy";
+                    case "tp", "watch" -> "go";
                     default -> "main";
                 };
                 case "more" -> page++;

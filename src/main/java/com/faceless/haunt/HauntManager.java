@@ -43,6 +43,7 @@ public final class HauntManager {
         if (player.tickCount % 20 != 0) return;
         Endings.tick(player, data, now);
         com.faceless.death.Carrying.everySecond(player); // (slowed while carrying a body)
+        HimMode.everySecond(player);
         if (player.isSpectator() || data.forest.active || HimMode.active(player)) return; // (an admin playing him isn't haunted)
         if (data.proxy && player.level().dimension() != Level.OVERWORLD) {
             // his sickness, and the need for blood, go wherever they go
@@ -358,7 +359,7 @@ public final class HauntManager {
                 // Everything below, and more, from one panel.
                 .then(Commands.literal("admin").executes(ctx -> AdminPanel.open(ctx.getSource().getPlayerOrException()))
                         // a key of your own that opens it (kept on your computer, not in the controls list): "none" to stop
-                        .then(Commands.literal("keybind").then(Commands.argument("key", com.mojang.brigadier.arguments.StringArgumentType.word())
+                        .then(Commands.literal("keybind").requires(src -> src.hasPermission(2)).then(Commands.argument("key", com.mojang.brigadier.arguments.StringArgumentType.word())
                                 .executes(ctx -> {
                                     ServerPlayer p = ctx.getSource().getPlayerOrException();
                                     String key = com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "key");
