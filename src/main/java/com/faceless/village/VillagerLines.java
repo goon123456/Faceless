@@ -229,88 +229,93 @@ final class VillagerLines {
             l("...his. they're his.", "...lock the doors when they pass...", "...the mask. I saw the mask...", "...why do we let them stay?...")};
 
     // ================================================================ what you've done to them (see Bloodshed)
+    // (Plain talk. People in shock don't make clever remarks: they repeat themselves, get stuck on small things,
+    // ask questions they don't want answered, and say the obvious.)
 
     /** Screamed by someone who just watched you kill {victim}. */
-    static final String[] SCREAM = l("{victim}! No! NO!", "Murderer! Murderer!", "Help! Somebody help! They killed {victim}!",
-            "Run! Everyone run!", "Oh god. Oh god, {victim}...");
+    static final String[] SCREAM = l("{victim}! Oh no, no, no...", "Help! Somebody! They killed {victim}!", "What did you do?! What did you DO?!",
+            "{victim}? {victim}, get up. Get up!", "Somebody get help! Please!");
     /** They saw you kill {victim} with their own eyes. */
-    static final String[] WITNESS = l("Stay back! I saw you. I saw what you did to {victim}!",
-            "You... you killed {victim}. Right in front of me. Why?", "Don't touch me. Please. {victim} never hurt anyone.",
-            "There's still blood on you. {victim}'s blood.", "I watched {victim} fall. I watched you do it. Get away from me!",
-            "I can't stop seeing it. {victim}'s face when you... please, just go.");
+    static final String[] WITNESS = l("Don't come near me. I saw you. I saw what you did to {victim}.",
+            "Why did you do that? {victim} wasn't doing anything. We were just talking.",
+            "I keep seeing it. Every time I close my eyes. Please just leave me alone.",
+            "Stay over there. I mean it. Stay over there.",
+            "{victim} was going to show me the new calf today. That's what we were talking about. And you just...",
+            "I can't... I can't talk to you. I'm sorry. I can't.");
     /** The village knows you're the one who killed {victim}. */
-    static final String[] KNOWN = l("Everyone knows what you did to {victim}. Leave.", "You're the one who killed {victim}. We've barred the doors.",
-            "Murderer. Go away before the golem sees you.", "My children asked me who killed {victim}. I didn't have to say. They know your face.",
-            "Why are you still here? Haven't you taken enough?", "Don't come any closer. I mean it. I know what you are.");
+    static final String[] KNOWN = l("Everyone knows it was you. With {victim}. Somebody saw.",
+            "I don't want any trouble. Please just keep walking.", "You're the one who killed {victim}, aren't you. Don't lie to me.",
+            "We've been locking our doors because of you. Do you know that?",
+            "My husband says I shouldn't even look at you. I don't know why I'm talking to you.",
+            "Why are you still here? Why would you stay?");
     /** The few left, after you've killed most of them. */
-    static final String[] BEG = l("Please. Please don't. I'll do anything.", "There's almost no one left. Please let me live.",
-            "Take whatever you want. Take it all. Just let me live.", "You took {count} of us. {count}. Please, not me.",
-            "I won't tell anyone. I won't say a word. Please.", "I'm begging you. On my knees. Please just walk away.",
-            "I have children. Had. Please. Please.");
-    static final String[] BEG_LAST = l("I'm the last one. Everyone else is gone. Please...", "It's so quiet now. Are you going to make it quieter?",
-            "They're all gone. I buried {victim} myself. Please don't make me the last grave.");
+    static final String[] BEG = l("Please don't. Please. I'll do whatever you want.", "I won't tell anyone. I swear. I won't say anything to anyone.",
+            "Please, I just want to live. That's all. Please.", "You can have the house. Everything in it. Just let me go.",
+            "Is it because of something we did? Just tell me what we did. Please.", "Please. I'm begging you. I'm sorry. Whatever it is, I'm sorry.",
+            "There's {count} of them dead. {count}. I counted. Please don't make it more.");
+    static final String[] BEG_LAST = l("Everyone's gone. I keep knocking on doors and nobody answers. Please...",
+            "I'm the only one left, aren't I? I'm the only one.", "I dug a grave for {victim} this morning. I couldn't do the others. There were too many.");
     /** Spared: they thank you, and give you what they have. */
-    static final String[] SPARED = l("Th-thank you. Thank you. Here, take it. Take everything.", "Bless you. Bless you. Here, this is all I have.",
-            "I'll go. I'll go far away. Take this, please, just take it.");
+    static final String[] SPARED = l("Thank you. Oh, thank you. Here, take this, take all of it, I don't need it.",
+            "I'm going. I'm going right now. Here, this is everything I've got.", "Thank you. I... thank you. Here. Please take it.");
     /** One of his: you killed someone in the village, and he's pleased. */
-    static final String[] HIS_APPROVES = l("{victim} talked too much. He's pleased with you.", "Good. One less pair of eyes.",
-            "I saw what you did to {victim}. Don't worry. I won't tell. He wouldn't like me to.");
+    static final String[] HIS_APPROVES = l("I saw you with {victim}. Don't worry, I won't say anything. He was pleased.",
+            "{victim} always asked too many questions anyway.", "Good. He'll like that. He didn't like {victim}.");
     /** You hit them (and they lived). */
-    static final String[] HIT = l("You hit me! What's wrong with you?", "Keep your hands to yourself. I'm warning you.",
-            "I'm still bruised from last time. What do you want?", "Don't. Don't swing at me again.");
+    static final String[] HIT = l("You hit me! What's wrong with you?", "Don't touch me again. I mean it.",
+            "That still hurts, you know. What do you want?", "Is this about the emeralds? Because I gave you a fair price.");
     /** You said you'd hurt them. */
-    static final String[] THREATENED = l("You said you'd kill me. I haven't slept since.", "Stay where you are. I remember what you said.",
-            "I told the others what you said to me. They're watching you.", "Is that a knife? Is that what you meant? Stay back.");
+    static final String[] THREATENED = l("I remember what you said to me. Stay back.", "I told my sister what you said. She said I should tell the golem.",
+            "I didn't sleep last night because of you. I kept hearing things.", "What do you want now? You're scaring me.");
     /** You've insulted them enough that they're done with you. */
-    static final String[] COLD = l("I've got nothing to say to you.", "Go insult someone else.", "No. We're done talking.",
-            "Walk on. I'm not interested.");
+    static final String[] COLD = l("I'm not talking to you.", "No. Go bother someone else.", "Nope. Not today.", "I've got work to do.");
     /** People have died here, and nobody saw who did it. */
-    static final String[] RUMOUR = l("Someone killed {victim}. Not him. He doesn't leave them lying in the street.",
-            "{victim} was found dead. Whoever did it is still here. Still walking around.",
-            "We lock our doors now, day and night. Someone among us is killing people.",
-            "That's {count} dead. It isn't him. He takes. This was someone with hands.",
-            "Where were you when {victim} died? ...Sorry. Everyone's asking everyone.");
+    static final String[] RUMOUR = l("Did you hear about {victim}? They found them by the path this morning. Dead.",
+            "Somebody killed {victim}. Somebody here. I keep looking at everyone and wondering.",
+            "We're keeping the kids inside now. Somebody killed {victim} and nobody knows who.",
+            "That's {count} people now. {count}. And nobody saw anything? How does nobody see anything?",
+            "Were you around when {victim} died? Sorry. Everyone's asking everyone. I don't know what else to do.");
     /** News, once they know you did it. */
-    static final String[] NEWS_KNOWN = l("We buried {victim} yesterday. You know that. You were there before anyone.",
-            "The only news is you. Everyone's talking about what you did.", "There's no news. There's just fewer of us.");
-    static final String[] REFUSE_KILLER = l("Trade? With you? After {victim}?", "I'd rather starve.", "Your emeralds have blood on them. No.");
-    static final String[] TAKE_ANYTHING = l("Take it. Take anything. It's free. Just don't hurt me.", "Anything. Whatever you want. Please.");
+    static final String[] NEWS_KNOWN = l("We buried {victim} yesterday. But you know that.",
+            "There's no news. Everybody's just scared. Of you.", "People are talking about leaving. Because of what you did.");
+    static final String[] REFUSE_KILLER = l("Trade? With you? No.", "I'm not taking your emeralds. Not after {victim}.", "No. Please just go.");
+    static final String[] TAKE_ANYTHING = l("Take whatever you want. You don't have to pay. Just please don't hurt me.",
+            "Anything. Take anything you like.");
 
     // ---------------------------------------------------------------- answers to buttons
-    static final String[] SORRY_KILLER = l("Sorry? Tell that to {victim}.", "Sorry doesn't bring {victim} back.",
-            "You're sorry. {victim} is dead. Those aren't the same size.");
-    static final String[] SORRY_THREAT = l("...Fine. Just don't ever say that again.", "Words are easy. I'll be watching you.");
-    static final String[] CALM_KILLER = l("That's what {victim} thought.", "I don't believe you. I watched what your hands do.",
-            "Then put the weapon away. ...You won't, will you?");
-    static final String[] CALM_BEG = l("You promise? You promise? Okay. Okay...", "I want to believe you. I want to so badly.");
-    static final String[] FLEE = l("No! No! Help! Somebody help!", "Stay away from me!", "Please— no— HELP!");
+    static final String[] SORRY_KILLER = l("Sorry? You're sorry? {victim} is dead.", "That doesn't fix anything.",
+            "I don't care if you're sorry. Just stay away from me.");
+    static final String[] SORRY_THREAT = l("...Okay. Just don't say stuff like that. It's not funny.", "Fine. But I'm keeping an eye on you.");
+    static final String[] CALM_KILLER = l("I don't believe you.", "You're still holding it. Why are you still holding it?",
+            "{victim} probably thought that too.");
+    static final String[] CALM_BEG = l("Really? You mean it? Okay. Okay...", "Please mean it. Please.");
+    static final String[] FLEE = l("No! Get away from me! Help!", "Somebody help me!", "No, no, no, please!");
 
     // ---------------------------------------------------------------- what you typed: threats, insults, kindness
     /** You threatened one who frightens easily: they run. */
-    static final String[] THREAT_AFRAID = l("W-what? No. No, please—", "Please don't. I'll go. I'm going.", "Help! Somebody, they're threatening me!",
-            "You don't mean that. Do you? Do you?");
+    static final String[] THREAT_AFRAID = l("What? Why would you say that? I haven't done anything to you!", "Please don't. I'm going. I'm going.",
+            "Help! Somebody! This one's threatening me!", "You're joking. You're joking, right?");
     /** You threatened one who doesn't. */
-    static final String[] THREAT_BRAVE = l("Try it. The golem's right behind you.", "Say that again and I'll ring the bell. The whole village will come.",
-            "I've swung a hammer every day of my life. Go on. Try it.", "Big words. Get out of my sight.");
+    static final String[] THREAT_BRAVE = l("Go on then. The golem's right there.", "Say that again and I'm ringing the bell. Everyone'll come running.",
+            "I'm not scared of you. Get out of my shop.", "Yeah? I've got a hammer and I've been using it all day. Try me.");
     /** You threatened someone who already watched you kill. */
-    static final String[] THREAT_WITNESS = l("I know you will. I saw you do it to {victim}. Please—", "No, no, not like {victim}, please—");
-    static final String[] INSULTED = l("Well. That was uncalled for.", "Charming. Do you talk to your mother like that?",
-            "I don't know what I did to you, but fine.", "Rude. I'll remember that.", "Hm. And here I was being friendly.");
-    static final String[] INSULTED_AGAIN = l("That's twice now. Watch yourself.", "Keep talking like that and you'll find the doors closed to you.",
-            "I'm telling everyone what you're like.");
-    static final String[] KIND = l("Oh. That's... thank you. That's kind.", "Ha! Well, you're sweet.", "That's the nicest thing anyone's said to me all week.",
-            "Thank you. It's good to hear something kind these days.");
+    static final String[] THREAT_WITNESS = l("I know you would. I saw what you did to {victim}. Please don't.", "No. No, please. Not like {victim}.");
+    static final String[] INSULTED = l("Wow. Okay.", "Excuse me? What did I ever do to you?", "That's a horrible thing to say.",
+            "Fine. Forget I said anything.", "Rude. I was being nice to you.");
+    static final String[] INSULTED_AGAIN = l("Again? Really?", "Keep talking like that and nobody here will trade with you.",
+            "I'm telling everyone what you're like, you know.");
+    static final String[] KIND = l("Oh! Thank you. That's nice of you.", "Ha. Thanks. You're alright.", "Aw. That's sweet. Nobody says stuff like that anymore.",
+            "Thanks. I needed that, honestly.");
     /** You owned up to killing someone. */
-    static final String[] CONFESSED = l("You... you killed them? You? Get away from me!", "Why are you telling me this? Why are you telling ME?",
-            "No. No, no. Stay back. I'll scream. I'll scream!", "...Are you going to kill me too?");
+    static final String[] CONFESSED = l("You did what? You... you're serious? Get away from me!", "Why are you telling me this? Why me?",
+            "Don't come any closer. I'll scream. I swear I'll scream.", "Are you going to do it to me too?");
     /** You told them someone (or everyone) is dead, and it isn't true as far as they know. */
-    static final String[] DEATH_NEWS = l("Dead? What do you mean, dead? Who?", "Don't say that. Don't joke about that. Not with him in the woods.",
-            "That's not funny. ...You're not joking, are you?", "Dead? How? Was it him? Was it the tall man?");
+    static final String[] DEATH_NEWS = l("Dead? What do you mean dead? Who?", "Don't say that. That's not funny.",
+            "What? I just saw everyone at the well this morning.", "Dead how? What happened? Was it the thing in the woods?");
     /** You told them, and it's true: they've seen the bodies, or noticed the quiet. */
-    static final String[] DEATH_NEWS_TRUE = l("I know. I know. I found {victim} myself. I can't stop shaking.",
-            "That's why it's so quiet. Oh god. That's why nobody answered the bell.", "{count} of us. {count}. Who's doing this?",
-            "I thought I was just imagining how empty the street was. Who did it? Did you see who did it?");
+    static final String[] DEATH_NEWS_TRUE = l("I know. I found {victim}. I can't stop shaking.", "I know. It's so quiet. Nobody's opening their doors.",
+            "{count} of us. Who would do this? Did you see who did it?", "I thought something was wrong. Nobody came to the market today.");
     /** You told them, and they know it was you. */
-    static final String[] DEATH_NEWS_KILLER = l("I know they're dead. You killed them!", "Why are you telling me? You were THERE. You did it!",
-            "Are you proud of it? Is that why you're telling me?", "And I'm next. That's what you're saying. Isn't it?");
+    static final String[] DEATH_NEWS_KILLER = l("I know they're dead. You killed them!", "Why are you telling me? You were there. You did it.",
+            "Why are you saying it like that? Like it's news?", "And I'm next. That's what you mean, isn't it?");
 }
