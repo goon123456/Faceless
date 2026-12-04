@@ -81,6 +81,7 @@ public class FacelessClient {
         NeoForge.EVENT_BUS.addListener(RainDetail::onClientTick);
         NeoForge.EVENT_BUS.addListener(WaterScares::onClientTick);
         NeoForge.EVENT_BUS.addListener(PlayerBreath::onClientTick);
+        NeoForge.EVENT_BUS.addListener(AdminKey::onClientTick);
         NeoForge.EVENT_BUS.addListener(HomeSounds::onClientTick);
         NeoForge.EVENT_BUS.addListener(HomeSounds::onLateTick);
         NeoForge.EVENT_BUS.addListener(Drift::onClientTick);

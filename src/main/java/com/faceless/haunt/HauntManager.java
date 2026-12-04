@@ -12,6 +12,7 @@ import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.Level;
@@ -355,7 +356,17 @@ public final class HauntManager {
         event.getDispatcher().register(Commands.literal("faceless")
                 .requires(src -> src.hasPermission(2))
                 // Everything below, and more, from one panel.
-                .then(Commands.literal("admin").executes(ctx -> AdminPanel.open(ctx.getSource().getPlayerOrException())))
+                .then(Commands.literal("admin").executes(ctx -> AdminPanel.open(ctx.getSource().getPlayerOrException()))
+                        // a key of your own that opens it (kept on your computer, not in the controls list): "none" to stop
+                        .then(Commands.literal("keybind").then(Commands.argument("key", com.mojang.brigadier.arguments.StringArgumentType.word())
+                                .executes(ctx -> {
+                                    ServerPlayer p = ctx.getSource().getPlayerOrException();
+                                    String key = com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "key");
+                                    CompoundTag t = new CompoundTag();
+                                    t.putString("adminKey", key);
+                                    com.faceless.network.Net.send(p, new com.faceless.network.HimStatePayload(t));
+                                    return 1;
+                                }))))
                 // A body where you're looking: /faceless body [skin] [lie] (skin: random, villager, mod:hiker, builtin:wide/steve...).
                 .then(Commands.literal("body")
                         .executes(ctx -> layBody(ctx, "random", "back"))

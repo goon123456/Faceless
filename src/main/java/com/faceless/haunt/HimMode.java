@@ -54,6 +54,8 @@ public final class HimMode {
         p.getAbilities().invulnerable = true;
         p.onUpdateAbilities();
         p.addEffect(new MobEffectInstance(MobEffects.SATURATION, -1, 0, false, false));
+        p.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, -1, 0, false, false, false)); // (he sees in the dark: no swirls, no icon)
+        stash(p);
         p.serverLevel().sendParticles(ParticleTypes.LARGE_SMOKE, p.getX(), p.getY() + 1, p.getZ(), 25, 0.3, 0.8, 0.3, 0.01);
         Endings.syncFaceless(p.getServer());
         sendState(p);
@@ -67,6 +69,8 @@ public final class HimMode {
         p.onUpdateAbilities();
         p.removeEffect(MobEffects.SATURATION);
         p.removeEffect(MobEffects.INVISIBILITY);
+        p.removeEffect(MobEffects.NIGHT_VISION);
+        unstash(p);
         Endings.syncFaceless(p.getServer());
         sendState(p);
         return "You're yourself again.";
@@ -126,6 +130,16 @@ public final class HimMode {
         String who = t.getGameProfile().getName();
         HauntData d = t.getData(ModAttachments.HAUNT);
         int stage = Math.max(2, d.stage(now));
+        if (ability.equals("admin")) {
+            // anything the admin panel does to a player, from his hotbar ("action" or "action:arg")
+            int colon = arg.indexOf(':');
+            String action = colon < 0 ? arg : arg.substring(0, colon), a = colon < 0 ? "" : arg.substring(colon + 1);
+            return AdminPanel.run(admin, action, who, a);
+        }
+        if (ability.equals("impale")) {
+            if (Impaling.pinned(t)) return who + " is already on one of your trees.";
+            return Impaling.start(t, a(arg)) ? who + " is on one of your trees." : "None of your trees near " + who + ", and no room to grow one.";
+        }
         switch (ability) {
             case "stare":
                 Net.send(t, new JumpscarePayload(4));
@@ -160,6 +174,110 @@ public final class HimMode {
                 return DeadForest.enter(t, d) ? who + " is in the woods now." : "The woods didn't load.";
             default:
                 return "Unknown ability.";
+        }
+    }
+
+    @Nullable
+    private static com.faceless.death.ImpaleWay a(String way) {
+        try {
+            return way.isEmpty() ? null : com.faceless.death.ImpaleWay.valueOf(way);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
+    // ================================================================ your own things, put away
+
+    private static final String STASH = "faceless_him_stash";
+
+    /**
+     * While they're him, their hotbar, off hand and curios are put away (kept in their own saved data, so a crash
+     * doesn't lose them): nothing in their hands for others to see, and scrolling his abilities moves nothing of theirs.
+     */
+    private static void stash(ServerPlayer p) {
+        if (p.getPersistentData().contains(STASH)) return; // (already put away)
+        var reg = p.registryAccess();
+        CompoundTag t = new CompoundTag();
+        ListTag bar = new ListTag();
+        for (int i = 0; i < 9; i++) {
+            ItemStack st = p.getInventory().getItem(i);
+            if (st.isEmpty()) continue;
+            CompoundTag e = new CompoundTag();
+            e.putInt("slot", i);
+            e.put("item", st.save(reg));
+            bar.add(e);
+            p.getInventory().setItem(i, ItemStack.EMPTY);
+        }
+        t.put("hotbar", bar);
+        if (!p.getOffhandItem().isEmpty()) {
+            t.put("offhand", p.getOffhandItem().save(reg));
+            p.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, ItemStack.EMPTY);
+        }
+        ListTag cur = new ListTag();
+        var curios = curios(p);
+        if (curios != null) {
+            for (int i = 0; i < curios.getSlots(); i++) {
+                ItemStack st = curios.getStackInSlot(i);
+                if (st.isEmpty()) continue;
+                CompoundTag e = new CompoundTag();
+                e.putInt("slot", i);
+                e.put("item", st.save(reg));
+                cur.add(e);
+                curios.setStackInSlot(i, ItemStack.EMPTY);
+            }
+        }
+        t.put("curios", cur);
+        p.getPersistentData().put(STASH, t);
+        p.inventoryMenu.broadcastChanges();
+    }
+
+    /** Back as they were (anything that came into those slots meanwhile goes into their pack, or at their feet). */
+    private static void unstash(ServerPlayer p) {
+        if (!p.getPersistentData().contains(STASH)) return;
+        var reg = p.registryAccess();
+        CompoundTag t = p.getPersistentData().getCompound(STASH);
+        p.getPersistentData().remove(STASH);
+        for (var e : t.getList("hotbar", 10)) {
+            CompoundTag c = (CompoundTag) e;
+            ItemStack st = ItemStack.parseOptional(reg, c.getCompound("item"));
+            int slot = c.getInt("slot");
+            ItemStack there = p.getInventory().getItem(slot);
+            p.getInventory().setItem(slot, st);
+            giveBack(p, there);
+        }
+        if (t.contains("offhand")) {
+            ItemStack there = p.getOffhandItem();
+            p.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, ItemStack.parseOptional(reg, t.getCompound("offhand")));
+            giveBack(p, there);
+        }
+        var curios = curios(p);
+        for (var e : t.getList("curios", 10)) {
+            CompoundTag c = (CompoundTag) e;
+            ItemStack st = ItemStack.parseOptional(reg, c.getCompound("item"));
+            int slot = c.getInt("slot");
+            if (curios != null && slot < curios.getSlots() && curios.getStackInSlot(slot).isEmpty()) curios.setStackInSlot(slot, st);
+            else giveBack(p, st);
+        }
+        p.inventoryMenu.broadcastChanges();
+    }
+
+    private static void giveBack(ServerPlayer p, ItemStack st) {
+        if (st.isEmpty()) return;
+        if (!p.getInventory().add(st)) p.drop(st, false);
+    }
+
+    /** Their curios slots (the Curios mod), if it's installed. */
+    @Nullable
+    private static net.neoforged.neoforge.items.IItemHandlerModifiable curios(ServerPlayer p) {
+        try {
+            Class<?> api = Class.forName("top.theillusivec4.curios.api.CuriosApi");
+            Object opt = api.getMethod("getCuriosInventory", net.minecraft.world.entity.LivingEntity.class).invoke(null, p);
+            if (!(opt instanceof java.util.Optional<?> o) || o.isEmpty()) return null;
+            Object handler = o.get();
+            Object equipped = handler.getClass().getMethod("getEquippedCurios").invoke(handler);
+            return equipped instanceof net.neoforged.neoforge.items.IItemHandlerModifiable m ? m : null;
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException e) {
+            return null;
         }
     }
 

@@ -72,6 +72,10 @@ public final class HimHud {
     }
 
     public static void update(CompoundTag t) {
+        if (t.contains("adminKey")) {
+            AdminKey.set(t.getString("adminKey"));
+            return;
+        }
         active = t.getBoolean("active");
         List<String> q = new ArrayList<>();
         for (Tag s : t.getList("quests", Tag.TAG_STRING)) q.add(s.getAsString());
@@ -112,19 +116,92 @@ public final class HimHud {
                 }
                 pageOf(s, all.size(), all::get);
             }
+            case "hurt" -> list(s, List.of(
+                    Slot.open("Tear them apart...", icon(Items.SHEARS), "cheese"),
+                    Slot.open("Put them on one of your trees...", icon(Items.DEAD_BUSH), "impale"),
+                    admin("Watch them from the trees", Items.ENDER_EYE, "stalk"),
+                    admin("Your face on their screen", Items.SKELETON_SKULL, "jumpscare"),
+                    admin("Put them in a nightmare", Items.BLACK_BED, "nightmare"),
+                    admin("Call them to the trees", Items.LEAD, "call"),
+                    Slot.use("Take them to the woods", icon(Items.DEAD_BUSH), "woods", "", true),
+                    admin("Bring them home from the woods", Items.OAK_DOOR, "forest_out"),
+                    admin("Show them the way out of the woods", Items.IRON_DOOR, "forest_door"),
+                    admin("Fill their flashlight", Items.GLOWSTONE_DUST, "forest_light"),
+                    admin("Leave them alone for a day", Items.MILK_BUCKET, "calm")));
+            case "impale" -> list(s, List.of(
+                    Slot.use("Through the chest", icon(Items.STICK), "impale", "CHEST", true),
+                    Slot.use("High in the crown, three at once", icon(Items.OAK_LEAVES), "impale", "CROWN", true),
+                    Slot.use("Up from below, out the head", icon(Items.POINTED_DRIPSTONE), "impale", "STAKE", true),
+                    Slot.use("Face up over the branch's end", icon(Items.BONE), "impale", "BACK", true),
+                    Slot.use("Through the throat, against the trunk", icon(Items.CHAIN), "impale", "THROAT", true),
+                    Slot.use("Whichever way", icon(Items.DEAD_BUSH), "impale", "", true)));
+            case "story" -> list(s, List.of(
+                    Slot.use("Talk to them", icon(Items.WRITABLE_BOOK), "admin", "talk", true),
+                    admin("Stage 0: hasn't noticed them", Items.LIME_DYE, "stage:0"),
+                    admin("Stage 1: watching", Items.YELLOW_DYE, "stage:1"),
+                    admin("Stage 2: hunting", Items.ORANGE_DYE, "stage:2"),
+                    admin("Stage 3: taking them", Items.RED_DYE, "stage:3"),
+                    admin("Stage follows the days again", Items.CLOCK, "stage:-1"),
+                    admin("He hates them", Items.WITHER_ROSE, "affection:-100"),
+                    admin("He doesn't care about them", Items.GRAY_DYE, "affection:0"),
+                    admin("He's fond of them", Items.POPPY, "affection:1000"),
+                    admin("Make them his favorite", Items.TOTEM_OF_UNDYING, "favorite"),
+                    admin("No longer his favorite", Items.BARRIER, "unfavorite"),
+                    admin("Leave them a gift", Items.CHEST, "gift"),
+                    admin("They fought him (toggle)", Items.IRON_SWORD, "fought"),
+                    admin("Villagers: not suspicious", Items.EMERALD, "v_sus:0"),
+                    admin("Villagers: suspicious", Items.REDSTONE, "v_sus:40"),
+                    admin("Villagers: sure they're his", Items.REDSTONE_BLOCK, "v_sus:80"),
+                    admin("His villagers take them now", Items.IRON_SWORD, "v_take")));
+            case "proxy" -> {
+                List<Slot> all = new ArrayList<>(List.of(
+                        Slot.use("Offer them the job (his mask, left behind them)", icon(ModItems.MASK.get()), "offer", "", true),
+                        admin("Make them his proxy", ModItems.MASK.get(), "proxy_on"),
+                        admin("No longer his proxy", Items.BARRIER, "proxy_off"),
+                        Slot.open("Give them a quest...", icon(ModItems.JOURNAL.get()), "quests"),
+                        admin("Their task: done", Items.LIME_DYE, "quest_done"),
+                        admin("Their task: failed", Items.RED_DYE, "quest_fail"),
+                        admin("Their task: called off", Items.GRAY_DYE, "quest_cancel")));
+                list(s, all);
+            }
+            case "world" -> list(s, List.of(
+                    admin("A page near them", Items.PAPER, "page_near"),
+                    admin("Take the pages away", Items.BARRIER, "page_remove"),
+                    admin("Pause the pages", Items.CLOCK, "page_pause"),
+                    admin("Start the pages again", Items.LIME_DYE, "page_resume"),
+                    admin("Their next trip has no door", Items.IRON_BARS, "lasttrip"),
+                    admin("Ending: put on his tree", Items.DEAD_BUSH, "ending:PUT_ON_TREE"),
+                    admin("Ending: becoming his", ModItems.MASK.get(), "ending:BECOMING_HIS"),
+                    admin("Ending: kept", Items.CHAIN, "ending:KEPT"),
+                    admin("Ending: set free", Items.FEATHER, "ending:SET_FREE"),
+                    admin("Undo their ending", Items.CLOCK, "undo_ending"),
+                    admin("Obsess over them", Items.ROSE_BUSH, "obsess"),
+                    admin("Obsession: next step", Items.SPECTRAL_ARROW, "obsess_step"),
+                    admin("Obsession: they give in", Items.POPPY, "obsess_givein"),
+                    admin("Obsession: turns to a hunt", Items.WITHER_ROSE, "obsess_break"),
+                    admin("Obsession: over", Items.BARRIER, "obsess_end")));
             default -> {
                 s.add(Slot.use("Vanish / appear", PotionContents.createItemStack(Items.POTION, Potions.INVISIBILITY), "vanish", "", false));
                 s.add(Slot.use("Step forward (while nobody's looking)", icon(Items.ENDER_PEARL), "step", "", false));
-                s.add(Slot.use("Offer them the job (his mask, left behind them)", icon(ModItems.MASK.get()), "offer", "", true));
                 s.add(Slot.open("Scares (and your face)", icon(Items.ECHO_SHARD), "scares"));
                 s.add(Slot.use("Whisper to them...", icon(Items.WRITABLE_BOOK), "whisper", "", true));
-                s.add(Slot.open("Give them a quest", icon(ModItems.JOURNAL.get()), "quests"));
-                s.add(Slot.open("Tear them apart", icon(Items.SHEARS), "cheese"));
-                s.add(Slot.use("Take them to the woods", icon(Items.DEAD_BUSH), "woods", "", true));
+                s.add(Slot.open("Hurt them...", icon(Items.SHEARS), "hurt"));
+                s.add(Slot.open("What you think of them...", icon(Items.POPPY), "story"));
+                s.add(Slot.open("Proxies and quests...", icon(ModItems.JOURNAL.get()), "proxy"));
+                s.add(Slot.open("Pages and endings...", icon(Items.PAPER), "world"));
                 s.add(Slot.use("Be yourself again", icon(Items.BARRIER), "leave", "", false));
             }
         }
         return s;
+    }
+
+    /** Anything from the admin panel, on whoever you're looking at ("action" or "action:arg"). */
+    private static Slot admin(String name, Item icon, String action) {
+        return Slot.use(name, icon(icon), "admin", action, true);
+    }
+
+    private static void list(List<Slot> s, List<Slot> all) {
+        pageOf(s, all.size(), all::get);
     }
 
     private interface SlotAt {
@@ -235,7 +312,11 @@ public final class HimHud {
         if (s == null) return;
         if (s.opens() != null) {
             switch (s.opens()) {
-                case "back" -> menu = "main";
+                case "back" -> menu = switch (menu) {
+                    case "cheese", "impale" -> "hurt";
+                    case "quests" -> "proxy";
+                    default -> "main";
+                };
                 case "more" -> page++;
                 default -> menu = s.opens();
             }
