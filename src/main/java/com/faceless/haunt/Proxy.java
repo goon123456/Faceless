@@ -81,8 +81,8 @@ public final class Proxy {
         STALK(true, 0),
         /** (His obsession.) Bring the one he's obsessed with his gift: drop it by their bed, or at their feet. */
         DELIVER_GIFT(true, 0),
-        /** (His obsession.) Empty a village: every villager in it, at the place he gives. */
-        KILL_VILLAGE(false, 1);
+        /** Empty a village: every villager in it, at the place he gives (the nearest village; or, for his obsession, theirs). */
+        KILL_VILLAGE(false, 2);
 
         /** Needs another player on the server. */
         public final boolean multiplayer;
@@ -100,7 +100,7 @@ public final class Proxy {
 
         /** Only handed out for his obsession (with someone, or somewhere, to do it to), never picked at random. */
         public boolean obsession() {
-            return this == STALK || this == DELIVER_GIFT || this == KILL_VILLAGE;
+            return this == STALK || this == DELIVER_GIFT;
         }
 
         @Nullable
@@ -467,9 +467,16 @@ public final class Proxy {
                 String who = rec.name.isEmpty() && other != null ? other.getGameProfile().getName() : rec.name;
                 BlockPos here = player.blockPosition();
                 if (m == Mission.KILL_VILLAGE) {
-                    data.missionTarget = here.getX() + " " + here.getY() + " " + here.getZ();
-                    data.missionGoal = Math.max(1, player.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.npc.Villager.class,
-                            new net.minecraft.world.phys.AABB(here).inflate(64)).size());
+                    BlockPos village = nearestVillage(player);
+                    if (village == null) { // (nowhere to send them: something smaller)
+                        assign(player, data, now, Mission.KILL_VILLAGERS);
+                        return;
+                    }
+                    data.missionTarget = village.getX() + " " + village.getY() + " " + village.getZ();
+                    int there = player.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.npc.Villager.class,
+                            new net.minecraft.world.phys.AABB(village).inflate(64, 128, 64)).size();
+                    data.missionGoal = there > 0 ? there : 6 + r.nextInt(5); // (an estimate till they get there and see)
+                    data.missionDeadline = now + Math.max(deadline(lvl), HauntData.DAY * 3); // (it's a long night's work)
                 } else {
                     data.missionTarget = who;
                     data.missionGoal = m == Mission.STALK ? 90 + 30 * lvl : 1;
@@ -506,6 +513,20 @@ public final class Proxy {
         Him.whisper(player, shortOrder(data));
         ProxyTalk.onAssign(player, data);
         com.faceless.config.FacelessConfig.hint(player, Component.literal("(your journal has the details)").withStyle(ChatFormatting.DARK_GRAY));
+    }
+
+    /** The village to empty: the one they're in (or nearest, if one's about), else the nearest on the map, or null. */
+    @Nullable
+    static BlockPos nearestVillage(ServerPlayer player) {
+        var level = player.serverLevel();
+        var near = level.getEntitiesOfClass(net.minecraft.world.entity.npc.Villager.class, player.getBoundingBox().inflate(160),
+                v -> !com.faceless.village.Villagers.soul(v).his());
+        if (near.size() >= 3) {
+            near.sort(java.util.Comparator.comparingDouble(v -> v.distanceToSqr(player)));
+            return com.faceless.village.Villagers.center(near.get(0));
+        }
+        BlockPos found = level.findNearestMapStructure(net.minecraft.tags.StructureTags.VILLAGE, player.blockPosition(), 48, false);
+        return found == null ? null : new BlockPos(found.getX(), level.getSeaLevel() + 1, found.getZ());
     }
 
     /** Where the job is, for the journal: the village, or the bed (and, as of when they look, the whereabouts) of whoever it's about. */
@@ -568,7 +589,7 @@ public final class Proxy {
             case CUSTOM -> data.missionTarget.isEmpty() ? "..." : data.missionTarget;
             case STALK -> "follow " + data.missionTarget + ". close. never let them see you.";
             case DELIVER_GIFT -> "take " + data.missionTarget + " what i gave you. leave it by their bed.";
-            case KILL_VILLAGE -> "there's a village that keeps them from me. empty it. every one.";
+            case KILL_VILLAGE -> "there's a village that talks about me too much. empty it. every one.";
         };
     }
 
@@ -1171,9 +1192,16 @@ public final class Proxy {
         HauntData data = killer.getData(ModAttachments.HAUNT);
         if (!data.proxy) return;
         if (event.getEntity() instanceof AbstractVillager) progress(killer, data, Mission.KILL_VILLAGERS, 1);
-        if (event.getEntity() instanceof AbstractVillager && Mission.byName(data.missionType) == Mission.KILL_VILLAGE && data.missionHasPos
-                && event.getEntity().blockPosition().distSqr(new BlockPos(data.missionX, data.missionY, data.missionZ)) < 80 * 80) {
-            progress(killer, data, Mission.KILL_VILLAGE, 1);
+        if (event.getEntity() instanceof AbstractVillager dead && Mission.byName(data.missionType) == Mission.KILL_VILLAGE && data.missionHasPos) {
+            double dx = dead.getX() - data.missionX, dz = dead.getZ() - data.missionZ;
+            if (dx * dx + dz * dz < 80 * 80) {
+                // how many are left there, now they're here to count: it's done when there's nobody
+                int left = killer.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.npc.Villager.class,
+                        new net.minecraft.world.phys.AABB(new BlockPos(data.missionX, (int) dead.getY(), data.missionZ)).inflate(64, 64, 64),
+                        o -> o != dead && o.isAlive()).size();
+                data.missionGoal = data.missionProgress + 1 + left;
+                progress(killer, data, Mission.KILL_VILLAGE, 1);
+            }
         }
         if (event.getEntity() instanceof ServerPlayer victim && victim.getGameProfile().getName().equals(data.missionTarget)) {
             progress(killer, data, Mission.KILL_PLAYER, 1);

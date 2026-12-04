@@ -131,8 +131,20 @@ public final class VillagerTalk {
             // typed: they answer (see VillagerChat); a moment's quiet while they think
             String typed = key.substring(4);
             if (typed.isBlank()) return;
+            Bloodshed.Tone tone = Bloodshed.tone(typed);
+            Bloodshed.View before = Bloodshed.view(p, v, s);
             VillagerChat.said(p, v, s, typed, answer -> {
-                if (TALKING.containsKey(p.getUUID()) && v.isAlive()) say(p, v, s, answer, false);
+                if (!TALKING.containsKey(p.getUUID()) || !v.isAlive()) return;
+                Bloodshed.felt(p, v, s, tone);
+                if (Bloodshed.runsFrom(v, s, tone, before)) {
+                    // that's it: they're off
+                    send(p, v, s, answer, List.of());
+                    end(p);
+                    VillageLife.panic(v, p);
+                } else if (Bloodshed.view(p, v, s).stance() == Bloodshed.Stance.COLD) {
+                    send(p, v, s, answer, List.of());
+                    end(p);
+                } else say(p, v, s, answer, false);
             });
             return;
         }
@@ -160,7 +172,32 @@ public final class VillagerTalk {
             case "decline" -> say(p, v, s, VillagerQuests.decline(p));
             case "give" -> say(p, v, s, VillagerQuests.deliver(p, v));
             case "trade" -> trade(p, v, s);
+            case "sorry", "calm", "spare", "threat" -> afraidChoice(p, v, s, key);
             default -> end(p); // "bye", or anything unknown
+        }
+    }
+
+    /** The buttons you get with someone who's afraid of you. */
+    private static void afraidChoice(ServerPlayer p, Villager v, VillagerSoul s, String key) {
+        RandomSource r = p.getRandom();
+        Bloodshed.View view = Bloodshed.view(p, v, s);
+        boolean killer = view.stance() == Bloodshed.Stance.WITNESS || view.stance() == Bloodshed.Stance.KNOWN;
+        switch (key) {
+            case "sorry" -> say(p, v, s, Bloodshed.fill(VillagerQuests.pick(killer ? VillagerLines.SORRY_KILLER
+                    : view.stance() == Bloodshed.Stance.BEG ? VillagerLines.CALM_BEG : VillagerLines.SORRY_THREAT, r), view), false);
+            case "calm" -> say(p, v, s, Bloodshed.fill(VillagerQuests.pick(view.stance() == Bloodshed.Stance.BEG ? VillagerLines.CALM_BEG
+                    : VillagerLines.CALM_KILLER, r), view), false);
+            case "spare" -> {
+                send(p, v, s, Bloodshed.spare(p, v, s), List.of());
+                end(p);
+                VillageLife.panic(v, p);
+            }
+            default -> { // "threat": a step closer, saying nothing
+                Bloodshed.felt(p, v, s, Bloodshed.Tone.THREAT);
+                send(p, v, s, VillagerQuests.pick(VillagerLines.FLEE, r), List.of());
+                end(p);
+                VillageLife.panic(v, p);
+            }
         }
     }
 
@@ -168,6 +205,24 @@ public final class VillagerTalk {
     private static void trade(ServerPlayer p, Villager v, VillagerSoul s) {
         HauntData d = p.getData(ModAttachments.HAUNT);
         RandomSource r = p.getRandom();
+        Bloodshed.View view = Bloodshed.view(p, v, s);
+        switch (view.stance()) {
+            case WITNESS, KNOWN, THREATENED, COLD -> {
+                send(p, v, s, Bloodshed.fill(VillagerQuests.pick(view.stance() == Bloodshed.Stance.COLD ? VillagerLines.COLD
+                        : view.stance() == Bloodshed.Stance.THREATENED ? VillagerLines.REFUSE_SURE : VillagerLines.REFUSE_KILLER, r), view), List.of());
+                end(p);
+                return;
+            }
+            case BEG -> {
+                send(p, v, s, VillagerQuests.pick(VillagerLines.TAKE_ANYTHING, r), List.of());
+                end(p);
+                Bloodshed.cheapen(v);
+                v.mobInteract(p, InteractionHand.MAIN_HAND);
+                if (v.getTradingPlayer() != p) for (MerchantOffer o : v.getOffers()) o.resetSpecialPriceDiff();
+                return;
+            }
+            default -> {}
+        }
         if (MaskItem.wearing(p)) {
             send(p, v, s, VillagerQuests.pick(VillagerLines.REFUSE_MASK, r), List.of());
             end(p);
@@ -207,6 +262,8 @@ public final class VillagerTalk {
         RandomSource r = p.getRandom();
         if (s.his() && s.masked) return pick(p, VillagerLines.NIGHT_GREET);
         if (MaskItem.wearing(p)) return pick(p, VillagerLines.ME_MASKED);
+        String felt = Bloodshed.greeting(p, v, s, Bloodshed.view(p, v, s));
+        if (felt != null) return felt;
         if (s.his() && r.nextBoolean()) return pick(p, VillagerLines.HIS_GREET);
         int mood = Villagers.mood(p);
         String recalled = VillageGossip.recall(p, s, mood);
@@ -229,6 +286,11 @@ public final class VillagerTalk {
             return pick(p, VillagerLines.ME_GRATEFUL).replace("{freed}", freed.name());
         }
         if (MaskItem.wearing(p)) return pick(p, VillagerLines.ME_MASKED);
+        Bloodshed.View view = Bloodshed.view(p, v, s);
+        if (view.stance() != Bloodshed.Stance.NONE && view.stance() != Bloodshed.Stance.RUMOUR) {
+            String felt = Bloodshed.greeting(p, v, s, view);
+            if (felt != null) return felt;
+        }
         if (s.his()) return pick(p, VillagerLines.HIS_ME);
         int suspicion = Villagers.suspicion(d);
         if (suspicion == 2) return pick(p, VillagerLines.ME_SURE);
@@ -245,6 +307,13 @@ public final class VillagerTalk {
     private static String news(ServerPlayer p, Villager v, VillagerSoul s) {
         RandomSource r = p.getRandom();
         if (s.his()) return pick(p, VillagerLines.HIS_NEWS);
+        Bloodshed.View view = Bloodshed.view(p, v, s);
+        switch (view.stance()) {
+            case BEG -> { return Bloodshed.fill(pick(p, VillagerLines.BEG), view); }
+            case WITNESS, KNOWN -> { return Bloodshed.fill(pick(p, VillagerLines.NEWS_KNOWN), view); }
+            case RUMOUR -> { if (r.nextInt(3) != 0) return Bloodshed.fill(pick(p, VillagerLines.RUMOUR), view); }
+            default -> {}
+        }
         long now = now(p);
         VillageRecords records = VillageRecords.get(p.getServer());
         var center = Villagers.center(v);
@@ -274,6 +343,28 @@ public final class VillagerTalk {
             else o.add("want|What does he want?");
             o.add("bye|Goodbye");
             return o;
+        }
+        Bloodshed.View view = Bloodshed.view(p, v, s);
+        switch (view.stance()) {
+            case BEG -> {
+                o.add("spare|Go. I'll let you live");
+                o.add("threat|Step closer");
+                if (!v.getOffers().isEmpty()) o.add("trade|Trade");
+                o.add("bye|Goodbye");
+                return o;
+            }
+            case WITNESS, KNOWN, THREATENED -> {
+                o.add("sorry|I'm sorry");
+                if (view.stance() != Bloodshed.Stance.THREATENED) o.add("calm|I won't hurt you");
+                o.add("threat|Step closer");
+                o.add("bye|Goodbye");
+                return o;
+            }
+            case COLD -> {
+                o.add("bye|Goodbye");
+                return o;
+            }
+            default -> {}
         }
         o.add("woods|Ask about the woods");
         o.add("me|Ask about me");

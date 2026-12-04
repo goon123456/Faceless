@@ -71,6 +71,7 @@ public final class VillageLife {
             vengeance(p, d, level, now);
             suspicion(p, d, level, now);
             taking(p, d, level, now);
+            Bloodshed.tick(p, level, now);
             for (Villager v : level.getEntitiesOfClass(Villager.class, p.getBoundingBox().inflate(96))) {
                 if (!done.add(v.getId())) continue;
                 VillagerSoul s = Villagers.soul(v); // everyone near a player gets their name (and secret)

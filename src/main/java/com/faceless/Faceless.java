@@ -127,6 +127,8 @@ public class Faceless {
         NeoForge.EVENT_BUS.addListener(com.faceless.village.VillagerQuests::onDeath);
         NeoForge.EVENT_BUS.addListener(com.faceless.village.VillagerHunt::onServerTick);
         NeoForge.EVENT_BUS.addListener(com.faceless.village.VillageLife::onDeath);
+        NeoForge.EVENT_BUS.addListener(com.faceless.village.Bloodshed::onDeath);
+        NeoForge.EVENT_BUS.addListener(com.faceless.village.Bloodshed::onHurt);
         NeoForge.EVENT_BUS.addListener(com.faceless.village.VillageLife::onIncomingDamage);
         NeoForge.EVENT_BUS.addListener(com.faceless.village.VillagerQuests::onBreak);
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Backstab::onAttack);

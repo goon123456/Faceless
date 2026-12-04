@@ -581,6 +581,72 @@ public class FacelessGameTests {
         });
     }
 
+    /** Killing villagers: the one who sees it remembers and is horrified; kill most of them and the rest beg. What you say, they take to heart. */
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void villagersRememberKillings(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = mock(helper);
+        java.util.List<net.minecraft.world.entity.npc.Villager> folk = new java.util.ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            var v = net.minecraft.world.entity.EntityType.VILLAGER.create(level);
+            BlockPos at = helper.absolutePos(new BlockPos(1 + i, 1, 2));
+            v.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+            v.setNoAi(true);
+            level.addFreshEntity(v);
+            var soul = com.faceless.village.Villagers.soul(v);
+            soul.kind = com.faceless.village.VillagerSoul.ORDINARY;
+            soul.name = "Folk" + i;
+            folk.add(v);
+        }
+        BlockPos stand = helper.absolutePos(new BlockPos(2, 1, 4));
+        player.moveTo(stand.getX() + 0.5, stand.getY(), stand.getZ() + 0.5);
+        helper.runAfterDelay(2, () -> {
+            var witness = folk.get(1);
+            var ws = com.faceless.village.Villagers.soul(witness);
+            helper.assertTrue(com.faceless.village.Bloodshed.view(player, witness, ws).stance() == com.faceless.village.Bloodshed.Stance.NONE, "nothing yet");
+            folk.get(0).hurt(level.damageSources().playerAttack(player), 1000f);
+            helper.assertTrue(ws.sawKill(player.getGameProfile().getName()) != null, "the one next to it saw it");
+            var view = com.faceless.village.Bloodshed.view(player, witness, ws);
+            helper.assertTrue(view.stance() == com.faceless.village.Bloodshed.Stance.WITNESS && view.victim().equals("Folk0"),
+                    "and is horrified (" + view + ")");
+            var back = new com.faceless.village.VillagerSoul();
+            back.deserializeNBT(player.registryAccess(), ws.serializeNBT(player.registryAccess()));
+            helper.assertTrue(back.sawKill(player.getGameProfile().getName()) != null, "it's saved");
+            folk.get(1).hurt(level.damageSources().playerAttack(player), 1000f);
+            folk.get(2).hurt(level.damageSources().playerAttack(player), 1000f);
+            var last = folk.get(3);
+            var lv = com.faceless.village.Bloodshed.view(player, last, com.faceless.village.Villagers.soul(last));
+            helper.assertTrue(lv.count() == 3 && lv.afraid(), "the last one knows how many you killed (" + lv + ")");
+            helper.assertTrue(com.faceless.village.Bloodshed.begs(3, 1) && com.faceless.village.Bloodshed.begs(8, 3)
+                    && !com.faceless.village.Bloodshed.begs(3, 6) && !com.faceless.village.Bloodshed.begs(1, 1), "most of them dead: the rest beg");
+
+            helper.assertTrue(com.faceless.village.Bloodshed.tone("I'm going to kill you") == com.faceless.village.Bloodshed.Tone.THREAT, "a threat");
+            helper.assertTrue(com.faceless.village.Bloodshed.tone("you're next") == com.faceless.village.Bloodshed.Tone.THREAT, "a threat, shorter");
+            helper.assertTrue(com.faceless.village.Bloodshed.tone("I won't hurt you, I promise") == com.faceless.village.Bloodshed.Tone.KIND, "not a threat");
+            helper.assertTrue(com.faceless.village.Bloodshed.tone("shut up you idiot") == com.faceless.village.Bloodshed.Tone.INSULT, "an insult");
+            helper.assertTrue(com.faceless.village.Bloodshed.tone("everybody else except one other villager is dead") == com.faceless.village.Bloodshed.Tone.DEATH_NEWS, "news");
+            helper.assertTrue(com.faceless.village.Bloodshed.tone("I killed them all") == com.faceless.village.Bloodshed.Tone.CONFESS, "a confession");
+            helper.assertTrue(com.faceless.village.Bloodshed.tone("who killed Folk0?") != com.faceless.village.Bloodshed.Tone.THREAT, "a question isn't a threat");
+            helper.assertTrue(com.faceless.village.Bloodshed.tone("nice weather today") == com.faceless.village.Bloodshed.Tone.NONE, "nothing special");
+            String facts = com.faceless.village.Bloodshed.facts(player, last);
+            helper.assertTrue(facts.contains("Folk0") && facts.contains("Folk2"), "the AI is told what really happened: " + facts);
+
+            // insulted three times: they're done with you
+            var fresh = net.minecraft.world.entity.EntityType.VILLAGER.create(level);
+            fresh.moveTo(stand.getX() + 0.5, stand.getY(), stand.getZ() + 6.5, 0f, 0f);
+            fresh.setNoAi(true);
+            level.addFreshEntity(fresh);
+            var fs = com.faceless.village.Villagers.soul(fresh);
+            fs.kind = com.faceless.village.VillagerSoul.ORDINARY;
+            fs.witnessed("someone-else", "x", 0);
+            for (int i = 0; i < 3; i++) com.faceless.village.Bloodshed.feltForTest(player, fresh, fs, com.faceless.village.Bloodshed.Tone.INSULT);
+            helper.assertTrue(fs.insults.get(player.getGameProfile().getName()) == 3, "they count the insults");
+            com.faceless.village.Bloodshed.feltForTest(player, fresh, fs, com.faceless.village.Bloodshed.Tone.THREAT);
+            helper.assertTrue(fs.threatenedBy.containsKey(player.getGameProfile().getName()), "and remember the threat");
+            helper.succeed();
+        });
+    }
+
     /** Becoming a proxy, getting and finishing a mission, the reward, and the journal. */
     @GameTest(template = "empty", timeoutTicks = 100)
     public static void proxyPath(GameTestHelper helper) {

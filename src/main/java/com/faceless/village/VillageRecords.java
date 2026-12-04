@@ -25,7 +25,11 @@ public final class VillageRecords extends SavedData {
     /** One of his, killed: their name, who did it, where, and when. */
     public record Freed(String name, UUID by, String byName, BlockPos at, long when) {}
 
+    /** An ordinary villager killed by a player: who, by whom, near which village, when, and whether anyone saw who did it. */
+    public record Killing(String victim, UUID by, String byName, BlockPos at, long when, boolean seen) {}
+
     private final List<Missing> missing = new ArrayList<>();
+    private final List<Killing> killings = new ArrayList<>();
     private final List<Freed> freed = new ArrayList<>();
 
     public static VillageRecords get(MinecraftServer server) {
@@ -42,6 +46,11 @@ public final class VillageRecords extends SavedData {
         for (Tag t : tag.getList("freed", Tag.TAG_COMPOUND)) {
             CompoundTag c = (CompoundTag) t;
             r.freed.add(new Freed(c.getString("name"), c.getUUID("by"), c.getString("byName"), BlockPos.of(c.getLong("at")), c.getLong("when")));
+        }
+        for (Tag t : tag.getList("killings", Tag.TAG_COMPOUND)) {
+            CompoundTag c = (CompoundTag) t;
+            r.killings.add(new Killing(c.getString("victim"), c.getUUID("by"), c.getString("byName"), BlockPos.of(c.getLong("at")),
+                    c.getLong("when"), c.getBoolean("seen")));
         }
         return r;
     }
@@ -69,6 +78,18 @@ public final class VillageRecords extends SavedData {
             f.add(c);
         }
         tag.put("freed", f);
+        ListTag k = new ListTag();
+        for (Killing x : killings) {
+            CompoundTag c = new CompoundTag();
+            c.putString("victim", x.victim());
+            c.putUUID("by", x.by());
+            c.putString("byName", x.byName());
+            c.putLong("at", x.at().asLong());
+            c.putLong("when", x.when());
+            c.putBoolean("seen", x.seen());
+            k.add(c);
+        }
+        tag.put("killings", k);
         return tag;
     }
 
@@ -107,5 +128,21 @@ public final class VillageRecords extends SavedData {
             if (freed.get(i).at().distSqr(pos) <= (long) range * range) return freed.get(i);
         }
         return null;
+    }
+
+    public void addKilling(Killing k) {
+        killings.add(k);
+        while (killings.size() > MAX * 4) killings.remove(0);
+        setDirty();
+    }
+
+    /** Killings near {@code pos}: all of them ({@code by} null), or only those by {@code by}; and of those, only the ones someone saw. */
+    public List<Killing> killingsNear(BlockPos pos, int range, @Nullable UUID by, boolean seenOnly) {
+        List<Killing> list = new ArrayList<>();
+        for (Killing k : killings) {
+            if (k.at().distSqr(pos) > (long) range * range || by != null && !k.by().equals(by) || seenOnly && !k.seen()) continue;
+            list.add(k);
+        }
+        return list;
     }
 }

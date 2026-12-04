@@ -49,7 +49,10 @@ final class VillagerChat {
             return;
         }
         int mood = Villagers.mood(p);
-        String fallback = fallback(clean, mood, s, p.getRandom());
+        Bloodshed.Tone tone = Bloodshed.tone(clean);
+        Bloodshed.View view = Bloodshed.view(p, v, s);
+        String own = Bloodshed.answer(p, v, s, tone, view);
+        String fallback = own != null ? own : fallback(clean, mood, s, p.getRandom());
         long now = System.currentTimeMillis();
         Long last = LAST.get(p.getUUID());
         if (!FacelessAI.enabled() || last != null && now - last < 1500) {
@@ -60,16 +63,16 @@ final class VillagerChat {
             return;
         }
         LAST.put(p.getUUID(), now);
-        String system = persona(p, v, s, mood);
+        String system = persona(p, v, s, mood, tone, view);
         Deque<String> log = LOG.getOrDefault(p.getUUID(), new ArrayDeque<>());
         String user = (log.isEmpty() ? "" : "The conversation so far:\n" + String.join("\n", log) + "\n\n")
                 + p.getGameProfile().getName() + " says: " + clean;
         note(p, "You", clean);
         keep(p, s, clean);
         final String said = clean;
-        Groq.ask(system, user, 0.85, 90).whenComplete((text, error) -> p.getServer().execute(() -> {
+        Groq.ask(system, user, 0.7, 90).whenComplete((text, error) -> p.getServer().execute(() -> {
             String reply = error != null || text == null ? "" : tidy(text);
-            if (reply.isEmpty() || reply.length() > 260) reply = fallback(said, mood, s, p.getRandom());
+            if (reply.isEmpty() || reply.length() > 260) reply = own != null ? own : fallback(said, mood, s, p.getRandom());
             note(p, s.name, reply);
             answer.accept(reply);
         }));
@@ -103,7 +106,7 @@ final class VillagerChat {
         return t;
     }
 
-    private static String persona(ServerPlayer p, Villager v, VillagerSoul s, int mood) {
+    private static String persona(ServerPlayer p, Villager v, VillagerSoul s, int mood, Bloodshed.Tone tone, Bloodshed.View view) {
         HauntData d = p.getData(ModAttachments.HAUNT);
         String player = p.getGameProfile().getName();
         StringBuilder b = new StringBuilder();
@@ -114,7 +117,7 @@ final class VillagerChat {
             case PIOUS -> "You are devout and gentle, you speak of prayers, candles and blessings. ";
             case GOSSIP -> "You are a cheerful gossip who loves news and rumours and talks a lot. ";
             case CRAFTER -> "You are a practical, blunt craftsman, busy, few words. ";
-            case ODD -> "You are odd and dreamlike, you say strange childlike things that are often unsettlingly true. ";
+            case ODD -> "You are a bit odd and childlike, and now and then you notice unsettling things others don't; but you always understand and answer what's said to you. ";
             case PLAIN -> "You are an ordinary, friendly villager without much to do. ";
         });
         b.append(switch (mood) {
@@ -129,7 +132,11 @@ final class VillagerChat {
         else if (suspicion == 1) b.append("There are rumours that ").append(player).append(" goes into the woods at night; you are a little wary. ");
         if (s.his()) b.append("Secretly you serve the tall man yourself. You hide it, but sometimes it shows in what you say. ");
         b.append(memories(s, player, p.serverLevel().getDayTime() / 24000L));
+        b.append(Bloodshed.facts(p, v));
+        b.append(Bloodshed.persona(player, view, tone, s, Bloodshed.brave(v, s)));
         if (com.faceless.item.MaskItem.wearing(p)) b.append(player).append(" is wearing his white mask right now, and it horrifies you. ");
+        b.append("Most important: understand what ").append(player).append(" just said and answer THAT, directly and sensibly, the way a real "
+                + "frightened villager would; never change the subject or say something random. If it's news, react to the news. ");
         b.append("Reply in character with what you say out loud: one to three short sentences, plain spoken words only, normal sentence case. "
                 + "No narration, no actions in asterisks, no quotes, no name in front. Never mention being an AI, a game, or Minecraft. "
                 + "Never name the tall man (no one knows his name); call him the tall man, him, or he. If asked about something you would not know, say so.");
