@@ -253,6 +253,14 @@ public final class AdminScreen extends Screen {
                 "How bold he is with " + who + ": 0 only signs, 1 far off in the trees, 2 closer, 3 punishes staring. "
                         + "Auto follows the days. Click the left or right side.",
                 act("stage", String.valueOf(Math.max(-1, stage - 1))), act("stage", String.valueOf(Math.min(3, stage + 1))));
+        him.expand("sanity", "Sanity", "How sane " + who + " is. It falls in the dark and near him, and comes back in daylight, with company and with sleep."
+                + " The lower it is, the more they hear and see things that aren't there (only they do).");
+        if (expanded.contains("sanity")) {
+            him.button("    Sane (100)", "Back to normal: nothing that isn't there.", act("sanity", "100"));
+            him.button("    Shaken (60)", "They start hearing things: steps, doors, something behind them.", act("sanity", "60"));
+            him.button("    Seeing things (35)", "Things come at them out of the dark and vanish; ore that's only stone; doors open by themselves.", act("sanity", "35"));
+            him.button("    Gone (5)", "All of it, often; the lights go out around them; the edges of their sight darken with their heartbeat.", act("sanity", "5"));
+        }
         him.button("Leave them alone", "He backs off from " + who + " for a day: no sightings, no scares, tension reset.", act("calm", ""));
         him.danger("Cheese pull", "He comes up behind " + who + " and tears them in half. They really die.", act("cheesepull", ""));
         him.expand("tears", "Tear apart", "Pick how he tears " + who + " apart. They really die.");

@@ -549,6 +549,38 @@ public class FacelessGameTests {
         helper.succeed();
     }
 
+    /** Sanity: going in the dark, coming back in the light, a shock takes a piece, and the admin can set it. */
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void sanityFallsInTheDark(GameTestHelper helper) {
+        ServerPlayer player = mock(helper);
+        var data = player.getData(com.faceless.registry.ModAttachments.HAUNT);
+        net.minecraft.core.BlockPos feet = player.blockPosition();
+        // shut in: stone all round, no light
+        for (net.minecraft.core.BlockPos b : net.minecraft.core.BlockPos.betweenClosed(feet.offset(-1, -1, -1), feet.offset(1, 2, 1))) {
+            if (b.getX() == feet.getX() && b.getZ() == feet.getZ() && (b.getY() == feet.getY() || b.getY() == feet.getY() + 1)) continue;
+            player.serverLevel().setBlock(b, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 3);
+        }
+        helper.runAfterDelay(5, () -> {
+            float dark = com.faceless.haunt.Sanity.change(player, data, 2);
+            helper.assertTrue(dark < 0, "shut in the dark, it should go down (" + dark + ")");
+            player.serverLevel().setBlock(feet.offset(1, 1, 0), net.minecraft.world.level.block.Blocks.GLOWSTONE.defaultBlockState(), 3);
+            helper.runAfterDelay(5, () -> {
+                float lit = com.faceless.haunt.Sanity.change(player, data, 0);
+                helper.assertTrue(lit > 0, "in the light, not haunted, it should come back (" + lit + ")");
+                data.sanity = 50f;
+                com.faceless.haunt.Sanity.shock(data, 10f);
+                helper.assertTrue(data.sanity == 40f && com.faceless.haunt.Sanity.madness(data) == 60, "a shock takes a piece");
+                com.faceless.haunt.Sanity.set(player, data, 150f);
+                helper.assertTrue(data.sanity == 100f, "set, and kept within 0..100");
+                var back = new com.faceless.haunt.HauntData();
+                data.sanity = 33f;
+                back.deserializeNBT(player.registryAccess(), data.serializeNBT(player.registryAccess()));
+                helper.assertTrue(back.sanity == 33f, "it's saved (" + back.sanity + ")");
+                helper.succeed();
+            });
+        });
+    }
+
     /** Becoming a proxy, getting and finishing a mission, the reward, and the journal. */
     @GameTest(template = "empty", timeoutTicks = 100)
     public static void proxyPath(GameTestHelper helper) {

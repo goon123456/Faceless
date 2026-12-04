@@ -89,6 +89,8 @@ public final class MindClient {
             case MindPayload.WELL -> Landmarks.well(ticks == 1);
             case MindPayload.TOWER -> Landmarks.below(ticks);
             case MindPayload.LEVEL -> Ambience.level(ticks);
+            case MindPayload.MADNESS -> Hallucinations.madness(ticks);
+            case MindPayload.HALLUCINATE -> Hallucinations.show(ticks);
             default -> { }
         }
     }
@@ -163,6 +165,7 @@ public final class MindClient {
     public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
         puppet = null;
         Landmarks.onLoggingOut();
+        Hallucinations.clear();
         ImpalePose.clear();
         Darkness.fromServer(false);
         Darkness.seesInDark(false);

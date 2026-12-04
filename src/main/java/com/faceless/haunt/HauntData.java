@@ -147,6 +147,8 @@ public class HauntData implements INBTSerializable<CompoundTag> {
 
     // ---- the dread director, his counters, and noise (see Dread, Adapt, Noise)
     public float tension;
+    /** How sane they are, 100 (fine) down to 0 (seeing things all the time): see Sanity. Hidden. */
+    public float sanity = 100f;
     public long breatherUntil, nextAlert, nextAdaptFade;
     public String recentScares = "";
     public int nightInside, nightOutside, litSeconds, darkSeconds, woodsSeconds, openSeconds, lookAways, stares;
@@ -323,6 +325,7 @@ public class HauntData implements INBTSerializable<CompoundTag> {
         tag.putLong("nextHabitWhisper", nextHabitWhisper);
         CompoundTag dr = new CompoundTag();
         dr.putFloat("tension", tension);
+        dr.putFloat("sanity", sanity);
         dr.putLong("breatherUntil", breatherUntil);
         dr.putLong("nextAlert", nextAlert);
         dr.putLong("nextAdaptFade", nextAdaptFade);
@@ -452,6 +455,7 @@ public class HauntData implements INBTSerializable<CompoundTag> {
         nextHabitWhisper = tag.getLong("nextHabitWhisper");
         CompoundTag dr = tag.getCompound("dread");
         tension = dr.getFloat("tension");
+        sanity = dr.contains("sanity") ? dr.getFloat("sanity") : 100f;
         breatherUntil = dr.getLong("breatherUntil");
         nextAlert = dr.getLong("nextAlert");
         nextAdaptFade = dr.getLong("nextAdaptFade");

@@ -192,6 +192,9 @@ public final class AdminPanel {
             }
             case "v_take":
                 return com.faceless.village.VillageLife.takeNow(p);
+            case "sanity":
+                Sanity.set(p, d, Integer.parseInt(arg));
+                return who + "'s sanity: " + arg + (d.sanity >= 70 ? " (fine)." : d.sanity >= 45 ? " (hearing things)." : d.sanity >= 25 ? " (seeing things)." : " (gone: the lights go out on them).");
             case "v_sus":
                 d.suspicion = Math.max(0, Math.min(100, Integer.parseInt(arg)));
                 return "The villagers' suspicion of " + who + ": " + (d.suspicion >= 60 ? "they're sure they're his."
@@ -484,7 +487,7 @@ public final class AdminPanel {
         if (d.forest.active) {
             out.add("In the woods: " + d.forest.pages + "/" + ForestState.PAGES + " pages" + (d.forest.exitOpen ? ", door open" : ""));
         }
-        out.add("He is " + name(Him.tier(p).name()) + " toward them (" + d.affection + ": " + name(Him.standing(d).name()) + "), tension " + (int) d.tension + (d.foughtHim > 0 ? ", they fought him" : "") + ", jobs " + d.missionsDone + "/" + Favorite.JOBS);
+        out.add("He is " + name(Him.tier(p).name()) + " toward them (" + d.affection + ": " + name(Him.standing(d).name()) + "), tension " + (int) d.tension + ", sanity " + (int) d.sanity + (d.foughtHim > 0 ? ", they fought him" : "") + ", jobs " + d.missionsDone + "/" + Favorite.JOBS);
         if (d.ending != Ending.NONE) out.add("Ending: " + name(d.ending.name()));
         return out;
     }

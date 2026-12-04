@@ -275,7 +275,7 @@ public final class Atmosphere {
 
     /** How long until the next one (ticks): four minutes or so, less the worse it's got. */
     static long mindGap(HauntData data, int stage, RandomSource r) {
-        double often = Him.pressure(data) * (stage >= 3 ? 1.5 : 1.0);
+        double often = Him.pressure(data) * (stage >= 3 ? 1.5 : 1.0) * (1.6 - data.sanity / 100.0 * 0.6); // (more often, the less sane)
         return (long) ((20 * 150 + r.nextInt(20 * 180)) * FacelessConfig.rarity() / often);
     }
 

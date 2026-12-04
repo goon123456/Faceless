@@ -35,7 +35,10 @@ public final class HauntManager {
         if (data.forest.active || data.forest.pendingExit != 0) {
             DeadForest.tick(player, data, now);
             if (data.forest.active) {
-                if (player.tickCount % 20 == 0) Endings.tick(player, data, now);
+                if (player.tickCount % 20 == 0) {
+                    Endings.tick(player, data, now);
+                    Sanity.quiet(player);
+                }
                 return;
             }
         }
@@ -44,7 +47,10 @@ public final class HauntManager {
         Endings.tick(player, data, now);
         com.faceless.death.Carrying.everySecond(player); // (slowed while carrying a body)
         HimMode.everySecond(player);
-        if (player.isSpectator() || data.forest.active || HimMode.active(player)) return; // (an admin playing him isn't haunted)
+        if (player.isSpectator() || data.forest.active || HimMode.active(player)) { // (an admin playing him isn't haunted)
+            Sanity.quiet(player);
+            return;
+        }
         if (data.proxy && player.level().dimension() != Level.OVERWORLD) {
             // his sickness, and the need for blood, go wherever they go
             Sickness.tick(player, data, now);
@@ -58,13 +64,17 @@ public final class HauntManager {
         // (all eight taken, even someone else's: the woods, whatever else is going on)
         if (data.takenAt >= 0) PageManager.handleTaken(player, data, now);
         if (player.level().dimension() == Level.OVERWORLD) PageManager.show(player, data, now);
-        if (data.ending.stopsHaunting()) return;
+        if (data.ending.stopsHaunting()) {
+            Sanity.quiet(player);
+            return;
+        }
         // Newcomers get a few days of complete quiet.
         if (data.stageOverride < 0 && !data.proxy && now - data.firstTick < FacelessConfig.quietDays() * HauntData.DAY) return;
         // His proxies aren't haunted: they work for him (and his favorite, now and then, finds something by their bed).
         if (player.level().dimension() == Level.OVERWORLD) Correspondence.scanSigns(player, data, now);
         if (player.level().dimension() == Level.OVERWORLD && Proxy.tick(player, data, now)) {
             Favorite.tick(player, data, now);
+            Sanity.quiet(player);
             return;
         }
 
@@ -82,6 +92,7 @@ public final class HauntManager {
         MissingTrail.tick(player, data, now, stage);
         Company.splitUp(player, data, now, stage);
         Dread.tick(player, data, stage, now);
+        Sanity.tick(player, data, now, stage);
         Noise.tick(player, data, stage, now);
         Butcher.tick(player, data, stage, now);
         Notes.tick(player, data, stage, now);
@@ -119,6 +130,7 @@ public final class HauntManager {
             data.sightings++;
             data.nextSighting = now + (long) (cooldown(stage, rand) * Dread.sightingFactor(data) / Him.pressure(data) / com.faceless.world.Woods.pressure(player) / Company.factor(player));
             Dread.peak(player, data, now); // that was the moment; now a breather
+            Sanity.shock(data, 10f);
         } else {
             data.nextSighting = now + 200; // nowhere good to stand; try again soon
         }
@@ -673,6 +685,17 @@ public final class HauntManager {
                 // Things only you see or hear: /faceless mind flicker|fake|names|steps|items|crows
                 .then(Commands.literal("mind")
                         .then(mindCommand("flicker", com.faceless.network.MindPayload.FLICKER))
+                        .then(forPlayer("see_sound", (ctx, p) -> send(p, com.faceless.network.MindPayload.HALLUCINATE, 0)))
+                        .then(forPlayer("see_mob", (ctx, p) -> send(p, com.faceless.network.MindPayload.HALLUCINATE, 1)))
+                        .then(forPlayer("see_ore", (ctx, p) -> send(p, com.faceless.network.MindPayload.HALLUCINATE, 2)))
+                        .then(forPlayer("see_door", (ctx, p) -> send(p, com.faceless.network.MindPayload.HALLUCINATE, 3)))
+                        .then(forPlayer("see_lights", (ctx, p) -> send(p, com.faceless.network.MindPayload.HALLUCINATE, 4)))
+                        .then(Commands.literal("sanity").then(Commands.argument("value", com.mojang.brigadier.arguments.IntegerArgumentType.integer(0, 100))
+                                .executes(ctx -> {
+                                    ServerPlayer p = ctx.getSource().getPlayerOrException();
+                                    Sanity.set(p, p.getData(ModAttachments.HAUNT), com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "value"));
+                                    return 1;
+                                })))
                         .then(mindCommand("fake", com.faceless.network.MindPayload.FAKE_HIM))
                         .then(mindCommand("names", com.faceless.network.MindPayload.NAMES))
                         .then(mindCommand("steps", com.faceless.network.MindPayload.STEPS))

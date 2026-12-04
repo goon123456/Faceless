@@ -96,6 +96,7 @@ public class FacelessClient {
         NeoForge.EVENT_BUS.addListener(WoodsClient::onRenderFog);
         NeoForge.EVENT_BUS.addListener(FacelessClient::onHimGone);
         NeoForge.EVENT_BUS.addListener(MindClient::onClientTick);
+        NeoForge.EVENT_BUS.addListener(Hallucinations::onClientTick);
         NeoForge.EVENT_BUS.addListener(Landmarks::onClientTick);
         NeoForge.EVENT_BUS.addListener(NightCalls::onClientTick);
         NeoForge.EVENT_BUS.addListener(ForestVariants::onClientTick);
@@ -187,6 +188,7 @@ public class FacelessClient {
         event.registerBelowAll(Faceless.id("frost"), Ambience::render);
         event.registerBelowAll(Faceless.id("rain_on_glass"), Weather::render);
         event.registerAboveAll(Faceless.id("flicker"), MindClient::render);
+        event.registerAboveAll(Faceless.id("madness"), Hallucinations::render);
         event.registerAboveAll(Faceless.id("flashlight"), ForestClient::renderBeam);
         event.registerAboveAll(Faceless.id("page_counter"), PageCounter::render);
         event.registerAboveAll(Faceless.id("noise_meter"), NoiseMeter::render);

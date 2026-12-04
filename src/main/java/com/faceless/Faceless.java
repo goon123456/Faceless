@@ -94,6 +94,7 @@ public class Faceless {
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Watchers::onJoin);
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Nightmare::onWake);
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.SleepTapes::onWake);
+        NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Sanity::onWake);
         // his obsession (the dark romance): see haunt/Obsession
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Obsession::onServerTick);
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Obsession::onWake);

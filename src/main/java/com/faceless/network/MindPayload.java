@@ -29,6 +29,11 @@ public record MindPayload(int kind, int ticks) implements CustomPacketPayload {
     /** Up a lookout tower: he's down in the trees, looking up at you. */
     public static final int TOWER = 9;
 
+    /** Not a trick: how far gone they are, 0 (sane) to 100 ({@code ticks} is the number). Their side shows them things by it (see client/Hallucinations). */
+    public static final int MADNESS = 10;
+    /** Something that isn't there, now ({@code ticks}: which, see client/Hallucinations). */
+    public static final int HALLUCINATE = 11;
+
     public static final Type<MindPayload> TYPE = new Type<>(Faceless.id("mind"));
     public static final StreamCodec<ByteBuf, MindPayload> CODEC =
             StreamCodec.composite(ByteBufCodecs.VAR_INT, MindPayload::kind, ByteBufCodecs.VAR_INT, MindPayload::ticks, MindPayload::new);
