@@ -1,5 +1,7 @@
 package com.faceless.death;
 
+import net.minecraft.util.Mth;
+
 import com.faceless.Faceless;
 import com.faceless.config.FacelessConfig;
 import com.faceless.entity.CorpseEntity;
@@ -98,9 +100,10 @@ public final class Corpses {
             }
         }
         rd.collapse(way[0], way[1], dead.getRandom());
-        // (a little of the blow that killed it: not the hop a hit gives the living, nor all of its shove)
+        // (most of the blow that killed it, and of the way it was running)
         var moving = dead.getDeltaMovement();
-        rd.pushAll(Math.max(-0.2, Math.min(0.2, moving.x * 0.35)), Math.max(-1, Math.min(0, moving.y)), Math.max(-0.2, Math.min(0.2, moving.z * 0.35)));
+        double cap = shape.person() ? 0.25 : 0.2, part = shape.person() ? 0.45 : 0.35;
+        rd.pushAll(Mth.clamp(moving.x * part, -cap, cap), Mth.clamp(moving.y, -1, shape.person() ? 0.12 : 0), Mth.clamp(moving.z * part, -cap, cap));
         body.startRagdoll(rd);
         makeRoom(level, dead);
         level.addFreshEntity(body);

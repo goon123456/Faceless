@@ -99,6 +99,10 @@ public final class Ragdoll {
     private final boolean[] touching;
     /** Pinned fast (a body run through on a branch): the world doesn't push these about, whatever they're inside. */
     private final boolean[] pinned;
+    /** How light each point is (1 / its weight): a hand or a foot is flung about by the body, the chest isn't by a hand. */
+    private final double[] light;
+    /** How fast each point was falling, just before the ground stopped it (for the bounce). */
+    private final double[] falling;
 
     private int nc;
     private int[] ca = new int[48], cb = new int[48];
@@ -127,6 +131,9 @@ public final class Ragdoll {
         rad = new double[n];
         touching = new boolean[n];
         pinned = new boolean[n];
+        light = new double[n];
+        falling = new double[n];
+        java.util.Arrays.fill(light, 1);
     }
 
     // ================================================================ building one
@@ -173,11 +180,14 @@ public final class Ragdoll {
         }
         rd.put(FOOT_L, b, -s.hipHalf * k, (s.hipY - s.legLen) * k, 0);
         rd.put(FOOT_R, b, s.hipHalf * k, (s.hipY - s.legLen) * k, 0);
-        for (int i = 0; i < 9; i++) rd.rad[i] = (i == HEAD ? s.headR : i <= SH_R ? s.torsoR : s.limbR) * k;
+        for (int i = 0; i < 9; i++) {
+            rd.rad[i] = (i == HEAD ? s.headR : i <= SH_R ? s.torsoR : s.limbR) * k;
+            rd.light[i] = i == HEAD ? 1.6 : i <= SH_R ? 1 : 2.6;
+        }
         // the chest and hips: one solid piece
         rd.rigid(HIP_L, HIP_R); rd.rigid(SH_L, SH_R); rd.rigid(HIP_L, SH_L); rd.rigid(HIP_R, SH_R); rd.rigid(HIP_L, SH_R); rd.rigid(HIP_R, SH_L);
         // the head lolls, but not right round
-        rd.range(HEAD, SH_L, 0.9, 1.04); rd.range(HEAD, SH_R, 0.9, 1.04); rd.range(HEAD, HIP_L, 0.84, 1.0); rd.range(HEAD, HIP_R, 0.84, 1.0);
+        rd.range(HEAD, SH_L, 0.8, 1.08); rd.range(HEAD, SH_R, 0.8, 1.08); rd.range(HEAD, HIP_L, 0.76, 1.0); rd.range(HEAD, HIP_R, 0.76, 1.0);
         rd.rigid(HAND_L, SH_L); rd.rigid(HAND_R, SH_R);
         if (s.arms) {
             // arms swing from the shoulder, but not through the chest
@@ -189,9 +199,9 @@ public final class Ragdoll {
         }
         // legs swing from the hip, forward or back (not up through the chest), and don't pass through each other
         rd.rigid(FOOT_L, HIP_L); rd.rigid(FOOT_R, HIP_R);
-        rd.range(FOOT_L, SH_L, 0.68, 1.0); rd.range(FOOT_R, SH_R, 0.68, 1.0);
-        rd.range(FOOT_L, HIP_R, 0.92, 1.45); rd.range(FOOT_R, HIP_L, 0.92, 1.45);
-        rd.range(FOOT_L, FOOT_R, 0.3, 5);
+        rd.range(FOOT_L, SH_L, 0.52, 1.0); rd.range(FOOT_R, SH_R, 0.52, 1.0);
+        rd.range(FOOT_L, HIP_R, 0.9, 1.6); rd.range(FOOT_R, HIP_L, 0.9, 1.6);
+        rd.range(FOOT_L, FOOT_R, 0.25, 6);
         rd.still();
         return rd;
     }
@@ -290,16 +300,36 @@ public final class Ragdoll {
             return;
         }
         double k = scale * 16;
-        push(HEAD, dx * 0.11 * k, -0.01, dz * 0.11 * k);
-        push(SH_L, dx * 0.1 * k, -0.01, dz * 0.1 * k);
-        push(SH_R, dx * 0.1 * k, -0.01, dz * 0.1 * k);
-        push(HIP_L, -dx * 0.02 * k, -0.05 * k, -dz * 0.02 * k);
-        push(HIP_R, -dx * 0.02 * k, -0.05 * k, -dz * 0.02 * k);
+        // the knees go, the top pitches over the way it was pushed, a little twist one way or the other, arms flung
+        double tw = (r.nextDouble() - 0.5) * 0.08 * k, sx = -dz, sz = dx; // (sideways: the twist)
+        push(HEAD, dx * 0.16 * k + sx * tw, -0.02, dz * 0.16 * k + sz * tw);
+        push(SH_L, dx * 0.13 * k + sx * tw, -0.01, dz * 0.13 * k + sz * tw);
+        push(SH_R, dx * 0.13 * k - sx * tw, -0.01, dz * 0.13 * k - sz * tw);
+        push(HIP_L, -dx * 0.03 * k, -0.07 * k, -dz * 0.03 * k);
+        push(HIP_R, -dx * 0.03 * k, -0.07 * k, -dz * 0.03 * k);
         for (int i : new int[] {HAND_L, HAND_R}) {
-            push(i, dx * 0.08 * k + (r.nextDouble() - 0.5) * 0.12 * k, (r.nextDouble() - 0.3) * 0.08 * k,
-                    dz * 0.08 * k + (r.nextDouble() - 0.5) * 0.12 * k);
+            push(i, dx * 0.1 * k + (r.nextDouble() - 0.5) * 0.25 * k, (r.nextDouble() - 0.2) * 0.14 * k,
+                    dz * 0.1 * k + (r.nextDouble() - 0.5) * 0.25 * k);
         }
-        for (int i : new int[] {FOOT_L, FOOT_R}) push(i, -dx * 0.03 * k + (r.nextDouble() - 0.5) * 0.03, 0, -dz * 0.03 * k + (r.nextDouble() - 0.5) * 0.03);
+        for (int i : new int[] {FOOT_L, FOOT_R}) push(i, -dx * 0.05 * k + (r.nextDouble() - 0.5) * 0.06, 0, -dz * 0.05 * k + (r.nextDouble() - 0.5) * 0.06);
+    }
+
+    /**
+     * A blow (or a shove) at {@code (wx, wy, wz)} in the world, of {@code (vx, vy, vz)}: the part nearest it takes it
+     * all, the rest of the body only what's passed on through the joints (so a kick to the leg swings the leg).
+     */
+    public void hit(double wx, double wy, double wz, double vx, double vy, double vz) {
+        double best = Double.MAX_VALUE;
+        double[] d2 = new double[n];
+        for (int i = 0; i < n; i++) {
+            d2[i] = sq(ox + x[i] - wx) + sq(oy + y[i] - wy) + sq(oz + z[i] - wz);
+            best = Math.min(best, d2[i]);
+        }
+        for (int i = 0; i < n; i++) {
+            // (from where it's nearest the blow, fading over a foot or two)
+            double f = Math.max(0.2, Math.exp(-(d2[i] - best) / 0.3));
+            push(i, (x[i] - px[i]) / STEP + vx * f, (y[i] - py[i]) / STEP + vy * f, (z[i] - pz[i]) / STEP + vz * f);
+        }
     }
 
     /** Holds point {@code i} within {@code len} of a fixed place in the world (0: pinned there). */
@@ -373,7 +403,7 @@ public final class Ragdoll {
     // ================================================================ moving
 
     /** Two small steps a tick, each settling the sticks, the ropes and the world eight times over. */
-    private static final double STEP = 0.5, GRAVITY = 0.08, DRAG = 0.995, FRICTION = 0.35;
+    private static final double STEP = 0.5, GRAVITY = 0.08, DRAG = 0.995, FRICTION = 0.3, BOUNCE = 0.28;
     private static final int ITERATIONS = 8;
 
     /** One tick. True if it moved (and everyone should see it): false while it lies still. */
@@ -460,6 +490,7 @@ public final class Ragdoll {
         for (int i = 0; i < n; i++) {
             double vx = (x[i] - px[i]) * DRAG, vy = (y[i] - py[i]) * DRAG, vz = (z[i] - pz[i]) * DRAG;
             px[i] = x[i]; py[i] = y[i]; pz[i] = z[i];
+            falling[i] = vy;
             x[i] += vx;
             y[i] += vy - GRAVITY * STEP * STEP;
             z[i] += vz;
@@ -475,8 +506,11 @@ public final class Ragdoll {
         for (int i = 0; i < n; i++) {
             if (!touching[i]) continue;
             down++;
-            px[i] = x[i] - (x[i] - px[i]) * (1 - FRICTION);
-            pz[i] = z[i] - (z[i] - pz[i]) * (1 - FRICTION);
+            // came down hard: it bounces a little (a limb more than the body), before it lies still
+            if (falling[i] < -0.08 && shape != Shape.BOX) py[i] = y[i] + falling[i] * BOUNCE * Math.min(1.5, light[i]);
+            double fr = shape == Shape.BOX ? 0.35 : FRICTION; // (an animal's a dead weight: it thuds and stops)
+            px[i] = x[i] - (x[i] - px[i]) * (1 - fr);
+            pz[i] = z[i] - (z[i] - pz[i]) * (1 - fr);
         }
         // a creature that's come down flat on the ground (a whole side down, tipped well over) stays down: it thuds, it
         // doesn't roll on (but one still tipping over on an edge falls freely, or it could stop balanced on the edge)
@@ -503,9 +537,12 @@ public final class Ragdoll {
         if (d < 1e-9) return;
         double target = d < cmin[c] ? cmin[c] : d > cmax[c] ? cmax[c] : d;
         if (target == d) return;
-        double f = (d - target) / d * 0.5;
-        x[a] += dx * f; y[a] += dy * f; z[a] += dz * f;
-        x[b] -= dx * f; y[b] -= dy * f; z[b] -= dz * f;
+        // each end gives way by how light it is (a hand swings round a shoulder; a shoulder barely moves for a hand)
+        double wa = pinned[a] ? 0 : light[a], wb = pinned[b] ? 0 : light[b];
+        if (wa + wb == 0) return;
+        double f = (d - target) / d / (wa + wb);
+        x[a] += dx * f * wa; y[a] += dy * f * wa; z[a] += dz * f * wa;
+        x[b] -= dx * f * wb; y[b] -= dy * f * wb; z[b] -= dz * f * wb;
     }
 
     private void holdOne(int h) {

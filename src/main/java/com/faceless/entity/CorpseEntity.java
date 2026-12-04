@@ -901,12 +901,35 @@ public class CorpseEntity extends Entity {
             return true;
         }
         // anyone else just shoves it (a hanging one swings)
-        if (source.getEntity() instanceof Entity by && ragdoll != null) {
-            Vec3 d = position().subtract(by.position()).multiply(1, 0, 1);
-            if (d.lengthSqr() > 1e-4) d = d.normalize().scale(lie().anchored() ? 0.18 : 0.08);
-            ragdoll.pushAll(d.x, lie().anchored() ? 0 : 0.04, d.z);
+        if (ragdoll != null && source.is(net.minecraft.tags.DamageTypeTags.IS_EXPLOSION) && source.getSourcePosition() != null) {
+            // thrown: away from the blast, up into the air, limbs everywhere
+            Vec3 d = position().subtract(source.getSourcePosition());
+            double k = Mth.clamp(1.2 - d.length() / 8, 0.15, 1);
+            d = d.lengthSqr() > 1e-4 ? d.normalize() : new Vec3(0, 1, 0);
+            ragdoll.pushAll(d.x * 0.6 * k, 0.35 + 0.35 * k, d.z * 0.6 * k);
+            for (int i = 0; i < ragdoll.n; i++) ragdoll.push(i, (random.nextDouble() - 0.5) * 0.3 * k + d.x * 0.6 * k, 0.4 * k + random.nextDouble() * 0.2 * k,
+                    (random.nextDouble() - 0.5) * 0.3 * k + d.z * 0.6 * k);
+            return false;
+        }
+        if (ragdoll != null && (source.getDirectEntity() != null || source.getEntity() != null)) {
+            // the part that's hit goes the way the blow went (an arrow, the way it flew; a fist, away from whoever threw it)
+            Entity by = source.getDirectEntity() != null ? source.getDirectEntity() : source.getEntity();
+            Vec3 d = by instanceof net.minecraft.world.entity.projectile.Projectile pr && pr.getDeltaMovement().lengthSqr() > 1e-4
+                    ? pr.getDeltaMovement().normalize() : position().subtract(by.position()).multiply(1, 0, 1);
+            if (d.lengthSqr() > 1e-4) d = d.normalize();
+            double power = lie().anchored() ? 0.25 : 0.3 + Math.min(0.3, amount * 0.03);
+            Vec3 at = by instanceof Player p ? hitPoint(p) : by.position();
+            ragdoll.hit(at.x, at.y, at.z, d.x * power, lie().anchored() ? 0 : 0.12, d.z * power);
         }
         return false;
+    }
+
+    /** Where on the body {@code p} is looking (or the middle of it, if they're not quite). */
+    private Vec3 hitPoint(Player p) {
+        Vec3 eye = p.getEyePosition(), look = p.getViewVector(1f);
+        Vec3 mid = getBoundingBox().getCenter();
+        double t = Math.max(0, mid.subtract(eye).dot(look));
+        return eye.add(look.scale(t));
     }
 
     @Override
