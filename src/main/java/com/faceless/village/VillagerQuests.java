@@ -256,6 +256,18 @@ public final class VillagerQuests {
         };
     }
 
+    /** (The admin panel.) Sets how much of their villager job is done; the full amount finishes it, reward and all. */
+    public static void adminProgress(ServerPlayer p, int n) {
+        HauntData d = p.getData(ModAttachments.HAUNT);
+        if (d.vqType.isEmpty()) return;
+        if (n < d.vqCount || d.vqCenter == null) {
+            d.vqProgress = Math.max(0, Math.min(d.vqCount, n));
+            return;
+        }
+        d.vqProgress = d.vqCount - 1;
+        did(p, d.vqType, d.vqCenter, false);
+    }
+
     /** One more of what {@code kind} asks for, done at {@code at}: counted if that's their work and it's in that village. */
     private static void did(ServerPlayer p, String kind, BlockPos at, boolean nightOnly) {
         HauntData d = p.getData(ModAttachments.HAUNT);

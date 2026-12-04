@@ -647,6 +647,26 @@ public class FacelessGameTests {
         });
     }
 
+    /** The admin panel can change how much of a quest someone has done, how much it needs, and how many jobs they've finished. */
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void adminEditsQuestAmounts(GameTestHelper helper) {
+        ServerPlayer player = mock(helper);
+        var d = player.getData(com.faceless.registry.ModAttachments.HAUNT);
+        long now = helper.getLevel().getServer().overworld().getGameTime();
+        String id = player.getStringUUID();
+        com.faceless.haunt.Proxy.adminAssign(player, d, now, com.faceless.haunt.Proxy.Mission.MARK_TREES, 24000L, "", 2, net.minecraft.world.item.ItemStack.EMPTY);
+        d.missionGoal = 5;
+        com.faceless.haunt.AdminPanel.run(player, "quest_progress", id, "3");
+        helper.assertTrue(d.missionProgress == 3, "progress set (" + d.missionProgress + ")");
+        com.faceless.haunt.AdminPanel.run(player, "quest_goal", id, "2");
+        helper.assertTrue(d.missionGoal == 4, "the goal can't go below what's done (" + d.missionGoal + ")");
+        com.faceless.haunt.AdminPanel.run(player, "jobs_done", id, "7");
+        helper.assertTrue(d.missionsDone == 7 && com.faceless.haunt.Proxy.level(d) == 2, "jobs done set");
+        com.faceless.haunt.AdminPanel.run(player, "quest_progress", id, "4");
+        helper.assertTrue(com.faceless.haunt.Proxy.Mission.byName(d.missionType) == null && d.missionsDone == 8, "reaching the goal finishes it");
+        helper.succeed();
+    }
+
     /** Becoming a proxy, getting and finishing a mission, the reward, and the journal. */
     @GameTest(template = "empty", timeoutTicks = 100)
     public static void proxyPath(GameTestHelper helper) {

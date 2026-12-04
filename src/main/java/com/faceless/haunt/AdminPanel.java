@@ -272,6 +272,31 @@ public final class AdminPanel {
                 Proxy.adminAssign(p, d, now, Proxy.Mission.CUSTOM, e.deadline(), e.text(), e.rewardMode(), e.reward());
                 return "Quest given to " + who + " (reward: " + QuestBook.describe(e.rewardMode(), e.reward()) + ").";
             }
+            case "quest_progress": {
+                if (Proxy.Mission.byName(d.missionType) == null) return who + " has no quest right now.";
+                int n = Math.max(0, Integer.parseInt(arg));
+                if (d.missionGoal > 0 && n >= d.missionGoal) {
+                    Proxy.adminComplete(p, d, now);
+                    return who + "'s quest is finished (rewarded).";
+                }
+                d.missionProgress = n;
+                return who + " has done " + d.missionProgress + " of " + d.missionGoal + ".";
+            }
+            case "quest_goal": {
+                if (Proxy.Mission.byName(d.missionType) == null) return who + " has no quest right now.";
+                d.missionGoal = Math.max(Math.max(1, d.missionProgress + 1), Integer.parseInt(arg));
+                return who + " needs " + d.missionGoal + " now (" + d.missionProgress + " done).";
+            }
+            case "jobs_done":
+                d.missionsDone = Math.max(0, Integer.parseInt(arg));
+                return who + " has done " + d.missionsDone + " jobs for him (level " + Proxy.level(d) + ").";
+            case "vq_progress": {
+                if (d.vqType.isEmpty()) return who + " has no work from his villagers right now.";
+                int n = Integer.parseInt(arg);
+                boolean finishing = n >= d.vqCount;
+                com.faceless.village.VillagerQuests.adminProgress(p, n);
+                return finishing ? who + "'s villager job is finished (rewarded)." : who + " has done " + d.vqProgress + " of " + d.vqCount + " for his villager.";
+            }
             case "quest_done":
                 return Proxy.adminComplete(p, d, now) ? who + " did well (rewarded)." : who + " has no quest right now.";
             case "quest_fail":
@@ -427,6 +452,12 @@ public final class AdminPanel {
             c.putBoolean("paused", d.nextPage == PAGES_PAUSED);
             c.putBoolean("forest", d.forest.active);
             c.putBoolean("quest", Proxy.Mission.byName(d.missionType) != null);
+            c.putInt("qDone", d.missionProgress);
+            c.putInt("qGoal", d.missionGoal);
+            c.putInt("jobs", d.missionsDone);
+            c.putBoolean("vq", !d.vqType.isEmpty());
+            c.putInt("vqDone", d.vqProgress);
+            c.putInt("vqGoal", d.vqCount);
             c.putInt("affection", d.affection);
             c.putBoolean("ended", d.ending != Ending.NONE);
             ListTag info = new ListTag();

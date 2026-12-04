@@ -337,6 +337,26 @@ public final class AdminScreen extends Screen {
                         act("quest_saved", idx), () -> send("quest_delete", idx));
             }
         }
+        if (sel != null && sel.getBoolean("quest")) {
+            int done = sel.getInt("qDone"), goal = sel.getInt("qGoal");
+            quests.spinner("Done  ◀ " + done + "/" + goal + " ▶", "How much of their current quest " + who + " has done. Reaching the full amount "
+                    + "finishes it (with the reward). Click the left or right side.",
+                    act("quest_progress", String.valueOf(Math.max(0, done - 1))), act("quest_progress", String.valueOf(done + 1)));
+            quests.spinner("Needed  ◀ " + goal + " ▶", "How much the current quest needs in all. Click the left or right side.",
+                    act("quest_goal", String.valueOf(Math.max(1, goal - 1))), act("quest_goal", String.valueOf(goal + 1)));
+        }
+        if (sel != null) {
+            int jobs = sel.getInt("jobs");
+            quests.spinner("Jobs done  ◀ " + jobs + " ▶", "How many jobs " + who + " has finished for him in all. Every 3 is a level: "
+                    + "he trusts them with more (and gives them more gifts). Click the left or right side.",
+                    act("jobs_done", String.valueOf(Math.max(0, jobs - 1))), act("jobs_done", String.valueOf(jobs + 1)));
+        }
+        if (sel != null && sel.getBoolean("vq")) {
+            int vd = sel.getInt("vqDone"), vg = sel.getInt("vqGoal");
+            quests.spinner("Villager job  ◀ " + vd + "/" + vg + " ▶", "How much of the job one of his villagers gave " + who
+                    + " is done. Click the left or right side.",
+                    act("vq_progress", String.valueOf(Math.max(0, vd - 1))), act("vq_progress", String.valueOf(Math.min(vg, vd + 1))));
+        }
         quests.button("Mark done", "Says " + who + " did it: he praises them and gives them a reward.", act("quest_done", ""));
         quests.danger("Mark failed", "Says " + who + " failed: their sickness gets a stage worse and he hunts them for a night.", act("quest_fail", ""));
         quests.button("Take it back", "Cancels " + who + "'s quest. No reward, no punishment.", act("quest_cancel", ""));
