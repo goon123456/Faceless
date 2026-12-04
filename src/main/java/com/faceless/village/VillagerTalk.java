@@ -208,6 +208,8 @@ public final class VillagerTalk {
         if (MaskItem.wearing(p)) return pick(p, VillagerLines.ME_MASKED);
         if (s.his() && r.nextBoolean()) return pick(p, VillagerLines.HIS_GREET);
         int mood = Villagers.mood(p);
+        String recalled = VillageGossip.recall(p, s, mood);
+        if (recalled != null) return recalled;
         if (Villagers.suspicion(d) == 2 && r.nextBoolean()) return pick(p, VillagerLines.ME_SURE);
         if (Villagers.neighbour(p, v) && r.nextInt(3) == 0) return pick(p, VillagerLines.ME_NEIGHBOUR[mood]);
         return pick(p, VillagerLines.GREET[Villagers.voice(v).ordinal()][mood]);

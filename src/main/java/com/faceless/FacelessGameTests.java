@@ -449,6 +449,40 @@ public class FacelessGameTests {
     }
 
 
+    /** What you say to a villager they remember, save, pass on to the villager next to them, and bring up later. */
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void villagersGossip(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = mock(helper);
+        var a = net.minecraft.world.entity.EntityType.VILLAGER.create(level);
+        var b = net.minecraft.world.entity.EntityType.VILLAGER.create(level);
+        BlockPos at = helper.absolutePos(new BlockPos(2, 1, 2));
+        a.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+        b.moveTo(at.getX() + 2.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+        level.addFreshEntity(a);
+        level.addFreshEntity(b);
+        var sa = com.faceless.village.Villagers.soul(a);
+        var sb = com.faceless.village.Villagers.soul(b);
+        String name = player.getGameProfile().getName();
+        sa.remember(name, "I saw a tall man in the trees", "", 0);
+        // saved with the villager
+        var tag = sa.serializeNBT(level.registryAccess());
+        var copy = new com.faceless.village.VillagerSoul();
+        copy.deserializeNBT(level.registryAccess(), tag);
+        helper.assertTrue(copy.about(name).size() == 1, "the memory is saved");
+        // passed on, sooner or later
+        for (int i = 0; i < 2000 && sb.about(name).isEmpty(); i++) com.faceless.village.VillageGossip.tick(level, java.util.Set.of(a.getId()));
+        helper.assertTrue(!sb.about(name).isEmpty() && sb.about(name).get(0).from().equals(sa.name), "the other villager heard it from them");
+        // and brought up
+        String line = null;
+        for (int i = 0; i < 200 && line == null; i++) line = com.faceless.village.VillageGossip.recall(player, sb, 1);
+        helper.assertTrue(line != null && line.contains(sa.name) && line.contains("tall man"), "they ask about it: " + line);
+        // only a few kept about anyone
+        for (int i = 0; i < 10; i++) sa.remember(name, "line number " + i, "", 0);
+        helper.assertTrue(sa.about(name).size() == com.faceless.village.VillagerSoul.PER_PLAYER, "only a few remembered");
+        helper.succeed();
+    }
+
     /** Playing as him: his height, the hotbar and off hand put away, all of it back after. */
     @GameTest(template = "empty", timeoutTicks = 60)
     public static void himModeStashesItems(GameTestHelper helper) {

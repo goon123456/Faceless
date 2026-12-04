@@ -78,6 +78,7 @@ public final class VillageLife {
             }
         }
         panicNearHim(level, now);
+        VillageGossip.tick(level, done);
         VillagerTalk.cleanup(server, now);
     }
 

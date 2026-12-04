@@ -53,6 +53,7 @@ final class VillagerChat {
         long now = System.currentTimeMillis();
         Long last = LAST.get(p.getUUID());
         if (!FacelessAI.enabled() || last != null && now - last < 1500) {
+            keep(p, s, clean);
             note(p, "You", clean);
             note(p, s.name, fallback);
             answer.accept(fallback);
@@ -64,6 +65,7 @@ final class VillagerChat {
         String user = (log.isEmpty() ? "" : "The conversation so far:\n" + String.join("\n", log) + "\n\n")
                 + p.getGameProfile().getName() + " says: " + clean;
         note(p, "You", clean);
+        keep(p, s, clean);
         final String said = clean;
         Groq.ask(system, user, 0.85, 90).whenComplete((text, error) -> p.getServer().execute(() -> {
             String reply = error != null || text == null ? "" : tidy(text);
@@ -71,6 +73,26 @@ final class VillagerChat {
             note(p, s.name, reply);
             answer.accept(reply);
         }));
+    }
+
+    /** Worth remembering (more than a hello): they keep it, and may pass it on. */
+    private static void keep(ServerPlayer p, VillagerSoul s, String said) {
+        String m = said.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z ]", "").trim();
+        if (m.split(" ").length < 3 || m.matches("(hi|hello|hey|bye|goodbye|thanks|thank you|ok|okay|yes|no)( .*)?") && m.split(" ").length < 4) return;
+        s.remember(p.getGameProfile().getName(), said, "", p.serverLevel().getDayTime() / 24000L);
+    }
+
+    /** What they remember of {@code player}, for the AI. */
+    private static String memories(VillagerSoul s, String player, long today) {
+        var list = s.about(player);
+        if (list.isEmpty()) return "";
+        StringBuilder b = new StringBuilder("Things you remember about ").append(player).append(": ");
+        for (var m : list) {
+            String when = today - m.day() <= 0 ? "today" : today - m.day() == 1 ? "yesterday" : (today - m.day()) + " days ago";
+            if (m.from().isEmpty()) b.append("they told you \"").append(m.said()).append("\" (").append(when).append("); ");
+            else b.append(m.from()).append(" told you that ").append(player).append(" said \"").append(m.said()).append("\" (").append(when).append("); ");
+        }
+        return b.append("If it fits naturally, bring one of these up, and you may repeat gossip you heard. ").toString();
     }
 
     /** One line of speech: no quotes, no name in front, no stage directions. */
@@ -106,6 +128,7 @@ final class VillagerChat {
         if (suspicion == 2) b.append("You are sure ").append(player).append(" serves the tall man, and you are cold and frightened of them. ");
         else if (suspicion == 1) b.append("There are rumours that ").append(player).append(" goes into the woods at night; you are a little wary. ");
         if (s.his()) b.append("Secretly you serve the tall man yourself. You hide it, but sometimes it shows in what you say. ");
+        b.append(memories(s, player, p.serverLevel().getDayTime() / 24000L));
         if (com.faceless.item.MaskItem.wearing(p)) b.append(player).append(" is wearing his white mask right now, and it horrifies you. ");
         b.append("Reply in character with what you say out loud: one to three short sentences, plain spoken words only, normal sentence case. "
                 + "No narration, no actions in asterisks, no quotes, no name in front. Never mention being an AI, a game, or Minecraft. "
