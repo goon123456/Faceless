@@ -46,7 +46,7 @@ public final class Darkness {
         on = true;
         day = Mth.clamp((level.getSkyDarken(1f) - 0.2f) / 0.8f, 0f, 1f);
         float moon = level.getMoonBrightness(); // 1 full .. 0 new
-        night = (0.04f + 0.24f * moon) * (1f - 0.6f * level.getRainLevel(1f));
+        night = (0.03f + 0.22f * moon) * (1f - 0.6f * level.getRainLevel(1f));
         // Lightning: for the instant of a flash, everything under the open sky stands out as if by day (a stroke
         // near enough to light the whole sky: the game's own flash), or part of the way (far lightning, by how
         // bright its flicker is). The dark is back the moment it's over.
@@ -59,7 +59,7 @@ public final class Darkness {
         // (light falls away fast: right by a torch it's bright, a few blocks off it's dim, and past seven or eight
         // blocks it's as good as black)
         float b = block / 15f;
-        float fromBlock = Mth.clamp(b * b * b * 2.6f + b * 0.02f, 0f, 1f) * lights;
+        float fromBlock = Mth.clamp(b * b * b * 2.4f, 0f, 1f) * lights;
         float open = Mth.clamp(sky / 7f, 0f, 1f); // (how much of the sky reaches here at all)
         float s = sky / 15f;
         float fromSky = open * open * Mth.lerp(day, night * s * s, 1f);
