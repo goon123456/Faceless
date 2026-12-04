@@ -154,17 +154,17 @@ final class VillagerChat {
         String[] pool;
         if (m.matches(".*\\b(hi|hello|hey|morning|evening)\\b.*")) pool = new String[][] {
                 {"Hello to you too!", "Good day!", "Hello, hello."}, {"Hello. Stay near the lamps.", "Hi. Sorry, I'm a bit on edge."},
-                {"Hello. Quickly, please.", "Hi. Is it dark yet?"}}[mood];
+                {"Hello. Quickly, please.", "Hi. Is it getting dark? It feels like it's getting dark."}}[mood];
         else if (m.matches(".*\\b(tall|faceless|slender|him|woods|forest|trees)\\b.*")) pool = new String[][] {
-                {"The woods? Just stories, mostly.", "Old folk talk about a tall man in the trees. Old folk talk."},
+                {"The woods? Just stories, mostly.", "My grandad used to talk about a tall man in the trees. He talked about a lot of things."},
                 {"Don't. Don't talk about him out loud.", "I've seen something by the trees. I'd rather not say more."},
-                {"Please. Not him. Not now.", "If you've seen him, he's seen you. Go inside."}}[mood];
+                {"Please. Not him. Not now.", "You've seen him? Where? Was he close? Go inside, please."}}[mood];
         else if (m.matches(".*\\b(bye|goodbye|see you|later)\\b.*")) pool = new String[][] {
-                {"Take care!", "Come back soon."}, {"Get home before dark.", "Go safely."}, {"Run. Don't look back.", "Lock your door."}}[mood];
+                {"Take care!", "Come back soon."}, {"Get home before dark.", "Go safely."}, {"Go straight home, okay? Don't stop.", "Lock your door."}}[mood];
         else if (m.trim().endsWith("?")) pool = new String[][] {
                 {"Hm. I couldn't say.", "Good question. I don't know.", "Ask me after harvest."},
-                {"I don't know. I don't know anything anymore.", "Maybe. Things are strange lately."},
-                {"I don't know! Please, I just want to get inside.", "Nobody knows. That's the worst part."}}[mood];
+                {"I don't know. Sorry. I can't think straight lately.", "Maybe. Things are strange lately."},
+                {"I don't know! Please, I just want to get inside.", "Nobody knows. Nobody tells me anything anyway."}}[mood];
         else pool = new String[][] {
                 {"Is that so?", "Ha! Fair enough.", "Well, I never."}, {"Hm. If you say so.", "Sorry, I'm distracted. The trees..."},
                 {"...Did you hear that?", "I'm sorry, I can't think. I keep looking at the treeline."}}[mood];
