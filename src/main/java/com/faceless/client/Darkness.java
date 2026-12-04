@@ -160,16 +160,47 @@ public final class Darkness {
                 net.neoforged.neoforge.network.PacketDistributor.sendToServer(new com.faceless.network.TamperPayload(flags));
             }
         }
-        // With a shader pack drawing the world the table isn't used, so the dark is put over the picture instead: as
-        // dark as it honestly is where you're standing. Cruder (a lit room far off goes dark too), but it can't be seen through.
+        // With a shader pack drawing the world the table isn't used (the pack works out its own light), so the dark is
+        // put over the picture instead: as dark as it honestly is where you are, and where you're looking (so a torch
+        // ahead of you, a lit window, your own flashlight's beam still show you something). Cruder than the table, but
+        // it can't be seen through.
         float want = 0f;
-        if (on && (told & SHADERS) != 0) {
-            var eye = net.minecraft.core.BlockPos.containing(mc.player.getEyePosition());
-            int block = mc.level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, eye), sky = mc.level.getBrightness(net.minecraft.world.level.LightLayer.SKY, eye);
-            want = 1f - Mth.clamp(keeps(block, sky) * 1.4f, 0f, 1f);
+        if (world && ShaderPacks.inUse()) {
+            prepare(); // (the pack may not have the game work out its table at all: the kind of dark is worked out here)
+            if (on) want = 1f - Mth.clamp(seen(mc), 0f, 1f);
         }
-        shut += (want - shut) * 0.15f;
+        // (quick to go dark, a moment to come back: eyes adjusting)
+        shut += (want - shut) * (want > shut ? 0.25f : 0.1f);
         if (shut < 0.004f) shut = 0f;
+    }
+
+    /** How much you can see, 0 (nothing) .. 1: the light where you stand, or (a little less) the light where you're looking. */
+    private static float seen(Minecraft mc) {
+        var level = mc.level;
+        var eye = mc.player.getEyePosition();
+        var look = mc.player.getViewVector(1f);
+        float best = here(level, net.minecraft.core.BlockPos.containing(eye));
+        net.minecraft.core.BlockPos.MutableBlockPos at = new net.minecraft.core.BlockPos.MutableBlockPos();
+        // (only as far as you can see: up to the first wall in the way)
+        var end = eye.add(look.scale(24));
+        var hit = level.clip(new net.minecraft.world.level.ClipContext(eye, end, net.minecraft.world.level.ClipContext.Block.VISUAL,
+                net.minecraft.world.level.ClipContext.Fluid.NONE, mc.player));
+        double far = hit.getLocation().distanceTo(eye) - 0.3;
+        for (double d = 1.5; d <= far; d += d < 6 ? 1.5 : 3) {
+            at.set(eye.x + look.x * d, eye.y + look.y * d, eye.z + look.z * d);
+            best = Math.max(best, here(level, at) * (d < 6 ? 0.9f : 0.75f));
+        }
+        // and the face of whatever's there (a lit wall, the ground under a lamp)
+        if (hit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK) {
+            var face = ((net.minecraft.world.phys.BlockHitResult) hit).getBlockPos().relative(((net.minecraft.world.phys.BlockHitResult) hit).getDirection());
+            best = Math.max(best, here(level, face) * (far < 6 ? 0.9f : 0.75f));
+        }
+        // how the eye takes it: a little light goes a little further than it would (a pack draws its own moonlight as well)
+        return (float) Math.pow(best, 0.85);
+    }
+
+    private static float here(net.minecraft.world.level.Level level, net.minecraft.core.BlockPos at) {
+        return keeps(level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, at), level.getBrightness(net.minecraft.world.level.LightLayer.SKY, at));
     }
 
     /** (Only when a shader pack is in the way: see above.) */
