@@ -45,7 +45,7 @@ public final class AdminScreen extends Screen {
     private CompoundTag state;
     private final List<Panel> panels = new ArrayList<>();
     private final Set<String> expanded = new HashSet<>();
-    private EditBox message, quest;
+    private EditBox message, quest, jobs;
     private Panel dragging;
     private int dragDx, dragDy, pressX, pressY, ticks;
     private static boolean firstLayout = true;
@@ -80,8 +80,13 @@ public final class AdminScreen extends Screen {
         quest.setMaxLength(200);
         quest.setHint(Component.literal("your quest, in his words...").withStyle(s -> s.withColor(0x707078)));
         quest.setValue(questDraft);
+        jobs = new EditBox(font, 0, 0, W - 8, FIELD - 4, Component.literal("Jobs done"));
+        jobs.setMaxLength(5);
+        jobs.setFilter(t -> t.matches("\\d*"));
+        jobs.setHint(Component.literal("type a number of jobs...").withStyle(s -> s.withColor(0x707078)));
         addRenderableWidget(message);
         addRenderableWidget(quest);
+        addRenderableWidget(jobs);
         build();
     }
 
@@ -346,10 +351,13 @@ public final class AdminScreen extends Screen {
                     act("quest_goal", String.valueOf(Math.max(1, goal - 1))), act("quest_goal", String.valueOf(goal + 1)));
         }
         if (sel != null) {
-            int jobs = sel.getInt("jobs");
-            quests.spinner("Jobs done  ◀ " + jobs + " ▶", "How many jobs " + who + " has finished for him in all. Every 3 is a level: "
-                    + "he trusts them with more (and gives them more gifts). Click the left or right side.",
-                    act("jobs_done", String.valueOf(Math.max(0, jobs - 1))), act("jobs_done", String.valueOf(jobs + 1)));
+            int done = sel.getInt("jobs"), fav = com.faceless.haunt.Favorite.JOBS;
+            quests.spinner("Total jobs  ◀ " + done + "/" + fav + " ▶", "How many jobs " + who + " has finished for him in all. Every 3 is a level "
+                    + "(he trusts them with more); at " + fav + " they're his favorite. Click the left or right side, or type a number below.",
+                    act("jobs_done", String.valueOf(Math.max(0, done - 1))), act("jobs_done", String.valueOf(done + 1)));
+            quests.field("jobs", "Type how many jobs " + who + " has done for him in all (" + fav + " makes them his favorite), then click Set.");
+            quests.button("Set total jobs", "Sets " + who + "'s total jobs done to the number you typed above.",
+                    () -> { if (!jobs.getValue().isEmpty()) send("jobs_done", jobs.getValue()); });
         }
         if (sel != null && sel.getBoolean("vq")) {
             int vd = sel.getInt("vqDone"), vg = sel.getInt("vqGoal");
@@ -564,7 +572,7 @@ public final class AdminScreen extends Screen {
                 g.drawString(font, "x", p.x + W - 10, y + (r.height - 8) / 2, 0xFFFF6A6A, false);
             }
             if (r.field != null) {
-                EditBox box = r.field.equals("message") ? message : quest;
+                EditBox box = box(r.field);
                 box.render(g, mx, my, 0f);
             } else {
                 g.drawString(font, r.text, p.x + 6, y + (r.height - 8) / 2, r.color, false);
@@ -574,16 +582,21 @@ public final class AdminScreen extends Screen {
         }
     }
 
+    private EditBox box(String which) {
+        return which.equals("message") ? message : which.equals("jobs") ? jobs : quest;
+    }
+
     /** The text boxes sit in their rows (and hide with a folded panel). */
     private void placeFields() {
         message.visible = false;
         quest.visible = false;
+        jobs.visible = false;
         for (Panel p : panels) {
             if (FOLDED.contains(p.id)) continue;
             int y = p.y + HEAD + 2;
             for (Row r : p.rows) {
                 if (r.field != null) {
-                    EditBox box = r.field.equals("message") ? message : quest;
+                    EditBox box = box(r.field);
                     box.visible = true;
                     box.setX(p.x + 4);
                     box.setY(y + 2);
@@ -640,7 +653,7 @@ public final class AdminScreen extends Screen {
         Row r = rowAt(p, mx, my);
         if (r == null) return true;
         if (r.field != null) {
-            EditBox box = r.field.equals("message") ? message : quest;
+            EditBox box = box(r.field);
             setFocused(box);
             return box.mouseClicked(mx, my, button);
         }

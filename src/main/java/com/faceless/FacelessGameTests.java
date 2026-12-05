@@ -664,6 +664,8 @@ public class FacelessGameTests {
         helper.assertTrue(d.missionsDone == 7 && com.faceless.haunt.Proxy.level(d) == 2, "jobs done set");
         com.faceless.haunt.AdminPanel.run(player, "quest_progress", id, "4");
         helper.assertTrue(com.faceless.haunt.Proxy.Mission.byName(d.missionType) == null && d.missionsDone == 8, "reaching the goal finishes it");
+        com.faceless.haunt.AdminPanel.run(player, "jobs_done", id, String.valueOf(com.faceless.haunt.Favorite.JOBS));
+        helper.assertTrue(com.faceless.haunt.Favorite.is(d), "typing the full total makes them his favorite");
         helper.succeed();
     }
 

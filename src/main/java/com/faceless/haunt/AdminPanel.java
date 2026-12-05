@@ -287,9 +287,16 @@ public final class AdminPanel {
                 d.missionGoal = Math.max(Math.max(1, d.missionProgress + 1), Integer.parseInt(arg));
                 return who + " needs " + d.missionGoal + " now (" + d.missionProgress + " done).";
             }
-            case "jobs_done":
-                d.missionsDone = Math.max(0, Integer.parseInt(arg));
-                return who + " has done " + d.missionsDone + " jobs for him (level " + Proxy.level(d) + ").";
+            case "jobs_done": {
+                boolean was = Favorite.is(d);
+                d.missionsDone = Math.max(0, Math.min(99999, Integer.parseInt(arg)));
+                if (!was && d.missionsDone >= Favorite.JOBS) {
+                    if (!d.proxy) Proxy.become(p, d, now);
+                    Favorite.become(p, d, now);
+                    return who + " has done " + d.missionsDone + " jobs: they're his favorite now.";
+                }
+                return who + " has done " + d.missionsDone + " of " + Favorite.JOBS + " jobs for him (level " + Proxy.level(d) + ").";
+            }
             case "vq_progress": {
                 if (d.vqType.isEmpty()) return who + " has no work from his villagers right now.";
                 int n = Integer.parseInt(arg);
