@@ -1,6 +1,6 @@
 {
   "type": "minecraft:crafting_shaped",
-  "category": "building",
+  "category": "equipment",
   "pattern": [
     "w w",
     "www",
@@ -14,5 +14,6 @@
   "result": {
     "id": "faceless:hood",
     "count": 1
-  }
+  },
+  "group": "faceless_hood"
 }

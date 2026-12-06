@@ -21,6 +21,9 @@ public final class ModTabs {
                         out.accept(ModItems.KNIFE.get());
                         out.accept(ModItems.MASK.get());
                         out.accept(ModItems.HOOD.get());
+                        for (int c = 1; c < com.faceless.item.HoodItem.COLOURS.length; c++) {
+                            out.accept(com.faceless.item.HoodItem.coloured(new ItemStack(ModItems.HOOD.get()), c));
+                        }
                         out.accept(ModItems.CHARCOAL.get());
                         out.accept(ModItems.JOURNAL.get());
                         out.accept(ModItems.CAMCORDER.get());

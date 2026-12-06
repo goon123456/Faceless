@@ -81,6 +81,8 @@ public final class Proxy {
         STALK(true, 0),
         /** (His obsession.) Bring the one he's obsessed with his gift: drop it by their bed, or at their feet. */
         DELIVER_GIFT(true, 0),
+        /** The first thing he asks of everyone: make your own mask, hood and knife (he gives you nothing but the journal). */
+        CRAFT_KIT(false, Integer.MAX_VALUE),
         /** Empty a village: every villager in it, at the place he gives (the nearest village; or, for his obsession, theirs). */
         KILL_VILLAGE(false, 2);
 
@@ -95,7 +97,7 @@ public final class Proxy {
         }
 
         public boolean adminOnly() {
-            return this == SACRIFICE || this == CUSTOM;
+            return this == SACRIFICE || this == CUSTOM || this == CRAFT_KIT;
         }
 
         /** Only handed out for his obsession (with someone, or somewhere, to do it to), never picked at random. */
@@ -212,11 +214,54 @@ public final class Proxy {
         Him.whisper(player, "good. you work for me now.");
         player.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 160, 0, false, false));
         Net.send(player, new JumpscarePayload(1));
+        // All he gives is the journal. The face he left to tempt you was his: it goes back to him, and the first
+        // thing he asks is that you make your own (and the hood, and the knife).
+        takeHisMask(player);
         if (!player.getInventory().hasAnyMatching(st -> st.is(ModItems.JOURNAL.get()))) give(player, new ItemStack(ModItems.JOURNAL.get()));
-        if (!player.getInventory().hasAnyMatching(st -> st.is(ModItems.CHARCOAL.get()))) give(player, new ItemStack(ModItems.CHARCOAL.get()));
+        player.awardRecipesByKey(kitRecipes());
+        assign(player, data, now, Mission.CRAFT_KIT);
         data.nextMission = now + 200;
         data.nextProxyTalk = now + 20 * 90;
         Thirst.start(data, now);
+    }
+
+    /** The mask he left for them ("wear it."): it crumbles once it's done its work. */
+    private static void takeHisMask(ServerPlayer player) {
+        var inv = player.getInventory();
+        for (int i = 0; i < inv.getContainerSize(); i++) {
+            ItemStack st = inv.getItem(i);
+            Component name = st.get(DataComponents.CUSTOM_NAME);
+            if (st.is(ModItems.MASK.get()) && name != null && name.getString().equals(" wear it.")) {
+                inv.setItem(i, ItemStack.EMPTY);
+                player.level().playSound(null, player.blockPosition(), SoundEvents.TURTLE_EGG_BREAK, SoundSource.PLAYERS, 0.7f, 0.6f);
+                player.displayClientMessage(Component.literal("The mask crumbles in your hands.").withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC), true);
+            }
+        }
+    }
+
+    /** The recipes of the three things a proxy makes first (the hood in every colour of wool). */
+    static List<net.minecraft.resources.ResourceLocation> kitRecipes() {
+        List<net.minecraft.resources.ResourceLocation> list = new ArrayList<>();
+        list.add(com.faceless.Faceless.id("mask"));
+        list.add(com.faceless.Faceless.id("knife"));
+        list.add(com.faceless.Faceless.id("hood"));
+        for (int c = 1; c < com.faceless.item.HoodItem.COLOURS.length; c++) list.add(com.faceless.Faceless.id("hood_" + com.faceless.item.HoodItem.COLOURS[c]));
+        return list;
+    }
+
+    /** How many of the three (mask, hood, knife) they have, worn or carried. */
+    static int kitCount(ServerPlayer player) {
+        int n = 0;
+        var inv = player.getInventory();
+        if (inv.hasAnyMatching(st -> st.is(ModItems.MASK.get()))) n++;
+        if (inv.hasAnyMatching(st -> st.is(ModItems.HOOD.get()))) n++;
+        if (inv.hasAnyMatching(st -> st.is(ModItems.KNIFE.get()))) n++;
+        return n;
+    }
+
+    /** (For the game tests.) */
+    public static int kitCountForTest(ServerPlayer player) {
+        return kitCount(player);
     }
 
     /** No longer his (an op can do this). */
@@ -486,6 +531,10 @@ public final class Proxy {
                 }
                 where(player, data);
             }
+            case CRAFT_KIT -> {
+                data.missionGoal = 3;
+                data.missionDeadline = now + HauntData.DAY * 3;
+            }
             case SACRIFICE -> {
                 data.missionGoal = SACRIFICE_DIAMONDS;
                 data.missionTarget = BuiltInRegistries.ITEM.getKey(Items.DIAMOND).toString();
@@ -590,6 +639,7 @@ public final class Proxy {
             case STALK -> "follow " + data.missionTarget + ". close. never let them see you.";
             case DELIVER_GIFT -> "take " + data.missionTarget + " what i gave you. leave it by their bed.";
             case KILL_VILLAGE -> "there's a village that talks about me too much. empty it. every one.";
+            case CRAFT_KIT -> "that face was mine. make your own. a mask, a hood, a knife. then we begin.";
         };
     }
 
@@ -669,8 +719,24 @@ public final class Proxy {
 
                         Delivered: """);
                 case KILL_VILLAGE -> sb.append("Every villager there (within 64 blocks of the place). Killed: ");
+                case CRAFT_KIT -> sb.append("""
+                        He gives you nothing. Make them yourself
+                        (they're in your recipe book now):
+
+                        The mask: 5 bone meal, like a helmet
+                        with a chin (3 across the top, 2 at
+                        the sides, 1 under the middle).
+
+                        The hood: 8 wool of one colour, like a
+                        chestplate. Any colour. He doesn't care.
+
+                        The knife: an iron ingot above and to
+                        the right of a stick.
+
+                        Made: """);
             }
-            if (m != Mission.CUSTOM) {
+            if (m == Mission.CRAFT_KIT) sb.append(data.missionProgress).append(" / ").append(data.missionGoal);
+            else if (m != Mission.CUSTOM) {
                 sb.append(data.missionProgress).append(" / ").append(data.missionGoal);
                 sb.append("\n\nWear his mask").append(needsHood(data) ? " and the hood" : "").append(" while you work, or it doesn't count.");
             }
@@ -731,6 +797,15 @@ public final class Proxy {
                 }
             }
             if (m == Mission.SACRIFICE) sacrifice(player, data, now);
+            if (m == Mission.CRAFT_KIT) {
+                // (nothing to wear yet, so no scolding for a bare face: having all three is the whole job)
+                int have = kitCount(player);
+                if (have >= 3) complete(player, data, now);
+                else if (have != data.missionProgress) {
+                    data.missionProgress = have;
+                    com.faceless.config.FacelessConfig.hint(player, Component.literal(have + " / 3").withStyle(ChatFormatting.DARK_RED, ChatFormatting.ITALIC));
+                }
+            }
         }
         if (m == Mission.LURE) lure(player, data, now);
         if (m == Mission.STALK) stalk(player, data);
@@ -798,7 +873,7 @@ public final class Proxy {
 
     /** The hood is part of it once he's given you one (after your second job), or once you own one. */
     static boolean needsHood(HauntData data) {
-        return data.missionsDone >= 2;
+        return data.missionsDone >= 1; // (they made it themselves, first thing)
     }
 
     public static boolean wearingHood(ServerPlayer player) {
@@ -905,12 +980,11 @@ public final class Proxy {
     }
 
     /**
-     * What he gives for a job done: the knife after the first (only ever once), the hood after the second,
+     * What he gives for a job done: charcoal after the first (making their own mask, hood and knife),
      * then useful things for the work, better the more he trusts you. Charcoal only if you've none left.
      */
     static ItemStack reward(ServerPlayer player, HauntData data) {
-        if (data.missionsDone == 1) return named(new ItemStack(ModItems.KNIFE.get()), "for the work");
-        if (data.missionsDone == 2) return new ItemStack(ModItems.HOOD.get());
+        if (data.missionsDone == 1) return named(new ItemStack(ModItems.CHARCOAL.get()), "for my marks"); // (their first job: making their own things)
         int lvl = level(data);
         if (!player.getInventory().hasAnyMatching(s -> s.is(ModItems.CHARCOAL.get())) && player.getRandom().nextInt(3) == 0) {
             return new ItemStack(ModItems.CHARCOAL.get());

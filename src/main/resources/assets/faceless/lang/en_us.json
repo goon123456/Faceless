@@ -166,5 +166,20 @@
   "faceless.impale.pull": "PULL YOURSELF FREE",
   "faceless.impale.left": "%s branches still through you",
   "faceless.impale.hint": "Press SPACE when the line is in the pale mark",
-  "item.faceless.tape": "Tape"
+  "item.faceless.tape": "Tape",
+  "item.faceless.hood.white": "White Hood",
+  "item.faceless.hood.orange": "Orange Hood",
+  "item.faceless.hood.magenta": "Magenta Hood",
+  "item.faceless.hood.light_blue": "Light Blue Hood",
+  "item.faceless.hood.yellow": "Yellow Hood",
+  "item.faceless.hood.lime": "Lime Hood",
+  "item.faceless.hood.pink": "Pink Hood",
+  "item.faceless.hood.gray": "Gray Hood",
+  "item.faceless.hood.light_gray": "Light Gray Hood",
+  "item.faceless.hood.cyan": "Cyan Hood",
+  "item.faceless.hood.purple": "Purple Hood",
+  "item.faceless.hood.blue": "Blue Hood",
+  "item.faceless.hood.brown": "Brown Hood",
+  "item.faceless.hood.green": "Green Hood",
+  "item.faceless.hood.red": "Red Hood"
 }

@@ -669,6 +669,34 @@ public class FacelessGameTests {
         helper.succeed();
     }
 
+    /** A new proxy gets only the journal; the first job is to make a mask, a hood (any colour) and a knife. */
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void proxyMakesTheirOwnThings(GameTestHelper helper) {
+        ServerPlayer player = mock(helper);
+        var d = player.getData(com.faceless.registry.ModAttachments.HAUNT);
+        long now = helper.getLevel().getServer().overworld().getGameTime();
+        ItemStack his = new ItemStack(com.faceless.registry.ModItems.MASK.get());
+        his.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal(" wear it."));
+        player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, his);
+        com.faceless.haunt.Proxy.become(player, d, now);
+        var inv = player.getInventory();
+        helper.assertTrue(inv.countItem(com.faceless.registry.ModItems.JOURNAL.get()) == 1 && inv.countItem(com.faceless.registry.ModItems.MASK.get()) == 0
+                && inv.countItem(com.faceless.registry.ModItems.CHARCOAL.get()) == 0, "only the journal: his mask goes back to him");
+        helper.assertTrue(com.faceless.haunt.Proxy.Mission.byName(d.missionType) == com.faceless.haunt.Proxy.Mission.CRAFT_KIT && d.missionGoal == 3,
+                "the first job is to make their things");
+        helper.assertTrue(com.faceless.haunt.Proxy.journalText(d, now).contains("bone meal"), "the journal says how");
+        ItemStack hood = com.faceless.item.HoodItem.coloured(new ItemStack(com.faceless.registry.ModItems.HOOD.get()), 12);
+        helper.assertTrue(com.faceless.item.HoodItem.colour(hood) == 12 && com.faceless.item.HoodItem.wear(hood) == 0, "a blue hood");
+        com.faceless.item.HoodItem.setWear(hood, 2);
+        helper.assertTrue(com.faceless.item.HoodItem.colour(hood) == 12 && com.faceless.item.HoodItem.wear(hood) == 2, "wearing out keeps its colour");
+        helper.assertTrue(helper.getLevel().getServer().getRecipeManager().byKey(com.faceless.Faceless.id("hood_blue")).isPresent(), "there's a recipe for it");
+        inv.add(new ItemStack(com.faceless.registry.ModItems.MASK.get()));
+        inv.add(hood);
+        inv.add(new ItemStack(com.faceless.registry.ModItems.KNIFE.get()));
+        helper.assertTrue(com.faceless.haunt.Proxy.kitCountForTest(player) == 3, "all three made");
+        helper.succeed();
+    }
+
     /** Becoming a proxy, getting and finishing a mission, the reward, and the journal. */
     @GameTest(template = "empty", timeoutTicks = 100)
     public static void proxyPath(GameTestHelper helper) {
@@ -721,15 +749,21 @@ public class FacelessGameTests {
         helper.assertTrue(data.missionProgress == 0, "the wrong kind of work doesn't count");
         com.faceless.haunt.Proxy.progress(player, data, com.faceless.haunt.Proxy.Mission.KILL_VILLAGERS, data.missionGoal);
         helper.assertTrue(data.missionsDone == 1 && data.missionType.isEmpty(), "mission should be complete");
-        helper.assertTrue(player.getInventory().countItem(com.faceless.registry.ModItems.KNIFE.get()) == 1, "first reward is the knife");
+        helper.assertTrue(player.getInventory().countItem(com.faceless.registry.ModItems.KNIFE.get()) == 0
+                && player.getInventory().countItem(com.faceless.registry.ModItems.CHARCOAL.get()) >= 1, "he gives no knife (they make their own): charcoal");
         helper.assertTrue(data.proxyAnger == 0, "a job done properly calms him");
 
-        // The knife only ever comes once: lose it, and it's gone.
-        player.getInventory().clearOrCountMatchingItems(st -> st.is(com.faceless.registry.ModItems.KNIFE.get()), -1, player.inventoryMenu.getCraftSlots());
+        // From the second job on, the hood too (any colour of it).
         for (int job = 0; job < 2; job++) {
             com.faceless.haunt.Proxy.assign(player, data, now, com.faceless.haunt.Proxy.Mission.KILL_VILLAGERS);
-            if (job == 1) player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST,
-                    new ItemStack(com.faceless.registry.ModItems.HOOD.get())); // from the third job on, the hood too
+            if (job == 0) {
+                com.faceless.haunt.Proxy.progress(player, data, com.faceless.haunt.Proxy.Mission.KILL_VILLAGERS, 1);
+                helper.assertTrue(data.missionProgress == 0, "no hood: it doesn't count");
+                data.proxyAnger = 0;
+                data.lastScold = 0;
+                player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, com.faceless.item.HoodItem.coloured(
+                        new ItemStack(com.faceless.registry.ModItems.HOOD.get()), 15)); // (a red one)
+            }
             com.faceless.haunt.Proxy.progress(player, data, com.faceless.haunt.Proxy.Mission.KILL_VILLAGERS, data.missionGoal);
         }
         helper.assertTrue(data.missionsDone == 3, "three jobs done: " + data.missionsDone);
@@ -1795,6 +1829,7 @@ public class FacelessGameTests {
         long now = level.getServer().overworld().getGameTime();
         data.proxy = true;
         player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(com.faceless.registry.ModItems.MASK.get()));
+        player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(com.faceless.registry.ModItems.HOOD.get()));
         var M = com.faceless.haunt.Proxy.Mission.class;
 
         com.faceless.haunt.Proxy.assign(player, data, now, com.faceless.haunt.Proxy.Mission.BRING_BODY);
