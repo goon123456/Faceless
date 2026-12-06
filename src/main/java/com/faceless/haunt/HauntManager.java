@@ -354,6 +354,20 @@ public final class HauntManager {
                     .then(Commands.argument("player", net.minecraft.commands.arguments.EntityArgument.player())
                             .executes(ctx -> cmdScare(ctx, kind, net.minecraft.commands.arguments.EntityArgument.getPlayer(ctx, "player")))));
         }
+        // /faceless scare jumpscare [rush|behind|grab|fakeout]: his face on your screen, that way (none given: any of them).
+        var jump = Commands.literal("jumpscare").executes(ctx -> {
+            com.faceless.network.Net.send(ctx.getSource().getPlayerOrException(), new com.faceless.network.JumpscarePayload(4));
+            return 1;
+        });
+        String[] ways = {"rush", "behind", "grab", "fakeout"};
+        for (int i = 0; i < ways.length; i++) {
+            int which = i + 1;
+            jump.then(Commands.literal(ways[i]).executes(ctx -> {
+                com.faceless.network.Net.send(ctx.getSource().getPlayerOrException(), new com.faceless.network.JumpscarePayload(4 | which << 4));
+                return 1;
+            }));
+        }
+        scare.then(jump);
         // /faceless scare cheesepull [player] [half|spine|head]: he comes for them and tears them apart (they really die).
         // half (or waist): in two at the waist; spine (or split): down the middle; head: the head off. None given: half or spine.
         var cheese = Commands.literal("cheesepull");

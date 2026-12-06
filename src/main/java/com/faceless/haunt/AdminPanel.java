@@ -140,9 +140,12 @@ public final class AdminPanel {
                         ? "He's behind " + who + "." : "He's already busy with " + who + ".";
             case "tear":
                 return Butcher.tear(p, Butcher.Kind.valueOf(arg)) ? "He's behind " + who + "." : "He's already busy with " + who + ".";
-            case "jumpscare":
-                Net.send(p, new JumpscarePayload(4));
-                return "His face, on " + who + "'s screen.";
+            case "jumpscare": {
+                // (which kind, if they chose: 1 the rush, 2 behind them, 3 the grab, 4 the fake-out; see client/Jumpscares)
+                int which = arg.isEmpty() ? 0 : Math.max(0, Math.min(4, Integer.parseInt(arg)));
+                Net.send(p, new JumpscarePayload(4 | which << 4));
+                return "His face, on " + who + "'s screen" + (which == 2 ? " (when they turn round)." : which == 4 ? " (when they think it's over)." : ".");
+            }
             case "nightmare":
                 return Nightmare.begin(p) ? who + " is in one of his nightmares: he's behind them in the dark. Keep him in sight but "
                         + "don't stare, and in half a minute or so they wake up." : "No room for him near " + who + ".";

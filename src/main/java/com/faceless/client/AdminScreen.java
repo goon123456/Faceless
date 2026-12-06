@@ -245,7 +245,11 @@ public final class AdminScreen extends Screen {
                         b == null ? null : nice(b), b == null ? null : scareTip(b, who), b == null ? null : act("scare", b));
             }
         }
-        him.button("Jumpscare", "His face fills " + who + "'s screen, with a scream.", act("jumpscare", ""));
+        him.button("Jumpscare", "His face fills " + who + "'s screen, with a scream. Which way it happens is picked at random (the four below).", act("jumpscare", ""));
+        him.pair("  rush", "After a beat of black, he comes out of the dark straight at " + who + " and is far too close.", act("jumpscare", "1"),
+                "behind them", "Breathing at " + who + "'s back, and nothing else, until they turn round. If they won't, he turns them.", act("jumpscare", "2"));
+        him.pair("  grab", "His arms come in from the edges of " + who + "'s screen, close on them, and wrench them round to face him.", act("jumpscare", "3"),
+                "fake-out", "A heartbeat and static build up on " + who + "'s screen, then stop. Nothing. A few seconds later, he's there.", act("jumpscare", "4"));
         him.button("Nightmare", "Puts " + who + " in one of his nightmares, right now: everything goes black around them and he's standing "
                 + "close by, behind them if he can be. He only moves while they look away (they hear him step closer); staring at him "
                 + "too long, or letting him reach them, and he has them (his face, a scream). Keep him in sight without staring "

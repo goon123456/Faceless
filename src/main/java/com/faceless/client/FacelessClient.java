@@ -130,6 +130,9 @@ public class FacelessClient {
         NeoForge.EVENT_BUS.addListener(ScareClient::onClientTick);
         NeoForge.EVENT_BUS.addListener(StaticEffect::onCameraAngles);
         NeoForge.EVENT_BUS.addListener(StaticEffect::onComputeFov);
+        NeoForge.EVENT_BUS.addListener(Jumpscares::onClientTick);
+        NeoForge.EVENT_BUS.addListener(Jumpscares::onCameraAngles);
+        NeoForge.EVENT_BUS.addListener(Jumpscares::onComputeFov);
 
         NeoForge.EVENT_BUS.addListener(HimHud::onGuiLayer);
         NeoForge.EVENT_BUS.addListener(HimHud::onInteract);
@@ -195,6 +198,7 @@ public class FacelessClient {
         event.registerBelowAll(Faceless.id("mask_view"), MaskView::render);
         event.registerBelowAll(Faceless.id("camcorder"), CamcorderView::render);
         event.registerAboveAll(Faceless.id("static"), StaticEffect::render);
+        event.registerAboveAll(Faceless.id("jumpscare"), Jumpscares::render);
         event.registerAboveAll(BackstabClient.LETTERBOX, BackstabClient::renderLetterbox);
         event.registerAbove(net.neoforged.neoforge.client.gui.VanillaGuiLayers.HOTBAR, Faceless.id("him_hotbar"), HimHud::render);
     }

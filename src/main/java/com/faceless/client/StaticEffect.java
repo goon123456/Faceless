@@ -70,13 +70,14 @@ public final class StaticEffect {
         }
     }
 
-    /** Called from the jumpscare packet. */
+    /** Called from the jumpscare packet: his face, one way or another (see Jumpscares). */
     public static void jumpscare(int strength) {
-        jumpscareTicks = 20 + strength * 6;
+        Jumpscares.start(strength);
+    }
+
+    /** The static, all at once (his face is on the screen). */
+    public static void spike() {
         level = 1f;
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.screen instanceof PageScreen) mc.setScreen(null); // he doesn't wait for you to finish reading
-        mc.getSoundManager().play(SimpleSoundInstance.forUI(ModSounds.JUMPSCARE.get(), 1.0f, 1.0f));
     }
 
     /** Called from the blackout packet. */
