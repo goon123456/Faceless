@@ -205,11 +205,9 @@ public final class Jumpscares {
         hit = 0;
         shake = 9f * force;
         punch = 1f;
-        float pitch = 0.88f + R.nextFloat() * 0.22f;
-        sound(ModSounds.JUMPSCARE.get(), 1f, pitch);
-        // (the same scream again, an octave down and a hair late, under it: it lands in the chest)
-        sound(ModSounds.JUMPSCARE.get(), 0.9f, pitch * 0.5f);
-        sound(ModSounds.SIGHTING_STING.get(), 1f, 0.6f);
+        // (one of four recordings, a little higher or lower each time, with the low sting under it)
+        sound(ModSounds.JUMPSCARE.get(), 1f, 0.94f + R.nextFloat() * 0.12f);
+        sound(ModSounds.SIGHTING_STING.get(), 0.6f, 0.6f);
         StaticEffect.spike();
     }
 

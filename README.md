@@ -336,6 +336,8 @@ These sounds are public domain (CC0) recordings from [OpenGameArt](https://openg
 
 All other sounds are synthesized by `tools/GenSounds.java`.
 
+The jumpscare screams are licensed samples from Splice (not public domain): "jumpscare vocal ghoul yell 02" and "jumpscare metal distorted friction 02" and "Asylum Jump Scare Hit 3" by Epic Stock Media, and "creature scream front" by Field & Foley. They are used under the mod owner's Splice licence as part of the mod and may not be taken out and reused on their own.
+
 Owl and wolf recordings (public domain, US federal government works, from Wikimedia Commons): "Barred Owl, Yellowstone National Park" (National Park Service) and "Wolf howls" (US Fish and Wildlife Service); cut by `tools/import_night_sounds.py`. Crickets, tree frogs, a pig frog, a common poorwill and a spotted owl from the National Park Service Sound Gallery (public domain), and "Crickets Ambient Noise - loopable" by Wolfgang_ (OpenGameArt, CC0); cut by `tools/import_night_chorus.py`.
 
 ## Art

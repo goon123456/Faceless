@@ -19,7 +19,10 @@
   },
   "jumpscare": {
     "sounds": [
-      "faceless:jumpscare"
+      "faceless:jumpscare1",
+      "faceless:jumpscare2",
+      "faceless:jumpscare3",
+      "faceless:jumpscare4"
     ]
   },
   "whisper": {
