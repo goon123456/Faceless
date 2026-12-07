@@ -94,6 +94,11 @@ public final class ClientHooks {
         AdminScreen.show(state);
     }
 
+    /** How frightened a villager near you is, and of what (see VillagerPose). */
+    public static void villagerMood(int villager, int mood, int target) {
+        VillagerPose.set(villager, mood, target);
+    }
+
     public static void backstab(int attacker, int victim, boolean start) {
         BackstabClient.onPayload(attacker, victim, start);
     }

@@ -14,7 +14,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /**
  * Right after a creature's model is animated, a body's stand-in gets its limbs laid the way its ragdoll lies (see
  * client/RagdollPose); someone on one of his branches, with a knife, or in a backstab is posed for it; and his people
- * are stood their own way (client/ProxyPose). Everything else is left exactly as it was.
+ * are stood their own way (client/ProxyPose); a frightened villager shows it (client/VillagerPose). Everything else is
+ * left exactly as it was.
  */
 @Mixin(LivingEntityRenderer.class)
 public abstract class LivingEntityRendererMixin<T extends LivingEntity, M extends EntityModel<T>> {
@@ -32,5 +33,6 @@ public abstract class LivingEntityRendererMixin<T extends LivingEntity, M extend
         com.faceless.client.KnifeBody.afterSetupAnim(entity, this.model, partial);
         com.faceless.client.ProxyPose.afterSetupAnim(entity, this.model, partial);
         com.faceless.client.BackstabPose.afterSetupAnim(entity, this.model, partial);
+        com.faceless.client.VillagerPose.afterSetupAnim(entity, this.model, partial);
     }
 }

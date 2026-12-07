@@ -37,7 +37,6 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.gossip.GossipType;
-import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.animal.IronGolem;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.player.Player;
@@ -255,8 +254,7 @@ public final class VillageLife {
 
     /** They run from {@code from}, as if it had hurt them. */
     static void panic(Villager v, LivingEntity from) {
-        v.getBrain().setMemoryWithExpiry(MemoryModuleType.HURT_BY_ENTITY, from, 100L);
-        v.getBrain().setMemoryWithExpiry(MemoryModuleType.HURT_BY, v.damageSources().generic(), 100L);
+        Nerves.frighten(v, from, 100);
     }
 
     // ================================================================ missing
@@ -425,6 +423,7 @@ public final class VillageLife {
                 p.sendSystemMessage(Component.literal("<" + Villagers.soul(w).name + "> ").withStyle(ChatFormatting.GRAY)
                         .append(Component.literal(pool[r.nextInt(pool.length)]).withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC)));
                 NEXT_WHISPER.put(p.getUUID(), now + 20 * 90);
+                if (sure >= 2) Nerves.point(w, p, 44); // (once they're sure enough of it to point)
             }
         }
     }

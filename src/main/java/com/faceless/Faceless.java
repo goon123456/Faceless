@@ -122,6 +122,8 @@ public class Faceless {
         NeoForge.EVENT_BUS.addListener(com.faceless.village.VillagerTalk::onLogout);
         NeoForge.EVENT_BUS.addListener(com.faceless.village.VillagerTalk::onServerStopped);
         NeoForge.EVENT_BUS.addListener(com.faceless.village.VillageLife::onServerTick);
+        NeoForge.EVENT_BUS.addListener(com.faceless.village.Nerves::onServerTick);
+        NeoForge.EVENT_BUS.addListener(com.faceless.village.Nerves::onStartTracking);
         NeoForge.EVENT_BUS.addListener(com.faceless.village.VillagerQuests::onPlace);
         NeoForge.EVENT_BUS.addListener(com.faceless.village.VillagerQuests::onUseBlock);
         NeoForge.EVENT_BUS.addListener(com.faceless.village.VillagerQuests::onDeath);
@@ -221,6 +223,9 @@ public class Faceless {
                         () -> com.faceless.client.PageCounter.update(payload.count(), payload.started())));
         registrar.playToClient(com.faceless.network.ForestHudPayload.TYPE, com.faceless.network.ForestHudPayload.CODEC,
                 (payload, context) -> context.enqueueWork(() -> com.faceless.client.ForestClient.update(payload)));
+        registrar.playToClient(com.faceless.network.VillagerMoodPayload.TYPE, com.faceless.network.VillagerMoodPayload.CODEC,
+                (payload, context) -> context.enqueueWork(
+                        () -> com.faceless.client.ClientHooks.villagerMood(payload.villager(), payload.mood(), payload.target())));
         registrar.playToClient(com.faceless.network.BackstabPayload.TYPE, com.faceless.network.BackstabPayload.CODEC,
                 (payload, context) -> context.enqueueWork(
                         () -> com.faceless.client.ClientHooks.backstab(payload.attacker(), payload.victim(), payload.start())));

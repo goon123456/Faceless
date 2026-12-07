@@ -42,6 +42,7 @@ public class FacelessClient {
         modBus.addListener(MaskLift::onAddLayers);
         modBus.addListener(ImpalePose::onAddLayers);
         modBus.addListener(VillagerKnife::onAddLayers);
+        modBus.addListener(VillagerPose::onAddLayers);
         modBus.addListener((net.neoforged.fml.event.lifecycle.FMLClientSetupEvent e) -> e.enqueueWork(MaskLift::registerProperty));
         modBus.addListener((net.neoforged.fml.event.lifecycle.FMLClientSetupEvent e) -> e.enqueueWork(CamcorderView::hookFirstPersonModel));
         // the camcorder held up to the eye while filming (its own model: see models/item/camcorder_filming.json)
@@ -63,6 +64,9 @@ public class FacelessClient {
         NeoForge.EVENT_BUS.addListener(BackstabPose::onRenderPost);
         NeoForge.EVENT_BUS.addListener(VillagerMaskFit::onRenderPre);
         NeoForge.EVENT_BUS.addListener(VillagerMaskFit::onRenderPost);
+        NeoForge.EVENT_BUS.addListener(VillagerPose::onRenderPost);
+        NeoForge.EVENT_BUS.addListener(VillagerPose::onClientTick);
+        NeoForge.EVENT_BUS.addListener(VillagerPose::onLoggingOut);
         NeoForge.EVENT_BUS.addListener(MaskView::onRightClickEmpty);
         NeoForge.EVENT_BUS.addListener(CamcorderView::onComputeFov);
         NeoForge.EVENT_BUS.addListener(CamcorderView::onRenderHand);

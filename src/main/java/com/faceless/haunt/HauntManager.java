@@ -789,7 +789,16 @@ public final class HauntManager {
             event.getDispatcher().register(Commands.literal("faceless").requires(src -> src.hasPermission(2))
                     .then(Commands.literal("dev")
                             .then(Commands.literal("dummy").executes(ctx -> com.faceless.DevTools.dummy(ctx.getSource().getPlayerOrException())))
-                            .then(Commands.literal("heal").executes(ctx -> com.faceless.DevTools.heal(ctx.getSource().getPlayerOrException())))));
+                            .then(Commands.literal("heal").executes(ctx -> com.faceless.DevTools.heal(ctx.getSource().getPlayerOrException())))
+                            // (run as a villager: they're frightened this way, of whoever's nearest, for this long)
+                            .then(Commands.literal("mood").then(Commands.argument("mood", IntegerArgumentType.integer(0, 5))
+                                    .then(Commands.argument("seconds", IntegerArgumentType.integer(1, 600)).executes(ctx ->
+                                            com.faceless.DevTools.mood(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "mood"),
+                                                    IntegerArgumentType.getInteger(ctx, "seconds"), null))
+                                            .then(Commands.argument("of", net.minecraft.commands.arguments.EntityArgument.entity()).executes(ctx ->
+                                                    com.faceless.DevTools.mood(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "mood"),
+                                                            IntegerArgumentType.getInteger(ctx, "seconds"),
+                                                            net.minecraft.commands.arguments.EntityArgument.getEntity(ctx, "of")))))))));
         }
     }
 

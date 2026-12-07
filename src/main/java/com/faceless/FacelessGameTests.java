@@ -697,6 +697,41 @@ public class FacelessGameTests {
         });
     }
 
+    /**
+     * A frightened villager stays frightened for as long as we said (left to itself the game calms them within a
+     * second), is uneasy for a while after, and a caged one begs whoever comes near.
+     */
+    @GameTest(template = "empty", timeoutTicks = 220)
+    public static void villagersStayFrightened(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = mock(helper);
+        BlockPos stand = helper.absolutePos(new BlockPos(2, 1, 4));
+        player.moveTo(stand.getX() + 0.5, stand.getY(), stand.getZ() + 0.5);
+        var v = net.minecraft.world.entity.EntityType.VILLAGER.create(level);
+        BlockPos at = helper.absolutePos(new BlockPos(2, 1, 1));
+        v.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+        level.addFreshEntity(v);
+        com.faceless.village.Villagers.soul(v).kind = com.faceless.village.VillagerSoul.ORDINARY;
+        var caged = com.faceless.village.Captives.make(level, helper.absolutePos(new BlockPos(4, 1, 3)));
+        level.addFreshEntity(caged);
+        var panic = net.minecraft.world.entity.schedule.Activity.PANIC;
+        helper.runAfterDelay(5, () -> com.faceless.village.Nerves.frighten(v, player, 80));
+        helper.runAfterDelay(55, () -> {
+            int mood = com.faceless.village.Nerves.mood(v);
+            helper.assertTrue(v.getBrain().isActive(panic), "still running, two and a half seconds on");
+            helper.assertTrue(mood == com.faceless.village.Nerves.PANIC || mood == com.faceless.village.Nerves.COWER, "and it shows (" + mood + ")");
+            helper.assertTrue(com.faceless.village.Nerves.mood(caged) == com.faceless.village.Nerves.BEG,
+                    "the caged one begs (" + com.faceless.village.Nerves.mood(caged) + ")");
+        });
+        helper.runAfterDelay(170, () -> {
+            helper.assertTrue(!v.getBrain().isActive(panic), "it wears off");
+            helper.assertTrue(com.faceless.village.Nerves.mood(v) == com.faceless.village.Nerves.NERVOUS,
+                    "but they stay uneasy (" + com.faceless.village.Nerves.mood(v) + ")");
+            level.getServer().getPlayerList().remove(player);
+            helper.succeed();
+        });
+    }
+
     /** The admin panel can change how much of a quest someone has done, how much it needs, and how many jobs they've finished. */
     @GameTest(template = "empty", timeoutTicks = 60)
     public static void adminEditsQuestAmounts(GameTestHelper helper) {

@@ -35,6 +35,15 @@ public final class DevTools {
         return 1;
     }
 
+    /** The villager this is run as: frightened that way (see village/Nerves) of {@code of}; or of him if he's about, or else whoever's nearest. */
+    public static int mood(net.minecraft.commands.CommandSourceStack source, int mood, int seconds, @javax.annotation.Nullable net.minecraft.world.entity.Entity of) {
+        if (!(source.getEntity() instanceof net.minecraft.world.entity.npc.Villager v) || !(v.level() instanceof ServerLevel level)) return 0;
+        net.minecraft.world.entity.Entity what = of;
+        if (what == null) for (var him : level.getEntitiesOfClass(com.faceless.entity.FacelessEntity.class, v.getBoundingBox().inflate(48))) what = him;
+        if (what == null) what = level.getNearestPlayer(v, 48);
+        return com.faceless.village.Nerves.force(v, mood, what, seconds * 20);
+    }
+
     /** A stand-in second player (no one behind it), just in front of you, facing away, holding the knife. */
     public static int dummy(ServerPlayer you) {
         ServerLevel level = you.serverLevel();
