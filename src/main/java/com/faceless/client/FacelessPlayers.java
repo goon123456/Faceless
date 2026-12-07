@@ -32,6 +32,8 @@ public final class FacelessPlayers {
     public static final KeyMapping STEP = new KeyMapping("key.faceless.step", InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_V, "key.categories.misc");
     private static FacelessModel model;
+    /** Each one's walk: how far their own walk had got when last drawn, his stride (see FacelessModel.gait), how much they're off the ground, and when that was. */
+    private static final java.util.WeakHashMap<Player, float[]> GAIT = new java.util.WeakHashMap<>();
 
     public static void set(Collection<UUID> players) {
         PLAYERS.clear();
@@ -100,8 +102,24 @@ public final class FacelessPlayers {
         ps.scale(k, k, k);
         ps.scale(-1f, -1f, 1f);
         ps.translate(0f, -1.501f, 0f);
-        model.pose(Mth.wrapDegrees(head - body), Mth.lerp(pt, p.xRotO, p.getXRot()), p.tickCount + pt, agitation, 0f, p.getId(),
-                p.walkAnimation.position(pt), Math.min(1f, p.walkAnimation.speed(pt)));
+        // their stride, from how far they've walked (his legs are longer than theirs: fewer, longer steps)
+        float age = p.tickCount + pt, walked = p.walkAnimation.position(pt), speed = Math.min(1f, p.walkAnimation.speed(pt));
+        float[] g = GAIT.computeIfAbsent(p, x -> new float[] {walked, 0f, 0f, age});
+        float pace = speed / 4f / k, step = com.faceless.entity.FacelessEntity.stepLength(pace);
+        float further = walked - g[0], dt = Mth.clamp(age - g[3], 0f, 5f);
+        if (further > 0f && further < 2f) g[1] += further / 4f / k / (2f * step);
+        boolean air = !p.onGround() && !p.isPassenger() && !p.onClimbable() && !p.isInWater();
+        g[2] += ((air ? 1f : 0f) - g[2]) * Math.min(1f, dt * 0.25f);
+        g[0] = walked;
+        g[3] = age;
+        model.gait = g[1];
+        model.stepLength = step * 16f;
+        model.walking = Math.min(1f, speed * 1.4f) * (1f - g[2]);
+        model.shuffling = 0f;
+        model.dangling = g[2];
+        model.pace = pace;
+        model.turning = 0f;
+        model.pose(Mth.wrapDegrees(head - body), Mth.lerp(pt, p.xRotO, p.getXRot()), age, agitation, 0f, p.getId());
         VertexConsumer vc = event.getMultiBufferSource().getBuffer(model.renderType(TEXTURE));
         model.renderToBuffer(ps, vc, event.getPackedLight(), OverlayTexture.NO_OVERLAY);
         ps.popPose();

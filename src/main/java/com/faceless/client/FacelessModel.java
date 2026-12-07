@@ -21,6 +21,7 @@ import net.minecraft.world.entity.Entity;
  * Arms that hang past the knees, with a joint too many (two elbows), ending in long three-jointed fingers and a
  * thumb, that twitch. They wave, slowly and boneless; they beckon, the long fingers curling; one holds a child's hand.
  * His chest rises and falls. Now and then his head snaps to one side and slowly straightens.
+ * When he walks, he walks: long steps, each foot put down and left where it is while he goes over it.
  * The jacket's tails and its open front move in the wind; the shoulders are padded, the collar turned up.
  * Six long tapering tendrils drift behind him like seaweed (and three more hang from the small of his back, down to the ground); they curl over his shoulders toward
  * you as you come closer, and lash when he's about to take you.
@@ -56,7 +57,7 @@ public class FacelessModel extends HierarchicalModel<FacelessEntity> {
     private final ModelPart[] upperArm = new ModelPart[2], forearm = new ModelPart[2], wrist = new ModelPart[2], hand = new ModelPart[2];
     private final ModelPart[][] finger = new ModelPart[2][FINGERS], fingerMid = new ModelPart[2][FINGERS], fingerTip = new ModelPart[2][FINGERS];
     private final ModelPart[] thumb = new ModelPart[2], thumbTip = new ModelPart[2];
-    private final ModelPart[] thigh = new ModelPart[2], shin = new ModelPart[2];
+    private final ModelPart[] thigh = new ModelPart[2], shin = new ModelPart[2], shoe = new ModelPart[2];
     private final ModelPart[][] tendrils = new ModelPart[TENDRILS][SEGMENTS];
 
     // ---- holding someone (set by FacelessRenderer before each frame; zero otherwise)
@@ -78,6 +79,14 @@ public class FacelessModel extends HierarchicalModel<FacelessEntity> {
     public float gestureTime, gestureWeight;
     /** 0..1: he's keeping his hands to himself (luring you: waving, beckoning, a child by the hand), so he doesn't reach for you. */
     public float calm;
+
+    // ---- walking (set before each frame by whoever draws him: setupAnim for him, FacelessPlayers for a player as him)
+    /** How far through his stride he is, in whole strides (two steps); and how long one step is, in model pixels. */
+    public float gait, stepLength = 19f;
+    /** 0..1 each: walking; turning on the spot (his feet shuffle round); off the ground (his legs hang). */
+    public float walking, shuffling, dangling;
+    /** How fast he's going (blocks a tick), and how fast he's turning (degrees a tick, + to his right). */
+    public float pace, turning;
 
     /** Shoulder to the second elbow (the bone that bends), and on to where the hand closes (held straight when he grips). */
     private static final float UPPER_ARM = 12f, FOREARM_TO_GRIP = 23f;
@@ -131,6 +140,7 @@ public class FacelessModel extends HierarchicalModel<FacelessEntity> {
             thumbTip[s] = thumb[s].getChild("tip");
             thigh[s] = root.getChild(sides[s] + "_leg");
             shin[s] = thigh[s].getChild("shin");
+            shoe[s] = shin[s].getChild("shoe");
         }
         for (int i = 0; i < TENDRILS; i++) {
             ModelPart part = torso.getChild("tendril_" + i);
@@ -248,10 +258,20 @@ public class FacelessModel extends HierarchicalModel<FacelessEntity> {
         feelWind(entity);
         float dist = distanceToCamera(entity);
         com.faceless.entity.ScarePose sp = scare;
-        tendrilClock = sp != null ? sp.tendrilClock : Float.NaN;
+        float lashNow = sp != null ? sp.lash : lash(dist) * (1f - calm);
+        // (his tendrils' own time runs faster the nearer he is to striking: counted up as it goes, so it never jumps)
+        tendrilClock = sp != null ? sp.tendrilClock : flow(entity, age, 1f + 3f * lashNow);
         extraCurl = sp != null ? sp.tendrilCurl : 0f;
-        pose(netHeadYaw, headPitch, age, sp != null ? sp.agitation : agitation(dist), sp != null ? sp.lash : lash(dist) * (1f - calm),
-                entity.getId(), limbSwing, limbSwingAmount);
+        // how he's walking, from the ground he's covered (see FacelessEntity.clientMotion); put somewhere by hand, he isn't
+        float pt = Mth.clamp(age - entity.tickCount, 0f, 1f);
+        gait = Mth.lerp(pt, entity.gaitO, entity.gait);
+        walking = sp != null ? 0f : Mth.lerp(pt, entity.walkingO, entity.walking);
+        shuffling = sp != null ? 0f : Mth.lerp(pt, entity.shufflingO, entity.shuffling);
+        pace = Mth.lerp(pt, entity.paceO, entity.pace);
+        turning = sp != null ? 0f : Mth.lerp(pt, entity.turningO, entity.turning);
+        stepLength = FacelessEntity.stepLength(pace) * 16f;
+        dangling = 0f;
+        pose(netHeadYaw, headPitch, age, sp != null ? sp.agitation : agitation(dist), lashNow, entity.getId());
         tendrilClock = Float.NaN;
         extraCurl = 0f;
         applyGesture();
@@ -602,11 +622,14 @@ public class FacelessModel extends HierarchicalModel<FacelessEntity> {
      */
     private void applyGrip(float age) {
         if (grip <= 0f) return;
+        // (where things are as he stands, in the frame of his upper body as it is now: leaning into a walk, swaying)
+        org.joml.Matrix4f inv = new org.joml.Matrix4f().translate(upper.x, upper.y, upper.z).rotateZYX(upper.zRot, upper.yRot, upper.xRot)
+                .translate(0f, -HIP_Y, 0f).invert();
         for (int s = 0; s < 2; s++) {
             float g = grip * armGrip[s];
             if (g <= 0f) continue;
             float out = s == 0 ? -1f : 1f; // his right arm is at -x
-            org.joml.Vector3f dir = new org.joml.Vector3f(gripAt[s]).sub(SHOULDER_X[s], SHOULDER_Y, 0f);
+            org.joml.Vector3f dir = inv.transformPosition(new org.joml.Vector3f(gripAt[s])).sub(SHOULDER_X[s], SHOULDER_Y, 0f);
             float d = dir.length();
             if (d < 1e-3f) continue;
             dir.div(d);
@@ -632,7 +655,7 @@ public class FacelessModel extends HierarchicalModel<FacelessEntity> {
             float cf = Mth.cos(fore), sf = Mth.sin(fore);
             org.joml.Vector3f fy = new org.joml.Vector3f(ay).mul(cf).fma(sf, az);  // the forearm's own axes
             org.joml.Vector3f fz = new org.joml.Vector3f(az).mul(cf).fma(-sf, ay);
-            org.joml.Vector3f w = squeeze[s];
+            org.joml.Vector3f w = inv.transformDirection(new org.joml.Vector3f(squeeze[s]));
             float twist = (float) Math.atan2(w.dot(ax), w.dot(fz));
             if (Math.abs(w.dot(fy)) > 0.999f) twist = 0f;
 
@@ -686,49 +709,120 @@ public class FacelessModel extends HierarchicalModel<FacelessEntity> {
     }
 
     /**
-     * Poses him.
+     * Poses him. How he's walking comes from {@link #gait}, {@link #walking} and the rest, set beforehand.
      * @param a       0..1: how close you are. Tendrils curl over his shoulders toward you.
      * @param lash    0..1: he's about to take you. Everything moves faster and reaches for you.
      * @param seed    makes each of him move a little differently (the entity id).
-     * @param walk    leg swing, only used when a player who became Faceless walks; he himself never walks.
      */
-    public void pose(float netHeadYaw, float headPitch, float age, float a, float lash, int seed, float walk, float walkAmount) {
+    public void pose(float netHeadYaw, float headPitch, float age, float a, float lash, int seed) {
         root.getAllParts().forEach(ModelPart::resetPose);
         float phase = (seed * 37) % 1000;
+        float w = Mth.clamp(walking, 0f, 1f), round = Mth.clamp(shuffling, 0f, 1f) * (1f - w);
+        float stride = Mth.TWO_PI * gait;
 
-        // ---- breathing: the chest swells and settles, the open jacket moves with it
-        float breath = Mth.sin(age * 0.05f + phase);
+        // ---- breathing: in, held a moment, out slower, then nothing for a while. The chest swells and settles, the
+        // open jacket moves with it, his shoulders rise.
+        float breath = breath(age + phase);
         torso.zScale = 1f + 0.05f * breath;
         torso.xScale = 1f + 0.015f * breath;
         leftFlap.yRot = -0.22f - 0.05f * breath - 0.04f * Mth.sin(age * 0.021f + phase);
         rightFlap.yRot = 0.22f + 0.05f * breath + 0.04f * Mth.sin(age * 0.023f + phase);
         leftFlap.xRot = rightFlap.xRot = -0.04f - 0.02f * breath;
         tie.xRot = -0.05f - 0.03f * breath;
-        // the wind in his jacket: the tails lift and ripple, the open front blows back or swings to one side
+        // the wind in his jacket: the tails lift and ripple, the open front blows back or swings to one side (walking
+        // makes its own wind, from in front)
+        float ahead = windBack - 3.5f * pace * w;
         float gust = 0.6f + 0.4f * Mth.sin(age * 0.09f + phase) * Mth.sin(age * 0.031f + 1f);
-        float flutter = Mth.sin(age * (0.35f + 0.25f * windStrength) + phase) * (0.02f + 0.07f * windStrength + 0.08f * lash);
+        float flutter = Mth.sin(age * (0.35f + 0.25f * windStrength) + phase) * (0.02f + 0.07f * windStrength + 0.08f * lash + 0.05f * w);
         for (int s = 0; s < 2; s++) {
             float own = Mth.sin(age * 0.04f + s * 2.2f + phase) * 0.03f; // (hanging, never quite still)
-            float lift = Math.max(0f, windBack) * 0.15f + Math.max(0f, -windBack) * 0.55f; // blown back from in front
-            tail[s].xRot = 0.1f + own + gust * lift + (s == 0 ? flutter : -flutter) + 0.25f * lash;
+            float lift = Math.max(0f, ahead) * 0.15f + Math.max(0f, -ahead) * 0.55f; // blown back from in front
+            // (and they swing off the backs of his legs as he walks)
+            float kick = 0.1f * w * Math.max(0f, Mth.cos(stride + (s == 0 ? Mth.PI : 0f) - 0.6f));
+            tail[s].xRot = 0.1f + own + gust * lift + (s == 0 ? flutter : -flutter) + 0.25f * lash + kick;
             tail[s].zRot = windSide * 0.3f * gust + (s == 0 ? 0.03f : -0.03f);
         }
-        float back = Math.max(0f, -windBack) * 0.5f * gust;
+        float back = Math.max(0f, -ahead) * 0.5f * gust;
         leftFlap.yRot -= back + Math.max(0f, windSide) * 0.25f * gust;
         rightFlap.yRot += back + Math.max(0f, -windSide) * 0.25f * gust;
         tie.zRot = windSide * 0.35f * gust + flutter * 0.5f;
-        tie.xRot -= Math.max(0f, -windBack) * 0.3f * gust;
+        tie.xRot -= Math.max(0f, -ahead) * 0.3f * gust;
 
-        // ---- the head: tilted wrong, and every so often it snaps further and slowly comes back
-        head.yRot = netHeadYaw * Mth.DEG_TO_RAD;
-        head.xRot = headPitch * Mth.DEG_TO_RAD;
-        float cycle = (age + phase * 3f) % 240f;
-        float snap = cycle < 2f ? cycle / 2f : cycle < 70f ? 1f - (cycle - 2f) / 68f : 0f;
-        snap = snap * snap * (3f - 2f * snap); // ease out
+        // ---- legs: standing, they're still. Walking, each foot is put down ahead of him, stays where it's put while he
+        // goes over it, and is picked up behind and carried through, the knee bending to do it; his hips rise over the
+        // standing leg and sink between steps. Turning on the spot, his feet pick up and come down where they are.
+        float reachHalf = 0.6f * stepLength * w;                                 // how far ahead of his hips, and behind, a foot gets
+        float legReach = 2f * LEG_BONE - 0.4f * w;
+        float low = (float) Math.sqrt(Math.max(1f, legReach * legReach - reachHalf * reachHalf)); // hips to ankle, both feet down
+        float high = Math.min(2f * LEG_BONE - 0.7f * w, low + 2.4f);                             // and over the standing leg
+        float between = 0.5f + 0.5f * Mth.cos(2f * (stride - Mth.TWO_PI * 0.05f));               // 1 between steps, 0 over a leg
+        float hipHeight = high - (high - low) * between - 0.5f * round;
+        float drop = 2f * LEG_BONE - hipHeight;
+        for (int s = 0; s < 2; s++) {
+            float f = gait + s * 0.5f;
+            f -= Mth.floor(f);
+            float z, lift, pitch;
+            if (f < 0.6f) {
+                // on the ground: heel first, flat, then up onto the toe as it's left behind
+                float u = f / 0.6f;
+                z = -reachHalf + 2f * reachHalf * u;
+                lift = 0f;
+                pitch = -0.3f * (1f - Ease.smooth(u / 0.2f)) + 0.55f * Ease.smooth(Ease.span(u, 0.7f, 1f));
+            } else {
+                // carried through: off the toe, the knee leading, the toe coming up to meet the ground
+                float u = (f - 0.6f) / 0.4f;
+                z = reachHalf - 2f * reachHalf * Ease.smooth(u);
+                lift = (float) Math.pow(Mth.sin(Mth.PI * u), 0.8) * ((1.6f + 0.2f * reachHalf) * w + 2.4f * round);
+                pitch = Mth.lerp(Ease.smooth(u), 0.55f, -0.3f);
+            }
+            pitch *= Math.max(w, 0.5f * round);
+            // (the ankle rides up as the foot tips onto its toe or its heel: whichever's down stays on the ground)
+            lift += pitch > 0f ? 3.2f * Mth.sin(pitch) : 1.5f * Mth.sin(-pitch);
+            float y = hipHeight - lift;
+            float d = Math.min((float) Math.sqrt(y * y + z * z), 2f * LEG_BONE);
+            float toFoot = (float) Math.atan2(z, y), bend = (float) Math.acos(Mth.clamp(d / (2f * LEG_BONE), -1f, 1f));
+            thigh[s].xRot = toFoot - bend;
+            shin[s].xRot = 2f * bend;
+            shoe[s].xRot = pitch - toFoot - bend;
+            thigh[s].y += drop;
+            // off the ground (a player as him, in the air): they hang, one a little ahead of the other, toes down
+            if (dangling > 0f) {
+                float sway = 0.05f * Mth.sin(age * 0.11f + s * 2.4f);
+                thigh[s].xRot = Mth.lerp(dangling, thigh[s].xRot, (s == 0 ? -0.28f : 0.06f) + sway);
+                shin[s].xRot = Mth.lerp(dangling, shin[s].xRot, (s == 0 ? 0.5f : 0.3f) - sway);
+                shoe[s].xRot = Mth.lerp(dangling, shoe[s].xRot, 0.6f);
+            }
+        }
+
+        // ---- everything above his hips: never quite still (a slow sway, his feet staying where they are); walking, it
+        // leans into it, rolls over the leg he's standing on, and turns against his stride
+        float lean = (0.035f + 0.5f * pace) * w;
+        float twist = (0.09f + 0.45f * pace) * w * Mth.cos(stride);
+        float roll = -0.035f * w * Mth.sin(stride - Mth.TWO_PI * 0.05f);
+        upper.y += drop;
+        upper.xRot = Mth.sin(age * 0.019f + seed * 1.7f) * 0.009f + lean;
+        upper.zRot = Mth.sin(age * 0.027f + seed) * 0.012f + roll;
+        upper.yRot = twist;
+
+        // ---- the head: tilted wrong. Every so often (never on a beat) it draws a little the other way, snaps over,
+        // shivers, is held there, and comes slowly upright. It stays level while the rest of him walks.
+        float snap = headSnap(age, seed);
         float snapSide = (seed & 1) == 0 ? 1f : -1f;
-        head.zRot = 0.16f + Mth.sin(age * 0.031f) * 0.04f + snapSide * 0.55f * snap;
+        head.yRot = netHeadYaw * Mth.DEG_TO_RAD - 0.9f * twist;
+        head.xRot = headPitch * Mth.DEG_TO_RAD - 0.8f * lean + 0.06f * Math.abs(snap);
+        head.zRot = 0.16f + Mth.sin(age * 0.031f) * 0.04f + snapSide * snap - 0.7f * roll;
+        head.y -= 0.12f * (breath + 1f);
+        if (scare == null && lash > 0f) {
+            // about to take you: it won't hold still (too fast to follow)
+            float fit = lash * lash;
+            head.zRot += Ease.shake(age * 2.6f, seed) * 0.3f * fit;
+            head.yRot += Ease.shake(age * 3.1f, seed + 5) * 0.2f * fit;
+            head.xRot += Ease.shake(age * 2.2f, seed + 9) * 0.1f * fit;
+        }
 
-        // ---- arms: hanging, elbows soft, reaching forward when he lashes
+        // ---- arms: hanging, elbows soft, reaching forward when he lashes; walking, they swing against his legs, long
+        // and late, each joint behind the one above
+        float armSwing = (0.14f + 1.3f * pace) * w;
         for (int s = 0; s < 2; s++) {
             // a slow, long pendulum from the shoulder; each joint below follows a beat later, like something
             // hanging rather than held (and the two arms never quite together)
@@ -736,48 +830,52 @@ public class FacelessModel extends HierarchicalModel<FacelessEntity> {
             float sway = Mth.sin(t0) * 0.06f + Mth.sin(t0 * 0.37f + 1.3f) * 0.03f;
             float lag1 = Mth.sin(t0 - 0.9f) * 0.05f, lag2 = Mth.sin(t0 - 1.8f) * 0.06f, lag3 = Mth.sin(t0 - 2.6f) * 0.07f;
             float out = s == 0 ? 1f : -1f;
-            upperArm[s].xRot = sway - 1.1f * lash;
-            upperArm[s].zRot = out * (0.05f + 0.02f * Mth.sin(t0 * 0.61f)) * (1f + 0.5f * lash);
-            forearm[s].xRot = -0.1f + lag1 - 0.25f * lash;
+            float with = s == 0 ? 0f : Mth.PI; // (his right arm goes forward with his left leg)
+            upperArm[s].y -= 0.3f * (breath + 1f);
+            upperArm[s].xRot = sway - 1.1f * lash + armSwing * Mth.cos(stride + with - 0.25f);
+            upperArm[s].zRot = out * (0.05f + 0.02f * Mth.sin(t0 * 0.61f)) * (1f + 0.5f * lash) + out * 0.03f * w;
+            // (turning, they're left behind a little)
+            upperArm[s].zRot += Mth.clamp(turning * 0.012f, -0.12f, 0.12f) * (1f - w);
+            forearm[s].xRot = -0.1f + lag1 - 0.25f * lash - armSwing * (0.5f - 0.5f * Mth.cos(stride + with - 0.85f));
             forearm[s].zRot = out * -0.015f * Mth.sin(t0 * 0.8f - 1f);
             // the second elbow bends a little too, the wrong way now and then
-            wrist[s].xRot = -0.08f + lag2 - 0.05f * Mth.sin(age * 0.017f + s * 2.3f + phase) - 0.2f * lash;
-            hand[s].xRot = -0.05f + lag3;
+            wrist[s].xRot = -0.08f + lag2 - 0.05f * Mth.sin(age * 0.017f + s * 2.3f + phase) - 0.2f * lash
+                    - armSwing * (0.3f - 0.3f * Mth.cos(stride + with - 1.5f));
+            hand[s].xRot = -0.05f + lag3 + armSwing * 0.4f * Mth.cos(stride + with - 2.2f);
             hand[s].zRot = out * 0.04f * Mth.sin(t0 * 1.3f - 2f);
             for (int f = 0; f < FINGERS; f++) {
-                // A twitch: a sharp curl that only happens now and then.
+                int order = fromThumb(s, f);
+                // Hanging a little curled, never still. Now and then the fingers of one hand close one after another,
+                // the little finger first, and open again; now and then one jerks on its own.
+                float drum = drum(age + phase, seed + s * 31, order);
                 float t = Mth.sin(age * 0.37f + f * 1.9f + s * 4.3f + phase);
                 float twitch = (float) Math.pow(Math.max(0f, t), 24);
-                float slow = 0.08f * Mth.sin(age * 0.06f + f * 0.8f + s);
-                finger[s][f].xRot = -0.1f - slow - 0.7f * twitch - 0.25f * lash;
-                fingerMid[s][f].xRot = -0.08f - slow * 0.8f - 0.6f * twitch - 0.25f * lash;
-                fingerTip[s][f].xRot = -0.12f - slow - 0.8f * twitch - 0.3f * lash;
-                finger[s][f].zRot = -(f - 1.5f) * 0.09f * (1f + lash); // fanned a little
+                float slow = 0.07f * Mth.sin(age * 0.06f + f * 0.8f + s);
+                float curl = 0.14f + slow + 0.75f * drum + 0.35f * twitch;
+                finger[s][f].xRot = curl * 0.8f - 0.4f * lash;
+                fingerMid[s][f].xRot = curl - 0.35f * lash;
+                fingerTip[s][f].xRot = curl * 0.9f - 0.4f * lash;
+                finger[s][f].zRot = -(f - 1.5f) * 0.09f * (1f + lash) * (1f - 0.6f * drum); // fanned a little
             }
             thumb[s].zRot = (s == 0 ? -1f : 1f) * 0.3f;
-            thumb[s].xRot = -0.1f - 0.05f * Mth.sin(age * 0.05f + s);
-            thumbTip[s].xRot = -0.15f;
-        }
-
-        // ---- legs: still, unless a Faceless player is walking
-        for (int s = 0; s < 2; s++) {
-            float swing = Mth.cos(walk * 0.4f + s * Mth.PI) * 0.6f * walkAmount;
-            thigh[s].xRot = swing;
-            shin[s].xRot = Math.max(0f, -swing) * 0.9f;
+            thumb[s].xRot = 0.05f - 0.05f * Mth.sin(age * 0.05f + s);
+            thumbTip[s].xRot = 0.1f;
         }
 
         // ---- tendrils: always alive. A slow wave runs from root to tip, like seaweed in a current.
         float speed = 1f + 3f * lash;
         // (their own time: his age, run faster the nearer he is to striking; or a clock that's kept for him, which never jumps)
         float flow = Float.isNaN(tendrilClock) ? age * speed : tendrilClock;
-        for (int i = RISING; i < TENDRILS; i++) hang(i, age, a, lash, flow);
+        // left behind as he turns, streaming back as he walks, and jolted by each step
+        float drag = Mth.clamp(turning * 0.02f, -0.3f, 0.3f);
+        for (int i = RISING; i < TENDRILS; i++) hang(i, age, a, lash, flow, drag, w, stride);
         for (int i = 0; i < RISING; i++) {
             tendrils[i][0].visible = (hiddenTendrils & (1 << i)) == 0;
             float side = (i - (RISING - 1) / 2f) / ((RISING - 1) / 2f); // -1 .. 1
             ModelPart base = tendrils[i][0];
             // Fanned out wide behind him, a little above the shoulders.
-            base.yRot = side * (0.85f + 0.25f * a + 0.3f * lash) + Mth.sin(flow * 0.017f + i * 1.7f) * 0.12f;
-            base.xRot = 0.22f + 0.18f * Mth.sin(age * 0.013f + i) + 0.12f * a + (i % 2) * 0.12f;
+            base.yRot = side * (0.85f + 0.25f * a + 0.3f * lash) * (1f - 0.3f * w) + Mth.sin(flow * 0.017f + i * 1.7f) * 0.12f + drag;
+            base.xRot = 0.22f + 0.18f * Mth.sin(age * 0.013f + i) + 0.12f * a + (i % 2) * 0.12f - 0.1f * w;
             base.zRot = side * 0.35f;
             for (int j = 1; j < SEGMENTS; j++) {
                 ModelPart seg = tendrils[i][j];
@@ -787,11 +885,65 @@ public class FacelessModel extends HierarchicalModel<FacelessEntity> {
                 // a second, slower ripple under the first, so no two tendrils, and no two moments, move the same
                 float under = Mth.sin(flow * 0.019f + i * 2.7f - j * 0.23f) * amp * 0.45f;
                 // Curl: each joint bends a little further over his shoulders, toward whoever is close.
-                float curl = 0.01f + 0.09f * a + 0.07f * lash + 0.06f * extraCurl;
-                seg.xRot = curl + Mth.sin(wave) * amp + under;
-                seg.yRot = Mth.cos(wave * 0.8f + i * 2.1f) * amp * 0.8f + under * 0.5f;
+                float curl = 0.01f + 0.09f * a + 0.07f * lash + 0.06f * extraCurl - 0.012f * w;
+                float jolt = 0.02f * w * Mth.sin(2f * stride - j * 0.55f + i);
+                seg.xRot = curl + Mth.sin(wave) * amp + under + jolt;
+                seg.yRot = Mth.cos(wave * 0.8f + i * 2.1f) * amp * 0.8f + under * 0.5f + drag * 0.12f;
             }
         }
+    }
+
+    /** His breath at {@code t} ticks, -1 (out) .. 1 (in): in, held, out slower, and a while with nothing before the next. */
+    private static float breath(float t) {
+        float c = t % 126f;
+        if (c < 0f) c += 126f;
+        float x = c < 44f ? Ease.smooth(c / 44f) : c < 54f ? 1f : c < 106f ? 1f - Ease.smooth((c - 54f) / 52f) : 0f;
+        return 2f * x - 1f;
+    }
+
+    /**
+     * How far over his head's gone (radians, before it's given a side): nothing, most of the time. Then it draws back a
+     * little, snaps over past where it's going, shivers, is held there a while, and comes slowly upright. When, how far,
+     * how long and which way are different every time, and for each of him.
+     */
+    private static float headSnap(float age, int seed) {
+        float t = age + ((seed * 37) % 1000) * 3f;
+        int slot = Mth.floor(t / 130f);
+        float out = 0f;
+        for (int k = slot - 1; k <= slot; k++) { // (the last one may still be coming upright)
+            if (Ease.hash(k, seed + 7) < -0.25f) continue;
+            float u = t - (k * 130f + (Ease.hash(k, seed + 11) * 0.5f + 0.5f) * 70f);
+            if (u < 0f || u > 112f) continue;
+            float side = Ease.hash(k, seed + 13) > -0.45f ? 1f : -1f; // (mostly his usual side)
+            float size = 0.34f + 0.3f * (Ease.hash(k, seed + 17) * 0.5f + 0.5f);
+            float hold = 8f + 30f * (Ease.hash(k, seed + 19) * 0.5f + 0.5f);
+            float x;
+            if (u < 4f) x = -0.12f * Ease.smooth(u / 4f);
+            else if (u < 4f + hold) x = -0.12f + 1.12f * Ease.spring(u - 4f, 0.22f, 0.5f);
+            else x = (-0.12f + 1.12f * Ease.spring(hold, 0.22f, 0.5f)) * (1f - Ease.smooth((u - 4f - hold) / 66f));
+            out += side * size * x;
+        }
+        return out;
+    }
+
+    /** 0..1: how far closed finger {@code order} (0 the first finger .. 3 the little one) is, drumming: the little finger goes first. */
+    private static float drum(float t, int seed, int order) {
+        int slot = Mth.floor(t / 58f);
+        if (Ease.hash(slot, seed + 23) < 0.05f) return 0f;
+        float u = t - (slot * 58f + (Ease.hash(slot, seed + 29) * 0.5f + 0.5f) * 24f) - (3 - order) * 2.3f;
+        return Ease.hump(u, 0f, 2.6f, 10f);
+    }
+
+    private static final java.util.WeakHashMap<Entity, float[]> FLOW = new java.util.WeakHashMap<>();
+
+    /** A clock that runs at {@code speed} (1: with his age), counted up from one drawing of him to the next: it never jumps when the speed changes. */
+    private static float flow(Entity entity, float age, float speed) {
+        float[] f = FLOW.computeIfAbsent(entity, e -> new float[] {age, age});
+        float dt = age - f[0];
+        if (dt < 0f || dt > 40f) dt = 0f; // (the first time, or not drawn for a while)
+        f[0] = age;
+        f[1] += dt * speed;
+        return f[1];
     }
 
     /** The wind where he stands, turned into his own frame (for his jacket). */
@@ -812,13 +964,14 @@ public class FacelessModel extends HierarchicalModel<FacelessEntity> {
      * swaying and coiling a little at the tip. Close to you they lift off the ground and feel toward you; about to
      * take you, they whip out with the rest.
      */
-    private void hang(int i, float age, float a, float lash, float flow) {
+    private void hang(int i, float age, float a, float lash, float flow, float drag, float w, float stride) {
         tendrils[i][0].visible = (hiddenTendrils & (1 << i)) == 0;
         float side = (i - RISING - 1f); // -1, 0, 1
         float lift = 0.6f * a + 1.2f * lash; // (0 hanging .. up and out)
         ModelPart base = tendrils[i][0];
-        base.yRot = side * (0.35f + 0.25f * a + 0.4f * lash) + Mth.sin(flow * 0.013f + i * 2.3f) * 0.15f;
-        base.xRot = -0.55f + 0.12f * Mth.sin(age * 0.011f + i) + 0.35f * lift;
+        base.yRot = side * (0.35f + 0.25f * a + 0.4f * lash) + Mth.sin(flow * 0.013f + i * 2.3f) * 0.15f + drag;
+        // (walking, they trail out behind him off the ground)
+        base.xRot = -0.55f + 0.12f * Mth.sin(age * 0.011f + i) + 0.35f * lift + 0.22f * w;
         base.zRot = side * 0.2f;
         for (int j = 1; j < SEGMENTS; j++) {
             ModelPart seg = tendrils[i][j];
@@ -827,8 +980,8 @@ public class FacelessModel extends HierarchicalModel<FacelessEntity> {
             // drooping, each joint a little further down, the tip curling back on itself now and then
             float droop = -0.07f * (1f - Math.min(1f, lift)) + 0.04f * lift;
             float coil = j > SEGMENTS - 4 ? 0.12f * Mth.sin(age * 0.023f + i * 3.1f) : 0f;
-            seg.xRot = droop + Mth.sin(wave) * amp + coil;
-            seg.yRot = Mth.cos(wave * 0.7f + i * 1.7f) * amp * 0.9f;
+            seg.xRot = droop * (1f - 0.5f * w) + Mth.sin(wave) * amp + coil + 0.02f * w * Mth.sin(2f * stride - j * 0.55f + i);
+            seg.yRot = Mth.cos(wave * 0.7f + i * 1.7f) * amp * 0.9f + drag * 0.12f;
         }
     }
 

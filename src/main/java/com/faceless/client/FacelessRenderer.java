@@ -103,9 +103,10 @@ public class FacelessRenderer extends MobRenderer<FacelessEntity, FacelessModel>
 
     @Override
     public void render(FacelessEntity entity, float yaw, float partial, PoseStack pose, MultiBufferSource buffers, int light) {
-        // He doesn't walk into view: he's suddenly there, the picture of him catching for a moment (there, not there,
-        // there; drawn out too tall, then settling). And he's never quite still: the whole length of him sways, barely.
-        float since = entity.tickCount + partial;
+        // He doesn't walk into view: he's suddenly there, the picture of him catching like a bad signal (there, not
+        // there, a little to one side, drawn out too tall; then it holds). When he goes it's the same, the other way:
+        // what's left of him tears, thins and is pulled up into nothing.
+        float now = entity.tickCount + partial, since = now - entity.arrivedAt;
         com.faceless.entity.ScarePose sp = entity.scare;
         getModel().scare = sp;
         if (sp != null) {
@@ -122,15 +123,31 @@ public class FacelessRenderer extends MobRenderer<FacelessEntity, FacelessModel>
             }
             return;
         }
-        if (since < 7f && ((int) since & 1) == 1 && entity.grabbedAt < 0) return;
-        pose.pushPose();
-        float settle = Mth.clamp(since / 10f, 0f, 1f);
-        pose.scale(1f, 1f + 0.16f * (1f - settle) * (1f - settle), 1f);
-        float lean = Mth.sin(since * 0.027f + entity.getId()) * 0.7f, tip = Mth.sin(since * 0.019f + entity.getId() * 1.7f) * 0.5f;
+        int id = entity.getId(), frame = Mth.floor(now * 2f); // (the picture changes twice a tick)
+        float fade = entity.fadingFrom < 0 ? 0f : Mth.clamp((now - entity.fadingFrom) / FacelessEntity.FADE_TICKS, 0f, 1f);
+        float tall = 1f, thin = 1f, slip = 0f;
         if (entity.grabbedAt < 0) {
-            pose.mulPose(com.mojang.math.Axis.ZP.rotationDegrees(lean));
-            pose.mulPose(com.mojang.math.Axis.XP.rotationDegrees(tip));
+            if (fade > 0f) {
+                if (Ease.hash(frame, id + 3) * 0.5f + 0.5f < 0.12f + 0.8f * fade) return;
+                tall += 0.9f * fade * fade;
+                thin -= 0.8f * fade * fade;
+                slip = Ease.hash(frame, id + 1) * 0.3f * fade;
+            } else if (since < 16f) {
+                float catching = 1f - since / 11f;
+                // (not for the first moment at all: he's still being put where he's to stand)
+                if (since < 1.5f || (catching > 0f && Ease.hash(frame, id) * 0.5f + 0.5f < 0.6f * catching)) return;
+                tall += 0.2f * (float) Math.exp(-0.3f * since) * Mth.cos(Mth.TWO_PI * 0.09f * since);
+                thin = 1f / (float) Math.sqrt(tall);
+                float loose = Mth.clamp(1f - since / 8f, 0f, 1f);
+                slip = Ease.hash(frame, id + 1) * 0.3f * loose * loose;
+            }
         }
+        pose.pushPose();
+        if (slip != 0f) {
+            float side = Mth.rotLerp(partial, entity.yBodyRotO, entity.yBodyRot) * Mth.DEG_TO_RAD;
+            pose.translate(Mth.cos(side) * slip, 0f, Mth.sin(side) * slip);
+        }
+        pose.scale(thin, tall, thin);
         try {
             draw(entity, yaw, partial, pose, buffers, light);
         } finally {

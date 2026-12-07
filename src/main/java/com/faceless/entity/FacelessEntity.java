@@ -50,6 +50,114 @@ public class FacelessEntity extends PathfinderMob {
             net.minecraft.network.syncher.SynchedEntityData.defineId(FacelessEntity.class, net.minecraft.network.syncher.EntityDataSerializers.COMPOUND_TAG);
     /** Client: when (our ticks) he began what he's doing with his hands, and when he stopped (-1 while he's still at it). */
     public int gestureFrom = -1, gestureTo = -1;
+    // ---- client: how he's moving, worked out from where he is each tick (his model walks by it)
+    /** How far through his stride he is, in whole strides (two steps): it only goes on as he covers ground (or shuffles round). */
+    public float gait, gaitO;
+    /** 0..1: he's walking; and 0..1: he's turning on the spot (his feet shuffle round). */
+    public float walking, walkingO, shuffling, shufflingO;
+    /** How fast he's going (blocks a tick, smoothed), and how fast he's turning (degrees a tick, smoothed; + to his right). */
+    public float pace, paceO, turning, turningO;
+    /** The tick he was last suddenly somewhere (when he first appeared, or was put somewhere else): the picture of him catches. */
+    public int arrivedAt;
+    /** Only ever on your own side: what's left of him for a moment after he's gone (the tick it began; -1: he's really there). */
+    public int fadingFrom = -1;
+    /** How long what's left of him lasts, in ticks. */
+    public static final int FADE_TICKS = 9;
+
+    /** One step's length (blocks) at a pace: long and unhurried, longer the faster he goes. */
+    public static float stepLength(float pace) {
+        return Mth.clamp(0.95f + 3.4f * pace, 1.0f, 1.7f);
+    }
+
+    /** Each tick, on your side: his stride, from the ground he actually covered. */
+    private void clientMotion() {
+        gaitO = gait;
+        walkingO = walking;
+        shufflingO = shuffling;
+        paceO = pace;
+        turningO = turning;
+        if (fadingFrom >= 0) return; // (what's left of him: held as he was)
+        double dx = getX() - xo, dz = getZ() - zo;
+        float moved = (float) Math.sqrt(dx * dx + dz * dz);
+        float turned = Mth.wrapDegrees(yBodyRot - yBodyRotO);
+        // (put somewhere by hand, or sliding in from far off: that isn't walking)
+        boolean stepping = moved > 0.01f && moved < 0.5f && scare == null;
+        boolean round = !stepping && Math.abs(turned) > 2.5f && Math.abs(turned) < 40f && scare == null && tickCount - arrivedAt > 6;
+        pace += ((stepping ? moved : 0f) - pace) * 0.3f;
+        turning += ((Math.abs(turned) < 40f ? turned : 0f) - turning) * 0.35f;
+        if (stepping) gait += moved / (2f * stepLength(pace));
+        else if (round) gait += Math.abs(turned) / 130f;
+        else if (walking > 0.02f || shuffling > 0.02f) {
+            // stopping: the foot that's in the air comes down (his stride runs on to the next footfall, and no further)
+            float next = (float) Math.ceil(gait * 2f - 0.02f) / 2f + 0.05f;
+            gait = Math.min(next, gait + 0.035f);
+        }
+        walking += ((stepping ? 1f : 0f) - walking) * (stepping ? 0.35f : 0.22f);
+        shuffling += ((round ? 1f : 0f) - shuffling) * 0.3f;
+        if (walking < 0.002f) walking = 0f;
+        if (shuffling < 0.002f) shuffling = 0f;
+    }
+
+    /** He doesn't slide in from wherever he was: he's just there. */
+    @Override
+    public void lerpTo(double x, double y, double z, float yRot, float xRot, int steps) {
+        if (level().isClientSide && distanceToSqr(x, y, z) > 2.5 * 2.5) {
+            setPos(x, y, z);
+            setRot(yRot, xRot);
+            setOldPosAndRot();
+            yBodyRot = yBodyRotO = yHeadRot = yHeadRotO = yRot;
+            arrivedAt = tickCount;
+            walking = walkingO = shuffling = shufflingO = pace = paceO = turning = turningO = 0f;
+            steps = 1;
+        } else if (level().isClientSide && tickCount - arrivedAt < 5) {
+            // (only just there: already facing the way he faces, not seen turning to it)
+            setRot(yRot, xRot);
+            yRotO = yBodyRot = yBodyRotO = yRot;
+        }
+        super.lerpTo(x, y, z, yRot, xRot, steps);
+    }
+
+    @Override
+    public void lerpHeadTo(float yaw, int steps) {
+        if (level().isClientSide && tickCount - arrivedAt < 5) yHeadRot = yHeadRotO = yaw;
+        super.lerpHeadTo(yaw, steps);
+    }
+
+    /**
+     * Your side: his body faces the way he was turned, as he was turned (the game would leave it where it was until his
+     * head had dragged it round, or he'd started to move, and then swing it all at once).
+     */
+    @Override
+    protected float tickHeadTurn(float yRot, float animStep) {
+        if (!level().isClientSide) return super.tickHeadTurn(yRot, animStep);
+        yBodyRot = getYRot();
+        return animStep;
+    }
+
+    /**
+     * What's left of him for a moment after he's gone (your side only): standing exactly as {@code him} stood, doing
+     * what he was doing, and coming apart.
+     */
+    public void fadeFrom(FacelessEntity him) {
+        tickCount = him.tickCount;
+        moveTo(him.getX(), him.getY(), him.getZ(), him.getYRot(), him.getXRot());
+        setOldPosAndRot();
+        yBodyRot = yBodyRotO = him.yBodyRot;
+        yHeadRot = yHeadRotO = him.yHeadRot;
+        entityData.set(GESTURE, him.entityData.get(GESTURE));
+        entityData.set(LEAVING, him.entityData.get(LEAVING));
+        entityData.set(CHILD, him.entityData.get(CHILD).copy());
+        entityData.set(CAMERA_ONLY, him.entityData.get(CAMERA_ONLY));
+        gestureFrom = him.gestureFrom;
+        gestureTo = him.gestureTo;
+        gait = gaitO = him.gait;
+        walking = walkingO = him.walking;
+        shuffling = shufflingO = him.shuffling;
+        pace = paceO = him.pace;
+        turning = turningO = 0f;
+        arrivedAt = him.arrivedAt;
+        fadingFrom = tickCount;
+    }
     /** Only ever on your own side, and only on the one that's put in your face (see client/Jumpscares): how he's held this frame. */
     @Nullable public ScarePose scare;
     private int unrecordedTicks;
@@ -213,6 +321,9 @@ public class FacelessEntity extends PathfinderMob {
     private Gesture gestureKind = Gesture.NONE;
     private int gesturePhase, phaseTicks, seenTicks, outOfSight, waitTicks, stuck, glanceBack;
     private double startDistance = -1, lastDistance = -1, walked;
+    /** 0..1: how far he's got up to speed since he set off; and the tick he last took a step. */
+    private float going;
+    private int lastStep = -100;
     private Vec3 heading = Vec3.ZERO;
     /** Where he's taking you (the foot of his tree), and where he'll stand beside it. */
     @Nullable private net.minecraft.core.BlockPos leadTree;
@@ -395,7 +506,8 @@ public class FacelessEntity extends PathfinderMob {
         float body = getYRot();
         float at = (float) (Mth.atan2(victim.getZ() - getZ(), victim.getX() - getX()) * (180.0 / Math.PI)) - 90f;
         int when = gesturePhase == LEADING ? phaseTicks % 200 : phaseTicks;
-        boolean glancing = when >= glanceBack && when < glanceBack + 35;
+        // (as he turns to go his head stays on you a moment longer than the rest of him)
+        boolean glancing = (when >= glanceBack && when < glanceBack + 35) || (gesturePhase == WALKING_AWAY && when < 12);
         float head = glancing ? body + Mth.clamp(Mth.wrapDegrees(at - body), -80f, 80f) : body;
         setYHeadRot(Mth.approachDegrees(getYHeadRot(), head, 9f));
     }
@@ -423,17 +535,28 @@ public class FacelessEntity extends PathfinderMob {
         Vec3 d = dir.multiply(1, 0, 1);
         if (d.lengthSqr() < 1e-6) return false;
         d = d.normalize();
+        // He turns before he goes (he doesn't slide off sideways); and he gets going over a few steps, not all at once.
+        if (tickCount - lastStep > 4) going = 0f;
+        lastStep = tickCount;
+        Vec3 toward = heading.lengthSqr() < 1e-6 ? d : heading;
+        float off = Math.abs(Mth.wrapDegrees((float) (Mth.atan2(toward.z, toward.x) * (180.0 / Math.PI)) - 90f - getYRot()));
+        boolean turningFirst = off > 55f;
+        if (!turningFirst) going = Math.min(1f, going + 0.07f);
+        double go = turningFirst ? 0.0 : speed * going * (off > 25f ? 0.6 : 1.0);
         for (float turn : new float[] {0f, 0.45f, -0.45f, 0.9f, -0.9f, 1.4f, -1.4f}) {
             Vec3 h = d.yRot(turn);
+            // (is there a way on, a full step that way; then as much of it as he's up to)
             double nx = getX() + h.x * speed, nz = getZ() + h.z * speed;
             Double y = groundAt(nx, nz, getY());
             if (y == null || y - getY() > 1.05 || getY() - y > 3.5) continue;
             if (!fits(nx, y, nz)) continue;
-            setPos(nx, y, nz);
-            walked += speed;
+            double mx = getX() + h.x * go, mz = getZ() + h.z * go;
+            Double my = go >= speed ? y : groundAt(mx, mz, getY());
+            if (my != null && Math.abs(my - getY()) <= 3.5 && fits(mx, my, mz)) setPos(mx, my, mz);
+            walked += go;
             heading = heading.lengthSqr() < 1e-6 ? h : heading.add(h.subtract(heading).scale(0.25)).normalize();
             float yaw = (float) (Mth.atan2(heading.z, heading.x) * (180.0 / Math.PI)) - 90f;
-            setYRot(Mth.approachDegrees(getYRot(), yaw, 12f));
+            setYRot(Mth.approachDegrees(getYRot(), yaw, off > 60f ? 9f : off > 20f ? 7f : 5f));
             setYBodyRot(getYRot());
             setXRot(0f);
             stuck = 0;
@@ -500,7 +623,10 @@ public class FacelessEntity extends PathfinderMob {
     @Override
     public void tick() {
         super.tick();
-        if (level().isClientSide) return;
+        if (level().isClientSide) {
+            clientMotion();
+            return;
+        }
         if (getHealth() < getMaxHealth()) setHealth(getMaxHealth()); // even if something writes his health directly
         if (tickCount % 30 == 5) com.faceless.world.Wards.ring((ServerLevel) level(), position()); // wind chimes know
         if (frozen) return; // (held where he is, for looking at: see /faceless him)
