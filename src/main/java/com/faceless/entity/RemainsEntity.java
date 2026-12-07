@@ -7,6 +7,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MoverType;
@@ -50,10 +51,15 @@ public class RemainsEntity extends Entity {
     private static final EntityDataAccessor<Integer> PARTNER = SynchedEntityData.defineId(RemainsEntity.class, EntityDataSerializers.INT);
     /** 0..1: how far the blood has spread from the cut (none while they're still whole). */
     private static final EntityDataAccessor<Float> BLOOD_LEVEL = SynchedEntityData.defineId(RemainsEntity.class, EntityDataSerializers.FLOAT);
+    /** 0..1: how hard he's hauling on it this moment (it comes in heaves: see death/TearCurve). */
+    private static final EntityDataAccessor<Float> STRAIN = SynchedEntityData.defineId(RemainsEntity.class, EntityDataSerializers.FLOAT);
     /** Client: smooth movement between the server's updates. */
     private double lerpX, lerpY, lerpZ;
     private int lerpSteps;
     public float tiltO, tiltNow;
+    /** Client: the same for the way it's turned (he wrenches it round as he pulls), and for how hard he's hauling. */
+    private float yawO, yawNow, strainO, strainNow;
+    private boolean yawKnown;
 
     @Override
     public void lerpTo(double x, double y, double z, float yRot, float xRot, int steps) {
@@ -67,6 +73,11 @@ public class RemainsEntity extends Entity {
     /** Client: when it was let go, and how it was bent at the time (to fall from there). */
     public int releasedAt = -1;
     public float releasedTilt;
+    /** Client: when it hit the ground after that (-1: still falling), and how far over it had tipped by then. */
+    public int landedAt = -1;
+    public float tippedAtLanding;
+    /** How long a dropped piece takes to tip most of the way over in the air, and how far that is; the ground does the rest. */
+    private static final float TIP_TICKS = 13f, TIP_IN_AIR = 0.72f;
     public static final int LIFE = 20 * 60;
     private static final DustParticleOptions BLOOD = new DustParticleOptions(new Vector3f(0.45f, 0f, 0.01f), 1.1f);
 
@@ -176,6 +187,41 @@ public class RemainsEntity extends Entity {
         }
     }
 
+    /** Client: which way it's turned this frame, in degrees. */
+    public float yaw(float partial) {
+        return yawKnown ? Mth.rotLerp(partial, yawO, yawNow) : getYRot();
+    }
+
+    public void setStrain(float strain) {
+        entityData.set(STRAIN, strain);
+    }
+
+    /** Client: how hard he's hauling on it this frame, 0..1. */
+    public float strain(float partial) {
+        return isHeld() ? Mth.lerp(partial, strainO, strainNow) : 0f;
+    }
+
+    /**
+     * Client: how far over a dropped piece has gone, 0 (as he held it) to 1 (flat). It tips as it falls, and the ground
+     * finishes it: flat a moment after it lands, whenever that is.
+     */
+    public float tipped(float partial) {
+        if (isHeld() || releasedAt == -1) return 0f;
+        float since = sinceRelease(partial);
+        if (landedAt < 0) {
+            if (since > 40f) return 1f;
+            float x = Mth.clamp(since / TIP_TICKS, 0f, 1f);
+            return TIP_IN_AIR * x * x;
+        }
+        float x = 1f - Mth.clamp((tickCount - landedAt + partial) / 3f, 0f, 1f);
+        return Mth.lerp(1f - x * x, tippedAtLanding, 1f);
+    }
+
+    /** Client: ticks since it landed (0 until it has). */
+    public float sinceLanding(float partial) {
+        return landedAt < 0 ? 0f : tickCount - landedAt + partial;
+    }
+
     /** Client: ticks since it was let go (0 while held). */
     public float sinceRelease(float partial) {
         if (isHeld() || releasedAt == -1) return 0f;
@@ -190,6 +236,7 @@ public class RemainsEntity extends Entity {
         builder.define(TILT, 0f);
         builder.define(PARTNER, -1);
         builder.define(BLOOD_LEVEL, 0f);
+        builder.define(STRAIN, 0f);
     }
 
     @Override
@@ -205,6 +252,18 @@ public class RemainsEntity extends Entity {
             }
             tiltO = tiltNow;
             tiltNow += (getTilt() - tiltNow) * k;
+            if (!yawKnown) {
+                yawO = yawNow = getYRot();
+                yawKnown = true;
+            }
+            yawO = yawNow;
+            yawNow += Mth.wrapDegrees(getYRot() - yawNow) * 0.5f;
+            strainO = strainNow;
+            strainNow += (entityData.get(STRAIN) - strainNow) * 0.6f;
+            if (!isHeld() && releasedAt != -1 && landedAt < 0 && (onGround() || sinceRelease(0f) > 40f)) {
+                tippedAtLanding = tipped(0f);
+                landedAt = tickCount;
+            }
         }
         if (isHeld()) {
             // Dripping from the cut, only once it's open, more as it widens.
@@ -240,7 +299,7 @@ public class RemainsEntity extends Entity {
             setDeltaMovement(getDeltaMovement().add(0, -0.04, 0));
             move(MoverType.SELF, getDeltaMovement());
             Vec3 v = getDeltaMovement();
-            setDeltaMovement(onGround() ? v.multiply(0.5, 0, 0.5) : v.scale(0.98));
+            setDeltaMovement(onGround() ? v.multiply(0.6, 0, 0.6) : v.scale(0.98)); // (a short slide where it lands)
         }
         if (level().isClientSide) {
             // Still bleeding, for a while.

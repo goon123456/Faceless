@@ -71,6 +71,8 @@ public class FacelessModel extends HierarchicalModel<FacelessEntity> {
     public final float[] armGrip = {1f, 1f};
     /** Whether he looks down at what he's holding (prey does; a child's hand doesn't). */
     public boolean lookAtHeld = true;
+    /** Tearing someone: how hard he's hauling this frame (0..1), and the kick back through him when they give (-1..1, dying away). */
+    public float haul, recoil;
 
     // ---- his hands, talking to you (set by FacelessRenderer before each frame; none otherwise)
     public static final int WAVE = 1, BECKON = 2;
@@ -275,7 +277,16 @@ public class FacelessModel extends HierarchicalModel<FacelessEntity> {
         tendrilClock = Float.NaN;
         extraCurl = 0f;
         applyGesture();
+        if (haul != 0f || recoil != 0f) {
+            // He puts his back into it: leaning away from them on every heave, shuddering with it; and rocked back when they part.
+            upper.xRot += -0.13f * haul - 0.2f * recoil;
+            upper.zRot += 0.02f * haul * Ease.shake(age * 1.4f, entity.getId() + 77);
+        }
         applyGrip(age);
+        if (grip > 0f && lookAtHeld) {
+            // (looking down at what he's doing, his head tipping slowly to one side and the other, as if it interested him)
+            head.zRot += grip * (0.2f * Mth.sin(age * 0.045f) + 0.05f * haul);
+        }
         if (sp != null) applyScare(sp, age);
     }
 

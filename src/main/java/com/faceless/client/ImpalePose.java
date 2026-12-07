@@ -64,74 +64,130 @@ public final class ImpalePose {
         ON.clear();
         WAY.clear();
         LEFT.clear();
+        SINCE.clear();
+        OFF.clear();
+        LAST_WAY.clear();
     }
 
-    /** Right after the model's posed (LivingEntityRendererMixin): how they hang, by how they're run through. */
-    public static void afterSetupAnim(LivingEntity e, Object model) {
-        if (!(model instanceof HumanoidModel<?> m) || !on(e)) return;
-        float t = e.tickCount;
-        float shake = Mth.sin(t * 0.9f) * 0.03f; // (a tremble: they're straining at it)
-        switch (way(e)) {
+    /** When each of them was first seen on it (their own age then), so they ease into how they hang; and when they came off. */
+    private static final it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap SINCE = new it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap(),
+            OFF = new it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap(), LAST_WAY = new it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap();
+    private static final float EASE_TICKS = 9f;
+
+    /** One joint, eased by {@code w} from where the game had it to where it hangs. */
+    private static float to(float w, float from, float hang) {
+        return Mth.lerp(w, from, hang);
+    }
+
+    /**
+     * Right after the model's posed (LivingEntityRendererMixin): how they hang, by how they're run through. Alive on
+     * it: breathing badly, straining, going rigid when it tears them (the game's own hurt flash is the cue), and
+     * slumping as there's less of them left.
+     */
+    public static void afterSetupAnim(LivingEntity e, Object model, float partial) {
+        if (!(model instanceof HumanoidModel<?> m)) return;
+        int id = e.getId();
+        float t = e.tickCount + partial, w;
+        ImpaleWay way;
+        if (on(e)) {
+            OFF.remove(id);
+            if (!SINCE.containsKey(id)) SINCE.put(id, e.tickCount);
+            LAST_WAY.put(id, way(e).ordinal());
+            way = way(e);
+            w = Ease.smooth(Mth.clamp((t - SINCE.get(id)) / EASE_TICKS, 0f, 1f));
+        } else if (SINCE.containsKey(id)) {
+            // just off it: back to themselves over a moment, not in one frame
+            if (!OFF.containsKey(id)) OFF.put(id, e.tickCount);
+            float gone = (t - OFF.get(id)) / EASE_TICKS;
+            if (gone >= 1f || gone < 0f || !e.isAlive()) {
+                SINCE.remove(id);
+                OFF.remove(id);
+                LAST_WAY.remove(id);
+                return;
+            }
+            way = ImpaleWay.of(LAST_WAY.getOrDefault(id, 0));
+            w = 1f - Ease.smooth(gone);
+        } else {
+            return;
+        }
+        float weak = 1f - Mth.clamp(e.getHealth() / Math.max(1f, e.getMaxHealth()), 0f, 1f); // how little is left of them
+        float strain = 1f - 0.75f * weak;
+        float shake = Ease.shake(t * 1.4f, id) * 0.045f * strain;                           // straining at it
+        float breath = (Mth.sin(t * 0.21f) + 0.5f * Mth.sin(t * 0.53f + 1f)) * (0.6f + 0.4f * Mth.sin(t * 0.047f)); // ragged
+        float arch = e.hurtDuration > 0 ? Mth.clamp((e.hurtTime - partial) / e.hurtDuration, 0f, 1f) : 0f;         // it tears: rigid
+        arch = arch * arch * (3f - 2f * arch);
+        float lookY = Mth.clamp(m.head.yRot, -0.5f, 0.5f) * 0.4f * strain; // (still some of where they're looking)
+        switch (way) {
             case CHEST, CROWN -> {
-                // hands on the point, as if to push it back out; head bowed over it; legs hanging
-                m.rightArm.xRot = -1.05f + shake;
-                m.rightArm.yRot = -0.30f;
-                m.rightArm.zRot = 0.08f;
-                m.leftArm.xRot = -1.05f - shake;
-                m.leftArm.yRot = 0.30f;
-                m.leftArm.zRot = -0.08f;
-                m.head.xRot = 0.55f;
-                m.head.yRot = 0f;
-                m.rightLeg.xRot = 0.12f + Mth.sin(t * 0.05f) * 0.06f;
-                m.leftLeg.xRot = -0.08f - Mth.sin(t * 0.05f + 1f) * 0.06f;
-                m.rightLeg.zRot = 0.04f;
-                m.leftLeg.zRot = -0.04f;
+                // hands on the point, as if to push it back out (slipping off it as they weaken); head bowed over it; legs hanging
+                        // (your own heave on it, when you pull: only you know about that one)
+                float hold = -1.05f + 0.5f * weak + (e == net.minecraft.client.Minecraft.getInstance().player ? 0.4f * ImpaleScreen.heave(partial) : 0f);
+                m.rightArm.xRot = to(w, m.rightArm.xRot, hold + shake + 0.03f * breath - 0.35f * arch);
+                m.rightArm.yRot = to(w, m.rightArm.yRot, -0.30f);
+                m.rightArm.zRot = to(w, m.rightArm.zRot, 0.08f + 0.25f * arch);
+                m.leftArm.xRot = to(w, m.leftArm.xRot, hold - shake + 0.03f * breath - 0.35f * arch);
+                m.leftArm.yRot = to(w, m.leftArm.yRot, 0.30f);
+                m.leftArm.zRot = to(w, m.leftArm.zRot, -0.08f - 0.25f * arch);
+                m.head.xRot = to(w, m.head.xRot, 0.5f + 0.3f * weak + 0.05f * breath - 1.0f * arch);
+                m.head.yRot = to(w, m.head.yRot, lookY + 0.1f * weak * Ease.hash(1, id));
+                m.head.zRot = to(w, m.head.zRot, 0.18f * weak * Ease.hash(2, id) + 0.5f * shake);
+                float sway = Ease.noise(t * 0.035f, id + 5) * 0.09f;
+                m.rightLeg.xRot = to(w, m.rightLeg.xRot, 0.12f + sway - 0.2f * arch);
+                m.leftLeg.xRot = to(w, m.leftLeg.xRot, -0.08f - Ease.noise(t * 0.035f, id + 6) * 0.09f - 0.15f * arch);
+                m.rightLeg.zRot = to(w, m.rightLeg.zRot, 0.04f + 0.08f * arch);
+                m.leftLeg.zRot = to(w, m.leftLeg.zRot, -0.04f - 0.08f * arch);
             }
             case STAKE -> {
-                // upright on it, held up by it: arms hanging dead, legs either side of it, the head can't drop
-                m.rightArm.xRot = 0.06f;
-                m.rightArm.yRot = 0f;
-                m.rightArm.zRot = 0.16f;
-                m.leftArm.xRot = 0.04f;
-                m.leftArm.yRot = 0f;
-                m.leftArm.zRot = -0.16f;
-                m.head.xRot = 0.04f;
-                m.head.yRot = 0f;
-                m.rightLeg.xRot = 0.1f;
-                m.leftLeg.xRot = 0.06f;
-                m.rightLeg.zRot = 0.2f;
-                m.leftLeg.zRot = -0.2f;
+                // upright on it, held up by it: arms hanging dead, legs either side of it, the head can't drop; it only rolls a little
+                m.rightArm.xRot = to(w, m.rightArm.xRot, 0.06f + 0.02f * breath);
+                m.rightArm.yRot = to(w, m.rightArm.yRot, 0f);
+                m.rightArm.zRot = to(w, m.rightArm.zRot, 0.16f + 0.5f * shake + 0.2f * arch);
+                m.leftArm.xRot = to(w, m.leftArm.xRot, 0.04f + 0.02f * breath);
+                m.leftArm.yRot = to(w, m.leftArm.yRot, 0f);
+                m.leftArm.zRot = to(w, m.leftArm.zRot, -0.16f - 0.5f * shake - 0.2f * arch);
+                m.head.xRot = to(w, m.head.xRot, 0.04f - 0.12f * arch);
+                m.head.yRot = to(w, m.head.yRot, 0.07f * Ease.noise(t * 0.04f, id + 3));
+                m.head.zRot = to(w, m.head.zRot, 0.07f * Ease.noise(t * 0.03f, id + 4));
+                m.rightLeg.xRot = to(w, m.rightLeg.xRot, 0.1f);
+                m.leftLeg.xRot = to(w, m.leftLeg.xRot, 0.06f);
+                m.rightLeg.zRot = to(w, m.rightLeg.zRot, 0.2f + 0.3f * shake);
+                m.leftLeg.zRot = to(w, m.leftLeg.zRot, -0.2f - 0.3f * shake);
             }
             case BACK -> {
                 // face up over the end of it (the whole of them is turned: see onRenderPlayerPre): arms, head and legs
-                // all hanging down toward the ground
-                m.rightArm.xRot = 1.35f + shake;
-                m.rightArm.yRot = 0f;
-                m.rightArm.zRot = 0.25f;
-                m.leftArm.xRot = 1.3f - shake;
-                m.leftArm.yRot = 0f;
-                m.leftArm.zRot = -0.25f;
-                m.head.xRot = -0.95f;
-                m.head.yRot = 0f;
-                m.rightLeg.xRot = 0.75f;
-                m.leftLeg.xRot = 0.7f;
-                m.rightLeg.zRot = 0.08f;
-                m.leftLeg.zRot = -0.08f;
+                // all hanging down toward the ground, swinging a little
+                float swing = Ease.noise(t * 0.04f, id + 5) * 0.08f;
+                m.rightArm.xRot = to(w, m.rightArm.xRot, 1.35f + shake + swing - 0.5f * arch);
+                m.rightArm.yRot = to(w, m.rightArm.yRot, 0f);
+                m.rightArm.zRot = to(w, m.rightArm.zRot, 0.25f + 0.3f * arch);
+                m.leftArm.xRot = to(w, m.leftArm.xRot, 1.3f - shake - swing - 0.5f * arch);
+                m.leftArm.yRot = to(w, m.leftArm.yRot, 0f);
+                m.leftArm.zRot = to(w, m.leftArm.zRot, -0.25f - 0.3f * arch);
+                m.head.xRot = to(w, m.head.xRot, -0.95f + 0.04f * breath + 0.3f * arch);
+                m.head.yRot = to(w, m.head.yRot, lookY);
+                m.head.zRot = to(w, m.head.zRot, 0.15f * weak * Ease.hash(2, id));
+                m.rightLeg.xRot = to(w, m.rightLeg.xRot, 0.75f + swing - 0.4f * arch);
+                m.leftLeg.xRot = to(w, m.leftLeg.xRot, 0.7f - swing - 0.4f * arch);
+                m.rightLeg.zRot = to(w, m.rightLeg.zRot, 0.08f);
+                m.leftLeg.zRot = to(w, m.leftLeg.zRot, -0.08f);
             }
             case THROAT -> {
-                // both hands at their throat, clawing at it; head forced back; legs kicking at nothing
-                m.rightArm.xRot = -2.05f + shake * 2;
-                m.rightArm.yRot = -0.15f;
-                m.rightArm.zRot = -0.55f;
-                m.leftArm.xRot = -2.05f - shake * 2;
-                m.leftArm.yRot = 0.15f;
-                m.leftArm.zRot = 0.55f;
-                m.head.xRot = -0.3f;
-                m.head.yRot = 0f;
-                m.rightLeg.xRot = Mth.sin(t * 0.35f) * 0.3f;
-                m.leftLeg.xRot = -Mth.sin(t * 0.35f + 0.8f) * 0.3f;
-                m.rightLeg.zRot = 0.03f;
-                m.leftLeg.zRot = -0.03f;
+                // both hands at their throat, clawing at it; head forced back; legs kicking at nothing, in fits, weaker each time
+                float claw = Ease.noise(t * 0.5f, id + 7) * 0.12f * strain;
+                m.rightArm.xRot = to(w, m.rightArm.xRot, -2.05f + 0.6f * weak + shake * 2 + claw);
+                m.rightArm.yRot = to(w, m.rightArm.yRot, -0.15f);
+                m.rightArm.zRot = to(w, m.rightArm.zRot, -0.55f + claw);
+                m.leftArm.xRot = to(w, m.leftArm.xRot, -2.05f + 0.6f * weak - shake * 2 - claw);
+                m.leftArm.yRot = to(w, m.leftArm.yRot, 0.15f);
+                m.leftArm.zRot = to(w, m.leftArm.zRot, 0.55f - claw);
+                m.head.xRot = to(w, m.head.xRot, -0.3f - 0.25f * arch + 0.03f * breath);
+                m.head.yRot = to(w, m.head.yRot, 0.12f * strain * Ease.noise(t * 0.3f, id + 3));
+                m.head.zRot = to(w, m.head.zRot, shake);
+                float fit = Ease.smooth(Ease.span(Ease.noise(t * 0.07f, id + 8), -0.25f, 0.35f)) * strain;
+                m.rightLeg.xRot = to(w, m.rightLeg.xRot, 0.55f * fit * Ease.noise(t * 0.4f, id + 9) + 0.05f);
+                m.leftLeg.xRot = to(w, m.leftLeg.xRot, 0.55f * fit * Ease.noise(t * 0.4f, id + 10) - 0.03f);
+                m.rightLeg.zRot = to(w, m.rightLeg.zRot, 0.03f);
+                m.leftLeg.zRot = to(w, m.leftLeg.zRot, -0.03f);
             }
         }
         m.hat.copyFrom(m.head);
@@ -224,7 +280,7 @@ public final class ImpalePose {
             // (out of your eyes: a little forward and down, as your own arm sits in first person)
             ps.translate(0f, 0.22f, -0.42f);
             for (ModelPart part : new ModelPart[] {m.rightArm, m.leftArm, m.rightSleeve, m.leftSleeve}) part.resetPose();
-            afterSetupAnim(p, m);
+            afterSetupAnim(p, m, partial);
             var skin = buffers.getBuffer(RenderType.entityTranslucent(p.getSkin().texture()));
             m.rightArm.render(ps, skin, light, OverlayTexture.NO_OVERLAY);
             m.leftArm.render(ps, skin, light, OverlayTexture.NO_OVERLAY);
@@ -241,7 +297,7 @@ public final class ImpalePose {
             ModelPart[] parts = way == ImpaleWay.BACK ? new ModelPart[] {m.body, m.jacket, m.rightLeg, m.leftLeg, m.rightPants, m.leftPants}
                     : new ModelPart[] {m.rightLeg, m.leftLeg, m.rightPants, m.leftPants};
             for (ModelPart part : parts) part.resetPose();
-            afterSetupAnim(p, m);
+            afterSetupAnim(p, m, partial);
             var skin = buffers.getBuffer(RenderType.entityTranslucent(p.getSkin().texture()));
             for (ModelPart part : parts) part.render(ps, skin, light, OverlayTexture.NO_OVERLAY);
         }

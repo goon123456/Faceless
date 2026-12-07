@@ -17,23 +17,47 @@ final class SkinBoxes {
 
     private record V(float x, float y, float z, float u, float v) {}
 
+    /** What everything drawn here is tinted with (ARGB; -1: as it is). Set it, draw, set it back. */
+    static int tint = -1;
+
+    /** How a half's own arm and leg are turned (radians, as a ModelPart's xRot and zRot: about the shoulder, about the hip). */
+    record Limbs(float armX, float armZ, float legX, float legZ) {
+        static final Limbs STILL = new Limbs(0f, 0f, 0f, 0f);
+    }
+
     /** Draws one half of a player. {@code side} +1 keeps the player's left (x >= 0), -1 their right. */
     static void half(PoseStack.Pose pose, VertexConsumer skin, VertexConsumer stump, boolean slim, int side, int light, boolean layers) {
+        half(pose, skin, stump, slim, side, light, layers, Limbs.STILL);
+    }
+
+    /** The same, its arm and leg turned (each half has one of each, whole). */
+    static void half(PoseStack.Pose pose, VertexConsumer skin, VertexConsumer stump, boolean slim, int side, int light, boolean layers, Limbs limbs) {
         float arm = slim ? 3 : 4;
+        PoseStack.Pose rightArm = turned(pose, -5, 2, 0, limbs.armX(), limbs.armZ()), leftArm = turned(pose, 5, 2, 0, limbs.armX(), limbs.armZ());
+        PoseStack.Pose rightLeg = turned(pose, -1.9f, 12, 0, limbs.legX(), limbs.legZ()), leftLeg = turned(pose, 1.9f, 12, 0, limbs.legX(), limbs.legZ());
         // base layer
         box(pose, skin, stump, -4, -8, -4, 8, 8, 8, 0, 0, 0, side, light);              // head
         box(pose, skin, stump, -4, 0, -2, 8, 12, 4, 0, 16, 16, side, light);            // body
-        box(pose, skin, stump, -4 - arm, 0, -2, arm, 12, 4, 0, 40, 16, side, light);    // right arm
-        box(pose, skin, stump, 4, 0, -2, arm, 12, 4, 0, 32, 48, side, light);           // left arm
-        box(pose, skin, stump, -3.9f, 12, -2, 4, 12, 4, 0, 0, 16, side, light);         // right leg
-        box(pose, skin, stump, -0.1f, 12, -2, 4, 12, 4, 0, 16, 48, side, light);        // left leg
+        box(rightArm, skin, stump, -4 - arm, 0, -2, arm, 12, 4, 0, 40, 16, side, light);    // right arm
+        box(leftArm, skin, stump, 4, 0, -2, arm, 12, 4, 0, 32, 48, side, light);           // left arm
+        box(rightLeg, skin, stump, -3.9f, 12, -2, 4, 12, 4, 0, 0, 16, side, light);         // right leg
+        box(leftLeg, skin, stump, -0.1f, 12, -2, 4, 12, 4, 0, 16, 48, side, light);        // left leg
         if (!layers || skin == null) return;
         box(pose, skin, null, -4, -8, -4, 8, 8, 8, 0.5f, 32, 0, side, light);           // hat
         box(pose, skin, null, -4, 0, -2, 8, 12, 4, 0.25f, 16, 32, side, light);         // jacket
-        box(pose, skin, null, -4 - arm, 0, -2, arm, 12, 4, 0.25f, 40, 32, side, light); // right sleeve
-        box(pose, skin, null, 4, 0, -2, arm, 12, 4, 0.25f, 48, 48, side, light);        // left sleeve
-        box(pose, skin, null, -3.9f, 12, -2, 4, 12, 4, 0.25f, 0, 32, side, light);      // right pants
-        box(pose, skin, null, -0.1f, 12, -2, 4, 12, 4, 0.25f, 0, 48, side, light);      // left pants
+        box(rightArm, skin, null, -4 - arm, 0, -2, arm, 12, 4, 0.25f, 40, 32, side, light); // right sleeve
+        box(leftArm, skin, null, 4, 0, -2, arm, 12, 4, 0.25f, 48, 48, side, light);        // left sleeve
+        box(rightLeg, skin, null, -3.9f, 12, -2, 4, 12, 4, 0.25f, 0, 32, side, light);      // right pants
+        box(leftLeg, skin, null, -0.1f, 12, -2, 4, 12, 4, 0.25f, 0, 48, side, light);      // left pants
+    }
+
+    /** {@code pose}, turned about a point of the body (model pixels). */
+    private static PoseStack.Pose turned(PoseStack.Pose pose, float px, float py, float pz, float xRot, float zRot) {
+        if (xRot == 0f && zRot == 0f) return pose;
+        PoseStack.Pose out = pose.copy();
+        out.pose().translate(px / 16f, py / 16f, pz / 16f).rotateZYX(zRot, 0f, xRot).translate(-px / 16f, -py / 16f, -pz / 16f);
+        out.normal().rotateZYX(zRot, 0f, xRot);
+        return out;
     }
 
     /** One box, mapped like ModelPart.Cube, clipped to one side of x = 0. */
@@ -103,7 +127,7 @@ final class SkinBoxes {
         for (int i = 1; i + 1 < poly.size(); i += 2) {
             V a = poly.get(0), b = poly.get(i), c = poly.get(i + 1), e = i + 2 < poly.size() ? poly.get(i + 2) : poly.get(i + 1);
             for (V q : new V[] {a, b, c, e}) {
-                vc.addVertex(pose, q.x() / 16f, q.y() / 16f, q.z() / 16f).setColor(-1).setUv(q.u() / texW, q.v() / texH)
+                vc.addVertex(pose, q.x() / 16f, q.y() / 16f, q.z() / 16f).setColor(tint).setUv(q.u() / texW, q.v() / texH)
                         .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, n.x, n.y, n.z);
             }
         }

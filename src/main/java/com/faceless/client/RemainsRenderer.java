@@ -60,10 +60,22 @@ public class RemainsRenderer extends EntityRenderer<RemainsEntity> {
     }
 
     /** The blood soaked into them so far: spreading out from the cut in three stages (none at first). */
-    private static ResourceLocation blood(RemainsEntity e) {
-        float b = e.blood();
-        int stage = b < 0.08f ? 0 : b < 0.4f ? 1 : b < 0.8f ? 2 : 3;
-        return stage == 0 ? null : Faceless.id("textures/entity/gore/" + e.part().cut() + "_" + stage + ".png");
+    private static final float[] BLOOD_AT = {0f, 0.08f, 0.4f, 0.8f};
+
+    private static int bloodStage(float b) {
+        return b < BLOOD_AT[1] ? 0 : b < BLOOD_AT[2] ? 1 : b < BLOOD_AT[3] ? 2 : 3;
+    }
+
+    private static ResourceLocation blood(RemainsEntity e, int stage) {
+        return stage <= 0 || stage > 3 ? null : Faceless.id("textures/entity/gore/" + e.part().cut() + "_" + stage + ".png");
+    }
+
+    /** The next stage, coming through over the one that's there (so it soaks in, and never jumps): how far it's come, as a tint. */
+    private static int bloodComing(float b) {
+        int stage = bloodStage(b);
+        if (stage >= 3) return 0;
+        float through = Ease.smooth(Mth.clamp((b - BLOOD_AT[stage]) / (BLOOD_AT[stage + 1] - BLOOD_AT[stage]), 0f, 1f));
+        return (Math.round(255f * through) << 24) | 0xFFFFFF;
     }
 
     @Override
@@ -75,7 +87,8 @@ public class RemainsRenderer extends EntityRenderer<RemainsEntity> {
         model.riding = false;
         model.crouching = false;
         RemainsEntity.Part part = entity.part();
-        ResourceLocation blood = blood(entity);
+        int stage = bloodStage(entity.blood()), comingTint = bloodComing(entity.blood());
+        ResourceLocation blood = blood(entity, stage), coming = comingTint >>> 24 < 4 ? null : blood(entity, stage + 1);
 
         if (entity.isHeld()) joins(entity, part, partial, pose, buffers, light);
 
@@ -86,33 +99,51 @@ public class RemainsRenderer extends EntityRenderer<RemainsEntity> {
                 boolean top = part == RemainsEntity.Part.TOP;
                 show(model, top, top, top, !top);
                 animate(model, entity, partial);
-                draw(model, skin, blood, pose, buffers, light, -4, 4, -2.1f, 2.1f, 12);
+                draw(model, skin, blood, coming, comingTint, pose, buffers, light, -4, 4, -2.1f, 2.1f, 12);
             }
             case BODY -> {
                 show(model, false, true, true, true);
                 animate(model, entity, partial);
-                draw(model, skin, blood, pose, buffers, light, -4, 4, -2.1f, 2.1f, 0);
+                draw(model, skin, blood, coming, comingTint, pose, buffers, light, -4, 4, -2.1f, 2.1f, 0);
             }
             case HEAD -> {
                 show(model, true, false, false, false);
                 model.head.resetPose();
+                if (entity.isHeld()) {
+                    // In his hands: it can't turn far, but it tries, until there's nothing left in it.
+                    Life l = life(entity, partial);
+                    float t = entity.tickCount + partial;
+                    int seed = entity.getId() * 7 + 3;
+                    model.head.yRot = 0.13f * l.fight * l.fits * Ease.noise(t * 1.1f, seed + 1) + 0.04f * l.rigid * Ease.shake(t * 1.5f, seed + 3);
+                    model.head.zRot = 0.08f * l.fight * Ease.noise(t * 0.9f, seed + 4) + 0.05f * l.jerk;
+                    model.head.xRot = -0.1f * l.rigid;
+                }
                 model.hat.copyFrom(model.head);
                 if (!entity.isHeld()) {
-                    // The spine, still hanging from it (model space: down is +y).
-                    vertebrae(buffers.getBuffer(RenderType.entityCutoutNoCull(SPINE)), pose, List.of(
-                            new Vec3(0, 0, 0.06), new Vec3(0.03, 0.22, 0.09), new Vec3(-0.02, 0.45, 0.12),
-                            new Vec3(0.04, 0.68, 0.10), new Vec3(0.0, 0.86, 0.06)), light);
+                    // The spine, still hanging from it (model space: down is +y), swinging from being let go and from landing.
+                    float d = entity.sinceRelease(partial);
+                    float swing = 0.45f * Ease.ring(d, 0.07f, 0.06f) + 0.25f * Ease.ring(entity.sinceLanding(partial), 0.11f, 0.14f);
+                    List<Vec3> spine = new ArrayList<>();
+                    double[][] at = {{0, 0, 0.06}, {0.03, 0.22, 0.09}, {-0.02, 0.45, 0.12}, {0.04, 0.68, 0.10}, {0.0, 0.86, 0.06}};
+                    for (double[] q : at) spine.add(new Vec3(q[0] + swing * q[1] * q[1], q[1], q[2] + 0.5 * swing * q[1] * q[1]));
+                    vertebrae(buffers.getBuffer(RenderType.entityCutoutNoCull(SPINE)), pose, spine, light);
                 }
-                draw(model, skin, blood, pose, buffers, light, -4, 4, -4, 4, 0);
+                draw(model, skin, blood, coming, comingTint, pose, buffers, light, -4, 4, -4, 4, 0);
             }
             case LEFT, RIGHT -> {
                 int side = RemainsPose.splitSide(entity);
-                SkinBoxes.half(pose.last(), buffers.getBuffer(RenderType.entityTranslucent(skin.texture())), null, slimSkin, side, light, true);
+                SkinBoxes.Limbs limbs = limbs(entity, partial, side);
+                SkinBoxes.half(pose.last(), buffers.getBuffer(RenderType.entityTranslucent(skin.texture())), null, slimSkin, side, light, true, limbs);
                 if (blood != null) {
                     // on the outer layer too (hat, jacket, sleeves, trousers), or the skin's own outer layer hides it
-                    SkinBoxes.half(pose.last(), buffers.getBuffer(RenderType.entityTranslucent(blood)), null, slimSkin, side, light, true);
+                    SkinBoxes.half(pose.last(), buffers.getBuffer(RenderType.entityTranslucent(blood)), null, slimSkin, side, light, true, limbs);
                 }
-                SkinBoxes.half(pose.last(), null, buffers.getBuffer(RenderType.entityCutoutNoCull(STUMP)), slimSkin, side, light, false);
+                if (coming != null) {
+                    SkinBoxes.tint = comingTint;
+                    SkinBoxes.half(pose.last(), buffers.getBuffer(RenderType.entityTranslucent(coming)), null, slimSkin, side, light, true, limbs);
+                    SkinBoxes.tint = -1;
+                }
+                SkinBoxes.half(pose.last(), null, buffers.getBuffer(RenderType.entityCutoutNoCull(STUMP)), slimSkin, side, light, false, limbs);
             }
         }
         pose.popPose();
@@ -128,11 +159,12 @@ public class RemainsRenderer extends EntityRenderer<RemainsEntity> {
     }
 
     /** The model in their skin, the blood over it, and the raw cut at model height {@code cutY} (pixels). */
-    private static void draw(PlayerModel<LivingEntity> model, PlayerSkin skin, ResourceLocation blood, PoseStack pose,
-                             MultiBufferSource buffers, int light, float x0, float x1, float z0, float z1, float cutY) {
+    private static void draw(PlayerModel<LivingEntity> model, PlayerSkin skin, ResourceLocation blood, ResourceLocation coming, int comingTint,
+                             PoseStack pose, MultiBufferSource buffers, int light, float x0, float x1, float z0, float z1, float cutY) {
         // (translucent, the way players themselves are drawn)
         model.renderToBuffer(pose, buffers.getBuffer(RenderType.entityTranslucent(skin.texture())), light, OverlayTexture.NO_OVERLAY, -1);
         if (blood != null) model.renderToBuffer(pose, buffers.getBuffer(RenderType.entityTranslucent(blood)), light, OverlayTexture.NO_OVERLAY, -1);
+        if (coming != null) model.renderToBuffer(pose, buffers.getBuffer(RenderType.entityTranslucent(coming)), light, OverlayTexture.NO_OVERLAY, comingTint);
         VertexConsumer v = buffers.getBuffer(RenderType.entityCutoutNoCull(STUMP));
         quad(v, pose, pose.last().pose(), x0 / 16f, x1 / 16f, z0 / 16f, z1 / 16f, cutY / 16f, light);
     }
@@ -140,41 +172,62 @@ public class RemainsRenderer extends EntityRenderer<RemainsEntity> {
     // ================================================================ alive, then not
 
     /**
-     * Held: fighting him (arms clawing, legs kicking, head thrashing) until the tearing takes hold;
-     * then only spasms. Dropped: easing into a limp, dead sprawl.
+     * How there is in them this frame. Held: they fight him, in fits (weaker as the blood goes); every time he hauls
+     * they go rigid; with nothing left they hang, and twitch. Dropped: everything flops to where it will lie, past it
+     * and back, and twitches once or twice more.
      */
+    private record Life(float fight, float rigid, float limp, float fits, float jerk, float flop, float twitch) {}
+
+    private static Life life(RemainsEntity e, float partial) {
+        float t = e.tickCount + partial;
+        int seed = e.getId() * 7 + 3;
+        if (!e.isHeld()) {
+            float d = e.sinceRelease(partial);
+            return new Life(0f, 0f, 1f, 0f, 0f, Ease.spring(d, 0.055f, 0.17f),
+                    0.3f * Ease.hump(d, 15f, 17f, 21f) + 0.16f * Ease.hump(d, 31f, 32.5f, 36f));
+        }
+        float left = Mth.clamp(1f - e.blood() * 1.7f, 0f, 1f);                       // how much fight is left in them
+        float fits = Ease.smooth(Ease.span(Ease.noise(t * 0.12f, seed), -0.35f, 0.25f)); // it comes and goes
+        float startle = Ease.outBack(Mth.clamp(t / 5f, 0f, 1f), 0.25f);               // (taken hold of: not all at once)
+        float rigid = e.strain(partial);
+        float limp = (1f - left) * (1f - rigid);
+        float n = Math.max(0f, Ease.noise(t * 0.8f, seed + 9));
+        return new Life(Math.max(0f, 1f - rigid - limp) * startle, rigid, limp, 0.3f + 0.7f * fits, (1f - left) * n * n * n * 1.6f, 0f, 0f);
+    }
+
+    /** One joint: what fighting, going rigid and hanging limp each want of it, by how much of each there is; then where it lies. */
+    private static float joint(Life l, float fight, float rigid, float limp, float lying) {
+        return Mth.lerp(l.flop, l.fight * fight + l.rigid * rigid + l.limp * limp, lying);
+    }
+
     private static void animate(PlayerModel<LivingEntity> model, RemainsEntity e, float partial) {
         float t = e.tickCount + partial;
-        float dead = Mth.clamp(e.sinceRelease(partial) / 10f, 0f, 1f);
-        float fight = e.isHeld() ? Mth.clamp(1f - e.blood() * 2.4f, 0f, 1f) : 0f;
-        float spasm = e.isHeld() ? (1f - fight) : 0f;
-        float jerk = spasm * (float) Math.pow(Math.max(0f, Mth.sin(t * 0.9f)), 6); // a sudden twitch now and then
-
-        float headX = -0.3f * fight + 0.25f * jerk;
-        float headY = 0.55f * fight * Mth.sin(t * 0.47f);
-        float headZ = 0.12f * spasm * Mth.sin(t * 1.3f);
-        float rArmX = -0.5f - 1.0f * fight * (0.5f + 0.5f * Mth.sin(t * 0.8f)) + 0.35f * jerk;
-        float lArmX = -0.5f - 1.0f * fight * (0.5f + 0.5f * Mth.sin(t * 0.8f + 2.3f)) + 0.35f * jerk;
-        float rArmZ = 0.2f + 0.5f * fight * (0.5f + 0.5f * Mth.sin(t * 0.63f + 1f)) + 0.15f * spasm;
-        float lArmZ = -(0.2f + 0.5f * fight * (0.5f + 0.5f * Mth.sin(t * 0.63f + 3f)) + 0.15f * spasm);
-        float rLegX = 0.65f * fight * Mth.sin(t * 0.95f) + 0.2f * jerk;
-        float lLegX = -0.65f * fight * Mth.sin(t * 0.95f) - 0.15f * jerk;
-
-        // dead sprawl
-        float dHeadX = 0.5f, dHeadY = (e.getId() % 5 - 2) * 0.25f;
-        model.head.xRot = Mth.lerp(dead, headX, dHeadX);
-        model.head.yRot = Mth.lerp(dead, headY, dHeadY);
-        model.head.zRot = Mth.lerp(dead, headZ, 0f);
+        int seed = e.getId() * 7 + 3;
+        Life l = life(e, partial);
+        float buzz = Ease.shake(t * 1.5f, seed + 3);
+        // the head: thrown about; back and locked when he hauls; dropped forward when there's nothing left
+        model.head.xRot = joint(l, -0.35f * (0.5f + 0.5f * Ease.noise(t * 0.4f, seed + 10)), -0.6f, 0.45f, 0.5f) + 0.3f * l.jerk;
+        model.head.yRot = joint(l, l.fits * (0.7f * Ease.noise(t * 0.5f, seed + 1) + 0.2f * Ease.noise(t * 1.6f, seed + 2)), 0.12f * buzz,
+                0.15f * Ease.hash(1, seed), 0.5f * Ease.hash(2, seed));
+        model.head.zRot = joint(l, 0.3f * Ease.noise(t * 0.45f, seed + 4), 0.08f * Ease.shake(t * 1.5f, seed + 5), 0.2f * Ease.hash(3, seed),
+                0.2f * Ease.hash(4, seed));
         model.body.xRot = model.body.yRot = model.body.zRot = 0;
-        model.rightArm.xRot = Mth.lerp(dead, rArmX, -0.3f);
-        model.rightArm.zRot = Mth.lerp(dead, rArmZ, 0.9f);
-        model.leftArm.xRot = Mth.lerp(dead, lArmX, 0.2f);
-        model.leftArm.zRot = Mth.lerp(dead, lArmZ, -0.6f);
+        // the arms: clawing up at what has them; flung out stiff; hanging
+        float rUp = l.fits * (0.5f + 0.5f * Ease.noise(t * 0.7f, seed + 6)), lUp = l.fits * (0.5f + 0.5f * Ease.noise(t * 0.7f, seed + 7));
+        model.rightArm.xRot = joint(l, -1.2f - 1.4f * rUp, -0.35f + 0.1f * buzz, 0.08f, -0.3f + 0.6f * Ease.hash(5, seed)) + 0.45f * l.jerk - l.twitch;
+        model.leftArm.xRot = joint(l, -1.2f - 1.4f * lUp, -0.35f - 0.1f * buzz, 0.08f, 0.2f + 0.6f * Ease.hash(6, seed)) + 0.35f * l.jerk;
+        model.rightArm.zRot = joint(l, 0.25f + 0.5f * (0.5f + 0.5f * Ease.noise(t * 0.6f, seed + 11)), 0.95f + 0.08f * buzz, 0.1f,
+                0.9f + 0.4f * Ease.hash(7, seed));
+        model.leftArm.zRot = -joint(l, 0.25f + 0.5f * (0.5f + 0.5f * Ease.noise(t * 0.6f, seed + 12)), 0.95f - 0.08f * buzz, 0.1f,
+                0.6f + 0.4f * Ease.hash(8, seed));
         model.rightArm.yRot = model.leftArm.yRot = 0;
-        model.rightLeg.xRot = Mth.lerp(dead, rLegX, 0.15f);
-        model.leftLeg.xRot = Mth.lerp(dead, lLegX, -0.1f);
-        model.rightLeg.zRot = Mth.lerp(dead, 0.04f, 0.12f);
-        model.leftLeg.zRot = Mth.lerp(dead, -0.04f, -0.18f);
+        // the legs: kicking; locked straight and shaking; hanging
+        model.rightLeg.xRot = joint(l, 0.95f * l.fits * Ease.noise(t * 0.85f, seed + 13), 0.12f + 0.06f * buzz, 0.05f, 0.15f + 0.3f * Ease.hash(9, seed))
+                + 0.25f * l.jerk;
+        model.leftLeg.xRot = joint(l, 0.95f * l.fits * Ease.noise(t * 0.85f, seed + 14), 0.1f - 0.06f * buzz, 0.03f, -0.1f + 0.3f * Ease.hash(10, seed))
+                - 0.2f * l.jerk + 0.6f * l.twitch;
+        model.rightLeg.zRot = joint(l, 0.06f, 0.1f, 0.04f, 0.12f + 0.1f * Ease.hash(11, seed));
+        model.leftLeg.zRot = -joint(l, 0.06f, 0.1f, 0.04f, 0.18f + 0.1f * Ease.hash(12, seed));
         model.rightLeg.yRot = model.leftLeg.yRot = 0;
         model.hat.copyFrom(model.head);
         model.jacket.copyFrom(model.body);
@@ -182,6 +235,20 @@ public class RemainsRenderer extends EntityRenderer<RemainsEntity> {
         model.leftSleeve.copyFrom(model.leftArm);
         model.rightPants.copyFrom(model.rightLeg);
         model.leftPants.copyFrom(model.leftLeg);
+    }
+
+    /** The same for one half of someone split down the middle: its one arm, its one leg (the legs go first, so they kick hardest). */
+    private static SkinBoxes.Limbs limbs(RemainsEntity e, float partial, int side) {
+        float t = e.tickCount + partial;
+        int seed = e.getId() * 7 + 3;
+        Life l = life(e, partial);
+        float buzz = Ease.shake(t * 1.5f, seed + 3), out = -side; // (a ModelPart's zRot: positive swings a right arm out)
+        float up = l.fits * (0.5f + 0.5f * Ease.noise(t * 0.7f, seed + 6));
+        float armX = joint(l, -1.1f - 1.3f * up, -0.3f + 0.1f * buzz, 0.08f, -0.3f + 0.6f * Ease.hash(5, seed)) + 0.4f * l.jerk - l.twitch;
+        float armZ = out * joint(l, 0.3f + 0.4f * (0.5f + 0.5f * Ease.noise(t * 0.6f, seed + 11)), 0.9f + 0.08f * buzz, 0.1f, 0.8f + 0.3f * Ease.hash(7, seed));
+        float legX = joint(l, 1.0f * l.fits * Ease.noise(t * 0.9f, seed + 13), 0.1f + 0.07f * buzz, 0.05f, 0.1f + 0.3f * Ease.hash(9, seed)) + 0.3f * l.jerk;
+        float legZ = out * joint(l, 0.05f, 0.12f, 0.03f, 0.15f);
+        return new SkinBoxes.Limbs(armX, armZ, legX, legZ);
     }
 
     // ================================================================ what still joins them
@@ -236,13 +303,32 @@ public class RemainsRenderer extends EntityRenderer<RemainsEntity> {
             }
         }
         VertexConsumer v = buffers.getBuffer(RenderType.entityCutoutNoCull(SINEW));
+        float t = e.tickCount + partial, strain = e.strain(partial);
         for (int k = 0; k < strands.size(); k++) {
             Vec3 a = strands.get(k)[0].subtract(me), b = strands.get(k)[1].subtract(me);
             double gap = a.distanceTo(b), breaksAt = breaks.get(k);
-            if (gap < 0.03 || gap > breaksAt) continue;
-            float width = (float) (0.055 * (1 - gap / breaksAt) + 0.012) * widths.get(k);
-            Vec3 mid = a.add(b).scale(0.5).add(0, -0.03 - 0.08 * gap, 0); // sagging under their own weight
-            Tubes.path(v, pose.last(), List.of(a, mid, b), width * 1.4f, width * 1.1f, light);
+            if (gap < 0.03) continue;
+            if (gap > breaksAt) {
+                // Just gone: its two ends left hanging, shrivelling back.
+                double over = (gap - breaksAt) / 0.16;
+                if (over >= 1) continue;
+                double len = (1 - over) * 0.45 * breaksAt;
+                float width = 0.022f * widths.get(k);
+                Vec3 along = b.subtract(a).normalize();
+                Tubes.path(v, pose.last(), List.of(a, a.add(along.scale(len * 0.6)).add(0, -len * 0.4, 0), a.add(along.scale(len * 0.75)).add(0, -len, 0)),
+                        width * 1.4f, width * 0.5f, light);
+                Tubes.path(v, pose.last(), List.of(b, b.add(along.scale(-len * 0.6)).add(0, -len * 0.4, 0), b.add(along.scale(-len * 0.75)).add(0, -len, 0)),
+                        width * 1.4f, width * 0.5f, light);
+                continue;
+            }
+            float left = (float) (1 - gap / breaksAt);
+            float width = (0.055f * left + 0.012f) * widths.get(k);
+            float neck = width * (0.3f + 0.7f * left); // drawn thin in the middle, thinner the nearer it is to going
+            double sag = -0.03 - 0.08 * gap;           // under its own weight
+            double quiver = 0.012 * strain * Ease.noise(t * 1.3f, k * 5 + e.getId());
+            Vec3 mid = a.add(b).scale(0.5).add(quiver, sag, -quiver);
+            Tubes.path(v, pose.last(), List.of(a, a.lerp(mid, 0.5).add(0, sag * 0.35, 0), mid), width * 1.4f, neck, light);
+            Tubes.path(v, pose.last(), List.of(b, b.lerp(mid, 0.5).add(0, sag * 0.35, 0), mid), width * 1.1f, neck, light);
         }
     }
 

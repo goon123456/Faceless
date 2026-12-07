@@ -29,7 +29,7 @@ public abstract class LivingEntityRendererMixin<T extends LivingEntity, M extend
     private void faceless$ragdoll(T entity, float yaw, float partial, PoseStack poseStack, MultiBufferSource buffers, int light, CallbackInfo ci) {
         com.faceless.client.ProxyPose.restore();
         com.faceless.client.RagdollPose.afterSetupAnim(entity, this.model);
-        com.faceless.client.ImpalePose.afterSetupAnim(entity, this.model);
+        com.faceless.client.ImpalePose.afterSetupAnim(entity, this.model, partial);
         com.faceless.client.KnifeBody.afterSetupAnim(entity, this.model, partial);
         com.faceless.client.ProxyPose.afterSetupAnim(entity, this.model, partial);
         com.faceless.client.BackstabPose.afterSetupAnim(entity, this.model, partial);

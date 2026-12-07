@@ -33,7 +33,7 @@ public final class HimFade {
         if (!(event.getEntity() instanceof FacelessEntity him) || !event.getLevel().isClientSide() || mc.level != event.getLevel()
                 || mc.player == null || him.getId() < 0 || him.tickCount < 10 || him.distanceToSqr(mc.player) > 40 * 40) return;
         // (holding someone, or it's all about to be in your face anyway: gone, as he always was)
-        if (him.grabbedAt >= 0 || Jumpscares.active() || WAITING.size() + FADING.size() >= 6) {
+        if ((him.grabbedAt >= 0 && him.letGoAt < 0) || Jumpscares.active() || WAITING.size() + FADING.size() >= 6) {
             ink(mc, him, 44, 0.0, 3.3);
             return;
         }

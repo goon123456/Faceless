@@ -163,6 +163,7 @@ public class FacelessRenderer extends MobRenderer<FacelessEntity, FacelessModel>
         m.squeeze[1].set(0f, 1f, 0f);
         m.armGrip[0] = m.armGrip[1] = 1f;
         m.lookAtHeld = true;
+        m.haul = m.recoil = 0f;
         // his right hand: waving, or beckoning (raised over a moment, lowered again when he turns away)
         int hand = entity.handGesture();
         float now = entity.tickCount + partial;
@@ -201,9 +202,13 @@ public class FacelessRenderer extends MobRenderer<FacelessEntity, FacelessModel>
             grip = smooth(Mth.clamp((time - entity.grabbedAt - 3f) / 10f, 0f, 1f)); // and the hands follow
         } else {
             float since = time - entity.letGoAt;
-            reach = 1f - smooth(Mth.clamp(since / 8f, 0f, 1f));                  // drawing back from where they fell
-            grip = 1f - smooth(Mth.clamp((since - 3f) / 10f, 0f, 1f));            // the hands open a moment later
+            // (they're torn out of his hands, and out of his tendrils: nothing of his follows them down)
+            reach = 1f - smooth(Mth.clamp(since / 6f, 0f, 1f));
+            grip = 1f - smooth(Mth.clamp(since / 3f, 0f, 1f));
         }
+
+        m.haul = top.strain(partial) * grip;
+        if (entity.letGoAt >= 0) m.recoil = Ease.ring(time - entity.letGoAt, 0.055f, 0.13f);
 
         Vec3 me = entity.getPosition(partial);
         float bodyYaw = Mth.rotLerp(partial, entity.yBodyRotO, entity.yBodyRot);
@@ -307,10 +312,11 @@ public class FacelessRenderer extends MobRenderer<FacelessEntity, FacelessModel>
         int turns = 20;
         double start = Math.PI / 2; // starting at their back, the side facing him
         float hSpan = 4f;
+        float strain = c.piece().strain(partial), tight = 1f - 0.09f * strain; // (biting in, every time he hauls)
         for (int k = 0; k <= turns; k++) {
             double ang = start + side * (k / (double) turns) * Math.PI * 2 * 1.3;
-            float px = c.cx() + c.rx() * (float) Math.cos(ang);
-            float pz = c.cz() + c.rz() * (float) Math.sin(ang);
+            float px = c.cx() + c.rx() * tight * (float) Math.cos(ang);
+            float pz = c.cz() + c.rz() * tight * (float) Math.sin(ang);
             float py = c.cy() + hSpan * (k / (float) turns - 0.5f) * side;
             coil.add(RemainsPose.point(c.piece(), partial, px, py, pz).subtract(me));
         }
@@ -326,7 +332,7 @@ public class FacelessRenderer extends MobRenderer<FacelessEntity, FacelessModel>
         // alive: a slow writhe along its length, still at both ends
         for (int k = 0; k < pts.size(); k++) {
             double t = k / (double) pts.size();
-            double w = Math.sin(Math.PI * t) * 0.06 * Math.sin(time * 0.3 + slot * 1.7 + t * 5);
+            double w = Math.sin(Math.PI * t) * (0.06 - 0.035 * strain) * Math.sin(time * 0.3 + slot * 1.7 + t * 5); // (pulled taut)
             pts.set(k, pts.get(k).add(lateral.scale(w)).add(0, w * 0.6, 0));
         }
         pts.addAll(coil);

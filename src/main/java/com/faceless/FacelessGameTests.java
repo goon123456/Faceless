@@ -732,6 +732,30 @@ public class FacelessGameTests {
         });
     }
 
+    /** A tearing comes in heaves: whole at the start, apart at the end, never slipping back far, and fastest as it goes through. */
+    @GameTest(template = "empty")
+    public static void tearingComesInHeaves(GameTestHelper helper) {
+        helper.assertTrue(com.faceless.death.TearCurve.stretch(com.faceless.death.TearCurve.PULL) == 0f, "whole when he starts to pull");
+        helper.assertTrue(com.faceless.death.TearCurve.stretch(com.faceless.death.TearCurve.SNAP) == 1f, "apart at the end");
+        float most = 0f, before = 0f, fastest = 0f;
+        int holds = 0;
+        for (int t = com.faceless.death.TearCurve.PULL; t <= com.faceless.death.TearCurve.SNAP; t++) {
+            float at = com.faceless.death.TearCurve.stretch(t), strain = com.faceless.death.TearCurve.strain(t);
+            helper.assertTrue(at >= 0f && at <= 1f && strain >= 0f && strain <= 1f, "in range at " + t + " (" + at + ", " + strain + ")");
+            helper.assertTrue(at > most - 0.05f, "it never slips back far (" + t + ": " + at + " after " + most + ")");
+            if (at < before - 0.0001f) holds++;
+            if (t < com.faceless.death.TearCurve.SNAP) fastest = Math.max(fastest, at - before);
+            most = Math.max(most, at);
+            before = at;
+        }
+        helper.assertTrue(holds >= 8, "the body gives a little back between heaves (" + holds + " ticks of it)");
+        float last = com.faceless.death.TearCurve.stretch(com.faceless.death.TearCurve.SNAP - 0.01f) - com.faceless.death.TearCurve.stretch(com.faceless.death.TearCurve.SNAP - 1f);
+        helper.assertTrue(last > 0.03f, "still moving fast as it goes through (" + last + ")");
+        helper.assertTrue(com.faceless.death.TearCurve.lift(com.faceless.death.TearCurve.LIFT + 1.5f) < 0f, "he takes the weight before he lifts");
+        helper.assertTrue(Math.abs(com.faceless.death.TearCurve.lift(com.faceless.death.TearCurve.PULL) - 1f) < 0.001f, "lifted by the time he pulls");
+        helper.succeed();
+    }
+
     /** The admin panel can change how much of a quest someone has done, how much it needs, and how many jobs they've finished. */
     @GameTest(template = "empty", timeoutTicks = 60)
     public static void adminEditsQuestAmounts(GameTestHelper helper) {

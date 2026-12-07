@@ -21,9 +21,22 @@ import org.joml.Vector3f;
 final class RemainsPose {
     private RemainsPose() {}
 
-    /** 0 while held, rising to 1 as a dropped piece falls flat. */
+    /** 0 while held, rising to 1 as a dropped piece falls flat: tipping as it drops, flat when it lands. */
     static float fall(RemainsEntity e, float partial) {
-        return Mth.clamp(e.sinceRelease(partial) / 8f, 0f, 1f);
+        return e.tipped(partial);
+    }
+
+    /** Hitting the ground: it comes back up off it a few degrees, once or twice, and lies still. */
+    private static float thud(RemainsEntity e, float partial) {
+        float s = e.sinceLanding(partial);
+        return s <= 0f ? 0f : 9f * Math.abs(Ease.ring(s, 0.1f, 0.28f));
+    }
+
+    /** Held, and hauled on: it shudders, harder the harder he pulls (drawn fresh every frame, so it never smears). */
+    private static float shudder(RemainsEntity e, float partial, int salt) {
+        float strain = e.strain(partial);
+        if (strain <= 0.001f) return 0f;
+        return Ease.shake((e.tickCount + partial) * 1.5f, e.getId() * 13 + salt) * strain;
     }
 
     /** The backward lean, in degrees. */
@@ -31,18 +44,18 @@ final class RemainsPose {
         RemainsEntity.Part part = e.part();
         boolean split = part == RemainsEntity.Part.LEFT || part == RemainsEntity.Part.RIGHT;
         float held = split ? 0f : Mth.lerp(partial, e.tiltO, e.tiltNow);
-        if (e.isHeld()) return held;
+        if (e.isHeld()) return held + (split ? 0f : 2.6f * shudder(e, partial, 11));
         float f = fall(e, partial);
-        return Mth.lerp(f * f, split ? 0f : e.releasedTilt, part.fallTo);
+        return Mth.lerp(f, split ? 0f : e.releasedTilt, part.fallTo) - Math.signum(part.fallTo) * thud(e, partial);
     }
 
     /** The sideways lean of a split half, in degrees. */
     static float side(RemainsEntity e, float partial) {
         RemainsEntity.Part part = e.part();
         if (part != RemainsEntity.Part.LEFT && part != RemainsEntity.Part.RIGHT) return 0f;
-        if (e.isHeld()) return Mth.lerp(partial, e.tiltO, e.tiltNow);
+        if (e.isHeld()) return Mth.lerp(partial, e.tiltO, e.tiltNow) + 1.2f * shudder(e, partial, 11);
         float f = fall(e, partial);
-        return e.releasedTilt * (1f - 0.35f * f * f); // it falls onto its back, legs still apart
+        return e.releasedTilt * (1f - 0.35f * f); // it falls onto its back, legs still apart
     }
 
     /**
@@ -52,7 +65,10 @@ final class RemainsPose {
     static void apply(PoseStack pose, RemainsEntity e, float partial) {
         RemainsEntity.Part part = e.part();
         float fall = fall(e, partial);
-        pose.mulPose(Axis.YP.rotationDegrees(180f - e.getYRot()));
+        if (e.isHeld()) {
+            pose.translate(0.022f * shudder(e, partial, 1), 0.014f * shudder(e, partial, 2), 0.022f * shudder(e, partial, 3));
+        }
+        pose.mulPose(Axis.YP.rotationDegrees(180f - e.yaw(partial)));
         switch (part) {
             case TOP, BOTTOM -> {
                 pose.translate(0, 0.13 * fall, 0);
