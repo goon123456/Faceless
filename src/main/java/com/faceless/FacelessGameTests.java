@@ -493,6 +493,49 @@ public class FacelessGameTests {
         helper.succeed();
     }
 
+    /**
+     * His people come for anyone who isn't his, by day, unhurt, untouched. His own they leave be; a proxy who hits one
+     * has them all on him (until it's settled); his favorite who hits one gets an apology and nothing else.
+     */
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void proxiesComeForAnyoneNotHis(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(2, 1, 2));
+        ServerPlayer player = survivalPlayer(level, "Stranger", at);
+        var data = player.getData(com.faceless.registry.ModAttachments.HAUNT);
+        var proxy = com.faceless.entity.ProxyEntity.make(level, at.east(2), null);
+        var friend = com.faceless.entity.ProxyEntity.make(level, at.east(3), null);
+        level.addFreshEntity(proxy);
+        level.addFreshEntity(friend);
+        try {
+            helper.assertTrue(player.getHealth() >= player.getMaxHealth(), "unhurt");
+            helper.assertTrue(proxy.wants(player) && proxy.canAttack(player), "a stranger who never touched them: they come anyway");
+
+            data.proxy = true;
+            helper.assertTrue(!proxy.wants(player) && !proxy.canAttack(player), "one of his own is left alone");
+            helper.assertTrue(proxy.hurt(level.damageSources().playerAttack(player), 1f), "the blow lands");
+            helper.assertTrue(proxy.wants(player) && proxy.canAttack(player), "a proxy who hits one is fair game");
+            helper.assertTrue(friend.wants(player) && friend.getTarget() == player, "and the one stood next to it has seen");
+            helper.assertTrue(!proxy.sorry(), "nobody says sorry to a proxy");
+            com.faceless.entity.ProxyEntity.forgive(player);
+            friend.setTarget(null);
+            helper.assertTrue(!proxy.wants(player), "settled: left alone again");
+
+            data.missionsDone = com.faceless.haunt.Favorite.JOBS;
+            proxy.invulnerableTime = 0;
+            helper.assertTrue(proxy.hurt(level.damageSources().playerAttack(player), 1f), "his favorite's blow lands too");
+            helper.assertTrue(proxy.sorry(), "and they say sorry for it");
+            helper.assertTrue(!proxy.wants(player) && !proxy.canAttack(player) && proxy.getTarget() == null, "and don't lift a hand");
+            helper.assertTrue(!friend.wants(player) && friend.getTarget() == null, "nor does the other");
+        } finally {
+            com.faceless.entity.ProxyEntity.forgive(player);
+            proxy.discard();
+            friend.discard();
+            level.getServer().getPlayerList().remove(player);
+        }
+        helper.succeed();
+    }
+
     /** His people each have a manner of their own: it's kept with them, it sets how fast they get about, and what they do at camp shows. */
     @GameTest(template = "empty", timeoutTicks = 60)
     public static void proxiesHaveManners(GameTestHelper helper) {

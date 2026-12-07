@@ -811,6 +811,11 @@ public final class HauntManager {
                                 else who.stopUsingItem();
                                 return 1;
                             })))
+                            // (how many jobs you've done for him: 150 and you're his favorite)
+                            .then(Commands.literal("jobs").then(Commands.argument("done", IntegerArgumentType.integer(0, 99999)).executes(ctx -> {
+                                ctx.getSource().getPlayerOrException().getData(ModAttachments.HAUNT).missionsDone = IntegerArgumentType.getInteger(ctx, "done");
+                                return 1;
+                            })))
                             .then(Commands.literal("health").then(Commands.argument("left", IntegerArgumentType.integer(1, 20)).executes(ctx -> {
                                 ctx.getSource().getPlayerOrException().setHealth(IntegerArgumentType.getInteger(ctx, "left"));
                                 return 1;

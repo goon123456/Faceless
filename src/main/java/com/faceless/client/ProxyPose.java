@@ -280,6 +280,24 @@ public final class ProxyPose {
             a.twist += 0.18f * hit * (Ease.hash(p.tickCount - p.hurtDuration + p.hurtTime, seed) > 0f ? 1f : -1f);
         }
 
+        // ---- sorry: hit by someone they wouldn't dare hit back. Shrunk down, head bowed, the empty hand up between
+        // them, the knife held away behind; shaking.
+        float sorryT = age - p.sorryAt;
+        if (sorryT >= 0f && sorryT < 58f) {
+            float sorry = Ease.smooth(Ease.span(sorryT, 0f, 5f)) * (1f - Ease.smooth(Ease.span(sorryT, 40f, 58f)));
+            float shake = Ease.shake(age * 1.9f, seed) * sorry, hands = sorry * (1f - strike);
+            a.lean += 0.3f * sorry * (1f - 0.6f * sit);
+            a.drop += 1.2f * sorry * stand;
+            a.headX += (0.48f + 0.04f * shake) * sorry;
+            a.headY += 0.06f * shake;
+            a.rShoulder -= 0.8f * sorry;
+            a.lShoulder -= 0.8f * sorry;
+            a.oArmX -= (1.55f + 0.06f * shake) * hands;
+            a.oArmIn += 0.3f * hands;
+            a.kArmX += 0.45f * hands;
+            a.kArmOut += 0.25f * hands;
+        }
+
         // ---- at camp
         if (sit > 0f) {
             // down on the ground, legs out in front, rocking a little

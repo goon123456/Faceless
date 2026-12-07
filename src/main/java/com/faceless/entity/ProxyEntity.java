@@ -44,9 +44,12 @@ import net.minecraft.world.phys.Vec3;
  * hikers and campers they used to be, with his mark drawn on their faces in charcoal. They live in his encampments
  * (world/ProxyCampFeature), and now and then one walks the woods alone at night (haunt/ProxyWanderers).
  *
- * <p>They carry knives. At night, or when you're hurt, or when you come walking into their camp alone, they come for
- * you; they can be fought and killed. If you're one of his (his proxy, or the one he's fixed on), they leave you be,
- * and might even talk.
+ * <p>They carry knives, and they come for anyone they see, day or night, whether or not that someone has touched
+ * them; they can be fought and killed. If you're one of his (his proxy, or the one he's fixed on), they leave you be,
+ * and might even talk. Hit one of them all the same and it depends who you are: a proxy like them gets the knife
+ * back, from every one of them near enough to see it (until they've killed you, or you've kept your hands off them
+ * for a couple of minutes); his favorite, or the one he's fixed on, they wouldn't dare touch: they cringe and say
+ * sorry, for whatever it was they did.
  *
  * <p>No two carry themselves alike: each has a manner (how they stand, walk and come for you: see {@link #manner()},
  * and client/ProxyPose for what it looks like), a height of their own, and things they do with their hands at camp.
@@ -73,11 +76,22 @@ public class ProxyEntity extends Monster {
     private static final EntityDataAccessor<Byte> DOING = SynchedEntityData.defineId(ProxyEntity.class, EntityDataSerializers.BYTE);
     /** (To everyone watching: the knife goes down the stick now.) */
     private static final byte STROKE = 110;
+    /** (To everyone watching: they cringe from the one who hit them, and say sorry.) */
+    private static final byte SORRY = 111;
+
+    /** How long they hold it against one of their own who hit them (from the last blow). */
+    public static final int GRUDGE_TICKS = 2400;
+    /** His own who've hit one of them, and until when (by the world's clock) all of them hold it against that one. */
+    private static final java.util.Map<java.util.UUID, Long> GRUDGES = new java.util.HashMap<>();
 
     // What a watcher's game keeps of them, to draw them by (only ever counted there): how far into each of these they
     // are, 0..1, now and a tick ago; and when (by their own age) they last saw someone to go for, and last cut the stick.
     public float hunt, huntO, sit, sitO, warm, warmO, carve, carveO;
-    public int noticedAt = -1000, strokeAt = -1000;
+    public int noticedAt = -1000, strokeAt = -1000, sorryAt = -1000;
+    /** Until when (by their own age) they stand there being sorry, to whom, and when they last said so. */
+    private int sorryUntil, sorrySaidAt = -1000, sorryLine;
+    @Nullable
+    private java.util.UUID sorryTo;
     /** A wanderer goes at dawn (camp people stay). */
     private boolean wanderer;
 
@@ -150,29 +164,95 @@ public class ProxyEntity extends Monster {
         goalSelector.addGoal(6, new LookAtPlayerGoal(this, Player.class, 12f));
         goalSelector.addGoal(7, new RandomLookAroundGoal(this));
         targetSelector.addGoal(1, new HurtByTargetGoal(this, ProxyEntity.class));
-        targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, 10, true, false, this::prey));
+        targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, 10, true, false, this::wants));
     }
 
-    /** Who they'll come for: not one of his own; and then at night, or when you're hurt, or when you're alone in their camp. */
-    private boolean prey(LivingEntity e) {
+    /** Who they'll come for: anyone they see who isn't one of his own (or is, and has hit one of them). Day or night; hit first or not. */
+    public boolean wants(LivingEntity e) {
         if (!(e instanceof ServerPlayer p) || p.isCreative() || p.isSpectator()) return false;
-        if (his(p)) return false;
-        if (!level().isDay()) return true;
-        if (p.getHealth() < p.getMaxHealth() * 0.5f) return true;
-        boolean alone = level().getEntitiesOfClass(Player.class, p.getBoundingBox().inflate(24), o -> o != p && !o.isSpectator()).isEmpty();
-        return alone && hasRestriction() && p.blockPosition().closerThan(getRestrictCenter(), 14);
+        return !his(p) || grudge(p);
     }
 
-    /** One of his: his proxy, or the one he's fixed on. */
+    /** One of his: his proxy, or the one he's fixed on (or him, played by someone). */
     public static boolean his(ServerPlayer p) {
         HauntData d = p.getData(ModAttachments.HAUNT);
-        return d.proxy || com.faceless.haunt.Obsession.isBeloved(p);
+        return d.proxy || com.faceless.haunt.Obsession.isBeloved(p) || com.faceless.haunt.HimMode.active(p);
+    }
+
+    /** One of his they wouldn't dare touch, whatever that one does to them: his favorite, or the one he's fixed on (or him). */
+    public static boolean dear(ServerPlayer p) {
+        HauntData d = p.getData(ModAttachments.HAUNT);
+        return d.proxy && com.faceless.haunt.Favorite.is(d) || com.faceless.haunt.Obsession.isBeloved(p) || com.faceless.haunt.HimMode.active(p);
+    }
+
+    /** One of his own who hit one of them, not long ago: they've all turned on that one. */
+    public static boolean grudge(ServerPlayer p) {
+        Long until = GRUDGES.get(p.getUUID());
+        if (until == null) return false;
+        if (until > p.level().getGameTime() && !dear(p)) return true;
+        GRUDGES.remove(p.getUUID());
+        return false;
+    }
+
+    /** It's settled (they've killed that one), or it never happened. */
+    public static void forgive(ServerPlayer p) {
+        GRUDGES.remove(p.getUUID());
+    }
+
+    /** Stood there being sorry, just now, to someone who hit them. */
+    public boolean sorry() {
+        return tickCount < sorryUntil;
     }
 
     @Override
     public boolean canAttack(LivingEntity target) {
-        if (target instanceof ServerPlayer p && his(p)) return false;
+        if (target instanceof ServerPlayer p && his(p) && !grudge(p)) return false;
         return super.canAttack(target);
+    }
+
+    private static final String[] SORRY_LINES = {"sorry. sorry. whatever i did, i'm sorry.", "i'm sorry. was it the fire? i'll put it out.",
+            "i didn't mean it, whatever it was. i'm sorry.", "please. i'm sorry. tell me what i did and i won't do it again.",
+            "sorry. i'll keep out of your way. i'm sorry.", "i'm sorry. don't tell him. please don't tell him.",
+            "if i took something of yours i'll give it back. i'm sorry.", "i'm sorry. i shouldn't have looked at you."};
+    private static final String[] TURNED_LINES = {"we were told to leave you alone. not now.", "he'll hear what you did.", "you cut one of us. we cut back."};
+
+    @Override
+    public boolean hurt(net.minecraft.world.damagesource.DamageSource source, float amount) {
+        boolean landed = super.hurt(source, amount);
+        if (landed && level() instanceof ServerLevel level && source.getEntity() instanceof ServerPlayer p && !p.isSpectator() && his(p)) struckByOneOfHis(level, p);
+        return landed;
+    }
+
+    /** One of his own has hit them. His favorite (or the one he's fixed on): they say sorry. Anyone else of his: they all go for that one. */
+    private void struckByOneOfHis(ServerLevel level, ServerPlayer p) {
+        if (dear(p)) {
+            setTarget(null);
+            getNavigation().stop();
+            sorryUntil = tickCount + 50;
+            sorryTo = p.getUUID();
+            level.broadcastEntityEvent(this, SORRY);
+            if (isAlive() && tickCount - sorrySaidAt >= 50) {
+                sorrySaidAt = tickCount;
+                // (not the same thing twice running)
+                sorryLine = (sorryLine + 1 + getRandom().nextInt(SORRY_LINES.length - 1)) % SORRY_LINES.length;
+                p.sendSystemMessage(Component.literal("<???> " + SORRY_LINES[sorryLine]).withStyle(net.minecraft.ChatFormatting.GRAY));
+            }
+            return;
+        }
+        if (p.isCreative()) return;
+        boolean already = grudge(p);
+        GRUDGES.put(p.getUUID(), level.getGameTime() + GRUDGE_TICKS);
+        if (!already && isAlive()) p.sendSystemMessage(Component.literal("<???> " + TURNED_LINES[getRandom().nextInt(TURNED_LINES.length)]).withStyle(net.minecraft.ChatFormatting.GRAY));
+        // (and every one of them near enough to have seen it)
+        for (ProxyEntity other : level.getEntitiesOfClass(ProxyEntity.class, getBoundingBox().inflate(20), o -> o.isAlive() && !o.isNoAi())) {
+            if (other.getTarget() == null) other.setTarget(p);
+        }
+    }
+
+    @Override
+    public boolean killedEntity(ServerLevel level, LivingEntity dead) {
+        if (dead instanceof ServerPlayer p) forgive(p); // (that's settled)
+        return super.killedEntity(level, dead);
     }
 
     @Nullable
@@ -208,6 +288,7 @@ public class ProxyEntity extends Monster {
     @Override
     public void handleEntityEvent(byte id) {
         if (id == STROKE) strokeAt = tickCount;
+        else if (id == SORRY) sorryAt = tickCount;
         else super.handleEntityEvent(id);
     }
 
@@ -250,6 +331,12 @@ public class ProxyEntity extends Monster {
     public void aiStep() {
         super.aiStep();
         // a wanderer goes back into the trees at dawn, if nobody's looking
+        // (being sorry: stood where they are, facing the one who hit them)
+        if (!level().isClientSide && sorry() && sorryTo != null) {
+            getNavigation().stop();
+            Player to = level().getPlayerByUUID(sorryTo);
+            if (to != null) getLookControl().setLookAt(to, 30f, 30f);
+        }
         if (!level().isClientSide && wanderer && level().isDay() && tickCount % 40 == 0 && getTarget() == null
                 && level().getNearestPlayer(this, 32) == null) discard();
     }
