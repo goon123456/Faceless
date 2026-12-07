@@ -28,6 +28,13 @@ public final class Darkness {
         lights = Mth.clamp(keep, 0.2f, 1f);
     }
 
+    /** And how much of that's left again while something's about to happen to you (see Jumpscares): 1 all of it. */
+    private static float dread = 1f;
+
+    public static void dread(float keep) {
+        dread = Mth.clamp(keep, 0.2f, 1f);
+    }
+
     public static void fromServer(boolean darkness) {
         world = darkness;
     }
@@ -59,7 +66,7 @@ public final class Darkness {
         // (light falls away fast: right by a torch it's bright, a few blocks off it's dim, and past seven or eight
         // blocks it's as good as black)
         float b = block / 15f;
-        float fromBlock = Mth.clamp(b * b * b * 2.4f, 0f, 1f) * lights;
+        float fromBlock = Mth.clamp(b * b * b * 2.4f, 0f, 1f) * lights * dread;
         float open = Mth.clamp(sky / 7f, 0f, 1f); // (how much of the sky reaches here at all)
         float s = sky / 15f;
         float fromSky = open * open * Mth.lerp(day, night * s * s, 1f);

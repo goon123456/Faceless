@@ -80,7 +80,7 @@ public final class Impaling {
      */
     public static void jumpscare(ServerPlayer player, int strength) {
         if (wants(player) && start(player)) return;
-        Net.send(player, new JumpscarePayload(strength));
+        Net.send(player, JumpscarePayload.now(strength)); // (it's for something they've just done: it doesn't wait)
     }
 
     /** Would he do this to them now, instead of what he'd otherwise do? (Hates them; overworld; not too lately; one time in three.) */

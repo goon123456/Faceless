@@ -40,7 +40,55 @@ public class FacelessRenderer extends MobRenderer<FacelessEntity, FacelessModel>
     /** Some of him only show up on camera. */
     @Override
     public boolean shouldRender(FacelessEntity entity, net.minecraft.client.renderer.culling.Frustum frustum, double x, double y, double z) {
+        // (bent over you, reaching round you: far outside the box he stands in, so never left out for being "off screen")
+        if (entity.scare != null) return entity.scare.visible;
         return CamcorderView.canSee(entity) && super.shouldRender(entity, frustum, x, y, z);
+    }
+
+    /** The one in your face is lit as if by a flash, whatever the dark. */
+    @Override
+    protected int getBlockLightLevel(FacelessEntity entity, net.minecraft.core.BlockPos pos) {
+        int light = super.getBlockLightLevel(entity, pos);
+        return entity.scare != null ? Math.max(light, entity.scare.light) : light;
+    }
+
+    /** The whole of him tipped or rolled about a point up his body, when he's put somewhere by hand (hanging over you, falling on you). */
+    @Override
+    protected void setupRotations(FacelessEntity entity, PoseStack pose, float bob, float bodyYaw, float partial, float scale) {
+        super.setupRotations(entity, pose, bob, bodyYaw, partial, scale);
+        com.faceless.entity.ScarePose sp = entity.scare;
+        if (sp != null && (sp.pitchDeg != 0f || sp.rollDeg != 0f)) {
+            pose.translate(0f, sp.pivot, 0f);
+            pose.mulPose(com.mojang.math.Axis.XP.rotationDegrees(sp.pitchDeg));
+            pose.mulPose(com.mojang.math.Axis.ZP.rotationDegrees(sp.rollDeg));
+            pose.translate(0f, -sp.pivot, 0f);
+        }
+    }
+
+    /** From the world (a point relative to where he stands, or a direction) into his model's own space, as he's held this frame. */
+    private static org.joml.Matrix4f scareInverse(com.faceless.entity.ScarePose sp, float bodyYaw) {
+        return new org.joml.Matrix4f().scale(1f, sp.stretch, 1f).rotateY((float) Math.toRadians(180f - bodyYaw))
+                .translate(0f, sp.pivot, 0f).rotateX((float) Math.toRadians(sp.pitchDeg)).rotateZ((float) Math.toRadians(sp.rollDeg))
+                .translate(0f, -sp.pivot, 0f).invert();
+    }
+
+    private void prepareScare(FacelessEntity entity, com.faceless.entity.ScarePose sp, float partial) {
+        FacelessModel m = getModel();
+        float bodyYaw = Mth.rotLerp(partial, entity.yBodyRotO, entity.yBodyRot);
+        Vec3 me = entity.getPosition(partial);
+        org.joml.Matrix4f inv = scareInverse(sp, bodyYaw);
+        for (int s = 0; s < 2; s++) {
+            Vector3f p = inv.transformPosition(new Vector3f((float) (sp.handX[s] - me.x), (float) (sp.handY[s] - me.y), (float) (sp.handZ[s] - me.z)));
+            m.scareHand[s].set(-p.x * 16f, (1.501f - p.y) * 16f, p.z * 16f);
+            Vector3f e = inv.transformDirection(new Vector3f(sp.elbowX[s], sp.elbowY[s], sp.elbowZ[s]));
+            m.scareElbow[s].set(-e.x, -e.y, e.z);
+            Vector3f q = inv.transformDirection(new Vector3f(sp.palmX[s], sp.palmY[s], sp.palmZ[s]));
+            m.scarePalm[s].set(-q.x, -q.y, q.z);
+            Vector3f t = inv.transformDirection(new Vector3f(sp.pointX[s], sp.pointY[s], sp.pointZ[s]));
+            m.scarePoint[s].set(-t.x, -t.y, t.z);
+        }
+        Vector3f l = inv.transformPosition(new Vector3f((float) (sp.lookX - me.x), (float) (sp.lookY - me.y), (float) (sp.lookZ - me.z)));
+        m.scareLook.set(-l.x * 16f, (1.501f - l.y) * 16f, l.z * 16f);
     }
 
     @Override
@@ -58,6 +106,22 @@ public class FacelessRenderer extends MobRenderer<FacelessEntity, FacelessModel>
         // He doesn't walk into view: he's suddenly there, the picture of him catching for a moment (there, not there,
         // there; drawn out too tall, then settling). And he's never quite still: the whole length of him sways, barely.
         float since = entity.tickCount + partial;
+        com.faceless.entity.ScarePose sp = entity.scare;
+        getModel().scare = sp;
+        if (sp != null) {
+            // (put there by hand: no catching, no swaying; exactly as he's told)
+            if (!sp.visible) return;
+            prepareScare(entity, sp, partial);
+            pose.pushPose();
+            pose.scale(1f, sp.stretch, 1f);
+            try {
+                draw(entity, yaw, partial, pose, buffers, light);
+            } finally {
+                pose.popPose();
+                getModel().scare = null;
+            }
+            return;
+        }
         if (since < 7f && ((int) since & 1) == 1 && entity.grabbedAt < 0) return;
         pose.pushPose();
         float settle = Mth.clamp(since / 10f, 0f, 1f);

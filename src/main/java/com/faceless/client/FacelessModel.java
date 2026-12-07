@@ -46,6 +46,8 @@ public class FacelessModel extends HierarchicalModel<FacelessEntity> {
     private static final float[] BONE_WIDTH = {0.56f, 0.5f, 0.44f};
 
     private final ModelPart root;
+    /** Everything above his hips (it turns about them: see {@link #applyScare}); his legs hang from the root. */
+    private final ModelPart upper;
     private final ModelPart head, torso, leftFlap, rightFlap, tie;
     /** The jacket's tails at his back (his right, his left): they hang over his legs and move in the wind. */
     private final ModelPart[] tail = new ModelPart[2];
@@ -79,10 +81,23 @@ public class FacelessModel extends HierarchicalModel<FacelessEntity> {
 
     /** Shoulder to the second elbow (the bone that bends), and on to where the hand closes (held straight when he grips). */
     private static final float UPPER_ARM = 12f, FOREARM_TO_GRIP = 23f;
+    /** The lower arm's two bones: elbow to the second elbow, and on to where the hand closes. */
+    private static final float LOWER_ARM = 10f, WRIST_TO_GRIP = 13f;
     private static final float[] SHOULDER_X = {-4.5f, 4.5f};
     private static final float SHOULDER_Y = -23.5f;
+    /** Where his hips are (model pixels: the ground is 24), and how long each half of a leg is. */
+    private static final float HIP_Y = -6f, LEG_BONE = 14f;
     /** Where his elbows go when he holds someone: well out to his sides, a little down (mirrored for his right arm). */
     private static final float POLE_OUT = 1f, POLE_DOWN = 0.8f, POLE_BACK = -0.2f;
+    // ---- put somewhere by hand (the one in your face: set by FacelessRenderer before each frame; null otherwise)
+    @javax.annotation.Nullable public com.faceless.entity.ScarePose scare;
+    /** Where his hands go, which way his elbows swing, which way his palms face, and what he's looking at: in model pixels / model directions, as he stands (before he bends). */
+    public final org.joml.Vector3f[] scareHand = {new org.joml.Vector3f(), new org.joml.Vector3f()}, scareElbow = {new org.joml.Vector3f(), new org.joml.Vector3f()},
+            scarePalm = {new org.joml.Vector3f(), new org.joml.Vector3f()}, scarePoint = {new org.joml.Vector3f(), new org.joml.Vector3f()};
+    public final org.joml.Vector3f scareLook = new org.joml.Vector3f();
+    /** His tendrils' clock when it isn't just his age (NaN: it is), and how much further they curl over at you. */
+    private float tendrilClock = Float.NaN, extraCurl;
+
     /** Which way each hand closes, in model space (+y is down): over their shoulders unless told otherwise. */
     public final org.joml.Vector3f[] squeeze = {new org.joml.Vector3f(0f, 1f, 0f), new org.joml.Vector3f(0f, 1f, 0f)};
 
@@ -93,8 +108,9 @@ public class FacelessModel extends HierarchicalModel<FacelessEntity> {
 
     public FacelessModel(ModelPart root) {
         this.root = root;
-        this.head = root.getChild("head");
-        this.torso = root.getChild("torso");
+        this.upper = root.getChild("upper");
+        this.head = upper.getChild("head");
+        this.torso = upper.getChild("torso");
         this.leftFlap = torso.getChild("left_flap");
         this.rightFlap = torso.getChild("right_flap");
         this.tie = torso.getChild("tie");
@@ -102,7 +118,7 @@ public class FacelessModel extends HierarchicalModel<FacelessEntity> {
         this.tail[1] = torso.getChild("left_tail");
         String[] sides = {"right", "left"};
         for (int s = 0; s < 2; s++) {
-            upperArm[s] = root.getChild(sides[s] + "_arm");
+            upperArm[s] = upper.getChild(sides[s] + "_arm");
             forearm[s] = upperArm[s].getChild("forearm");
             wrist[s] = forearm[s].getChild("wrist");
             hand[s] = wrist[s].getChild("hand");
@@ -130,11 +146,13 @@ public class FacelessModel extends HierarchicalModel<FacelessEntity> {
         PartDefinition r = mesh.getRoot();
 
         // y = 24 is the ground. Everything above is negative. The front of him faces -z.
-        r.addOrReplaceChild("head", CubeListBuilder.create().texOffs(0, 0).addBox(-3f, -7f, -3f, 6, 7, 6)
-                .texOffs(24, 0).addBox(-1f, 0f, -1f, 2, 1, 2), PartPose.offset(0f, -25f, 0f));
+        // (his hips: head, body and arms all hang off this, so he can bend there; nothing of its own to draw)
+        PartDefinition up = r.addOrReplaceChild("upper", CubeListBuilder.create(), PartPose.offset(0f, HIP_Y, 0f));
+        up.addOrReplaceChild("head", CubeListBuilder.create().texOffs(0, 0).addBox(-3f, -7f, -3f, 6, 7, 6)
+                .texOffs(24, 0).addBox(-1f, 0f, -1f, 2, 1, 2), PartPose.offset(0f, -25f - HIP_Y, 0f));
 
-        PartDefinition torso = r.addOrReplaceChild("torso", CubeListBuilder.create().texOffs(0, 14)
-                .addBox(-3.5f, 0f, -1.5f, 7, 18, 3), PartPose.offset(0f, -24f, 0f));
+        PartDefinition torso = up.addOrReplaceChild("torso", CubeListBuilder.create().texOffs(0, 14)
+                .addBox(-3.5f, 0f, -1.5f, 7, 18, 3), PartPose.offset(0f, -24f - HIP_Y, 0f));
         // The jacket hangs open: the white shirt and red tie show down the middle.
         torso.addOrReplaceChild("right_flap", CubeListBuilder.create().texOffs(24, 6)
                 .addBox(0f, 0f, -0.5f, 2, 17, 1), PartPose.offset(-3.7f, 0.3f, -1.6f));
@@ -155,10 +173,10 @@ public class FacelessModel extends HierarchicalModel<FacelessEntity> {
             String side = s == 0 ? "right" : "left";
             float x = s == 0 ? -4.5f : 4.5f;
             // shoulder, elbow, and a second elbow further down the long forearm (a joint too many), then the wrist
-            PartDefinition arm = r.addOrReplaceChild(side + "_arm", CubeListBuilder.create().texOffs(s * 8, 36)
+            PartDefinition arm = up.addOrReplaceChild(side + "_arm", CubeListBuilder.create().texOffs(s * 8, 36)
                     .addBox(-1f, 0f, -1f, 2, 12, 2)
                     // the jacket's padded shoulder, square and a little too wide
-                    .texOffs(100, 6 + s * 6).addBox(-1.4f, -0.6f, -1.4f, 2.8f, 2.4f, 2.8f), PartPose.offset(x, -23.5f, 0f));
+                    .texOffs(100, 6 + s * 6).addBox(-1.4f, -0.6f, -1.4f, 2.8f, 2.4f, 2.8f), PartPose.offset(x, -23.5f - HIP_Y, 0f));
             PartDefinition fore = arm.addOrReplaceChild("forearm", CubeListBuilder.create().texOffs(16 + s * 8, 36)
                     .addBox(-1f, 0f, -1f, 2, 10, 2, new CubeDeformation(-0.05f)), PartPose.offset(0f, 12f, 0f));
             PartDefinition low = fore.addOrReplaceChild("wrist", CubeListBuilder.create().texOffs(56 + s * 8, 36)
@@ -229,9 +247,212 @@ public class FacelessModel extends HierarchicalModel<FacelessEntity> {
                           float netHeadYaw, float headPitch) {
         feelWind(entity);
         float dist = distanceToCamera(entity);
-        pose(netHeadYaw, headPitch, age, agitation(dist), lash(dist) * (1f - calm), entity.getId(), limbSwing, limbSwingAmount);
+        com.faceless.entity.ScarePose sp = scare;
+        tendrilClock = sp != null ? sp.tendrilClock : Float.NaN;
+        extraCurl = sp != null ? sp.tendrilCurl : 0f;
+        pose(netHeadYaw, headPitch, age, sp != null ? sp.agitation : agitation(dist), sp != null ? sp.lash : lash(dist) * (1f - calm),
+                entity.getId(), limbSwing, limbSwingAmount);
+        tendrilClock = Float.NaN;
+        extraCurl = 0f;
         applyGesture();
         applyGrip(age);
+        if (sp != null) applyScare(sp, age);
+    }
+
+    // ================================================================ put somewhere by hand
+
+    /**
+     * Him as he's told to be this frame (see {@link com.faceless.entity.ScarePose}): bent at the hips, down on his
+     * knees, each hand on its point, his head turned to what he's looking at and tipped over. Over whatever he was
+     * doing anyway (breathing, his jacket, his tendrils), which goes on.
+     */
+    private void applyScare(com.faceless.entity.ScarePose sp, float age) {
+        // ---- legs: knees bent, his hips coming down over his feet; or put where they're told
+        float c = sp.crouch;
+        float drop = LEG_BONE * 2f * (1f - Mth.cos(c)) + sp.sink * 16f;
+        for (int s = 0; s < 2; s++) {
+            float out = s == 0 ? 1f : -1f;
+            thigh[s].xRot += -c;
+            shin[s].xRot += 2f * c;
+            if (sp.legs > 0f) {
+                thigh[s].xRot = Mth.lerp(sp.legs, thigh[s].xRot, sp.thighX[s]);
+                thigh[s].zRot = Mth.lerp(sp.legs, thigh[s].zRot, out * sp.thighOut[s]);
+                shin[s].xRot = Mth.lerp(sp.legs, shin[s].xRot, sp.knee[s]);
+            }
+            thigh[s].y += drop;
+        }
+        // ---- everything above his hips, about them
+        upper.y += drop;
+        upper.xRot = sp.bow;
+        upper.yRot = sp.twist;
+        upper.zRot = sp.lean;
+        // (from where things are as he stands, to where they are in his bent body's own frame)
+        org.joml.Matrix4f inv = new org.joml.Matrix4f().translate(0f, HIP_Y + drop, 0f).rotateZYX(sp.lean, sp.twist, sp.bow)
+                .translate(0f, -HIP_Y, 0f).invert();
+
+        // ---- his hands, each on its point
+        for (int s = 0; s < 2; s++) {
+            float w = sp.reach[s];
+            if (w <= 0f) continue;
+            org.joml.Vector3f target = inv.transformPosition(new org.joml.Vector3f(scareHand[s]));
+            org.joml.Vector3f pole = inv.transformDirection(new org.joml.Vector3f(scareElbow[s]));
+            org.joml.Vector3f palm = inv.transformDirection(new org.joml.Vector3f(scarePalm[s]));
+            org.joml.Vector3f point = scarePoint[s].lengthSquared() < 1e-6f ? null : inv.transformDirection(new org.joml.Vector3f(scarePoint[s])).normalize();
+            if (point != null) handTo(s, target, point, pole, palm, w, sp.kink[s]);
+            else armTo(s, target, pole, palm, w, sp.kink[s]);
+            float wide = sp.spread[s];
+            for (int f = 0; f < FINGERS; f++) {
+                int order = fromThumb(s, f);
+                // (closing one after the other, the little finger first: a wave across the hand, not a fist made all at once)
+                float curl = Mth.clamp(sp.curl[s] * 1.5f - (3 - order) * 0.166f * sp.ripple[s], 0f, 1f);
+                if (sp.ripple[s] <= 0f) curl = sp.curl[s];
+                // never quite still: each finger feeling at the air, one after the other (less, the tighter they're closed)
+                float feel = sp.feel * (1f - 0.7f * curl) * 0.09f * Mth.sin(age * 0.8f + order * 1.1f + s * 2f);
+                finger[s][f].xRot = Mth.lerp(w, finger[s][f].xRot, Mth.lerp(curl, -0.3f, 0.9f) + feel);
+                fingerMid[s][f].xRot = Mth.lerp(w, fingerMid[s][f].xRot, Mth.lerp(curl, -0.12f, 0.85f) + feel * 0.8f);
+                fingerTip[s][f].xRot = Mth.lerp(w, fingerTip[s][f].xRot, Mth.lerp(curl, -0.18f, 0.95f) + feel * 0.6f);
+                finger[s][f].zRot = Mth.lerp(w, finger[s][f].zRot, -(f - 1.5f) * 0.26f * wide * (1f - 0.6f * curl));
+            }
+            float curl = sp.curl[s];
+            thumb[s].zRot = Mth.lerp(w, thumb[s].zRot, (s == 0 ? -1f : 1f) * Mth.lerp(curl, 0.95f, 0.25f));
+            thumb[s].xRot = Mth.lerp(w, thumb[s].xRot, Mth.lerp(curl, -0.1f, 0.9f));
+            thumbTip[s].xRot = Mth.lerp(w, thumbTip[s].xRot, Mth.lerp(curl, -0.1f, 0.6f));
+            float big = Mth.lerp(w, 1f, sp.handScale);
+            hand[s].xScale = hand[s].yScale = hand[s].zScale = big;
+        }
+
+        // ---- his head: at what he's looking at, wherever the rest of him is; and over on one side
+        if (sp.look > 0f) {
+            org.joml.Vector3f d = inv.transformPosition(new org.joml.Vector3f(scareLook)).sub(0f, -28.5f, 0f);
+            if (d.lengthSquared() > 1e-4f) {
+                d.normalize();
+                // Its face that way; and the top of it as a neck would have it (straight up his spine: then right back,
+                // toward his own shoulder blades; chin on his chest: forward). Worked out as three directions, not as
+                // "turn, then nod": that way has no answer when he's looking straight up his own back.
+                org.joml.Vector3f top = new org.joml.Vector3f(0f, -1f, -d.y);
+                top.fma(-top.dot(d), d);
+                if (top.lengthSquared() < 1e-5f) top.set(0f, -1f, 0f).fma(d.y, d);
+                top.normalize();
+                org.joml.Vector3f back = new org.joml.Vector3f(d).negate(), down = new org.joml.Vector3f(top).negate();
+                org.joml.Matrix3f m = new org.joml.Matrix3f(new org.joml.Vector3f(down).cross(back), down, back).rotateX(sp.nod).rotateZ(sp.tilt);
+                // (as the three turns a model part takes: about z, then y, then x)
+                float ey = (float) Math.asin(Mth.clamp(-m.m02(), -1f, 1f));
+                float ez = (float) Math.atan2(m.m01(), m.m00()), ex = (float) Math.atan2(m.m12(), m.m22());
+                head.xRot = head.xRot + sp.look * Mth.wrapDegrees((ex - head.xRot) * Mth.RAD_TO_DEG) * Mth.DEG_TO_RAD;
+                head.yRot = head.yRot + sp.look * Mth.wrapDegrees((ey - head.yRot) * Mth.RAD_TO_DEG) * Mth.DEG_TO_RAD;
+                head.zRot = head.zRot + sp.look * Mth.wrapDegrees((ez - head.zRot) * Mth.RAD_TO_DEG) * Mth.DEG_TO_RAD;
+            }
+        } else {
+            head.zRot += sp.tilt;
+            head.xRot += sp.nod;
+        }
+        // (turned about its middle, not where it joins his neck: craned right back it would sink into his shoulders, and
+        // what grows from them show through his face; over on one side it would swing out from where it's meant to be)
+        org.joml.Vector3f up = new org.joml.Quaternionf().rotationZYX(head.zRot, head.yRot, head.xRot).transform(new org.joml.Vector3f(0f, -3.5f, 0f));
+        head.x += -up.x;
+        head.y += -3.5f - up.y;
+        head.z += -up.z;
+    }
+
+    /**
+     * Arm {@code s} bent so the hand lands on {@code target} pointing the way it's told ({@code point}: wrist to
+     * fingers), its palm facing {@code palm}: the wrist is put where that needs it, the shoulder and first elbow bent to
+     * get it there (that elbow swung toward {@code pole}), and the second elbow turned whichever way is left. Blended in
+     * by {@code g}; {@code fold} (0..1) holds the hand folded back off its point (let go, it flicks onto it). All in the
+     * frame of his upper body.
+     */
+    private void handTo(int s, org.joml.Vector3f target, org.joml.Vector3f point, org.joml.Vector3f pole, org.joml.Vector3f palm, float g, float fold) {
+        org.joml.Vector3f dir = new org.joml.Vector3f(target).fma(-WRIST_TO_GRIP, point).sub(SHOULDER_X[s], SHOULDER_Y, 0f);
+        float d = dir.length();
+        if (d < 1e-3f) return;
+        dir.div(d);
+        float dc = Mth.clamp(d, Math.abs(UPPER_ARM - LOWER_ARM) + 0.5f, UPPER_ARM + LOWER_ARM - 0.2f);
+        float alpha = (float) Math.acos(Mth.clamp((UPPER_ARM * UPPER_ARM + dc * dc - LOWER_ARM * LOWER_ARM) / (2f * UPPER_ARM * dc), -1f, 1f));
+        org.joml.Vector3f perp = new org.joml.Vector3f(pole).fma(-pole.dot(dir), dir);
+        if (perp.lengthSquared() < 1e-6f) perp.set(0f, 0f, 1f).fma(-dir.z, dir);
+        perp.normalize();
+        org.joml.Vector3f ay = new org.joml.Vector3f(dir).mul(Mth.cos(alpha)).fma(Mth.sin(alpha), perp); // shoulder to elbow
+        org.joml.Vector3f ax = new org.joml.Vector3f(dir).cross(perp).normalize();                       // the elbow's hinge
+        org.joml.Vector3f az = new org.joml.Vector3f(ax).cross(ay);
+        org.joml.Vector3f toWrist = new org.joml.Vector3f(dir).mul(dc).fma(-UPPER_ARM, ay);
+        float fore = (float) Math.atan2(toWrist.dot(az), toWrist.dot(ay));
+        float cf = Mth.cos(fore), sf = Mth.sin(fore);
+        org.joml.Vector3f fy = new org.joml.Vector3f(ay).mul(cf).fma(sf, az);
+        org.joml.Vector3f fz = new org.joml.Vector3f(az).mul(cf).fma(-sf, ay);
+        // the hand's own three directions, as the lower arm sees them: along it, out of its palm, and across
+        org.joml.Vector3f hz = new org.joml.Vector3f(palm).fma(-palm.dot(point), point);
+        if (hz.lengthSquared() < 1e-5f) hz.set(fz).fma(-fz.dot(point), point);
+        if (hz.lengthSquared() < 1e-5f) hz.set(ax).fma(-ax.dot(point), point);
+        hz.normalize();
+        org.joml.Vector3f hx = new org.joml.Vector3f(point).cross(hz);
+        org.joml.Matrix3f m = new org.joml.Matrix3f(
+                new org.joml.Vector3f(hx.dot(ax), hx.dot(fy), hx.dot(fz)),
+                new org.joml.Vector3f(point.dot(ax), point.dot(fy), point.dot(fz)),
+                new org.joml.Vector3f(hz.dot(ax), hz.dot(fy), hz.dot(fz))).rotateX(Mth.clamp(fold, 0f, 1f) * 1.3f);
+        upperArm[s].xRot = Mth.lerp(g, upperArm[s].xRot, (float) Math.atan2(ay.z, az.z));
+        upperArm[s].yRot = Mth.lerp(g, upperArm[s].yRot, (float) Math.asin(Mth.clamp(-ax.z, -1f, 1f)));
+        upperArm[s].zRot = Mth.lerp(g, upperArm[s].zRot, (float) Math.atan2(ax.y, ax.x));
+        forearm[s].xRot = Mth.lerp(g, forearm[s].xRot, fore);
+        forearm[s].yRot = Mth.lerp(g, forearm[s].yRot, 0f);
+        forearm[s].zRot = Mth.lerp(g, forearm[s].zRot, 0f);
+        wrist[s].xRot = Mth.lerp(g, wrist[s].xRot, (float) Math.atan2(m.m12(), m.m22()));
+        wrist[s].yRot = Mth.lerp(g, wrist[s].yRot, (float) Math.asin(Mth.clamp(-m.m02(), -1f, 1f)));
+        wrist[s].zRot = Mth.lerp(g, wrist[s].zRot, (float) Math.atan2(m.m01(), m.m00()));
+        hand[s].xRot = Mth.lerp(g, hand[s].xRot, 0f);
+        hand[s].yRot = Mth.lerp(g, hand[s].yRot, 0f);
+        hand[s].zRot = Mth.lerp(g, hand[s].zRot, 0f);
+    }
+
+    /**
+     * Arm {@code s} bent at the shoulder and both elbows so the hand lands on {@code target} (the first elbow swung
+     * toward {@code pole}), the hand turned so its palm faces {@code palm}. Blended in by {@code g}. All in the frame of
+     * his upper body.
+     *
+     * <p>The long lower arm is held straight when what he's reaching for is far enough off; nearer than that (his own
+     * arm's too long to put a hand by his own head) its second elbow folds, the same way round as the first, so the arm
+     * comes out, over and back in on itself and the hand arrives from outside. {@code fold} (0..1) folds it further than
+     * it needs: held like that, and let go, the hand flicks out.
+     */
+    private void armTo(int s, org.joml.Vector3f target, org.joml.Vector3f pole, org.joml.Vector3f palm, float g, float fold) {
+        org.joml.Vector3f dir = new org.joml.Vector3f(target).sub(SHOULDER_X[s], SHOULDER_Y, 0f);
+        float d = dir.length();
+        if (d < 1e-3f) return;
+        dir.div(d);
+        // elbow to the hand's grip, as the crow flies: all of the lower arm, or less (the second elbow bent to make it so)
+        float reach = Math.min(d + 3f, Mth.lerp(Mth.clamp(fold, 0f, 1f), FOREARM_TO_GRIP, LOWER_ARM));
+        reach = Math.min(FOREARM_TO_GRIP, Math.max(reach, Math.max(Math.abs(d - UPPER_ARM) + 0.6f, 5f)));
+        float bend = (float) Math.acos(Mth.clamp((reach * reach - LOWER_ARM * LOWER_ARM - WRIST_TO_GRIP * WRIST_TO_GRIP) / (2f * LOWER_ARM * WRIST_TO_GRIP), -1f, 1f));
+        float off = (float) Math.atan2(WRIST_TO_GRIP * Mth.sin(bend), LOWER_ARM + WRIST_TO_GRIP * Mth.cos(bend)); // (how far the first bone points off the straight line to the hand)
+        float dc = Mth.clamp(d, Math.abs(UPPER_ARM - reach) + 0.5f, UPPER_ARM + reach - 0.2f);
+        float alpha = (float) Math.acos(Mth.clamp((UPPER_ARM * UPPER_ARM + dc * dc - reach * reach) / (2f * UPPER_ARM * dc), -1f, 1f));
+        org.joml.Vector3f perp = new org.joml.Vector3f(pole).fma(-pole.dot(dir), dir);
+        if (perp.lengthSquared() < 1e-6f) perp.set(0f, 0f, 1f).fma(-dir.z, dir);
+        perp.normalize();
+        org.joml.Vector3f ay = new org.joml.Vector3f(dir).mul(Mth.cos(alpha)).fma(Mth.sin(alpha), perp); // shoulder to elbow
+        org.joml.Vector3f ax = new org.joml.Vector3f(dir).cross(perp).normalize();                       // the elbow's hinge
+        org.joml.Vector3f az = new org.joml.Vector3f(ax).cross(ay);
+        float ux = (float) Math.atan2(ay.z, az.z);
+        float uy = (float) Math.asin(Mth.clamp(-ax.z, -1f, 1f));
+        float uz = (float) Math.atan2(ax.y, ax.x);
+        org.joml.Vector3f toHand = new org.joml.Vector3f(dir).mul(dc).fma(-UPPER_ARM, ay);
+        float straight = (float) Math.atan2(toHand.dot(az), toHand.dot(ay));
+        float fore = straight + off, last = fore - bend; // (the way the last bone, and so the hand, ends up pointing)
+        float cf = Mth.cos(last), sf = Mth.sin(last);
+        org.joml.Vector3f fy = new org.joml.Vector3f(ay).mul(cf).fma(sf, az);
+        org.joml.Vector3f fz = new org.joml.Vector3f(az).mul(cf).fma(-sf, ay);
+        float twist = Math.abs(palm.dot(fy)) > 0.999f ? 0f : (float) Math.atan2(palm.dot(ax), palm.dot(fz));
+        upperArm[s].xRot = Mth.lerp(g, upperArm[s].xRot, ux);
+        upperArm[s].yRot = Mth.lerp(g, upperArm[s].yRot, uy);
+        upperArm[s].zRot = Mth.lerp(g, upperArm[s].zRot, uz);
+        forearm[s].xRot = Mth.lerp(g, forearm[s].xRot, fore);
+        forearm[s].yRot = Mth.lerp(g, forearm[s].yRot, 0f);
+        forearm[s].zRot = Mth.lerp(g, forearm[s].zRot, 0f);
+        wrist[s].xRot = Mth.lerp(g, wrist[s].xRot, -bend);
+        wrist[s].yRot = Mth.lerp(g, wrist[s].yRot, 0f);
+        wrist[s].zRot = Mth.lerp(g, wrist[s].zRot, 0f);
+        hand[s].yRot = Mth.lerp(g, hand[s].yRot, twist);
+        hand[s].xRot = Mth.lerp(g, hand[s].xRot, -0.2f);
+        hand[s].zRot = Mth.lerp(g, hand[s].zRot, 0f);
     }
 
     // ================================================================ talking with his hands
@@ -453,6 +674,7 @@ public class FacelessModel extends HierarchicalModel<FacelessEntity> {
     public java.util.List<org.joml.Vector3f> tendrilJoints(int i) {
         com.mojang.blaze3d.vertex.PoseStack ps = new com.mojang.blaze3d.vertex.PoseStack();
         root.translateAndRotate(ps);
+        upper.translateAndRotate(ps);
         torso.translateAndRotate(ps); // breathing and all
         java.util.List<org.joml.Vector3f> out = new java.util.ArrayList<>(SEGMENTS + 1);
         for (int j = 0; j < SEGMENTS; j++) {
@@ -546,24 +768,26 @@ public class FacelessModel extends HierarchicalModel<FacelessEntity> {
 
         // ---- tendrils: always alive. A slow wave runs from root to tip, like seaweed in a current.
         float speed = 1f + 3f * lash;
-        for (int i = RISING; i < TENDRILS; i++) hang(i, age, a, lash, speed);
+        // (their own time: his age, run faster the nearer he is to striking; or a clock that's kept for him, which never jumps)
+        float flow = Float.isNaN(tendrilClock) ? age * speed : tendrilClock;
+        for (int i = RISING; i < TENDRILS; i++) hang(i, age, a, lash, flow);
         for (int i = 0; i < RISING; i++) {
             tendrils[i][0].visible = (hiddenTendrils & (1 << i)) == 0;
             float side = (i - (RISING - 1) / 2f) / ((RISING - 1) / 2f); // -1 .. 1
             ModelPart base = tendrils[i][0];
             // Fanned out wide behind him, a little above the shoulders.
-            base.yRot = side * (0.85f + 0.25f * a + 0.3f * lash) + Mth.sin(age * 0.017f * speed + i * 1.7f) * 0.12f;
+            base.yRot = side * (0.85f + 0.25f * a + 0.3f * lash) + Mth.sin(flow * 0.017f + i * 1.7f) * 0.12f;
             base.xRot = 0.22f + 0.18f * Mth.sin(age * 0.013f + i) + 0.12f * a + (i % 2) * 0.12f;
             base.zRot = side * 0.35f;
             for (int j = 1; j < SEGMENTS; j++) {
                 ModelPart seg = tendrils[i][j];
                 // (more, shorter joints than he used to have: the same wave, drawn out smoother)
-                float wave = age * 0.05f * speed + i * 1.3f - j * 0.4f;
+                float wave = flow * 0.05f + i * 1.3f - j * 0.4f;
                 float amp = (0.036f + 0.0107f * j) * (1f + 0.6f * a + 1.5f * lash);
                 // a second, slower ripple under the first, so no two tendrils, and no two moments, move the same
-                float under = Mth.sin(age * 0.019f * speed + i * 2.7f - j * 0.23f) * amp * 0.45f;
+                float under = Mth.sin(flow * 0.019f + i * 2.7f - j * 0.23f) * amp * 0.45f;
                 // Curl: each joint bends a little further over his shoulders, toward whoever is close.
-                float curl = 0.01f + 0.09f * a + 0.07f * lash;
+                float curl = 0.01f + 0.09f * a + 0.07f * lash + 0.06f * extraCurl;
                 seg.xRot = curl + Mth.sin(wave) * amp + under;
                 seg.yRot = Mth.cos(wave * 0.8f + i * 2.1f) * amp * 0.8f + under * 0.5f;
             }
@@ -588,17 +812,17 @@ public class FacelessModel extends HierarchicalModel<FacelessEntity> {
      * swaying and coiling a little at the tip. Close to you they lift off the ground and feel toward you; about to
      * take you, they whip out with the rest.
      */
-    private void hang(int i, float age, float a, float lash, float speed) {
+    private void hang(int i, float age, float a, float lash, float flow) {
         tendrils[i][0].visible = (hiddenTendrils & (1 << i)) == 0;
         float side = (i - RISING - 1f); // -1, 0, 1
         float lift = 0.6f * a + 1.2f * lash; // (0 hanging .. up and out)
         ModelPart base = tendrils[i][0];
-        base.yRot = side * (0.35f + 0.25f * a + 0.4f * lash) + Mth.sin(age * 0.013f * speed + i * 2.3f) * 0.15f;
+        base.yRot = side * (0.35f + 0.25f * a + 0.4f * lash) + Mth.sin(flow * 0.013f + i * 2.3f) * 0.15f;
         base.xRot = -0.55f + 0.12f * Mth.sin(age * 0.011f + i) + 0.35f * lift;
         base.zRot = side * 0.2f;
         for (int j = 1; j < SEGMENTS; j++) {
             ModelPart seg = tendrils[i][j];
-            float wave = age * 0.04f * speed + i * 1.9f - j * 0.38f;
+            float wave = flow * 0.04f + i * 1.9f - j * 0.38f;
             float amp = (0.025f + 0.009f * j) * (1f + 0.8f * a + 1.5f * lash);
             // drooping, each joint a little further down, the tip curling back on itself now and then
             float droop = -0.07f * (1f - Math.min(1f, lift)) + 0.04f * lift;

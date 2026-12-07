@@ -171,8 +171,8 @@ public final class HimMode {
         }
         switch (ability) {
             case "stare":
-                Net.send(t, new JumpscarePayload(4));
-                return "Your face, on " + who + "'s screen.";
+                Net.send(t, JumpscarePayload.now(4));
+                return "You, in " + who + "'s face.";
             case "offer":
                 // the proxy job: your mask, left on the ground behind them ("i left you a face. turn around. put it on.")
                 if (d.proxy) return who + " already works for you.";

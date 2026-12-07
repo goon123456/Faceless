@@ -26,7 +26,6 @@ import net.neoforged.neoforge.client.event.ViewportEvent;
  */
 public final class StaticEffect {
     private static final ResourceLocation NOISE = Faceless.id("dynamic/static_noise");
-    private static final ResourceLocation FACE = Faceless.id("textures/misc/jumpscare_face.png");
     private static final int NOISE_W = 224, NOISE_H = 140, VIEW_W = 192, VIEW_H = 108;
     private static final RandomSource RAND = RandomSource.create();
 
@@ -38,7 +37,6 @@ public final class StaticEffect {
     private static float level, prevLevel;
     /** 0..1: how long you have been staring. Builds while looking, drains slowly after. */
     private static float stareProgress;
-    private static int jumpscareTicks;
     private static DynamicTexture noiseTexture;
 
     private StaticEffect() {}
@@ -95,7 +93,6 @@ public final class StaticEffect {
             level = 0f;
             stareProgress = 0f;
             PageCounter.update(0, false); // left the world
-            jumpscareTicks = 0;
             return;
         }
         if (mc.isPaused()) return;
@@ -107,7 +104,7 @@ public final class StaticEffect {
 
         // Him, and anyone who has become him.
         java.util.List<net.minecraft.world.entity.Entity> sources = new java.util.ArrayList<>(
-                mc.level.getEntitiesOfClass(FacelessEntity.class, player.getBoundingBox().inflate(96), CamcorderView::canSee));
+                mc.level.getEntitiesOfClass(FacelessEntity.class, player.getBoundingBox().inflate(96), f -> f.scare == null && CamcorderView.canSee(f)));
         for (net.minecraft.world.entity.player.Player other : mc.level.players()) {
             if (other != player && !other.isSpectator() && FacelessPlayers.contains(other.getUUID())
                     && other.distanceToSqr(player) < 96 * 96) {
@@ -157,10 +154,6 @@ public final class StaticEffect {
         stareProgress = staring
                 ? Math.min(1f, stareProgress + 1f / (SECONDS_TO_FULL * 20f))
                 : Math.max(0f, stareProgress - 1f / (SECONDS_TO_DRAIN * 20f));
-        if (jumpscareTicks > 0) {
-            jumpscareTicks--;
-            target = 1f;
-        }
 
         level += (target - level) * (target > level ? 0.25f : 0.1f);
         if (level < 0.004f) level = 0f;
@@ -200,7 +193,7 @@ public final class StaticEffect {
         }
 
         float lv = Mth.lerp(delta.getGameTimeDeltaPartialTick(true), prevLevel, level);
-        if (lv <= 0.01f && jumpscareTicks <= 0) return;
+        if (lv <= 0.01f) return;
 
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
@@ -210,18 +203,9 @@ public final class StaticEffect {
         g.fillGradient(0, 0, w, h / 3, edge, 0);
         g.fillGradient(0, h - h / 3, w, h, 0, edge);
 
-        // Jumpscare face.
-        if (jumpscareTicks > 0 && RAND.nextFloat() < 0.85f) {
-            int size = (int) (h * (1.05f + RAND.nextFloat() * 0.12f));
-            int x = (w - size) / 2 + RAND.nextInt(9) - 4;
-            int y = (h - size) / 2 + RAND.nextInt(9) - 4;
-            g.fill(0, 0, w, h, 0xFF000000);
-            g.blit(FACE, x, y, size, size, 0f, 0f, 128, 128, 128, 128);
-        }
-
         // Static noise. fill() turns blending off after it draws, so it must be switched
         // back on here or the noise is drawn as a solid, opaque layer.
-        drawNoise(g, Mth.clamp(lv * 0.8f, 0f, jumpscareTicks > 0 ? 0.35f : 0.8f));
+        drawNoise(g, Mth.clamp(lv * 0.8f, 0f, 0.8f));
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
 

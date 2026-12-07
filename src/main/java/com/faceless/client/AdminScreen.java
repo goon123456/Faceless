@@ -245,11 +245,15 @@ public final class AdminScreen extends Screen {
                         b == null ? null : nice(b), b == null ? null : scareTip(b, who), b == null ? null : act("scare", b));
             }
         }
-        him.button("Jumpscare", "His face fills " + who + "'s screen, with a scream. Which way it happens is picked at random (the four below).", act("jumpscare", ""));
-        him.pair("  rush", "After a beat of black, he comes out of the dark straight at " + who + " and is far too close.", act("jumpscare", "1"),
-                "behind them", "Breathing at " + who + "'s back, and nothing else, until they turn round. If they won't, he turns them.", act("jumpscare", "2"));
-        him.pair("  grab", "His arms come in from the edges of " + who + "'s screen, close on them, and wrench them round to face him.", act("jumpscare", "3"),
-                "fake-out", "A heartbeat and static build up on " + who + "'s screen, then stop. Nothing. A few seconds later, he's there.", act("jumpscare", "4"));
+        him.button("Jumpscare", "He comes for " + who + ": his own body, right in their face, with a scream. Only they see it. Most ways are built up to "
+                + "first (their lamps burn low, the world goes quiet, their heartbeat). Which way is picked at random (the seven below).", act("jumpscare", ""));
+        him.pair("  rush", "He's standing far off down the way " + who + " is looking. The picture cuts and he's nearer, and again; then he comes down on them.", act("jumpscare", "1"),
+                "behind them", "Breathing at " + who + "'s back, and nothing else, until they turn round: he's bent down to their face, head on one side. If they won't turn, he turns them.", act("jumpscare", "2"));
+        him.pair("  hands", "His long fingers come past " + who + "'s face from behind and close over their eyes. When they open, he's in front of them.", act("jumpscare", "3"),
+                "fake-out", "It all builds up on " + who + ", then lets go. Nothing. Then he's standing at the very edge of what they can see; looking at him sets him off.", act("jumpscare", "4"));
+        him.pair("  crawl", "He's down on all fours on the ground ahead of " + who + " and comes at them in sudden starts, then rears up in their face. (Needs some open ground ahead.)", act("jumpscare", "5"),
+                "above", "Something creaks over " + who + "'s head. He's hanging there upside down, and drops on them.", act("jumpscare", "6"));
+        him.button("  blink", who + "'s eyes close by themselves for a moment. The second time they open, he's bent over them, perfectly still and silent, for a long second.", act("jumpscare", "7"));
         him.button("Nightmare", "Puts " + who + " in one of his nightmares, right now: everything goes black around them and he's standing "
                 + "close by, behind them if he can be. He only moves while they look away (they hear him step closer); staring at him "
                 + "too long, or letting him reach them, and he has them (his face, a scream). Keep him in sight without staring "

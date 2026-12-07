@@ -378,7 +378,7 @@ public final class PageManager {
     static void handleTaken(ServerPlayer player, HauntData data, long now) {
         if (data.takenAt < 0 || now < data.takenAt) return;
         if (data.takenStep == 0) {
-            com.faceless.network.Net.send(player, new JumpscarePayload(4));
+            com.faceless.network.Net.send(player, JumpscarePayload.now(4)); // (the dark comes 35 ticks after)
             data.takenStep = 1;
             data.takenAt = now + 35;
             return;

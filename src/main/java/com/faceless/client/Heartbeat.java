@@ -38,7 +38,7 @@ public final class Heartbeat {
             return;
         }
         double nearest = 999;
-        for (FacelessEntity f : mc.level.getEntitiesOfClass(FacelessEntity.class, player.getBoundingBox().inflate(48), CamcorderView::canSee)) {
+        for (FacelessEntity f : mc.level.getEntitiesOfClass(FacelessEntity.class, player.getBoundingBox().inflate(48), f -> f.scare == null && CamcorderView.canSee(f))) {
             nearest = Math.min(nearest, f.distanceTo(player));
         }
         for (Player other : mc.level.players()) {

@@ -69,7 +69,7 @@ public final class Nightmare {
 
     /** You wake up for real. {@code caught}: he reached you (or you stared too long). */
     public static void end(ServerPlayer player, boolean caught) {
-        if (caught) Net.send(player, new JumpscarePayload(4));
+        if (caught) Net.send(player, JumpscarePayload.now(4)); // (and you wake a second after)
         Correspondence.later(player, caught ? 22 : 2, p -> {
             Net.send(p, new BlackoutPayload(60));
             Net.send(p, new NightmarePayload(0));

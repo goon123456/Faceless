@@ -1104,7 +1104,7 @@ public final class Proxy {
                 return;
             }
             Him.whisper(player, "you couldn't. i knew you couldn't. come and see where i live.");
-            Net.send(player, new JumpscarePayload(4));
+            Net.send(player, JumpscarePayload.now(4));
             if (DeadForest.enter(player, data)) return;
             // (no forest to take you to: then the ordinary punishment, below)
         }

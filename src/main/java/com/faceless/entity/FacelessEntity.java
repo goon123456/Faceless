@@ -50,6 +50,8 @@ public class FacelessEntity extends PathfinderMob {
             net.minecraft.network.syncher.SynchedEntityData.defineId(FacelessEntity.class, net.minecraft.network.syncher.EntityDataSerializers.COMPOUND_TAG);
     /** Client: when (our ticks) he began what he's doing with his hands, and when he stopped (-1 while he's still at it). */
     public int gestureFrom = -1, gestureTo = -1;
+    /** Only ever on your own side, and only on the one that's put in your face (see client/Jumpscares): how he's held this frame. */
+    @Nullable public ScarePose scare;
     private int unrecordedTicks;
     /** He called you, and you came: he just stands there with you (see Trust). Server only. */
     private boolean meeting;
@@ -718,7 +720,7 @@ public class FacelessEntity extends PathfinderMob {
 
     private void punishStare(ServerPlayer victim) {
         if (stage >= 2) {
-            com.faceless.network.Net.send(victim, new JumpscarePayload(stage));
+            com.faceless.network.Net.send(victim, JumpscarePayload.now(stage)); // (he's right there: it's now)
             victim.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 140, 0, false, false));
             if (stage >= 3) {
                 victim.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 100, 2, false, false));

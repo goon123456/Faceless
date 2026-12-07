@@ -133,6 +133,9 @@ public class FacelessClient {
         NeoForge.EVENT_BUS.addListener(Jumpscares::onClientTick);
         NeoForge.EVENT_BUS.addListener(Jumpscares::onCameraAngles);
         NeoForge.EVENT_BUS.addListener(Jumpscares::onComputeFov);
+        NeoForge.EVENT_BUS.addListener(Jumpscares::onMovementInput);
+        NeoForge.EVENT_BUS.addListener(Jumpscares::onRenderHand);
+        NeoForge.EVENT_BUS.addListener(Jumpscares::onGuiLayer);
 
         NeoForge.EVENT_BUS.addListener(HimHud::onGuiLayer);
         NeoForge.EVENT_BUS.addListener(HimHud::onInteract);

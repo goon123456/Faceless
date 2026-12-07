@@ -23,7 +23,6 @@ public class GenTextures {
             System.out.println("Entity texture written.");
             return; // java tools/GenTextures.java entity  ->  only his skin
         }
-        face();
         pageEntity();
         paper("gui/page_scribble.png", true); // fallback last page if pages/page_8.png is missing
         agedPaper();
@@ -203,50 +202,6 @@ public class GenTextures {
         img.setRGB(37, 7 + 3, 0xFF000000 | noisy(0xcfcfcb, 3));
 
         write(img, "entity/faceless.png");
-    }
-
-    // ---------------------------------------------------------------- jumpscare face (128x128)
-
-    static void face() throws Exception {
-        int s = 128;
-        BufferedImage img = new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D g = img.createGraphics();
-        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        g.setColor(Color.BLACK);
-        g.fillRect(0, 0, s, s);
-
-        // Long, pale, blank head lit from above.
-        Ellipse2D head = new Ellipse2D.Double(26, 4, 76, 122);
-        g.setPaint(new RadialGradientPaint(64f, 46f, 70f, new float[] {0f, 0.55f, 1f},
-                new Color[] {new Color(0xF2EEE8), new Color(0xCFC8BF), new Color(0x3A3632)}));
-        g.fill(head);
-
-        // Hollows where a face should be. Almost not there.
-        g.setPaint(new RadialGradientPaint(50f, 56f, 11f, new float[] {0f, 1f},
-                new Color[] {new Color(120, 110, 100, 90), new Color(0, 0, 0, 0)}));
-        g.fillOval(38, 44, 24, 24);
-        g.setPaint(new RadialGradientPaint(78f, 56f, 11f, new float[] {0f, 1f},
-                new Color[] {new Color(120, 110, 100, 90), new Color(0, 0, 0, 0)}));
-        g.fillOval(66, 44, 24, 24);
-        g.setPaint(new RadialGradientPaint(64f, 92f, 14f, new float[] {0f, 1f},
-                new Color[] {new Color(90, 80, 72, 70), new Color(0, 0, 0, 0)}));
-        g.fillOval(48, 84, 32, 16);
-
-        // Collar and suit at the bottom.
-        g.setPaint(new GradientPaint(0, 110, new Color(0, 0, 0, 0), 0, 128, Color.BLACK));
-        g.fillRect(0, 100, s, 28);
-        g.dispose();
-
-        // Film grain + vertical smear.
-        for (int y = 0; y < s; y++) {
-            for (int x = 0; x < s; x++) {
-                int c = img.getRGB(x, y);
-                int n = (int) (R.nextGaussian() * 14);
-                int smear = (x % 17 == 0 && R.nextInt(3) == 0) ? -25 : 0;
-                img.setRGB(x, y, shift(c, n + smear));
-            }
-        }
-        write(img, "misc/jumpscare_face.png");
     }
 
     // ---------------------------------------------------------------- pages
