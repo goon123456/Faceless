@@ -43,6 +43,7 @@ public class FacelessClient {
         modBus.addListener(ImpalePose::onAddLayers);
         modBus.addListener(VillagerKnife::onAddLayers);
         modBus.addListener(VillagerPose::onAddLayers);
+        modBus.addListener(PlayerPose::onAddLayers);
         modBus.addListener((net.neoforged.fml.event.lifecycle.FMLClientSetupEvent e) -> e.enqueueWork(MaskLift::registerProperty));
         modBus.addListener((net.neoforged.fml.event.lifecycle.FMLClientSetupEvent e) -> e.enqueueWork(CamcorderView::hookFirstPersonModel));
         // the camcorder held up to the eye while filming (its own model: see models/item/camcorder_filming.json)
@@ -53,6 +54,9 @@ public class FacelessClient {
                 {
                     e.registerItem(MaskView.HAND, com.faceless.registry.ModItems.MASK.get());
                     e.registerItem(KnifeView.HAND, com.faceless.registry.ModItems.KNIFE.get());
+                    e.registerItem(HandFeel.FLASHLIGHT, com.faceless.registry.ModItems.FLASHLIGHT.get());
+                    e.registerItem(HandFeel.WALKIE, com.faceless.registry.ModItems.WALKIE_TALKIE.get());
+                    e.registerItem(HandFeel.CAMCORDER, com.faceless.registry.ModItems.CAMCORDER.get());
                 });
         NeoForge.EVENT_BUS.addListener(MaskView::onClientTick);
         NeoForge.EVENT_BUS.addListener(KnifeView::onClientTick);
@@ -88,6 +92,11 @@ public class FacelessClient {
         NeoForge.EVENT_BUS.addListener(RainDetail::onClientTick);
         NeoForge.EVENT_BUS.addListener(WaterScares::onClientTick);
         NeoForge.EVENT_BUS.addListener(PlayerBreath::onClientTick);
+        NeoForge.EVENT_BUS.addListener(PlayerPose::onClientTick);
+        NeoForge.EVENT_BUS.addListener(PlayerPose::onLoggingOut);
+        NeoForge.EVENT_BUS.addListener(HandFeel::onRenderFrame);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGH, HandFeel::onRenderHand);
+        NeoForge.EVENT_BUS.addListener(HandFeel::onCameraAngles);
         NeoForge.EVENT_BUS.addListener(AdminKey::onClientTick);
         NeoForge.EVENT_BUS.addListener(HomeSounds::onClientTick);
         NeoForge.EVENT_BUS.addListener(HomeSounds::onLateTick);

@@ -733,6 +733,22 @@ public class FacelessGameTests {
     }
 
     /** A tearing comes in heaves: whole at the start, apart at the end, never slipping back far, and fastest as it goes through. */
+    /** The things players are seen to do (coughs, the walkie-talkie, reading) each last a sensible while. */
+    @GameTest(template = "empty")
+    public static void playerGesturesHaveLengths(GameTestHelper helper) {
+        for (int kind = 0; kind < com.faceless.haunt.PlayerGestures.KINDS; kind++) {
+            int ticks = com.faceless.haunt.PlayerGestures.length(kind);
+            if (ticks < 10) helper.fail("gesture " + kind + " is over before it can be seen (" + ticks + " ticks)");
+        }
+        if (com.faceless.haunt.PlayerGestures.length(com.faceless.haunt.PlayerGestures.COUGH) > 40) helper.fail("a cough shouldn't hold anyone for two seconds");
+        if (com.faceless.haunt.PlayerGestures.length(com.faceless.haunt.PlayerGestures.COUGH_BLOOD)
+                <= com.faceless.haunt.PlayerGestures.length(com.faceless.haunt.PlayerGestures.COUGH)) helper.fail("coughing blood should take longer than a cough");
+        int few = com.faceless.haunt.PlayerGestures.talkTicks("ok"), more = com.faceless.haunt.PlayerGestures.talkTicks("where are you? I'm at the tower");
+        if (more <= few) helper.fail("more to say should take longer to say");
+        if (com.faceless.haunt.PlayerGestures.talkTicks("x".repeat(400)) > 120) helper.fail("nobody holds the radio up for more than six seconds");
+        helper.succeed();
+    }
+
     @GameTest(template = "empty")
     public static void tearingComesInHeaves(GameTestHelper helper) {
         helper.assertTrue(com.faceless.death.TearCurve.stretch(com.faceless.death.TearCurve.PULL) == 0f, "whole when he starts to pull");

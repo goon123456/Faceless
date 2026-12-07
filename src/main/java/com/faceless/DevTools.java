@@ -35,6 +35,18 @@ public final class DevTools {
         return 1;
     }
 
+    /** They do this where everyone can see (see haunt/PlayerGestures): a real cough for the coughs, and the rest as told. */
+    public static int gesture(ServerPlayer who, int kind, int ticks) {
+        if (kind == com.faceless.haunt.PlayerGestures.COUGH || kind == com.faceless.haunt.PlayerGestures.COUGH_BLOOD) {
+            com.faceless.haunt.Sickness.cough(who, kind == com.faceless.haunt.PlayerGestures.COUGH_BLOOD);
+        } else if (kind == com.faceless.haunt.PlayerGestures.READ) {
+            com.faceless.haunt.PlayerGestures.reading(who, ticks > 0);
+        } else {
+            com.faceless.haunt.PlayerGestures.show(who, kind, ticks > 0 ? ticks : com.faceless.haunt.PlayerGestures.length(kind));
+        }
+        return 1;
+    }
+
     /** The villager this is run as: frightened that way (see village/Nerves) of {@code of}; or of him if he's about, or else whoever's nearest. */
     public static int mood(net.minecraft.commands.CommandSourceStack source, int mood, int seconds, @javax.annotation.Nullable net.minecraft.world.entity.Entity of) {
         if (!(source.getEntity() instanceof net.minecraft.world.entity.npc.Villager v) || !(v.level() instanceof ServerLevel level)) return 0;

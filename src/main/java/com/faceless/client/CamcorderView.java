@@ -12,7 +12,8 @@ import net.neoforged.neoforge.client.event.ViewportEvent;
 
 /**
  * Looking through the camcorder: a grainy green picture, scanlines, a blinking REC and a running
- * counter. When he's close (seen or unseen), the picture tears and rolls.
+ * counter. When he's close (seen or unseen), the picture tears and rolls. The camera's brought up to your eye first
+ * (see HandFeel), and the viewfinder takes over when it gets there.
  */
 public final class CamcorderView {
     private CamcorderView() {}
@@ -24,6 +25,13 @@ public final class CamcorderView {
     public static boolean filming() {
         Minecraft mc = Minecraft.getInstance();
         return mc.player != null && CamcorderItem.recording(mc.player) && mc.options.getCameraType().isFirstPerson();
+    }
+
+    /** True once the camera's all the way up at your eye (it takes a moment to get there): the viewfinder's all you see. */
+    public static boolean viewfinder() {
+        if (!filming()) return false;
+        PlayerPose.State s = PlayerPose.state(Minecraft.getInstance().player);
+        return s == null || s.cam >= 1f;
     }
 
     /** Whether the local player can see this one of him at all. */
@@ -46,7 +54,7 @@ public final class CamcorderView {
             FootageReplay.render(g, delta);
             return;
         }
-        if (!filming()) {
+        if (!viewfinder()) {
             startedAt = 0;
             return;
         }
@@ -93,6 +101,9 @@ public final class CamcorderView {
             g.fill(Math.min(x, x - c[0] * 5), y, Math.max(x, x - c[0] * 5) + 1, y + 1, 0xAAE8F0E8);
             g.fill(x, Math.min(y, y - c[1] * 5), x + 1, Math.max(y, y - c[1] * 5) + 1, 0xAAE8F0E8);
         }
+        // your eye meeting the eyepiece: dark for a moment, and then the picture
+        float blink = 1f - Mth.clamp(ms / 220f, 0f, 1f);
+        if (blink > 0f) g.fill(0, 0, w, h, (int) (blink * blink * 255f) << 24);
     }
 
     /**
@@ -120,11 +131,15 @@ public final class CamcorderView {
 
     /** Your hand (and the camera in it) isn't in the shot. */
     public static void onRenderHand(net.neoforged.neoforge.client.event.RenderHandEvent event) {
-        if (filming()) event.setCanceled(true);
+        if (viewfinder()) event.setCanceled(true);
     }
 
     /** A little zoom while filming. */
     public static void onComputeFov(ViewportEvent.ComputeFov event) {
-        if (filming() && !FootageReplay.playing()) event.setFOV(event.getFOV() * 0.82);
+        if (FootageReplay.playing()) return;
+        // (it closes in as the camera comes up, and opens out as it's lowered)
+        PlayerPose.State s = PlayerPose.state(Minecraft.getInstance().player);
+        float in = s == null ? (filming() ? 1f : 0f) : s.cam((float) event.getPartialTick());
+        if (in > 0f && Minecraft.getInstance().options.getCameraType().isFirstPerson()) event.setFOV(event.getFOV() * Mth.lerp(in, 1f, 0.82f));
     }
 }

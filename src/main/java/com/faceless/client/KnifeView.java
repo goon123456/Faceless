@@ -49,6 +49,8 @@ public final class KnifeView {
     private static final float CREEP = 0.12f;
     /** Taking the knife out or putting it away: the stance comes and goes over this long. */
     private static final float FADE = 3f;
+    /** Drawing it from the hip takes this long; putting it back there and letting go of it, this long. */
+    static final float DRAW = 9f, PUT = 12f;
     private static final float NEVER = -1000f;
 
     /** One swing: when it began (by the swinger's own age, in ticks), which kind, and what makes it this one and no other. */
@@ -68,6 +70,19 @@ public final class KnifeView {
         HumanoidArm arm = HumanoidArm.RIGHT;
         boolean ready;
         float readyAt = NEVER, readyWas;
+        /** When it was last taken out, and last put away (by their own age). */
+        float drawnAt = NEVER, putAt = NEVER;
+
+        /**
+         * 0..1: how far the hand is back at the hip, where the knife's kept: it starts there when the knife's drawn
+         * (and comes forward a little too far, and settles), and goes back there to put it away.
+         */
+        float tucked(float age) {
+            float drawn = age - drawnAt, put = age - putAt;
+            float out = drawn >= 0f && drawn < DRAW ? 1f - Ease.outBack(Ease.span(drawn, 0f, DRAW), 0.08f) : 0f;
+            float away = put >= 0f && put < PUT ? Ease.hump(put, 0f, 5f, PUT) : 0f;
+            return Math.max(out, away);
+        }
 
         /** 0 (no knife stance at all) .. 1 (all of it), at this age: it comes and goes over a few ticks. */
         float ready(float age) {
@@ -120,6 +135,8 @@ public final class KnifeView {
             h.ready = ready;
         }
         if (hand != null) h.arm = hand == InteractionHand.MAIN_HAND ? e.getMainArm() : e.getMainArm().getOpposite();
+        if (hand != null && !h.hadKnife) h.drawnAt = e.tickCount;
+        if (hand == null && h.hadKnife) h.putAt = e.tickCount;
         boolean swinging = e.swinging && hand != null && (e.swingingArm == InteractionHand.OFF_HAND) == (hand == InteractionHand.OFF_HAND);
         // a new swing: one begun from rest, or one begun before the last was over (and begun with the knife: not a
         // swing of something else that the knife was drawn in the middle of)
@@ -246,6 +263,21 @@ public final class KnifeView {
 
     // ================================================================ first person
 
+    /**
+     * How fast the hand you see may go down (to change what's in it) or come up this tick: the game's own speed
+     * ({@code usual}), unless it's the knife being put away or drawn, which takes its time (see
+     * mixin/ItemInHandRendererMixin). {@code toGo}: how far it still has to go (down: less than 0).
+     */
+    public static float handRate(ItemStack shown, float toGo, float usual) {
+        LocalPlayer p = Minecraft.getInstance().player;
+        if (p == null || !shown.is(com.faceless.registry.ModItems.KNIFE.get())) return usual;
+        boolean held = p.getMainHandItem() == shown;
+        if (toGo < 0f && !held) return 0.9f / (PUT - 3f); // put away: all the way down in a few ticks less than the body takes
+        Holder h = HOLDERS.get(p.getId());
+        if (toGo > 0f && held && h != null && h.of == p && p.tickCount - h.drawnAt < DRAW + 2f) return 1f / (DRAW - 2f);
+        return usual;
+    }
+
     // what the hand does: across (outward), up, toward you; then turned (inward), tipped over (inward), tipped back,
     // rolled about its own length; and how busy it is (1: swinging; the game's lowering of a spent weapon waits)
     private static final int X = 0, Y = 1, Z = 2, YAW = 3, ROLL = 4, PITCH = 5, TWIST = 6, BUSY = 7, HAND_N = 8;
@@ -270,12 +302,21 @@ public final class KnifeView {
             // Where the game holds things, and its dip after a hit (while the knife is ready again): but not while
             // it's swinging, or the swing would happen below the bottom of the screen.
             float dip = equip * 0.6f * (1f - 0.9f * k[BUSY]);
+            // Put away, and drawn: not just dropped out of sight and brought back. The blade's flipped over, point
+            // down, and goes down beside you to the hip; it comes out the same way, a little slower.
+            boolean leaving = !(player.getMainHandItem() == stack || player.getOffhandItem() == stack);
+            float tuck = h == null ? 0f : Math.max(leaving ? equip : 0f, age - h.drawnAt < DRAW + 2f ? Math.max(equip, h.tucked(age)) : 0f);
+            if (tuck > 0f) dip *= 1f - Math.min(tuck * 1.5f, 1f);
             // (never quite still: the hand breathes)
             float breath = Mth.sin(age * 0.09f), drift = Ease.noise(age * 0.05f, 7);
-            pose.translate(side * (0.56f + k[X] + 0.003f * drift), -0.52f - dip + k[Y] + 0.004f * breath, -0.72f + k[Z]);
+            // (the flip first, where you can see it, the hand lifting a little to make room; then down)
+            float flip = Ease.smooth(Ease.span(tuck, 0f, 0.55f)), lift = Ease.hump(tuck, 0f, 0.3f, 0.7f);
+            float lower = Ease.smooth(Ease.span(tuck, 0.45f, 1f));
+            pose.translate(side * (0.56f + k[X] + 0.003f * drift + -0.15f * lift + 0.1f * lower),
+                    -0.52f - dip + k[Y] + 0.004f * breath + 0.16f * lift - 0.62f * lower, -0.72f + k[Z] + 0.1f * lower);
             pose.mulPose(Axis.YP.rotationDegrees(side * k[YAW]));
-            pose.mulPose(Axis.ZP.rotationDegrees(side * (k[ROLL] + 0.5f * drift)));
-            pose.mulPose(Axis.XP.rotationDegrees(k[PITCH] + 0.5f * Mth.sin(age * 0.09f + 1f)));
+            pose.mulPose(Axis.ZP.rotationDegrees(side * (k[ROLL] + 0.5f * drift + 125f * flip)));
+            pose.mulPose(Axis.XP.rotationDegrees(k[PITCH] + 0.5f * Mth.sin(age * 0.09f + 1f) + 15f * flip));
             pose.mulPose(Axis.YP.rotationDegrees(side * k[TWIST]));
             return true;
         }

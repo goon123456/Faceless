@@ -223,6 +223,13 @@ public class Faceless {
                         () -> com.faceless.client.PageCounter.update(payload.count(), payload.started())));
         registrar.playToClient(com.faceless.network.ForestHudPayload.TYPE, com.faceless.network.ForestHudPayload.CODEC,
                 (payload, context) -> context.enqueueWork(() -> com.faceless.client.ForestClient.update(payload)));
+        registrar.playToClient(com.faceless.network.GesturePayload.TYPE, com.faceless.network.GesturePayload.CODEC,
+                (payload, context) -> context.enqueueWork(
+                        () -> com.faceless.client.ClientHooks.gesture(payload.player(), payload.kind(), payload.ticks())));
+        registrar.playToServer(com.faceless.network.ReadingPayload.TYPE, com.faceless.network.ReadingPayload.CODEC,
+                (payload, context) -> context.enqueueWork(() -> {
+                    if (context.player() instanceof net.minecraft.server.level.ServerPlayer sp) com.faceless.haunt.PlayerGestures.reading(sp, payload.reading());
+                }));
         registrar.playToClient(com.faceless.network.VillagerMoodPayload.TYPE, com.faceless.network.VillagerMoodPayload.CODEC,
                 (payload, context) -> context.enqueueWork(
                         () -> com.faceless.client.ClientHooks.villagerMood(payload.villager(), payload.mood(), payload.target())));

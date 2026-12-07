@@ -80,6 +80,7 @@ public final class Radio {
         int channel = WalkieTalkieItem.channel(radio);
         String text = event.getRawText();
         sound(from, SoundEvents.LEVER_CLICK, 0.35f, 1.8f);
+        PlayerGestures.show(from, PlayerGestures.RADIO_TALK, PlayerGestures.talkTicks(text));
         for (ServerPlayer to : from.getServer().getPlayerList().getPlayers()) {
             if (to == from || to.level() != from.level() || !listening(to, channel)) continue;
             double d = to.distanceTo(from);
@@ -87,6 +88,7 @@ public final class Radio {
             to.sendSystemMessage(prefix(channel).append(Component.literal(from.getGameProfile().getName() + ": ").withStyle(ChatFormatting.GREEN))
                     .append(Component.literal(heard).withStyle(ChatFormatting.GRAY)));
             crackle(to, 0.35f);
+            if (held(to) != null) PlayerGestures.show(to, PlayerGestures.RADIO_HEAR, PlayerGestures.talkTicks(text) + 10); // (they lift it to hear)
         }
         // and every radio set within earshot of it picks it up, on any channel
         for (ServerPlayer to : from.getServer().getPlayerList().getPlayers()) {

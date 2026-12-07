@@ -99,6 +99,11 @@ public final class ClientHooks {
         VillagerPose.set(villager, mood, target);
     }
 
+    /** Something a player's doing that the others see them do (see haunt/PlayerGestures). */
+    public static void gesture(int player, int kind, int ticks) {
+        PlayerPose.gesture(player, kind, ticks);
+    }
+
     public static void backstab(int attacker, int victim, boolean start) {
         BackstabClient.onPayload(attacker, victim, start);
     }

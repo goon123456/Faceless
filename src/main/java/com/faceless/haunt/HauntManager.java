@@ -790,6 +790,31 @@ public final class HauntManager {
                     .then(Commands.literal("dev")
                             .then(Commands.literal("dummy").executes(ctx -> com.faceless.DevTools.dummy(ctx.getSource().getPlayerOrException())))
                             .then(Commands.literal("heal").executes(ctx -> com.faceless.DevTools.heal(ctx.getSource().getPlayerOrException())))
+                            // (run as a player: they do this, see haunt/PlayerGestures; they sprint on the spot or stop; their health's set)
+                            .then(Commands.literal("gesture").then(Commands.argument("kind", IntegerArgumentType.integer(0, PlayerGestures.KINDS - 1))
+                                    .executes(ctx -> com.faceless.DevTools.gesture(ctx.getSource().getPlayerOrException(), IntegerArgumentType.getInteger(ctx, "kind"), 0))
+                                    .then(Commands.argument("ticks", IntegerArgumentType.integer(0, 6000)).executes(ctx ->
+                                            com.faceless.DevTools.gesture(ctx.getSource().getPlayerOrException(), IntegerArgumentType.getInteger(ctx, "kind"),
+                                                    IntegerArgumentType.getInteger(ctx, "ticks"))))))
+                            .then(Commands.literal("sprint").then(Commands.argument("on", IntegerArgumentType.integer(0, 1)).executes(ctx -> {
+                                ctx.getSource().getPlayerOrException().setSprinting(IntegerArgumentType.getInteger(ctx, "on") == 1);
+                                return 1;
+                            })))
+                            // (the first page, up in front of you, without having to find it)
+                            .then(Commands.literal("read").executes(ctx -> {
+                                com.faceless.network.Net.send(ctx.getSource().getPlayerOrException(), new com.faceless.network.OpenPagePayload(0));
+                                return 1;
+                            }))
+                            .then(Commands.literal("use").then(Commands.argument("on", IntegerArgumentType.integer(0, 1)).executes(ctx -> {
+                                ServerPlayer who = ctx.getSource().getPlayerOrException();
+                                if (IntegerArgumentType.getInteger(ctx, "on") == 1) who.startUsingItem(net.minecraft.world.InteractionHand.MAIN_HAND);
+                                else who.stopUsingItem();
+                                return 1;
+                            })))
+                            .then(Commands.literal("health").then(Commands.argument("left", IntegerArgumentType.integer(1, 20)).executes(ctx -> {
+                                ctx.getSource().getPlayerOrException().setHealth(IntegerArgumentType.getInteger(ctx, "left"));
+                                return 1;
+                            })))
                             // (run as a villager: they're frightened this way, of whoever's nearest, for this long)
                             .then(Commands.literal("mood").then(Commands.argument("mood", IntegerArgumentType.integer(0, 5))
                                     .then(Commands.argument("seconds", IntegerArgumentType.integer(1, 600)).executes(ctx ->

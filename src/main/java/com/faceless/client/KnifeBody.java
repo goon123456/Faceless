@@ -21,6 +21,9 @@ import net.minecraft.world.entity.decoration.ArmorStand;
  * up and the other to carry it through; down from outside one time, up from across the body the next. All of it on the
  * swing's own clock (see {@link KnifeView}), so it's the same swing your own hand shows you in first person.
  *
+ * Taking it out, the hand starts back at the hip and comes forward into that stance (a little too far, and settles);
+ * putting it away, it goes back there and lets go.
+ *
  * In a backstab none of this is on: the scene poses the two of them itself.
  */
 public final class KnifeBody {
@@ -43,7 +46,12 @@ public final class KnifeBody {
         float age = entity.tickCount + partial;
         // how much of this is on: it comes in over a few ticks when the knife's taken out, and goes the same way
         float on = h.ready(age);
-        if (on <= 0f) return;
+        // taking it out, putting it away: the hand's at the hip, where it's kept (see below)
+        float tuck = entity.isAlive() && !entity.isUsingItem() && !ImpalePose.on(entity) ? h.tucked(age) : 0f;
+        if (on <= 0f) {
+            if (tuck > 0f) tuck(m, h.arm == HumanoidArm.RIGHT, tuck);
+            return;
+        }
 
         boolean right = h.arm == HumanoidArm.RIGHT;
         ModelPart arm = right ? m.rightArm : m.leftArm, off = right ? m.leftArm : m.rightArm;
@@ -115,6 +123,8 @@ public final class KnifeBody {
         leg.xRot += on * planted * (HOLD_LEG + k[KnifeView.LEG]);
         offLeg.xRot += on * planted * (-HOLD_LEG + k[KnifeView.OFF_LEG]);
 
+        if (tuck > 0f) tuck(m, right, tuck);
+
         // (the game has already laid a player's hat, jacket, sleeves and trousers over the parts as they were)
         m.hat.copyFrom(m.head);
         if (m instanceof PlayerModel<?> pm) {
@@ -123,6 +133,24 @@ public final class KnifeBody {
             pm.leftSleeve.copyFrom(pm.leftArm);
             pm.rightPants.copyFrom(pm.rightLeg);
             pm.leftPants.copyFrom(pm.leftLeg);
+        }
+    }
+
+    /**
+     * The knife hand back at the hip, behind them, {@code much} of the way: where the knife's drawn from and put away
+     * to. They glance down at it.
+     */
+    private static void tuck(HumanoidModel<?> m, boolean right, float much) {
+        ModelPart arm = right ? m.rightArm : m.leftArm;
+        float in = right ? -1f : 1f;
+        arm.xRot = Mth.lerp(much, arm.xRot, 0.62f);
+        arm.yRot = Mth.lerp(much, arm.yRot, in * 0.3f);
+        arm.zRot = Mth.lerp(much, arm.zRot, -in * 0.2f);
+        m.head.xRot += 0.14f * much;
+        m.hat.copyFrom(m.head);
+        if (m instanceof PlayerModel<?> pm) {
+            pm.rightSleeve.copyFrom(pm.rightArm);
+            pm.leftSleeve.copyFrom(pm.leftArm);
         }
     }
 }

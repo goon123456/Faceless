@@ -6,7 +6,8 @@
   "client": [
     "LivingEntityRendererMixin",
     "LivingEntityPoofMixin",
-    "LightTextureMixin"
+    "LightTextureMixin",
+    "ItemInHandRendererMixin"
   ],
   "injectors": {
     "defaultRequire": 0

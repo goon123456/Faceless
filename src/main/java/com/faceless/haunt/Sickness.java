@@ -139,6 +139,7 @@ public final class Sickness {
         RandomSource r = player.getRandom();
         level.playSound(null, player.blockPosition(), ModSounds.COUGH.get(), SoundSource.PLAYERS, 0.9f, 0.88f + r.nextFloat() * 0.16f);
         Net.send(player, new SickPayload(SickPayload.COUGH, 0));
+        PlayerGestures.show(player, blood ? PlayerGestures.COUGH_BLOOD : PlayerGestures.COUGH);
         Vec3 look = player.getViewVector(1f);
         Vec3 mouth = player.getEyePosition().add(look.scale(0.35)).add(0, -0.18, 0);
         if (!blood) {
