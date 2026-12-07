@@ -12,6 +12,7 @@ import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
 import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -36,6 +37,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * One of his people: not a villager, not a player. Some wear his blank mask and a dark hood; some still look like the
@@ -45,6 +47,9 @@ import net.minecraft.world.level.ServerLevelAccessor;
  * <p>They carry knives. At night, or when you're hurt, or when you come walking into their camp alone, they come for
  * you; they can be fought and killed. If you're one of his (his proxy, or the one he's fixed on), they leave you be,
  * and might even talk.
+ *
+ * <p>No two carry themselves alike: each has a manner (how they stand, walk and come for you: see {@link #manner()},
+ * and client/ProxyPose for what it looks like), a height of their own, and things they do with their hands at camp.
  */
 public class ProxyEntity extends Monster {
     /** Masked: which of the people who were never here (textures/entity/players); else which turned hiker (textures/entity/skins). */
@@ -52,6 +57,27 @@ public class ProxyEntity extends Monster {
     private static final EntityDataAccessor<Boolean> MASKED = SynchedEntityData.defineId(ProxyEntity.class, EntityDataSerializers.BOOLEAN);
     public static final String[] HIKERS = {"hiker", "camper", "scout", "jogger", "photographer", "ranger", "student", "fisher", "artist", "woodsman", "runaway"};
     public static final int MASKED_SKINS = 36;
+
+    /**
+     * How they carry themselves. PROWL: bent low, long slow steps. TWITCH: head on one side, jerking, quick stiff steps.
+     * LIMP: drags a leg, holds their side. DRIFT: loose as a sleepwalker, swaying, head lolling. RIGID: bolt upright
+     * and dead still, walks without a sway or a swing. BOLT: restless on their feet, runs bent right over.
+     */
+    public static final int PROWL = 0, TWITCH = 1, LIMP = 2, DRIFT = 3, RIGID = 4, BOLT = 5, MANNERS = 6;
+    /** How fast each manner gets about, against the usual. (A dragged leg is slow; the restless ones are a shade quicker.) */
+    private static final double[] PACE = {0.94, 1.0, 0.9, 0.96, 1.0, 1.03};
+    private static final EntityDataAccessor<Integer> MANNER = SynchedEntityData.defineId(ProxyEntity.class, EntityDataSerializers.INT);
+
+    /** What they're doing with themselves at camp: nothing, hands out to the fire, sat whittling a stick, sat on the ground. */
+    public static final byte NOTHING = 0, WARMING = 1, CARVING = 2, SITTING = 3;
+    private static final EntityDataAccessor<Byte> DOING = SynchedEntityData.defineId(ProxyEntity.class, EntityDataSerializers.BYTE);
+    /** (To everyone watching: the knife goes down the stick now.) */
+    private static final byte STROKE = 110;
+
+    // What a watcher's game keeps of them, to draw them by (only ever counted there): how far into each of these they
+    // are, 0..1, now and a tick ago; and when (by their own age) they last saw someone to go for, and last cut the stick.
+    public float hunt, huntO, sit, sitO, warm, warmO, carve, carveO;
+    public int noticedAt = -1000, strokeAt = -1000;
     /** A wanderer goes at dawn (camp people stay). */
     private boolean wanderer;
 
@@ -73,6 +99,32 @@ public class ProxyEntity extends Monster {
         super.defineSynchedData(builder);
         builder.define(SKIN, 0);
         builder.define(MASKED, false);
+        builder.define(MANNER, 0);
+        builder.define(DOING, NOTHING);
+    }
+
+    /** How they carry themselves: one of {@link #PROWL} .. {@link #BOLT}. */
+    public int manner() {
+        return Math.floorMod(entityData.get(MANNER), MANNERS);
+    }
+
+    public void setManner(int manner) {
+        entityData.set(MANNER, Math.floorMod(manner, MANNERS));
+        var speed = getAttribute(Attributes.MOVEMENT_SPEED);
+        if (speed != null) speed.setBaseValue(0.3 * PACE[manner()]);
+    }
+
+    /** What they're doing at camp: one of {@link #NOTHING} .. {@link #SITTING}. */
+    public byte doing() {
+        return entityData.get(DOING);
+    }
+
+    public void setDoing(byte doing) {
+        if (doing() == doing) return;
+        entityData.set(DOING, doing);
+        // (something to whittle, while they whittle)
+        setItemSlot(EquipmentSlot.OFFHAND, doing == CARVING ? new ItemStack(net.minecraft.world.item.Items.STICK) : ItemStack.EMPTY);
+        setDropChance(EquipmentSlot.OFFHAND, 0f);
     }
 
     public int skin() {
@@ -131,6 +183,34 @@ public class ProxyEntity extends Monster {
         return out;
     }
 
+    @Override
+    public void tick() {
+        super.tick();
+        if (!level().isClientSide) return;
+        // (for whoever's watching: easing into and out of what they're doing, so nothing snaps)
+        boolean hunting = isAggressive() && isAlive();
+        if (hunting && hunt <= 0f) noticedAt = tickCount;
+        byte doing = isAlive() ? doing() : NOTHING;
+        huntO = hunt;
+        hunt = toward(hunt, hunting, 0.14f, 0.05f);
+        sitO = sit;
+        sit = toward(sit, doing == SITTING || doing == CARVING, 0.07f, 0.11f);
+        warmO = warm;
+        warm = toward(warm, doing == WARMING, 0.08f, 0.12f);
+        carveO = carve;
+        carve = toward(carve, doing == CARVING, 0.08f, 0.14f);
+    }
+
+    private static float toward(float now, boolean on, float up, float down) {
+        return on ? Math.min(now + up, 1f) : Math.max(now - down, 0f);
+    }
+
+    @Override
+    public void handleEntityEvent(byte id) {
+        if (id == STROKE) strokeAt = tickCount;
+        else super.handleEntityEvent(id);
+    }
+
     /** What they look like: masked and hooded, or a hiker with his mark on their face; {@code which} picks the face. */
     public void dress(boolean masked, int which) {
         entityData.set(MASKED, masked);
@@ -147,6 +227,10 @@ public class ProxyEntity extends Monster {
         }
         setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(ModItems.KNIFE.get()));
         setDropChance(EquipmentSlot.MAINHAND, 0.1f);
+        // and how they carry themselves, and how tall they stand (told apart from across the camp, mask or no mask)
+        setManner(getRandom().nextInt(MANNERS));
+        var scale = getAttribute(Attributes.SCALE);
+        if (scale != null) scale.setBaseValue(0.93 + 0.13 * getRandom().nextDouble());
     }
 
     private static final String[] TALK = {"he's watching you too.", "we keep the trees for him.", "don't go out past the fire after dark.",
@@ -181,6 +265,8 @@ public class ProxyEntity extends Monster {
         tag.putInt("Skin", skin());
         tag.putBoolean("Masked", masked());
         tag.putBoolean("Wanderer", wanderer);
+        tag.putInt("Manner", manner());
+        if (isNoAi() && doing() != NOTHING) tag.putByte("Doing", doing()); // (one that's been posed stays posed)
     }
 
     @Override
@@ -189,22 +275,25 @@ public class ProxyEntity extends Monster {
         entityData.set(SKIN, tag.getInt("Skin"));
         entityData.set(MASKED, tag.getBoolean("Masked"));
         wanderer = tag.getBoolean("Wanderer");
+        // (one from before they had manners: whichever they'd always have had)
+        setManner(tag.contains("Manner") ? tag.getInt("Manner") : getUUID().hashCode());
+        if (tag.contains("Doing")) setDoing((byte) Mth.clamp(tag.getByte("Doing"), NOTHING, SITTING));
     }
 
-    /** One of them, dressed, at {@code at}, living round {@code home} (if not null). */
     /**
-     * Life at the camp, by day: they gather round the fire and stand looking into it, go to the crates, carve at a
-     * log. (At night, and when someone walks in, they have other things to do.)
+     * Life at the camp, by day: they gather round the fire and stand looking into it, hold their hands out to it, sit
+     * down on the ground by it, sit whittling at a stick. (At night, and when someone walks in, they have other things
+     * to do.)
      */
     static final class CampLife extends net.minecraft.world.entity.ai.goal.Goal {
         private final ProxyEntity me;
         private BlockPos spot;
-        private int stay;
-        private boolean carving;
+        private int stay, there;
+        private byte doing;
 
         CampLife(ProxyEntity me) {
             this.me = me;
-            setFlags(java.util.EnumSet.of(Flag.MOVE, Flag.LOOK));
+            setFlags(java.util.EnumSet.of(Flag.MOVE, Flag.LOOK, Flag.JUMP));
         }
 
         private boolean day() {
@@ -217,51 +306,73 @@ public class ProxyEntity extends Monster {
             if (me.wanderer || !me.hasRestriction() || me.getTarget() != null || !day() || me.getRandom().nextInt(80) != 0) return false;
             BlockPos fire = me.getRestrictCenter();
             var r = me.getRandom();
-            carving = r.nextInt(4) == 0;
-            double a = r.nextDouble() * Math.PI * 2, d = carving ? 3 + r.nextDouble() : 2 + r.nextDouble();
+            int what = r.nextInt(8);
+            doing = what < 2 ? CARVING : what < 4 ? SITTING : what < 6 ? WARMING : NOTHING;
+            double a = r.nextDouble() * Math.PI * 2, d = doing == WARMING ? 2 : doing == NOTHING ? 2 + r.nextDouble() : 3 + r.nextDouble();
             spot = fire.offset((int) Math.round(Math.cos(a) * d), 0, (int) Math.round(Math.sin(a) * d));
-            stay = 200 + r.nextInt(500);
+            // (somewhere there's room for them: not on the logs, not in the crates)
+            if (!me.level().getBlockState(spot).getCollisionShape(me.level(), spot).isEmpty() || !me.level().getBlockState(spot.above()).getCollisionShape(me.level(), spot.above()).isEmpty()
+                    || me.level().getBlockState(spot.below()).getCollisionShape(me.level(), spot.below()).isEmpty()) return false;
+            stay = 240 + r.nextInt(doing == NOTHING ? 400 : 700);
             return true;
         }
 
         @Override
         public boolean canContinueToUse() {
-            return stay > 0 && me.getTarget() == null && day();
+            return stay > 0 && me.getTarget() == null && day() && me.hurtTime == 0;
         }
 
         @Override
         public void start() {
+            there = 0;
             me.getNavigation().moveTo(spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5, 0.6);
+        }
+
+        @Override
+        public boolean requiresUpdateEveryTick() {
+            return true;
         }
 
         @Override
         public void tick() {
             BlockPos fire = me.getRestrictCenter();
-            if (me.distanceToSqr(spot.getX() + 0.5, me.getY(), spot.getZ() + 0.5) > 2.5) {
+            if (there == 0 && me.distanceToSqr(spot.getX() + 0.5, me.getY(), spot.getZ() + 0.5) > 1.2) {
                 if (me.getNavigation().isDone()) me.getNavigation().moveTo(spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5, 0.6);
+                if (--stay <= 0) stay = 0; // (can't get there: give it up in the end)
                 return;
             }
             me.getNavigation().stop();
             stay--;
-            me.getLookControl().setLookAt(fire.getX() + 0.5, fire.getY() + (carving ? 0.2 : 0.6), fire.getZ() + 0.5);
-            if (carving && me.tickCount % 25 == 0) {
-                // whittling at a stick, shavings at their feet
-                me.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
-                if (me.level() instanceof ServerLevel sl) {
-                    sl.sendParticles(new net.minecraft.core.particles.ItemParticleOption(net.minecraft.core.particles.ParticleTypes.ITEM,
-                            new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STICK)), me.getX(), me.getY() + 1.0, me.getZ(), 3, 0.1, 0.1, 0.1, 0.02);
-                    if (me.getRandom().nextInt(3) == 0) sl.playSound(null, me.blockPosition(), net.minecraft.sounds.SoundEvents.AXE_STRIP,
-                            net.minecraft.sounds.SoundSource.HOSTILE, 0.25f, 1.6f);
-                }
+            there++;
+            boolean down = doing == CARVING || doing == SITTING;
+            me.getLookControl().setLookAt(fire.getX() + 0.5, fire.getY() + (doing == CARVING ? -0.2 : down ? 0.3 : 0.6), fire.getZ() + 0.5, 20f, 30f);
+            // they turn to the fire first, then settle; and get up a little before they go
+            float toFire = (float) (Mth.atan2(fire.getZ() + 0.5 - me.getZ(), fire.getX() + 0.5 - me.getX()) * Mth.RAD_TO_DEG) - 90f;
+            if (down) {
+                me.setYRot(Mth.approachDegrees(me.getYRot(), toFire, 12f));
+                me.setYBodyRot(me.getYRot());
+            }
+            boolean facing = Math.abs(Mth.wrapDegrees(toFire - me.yBodyRot)) < 25f;
+            me.setDoing(stay > 14 && (facing || there > 40) ? doing : NOTHING);
+            if (me.doing() == CARVING && there > 30 && there % 23 == 0 && me.level() instanceof ServerLevel sl) {
+                // the knife down the stick, shavings at their feet
+                sl.broadcastEntityEvent(me, STROKE);
+                Vec3 hands = me.position().add(Vec3.directionFromRotation(0, me.yBodyRot).scale(0.45)).add(0, 0.55 * me.getScale(), 0);
+                sl.sendParticles(new net.minecraft.core.particles.ItemParticleOption(net.minecraft.core.particles.ParticleTypes.ITEM,
+                        new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STICK)), hands.x, hands.y, hands.z, 3, 0.05, 0.05, 0.05, 0.02);
+                if (me.getRandom().nextInt(3) == 0) sl.playSound(null, me.blockPosition(), net.minecraft.sounds.SoundEvents.AXE_STRIP,
+                        net.minecraft.sounds.SoundSource.HOSTILE, 0.25f, 1.6f);
             }
         }
 
         @Override
         public void stop() {
             spot = null;
+            me.setDoing(NOTHING);
         }
     }
 
+    /** One of them, dressed, at {@code at}, living round {@code home} (if not null). */
     public static ProxyEntity make(ServerLevel level, BlockPos at, @Nullable BlockPos home) {
         ProxyEntity e = com.faceless.registry.ModEntities.PROXY.get().create(level);
         if (e == null) return null;

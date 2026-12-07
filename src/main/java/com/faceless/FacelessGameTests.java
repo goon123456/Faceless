@@ -493,6 +493,56 @@ public class FacelessGameTests {
         helper.succeed();
     }
 
+    /** His people each have a manner of their own: it's kept with them, it sets how fast they get about, and what they do at camp shows. */
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void proxiesHaveManners(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(2, 1, 2));
+        var speed = net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED;
+        var seen = new java.util.HashSet<Integer>();
+        for (int i = 0; i < 60; i++) {
+            var e = com.faceless.entity.ProxyEntity.make(level, at, null);
+            helper.assertTrue(e.manner() >= 0 && e.manner() < com.faceless.entity.ProxyEntity.MANNERS, "a manner they can have");
+            helper.assertTrue(e.getScale() > 0.9f && e.getScale() < 1.1f, "about a person's height: " + e.getScale());
+            seen.add(e.manner());
+            e.discard();
+        }
+        helper.assertTrue(seen.size() == com.faceless.entity.ProxyEntity.MANNERS, "every manner turns up among sixty of them: " + seen);
+
+        var limper = com.faceless.entity.ProxyEntity.make(level, at, null);
+        limper.setManner(com.faceless.entity.ProxyEntity.LIMP);
+        var runner = com.faceless.entity.ProxyEntity.make(level, at, null);
+        runner.setManner(com.faceless.entity.ProxyEntity.BOLT);
+        helper.assertTrue(limper.getAttributeBaseValue(speed) < runner.getAttributeBaseValue(speed), "a dragged leg is slower");
+        // (never faster than someone running flat out can get away from: 0.3 x 1.15 for the chase, squared, against a sprint)
+        helper.assertTrue(runner.getAttributeBaseValue(speed) <= 0.31, "nobody outruns a sprint: " + runner.getAttributeBaseValue(speed));
+
+        // kept with them
+        var tag = new net.minecraft.nbt.CompoundTag();
+        limper.saveWithoutId(tag);
+        var back = com.faceless.registry.ModEntities.PROXY.get().create(level);
+        back.load(tag);
+        helper.assertTrue(back.manner() == com.faceless.entity.ProxyEntity.LIMP, "the manner's saved");
+        helper.assertTrue(back.getAttributeBaseValue(speed) == limper.getAttributeBaseValue(speed), "and the pace that goes with it");
+        // one from before they had manners gets one, and the same one every time
+        tag.remove("Manner");
+        back.load(tag);
+        int first = back.manner();
+        back.load(tag);
+        helper.assertTrue(back.manner() == first, "an old one's manner doesn't change from one loading to the next");
+
+        // whittling: a stick in the other hand while they're at it, and gone after
+        limper.setDoing(com.faceless.entity.ProxyEntity.CARVING);
+        helper.assertTrue(limper.getOffhandItem().is(net.minecraft.world.item.Items.STICK), "a stick to whittle");
+        helper.assertTrue(limper.getMainHandItem().is(com.faceless.registry.ModItems.KNIFE.get()), "and the knife still in the other");
+        limper.setDoing(com.faceless.entity.ProxyEntity.NOTHING);
+        helper.assertTrue(limper.getOffhandItem().isEmpty(), "put away when they get up");
+        limper.discard();
+        runner.discard();
+        back.discard();
+        helper.succeed();
+    }
+
     /** What you say to a villager they remember, save, pass on to the villager next to them, and bring up later. */
     @GameTest(template = "empty", timeoutTicks = 60)
     public static void villagersGossip(GameTestHelper helper) {

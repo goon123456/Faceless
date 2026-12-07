@@ -163,6 +163,13 @@ public final class KnifeView {
                 o -> o instanceof LivingEntity living && living.isAlive() && !o.isSpectator(), 3.2 * 3.2) != null;
     }
 
+    /** 0..1: how much this holder is in the middle of a swing at this age (for whoever else wants a say in that arm). */
+    static float swinging(Holder h, float age) {
+        float t = age - h.now.start, len = length(h.now);
+        if (t < 0f || t >= len) return 0f;
+        return Ease.smooth(Ease.span(t, 0f, 1.5f)) * (1f - Ease.smooth(Ease.span(t, len - 2.5f, len)));
+    }
+
     /** How many knife swings this entity has made that we've seen (each new one, including one begun before the last finished). */
     static int swingNumber(LivingEntity e) {
         Holder h = holder(e);
