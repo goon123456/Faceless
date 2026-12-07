@@ -195,7 +195,7 @@ public final class PlayerPose {
             s.lightO = s.light;
             s.camO = s.cam;
             boolean up = p.isAlive() && !p.isSpectator() && !p.isCreative();
-            s.winded = Mth.clamp(s.winded + (up && p.isSprinting() && !p.isInWater() ? 1f / WIND_UP : -1f / WIND_DOWN), 0f, 1f);
+            s.winded = Mth.clamp(s.winded + (up && p.isSprinting() && !p.isInWater() && !p.isFallFlying() && !p.isPassenger() ? 1f / WIND_UP : -1f / WIND_DOWN), 0f, 1f);
             // (how hurt they look follows how hurt they are, a little behind)
             float hurt = up ? hurtAt(left(p)) : 0f;
             s.hurt += Mth.clamp(hurt - s.hurt, -0.04f, 0.08f);
