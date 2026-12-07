@@ -13,7 +13,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.entity.LivingEntity;
@@ -31,16 +30,28 @@ import org.joml.Vector3f;
  * you watch from beside the two of you (client/BackstabClient), and it goes in again and again
  * before you let them drop. Only if they can be hurt by you at all (PvP on, not on your team, not in
  * creative); a totem of undying still saves them.
+ *
+ * How it goes (client/BackstabPose draws all of it from these same ticks): a hand lands on their shoulder; one slow
+ * stab, two quick ones close together, a breath, then the last, slow and deep, left in, and twisted. That's what
+ * kills them.
  */
 public final class Backstab {
     private Backstab() {}
 
     public static final ResourceKey<DamageType> BACKSTAB = ResourceKey.create(Registries.DAMAGE_TYPE, Faceless.id("backstab"));
-    /** Ticks into the scene when the knife goes in; the last one kills. (The client times its camera by these.) */
-    public static final int[] STABS = {14, 25, 36, 50};
-    public static final int KILL = 50;
+    /** Ticks into the scene when the attacker's other hand lands on their shoulder (and grips). */
+    public static final int GRIP = 9;
+    /**
+     * Ticks into the scene when the knife goes in: a slow first one, two quick, a pause, then the last, which stays in.
+     * (Everything a client shows, arm, victim, camera, is timed by these, so the blade is in on the tick you hear it.)
+     */
+    public static final int[] STABS = {18, 29, 36, 52};
+    /** The last stab's still in them: it's twisted, and that's what kills, on this tick. They drop. */
+    public static final int KILL = 61;
     /** When the attacker gets their own eyes back. The victim keeps watching until their death screen. */
-    public static final int LENGTH = 84;
+    public static final int LENGTH = 98;
+    /** How high up their back each stab goes (a share of their height: it's underhand, low), so the blood's where the blade is. */
+    private static final float[] HEIGHTS = {0.45f, 0.47f, 0.44f, 0.43f};
 
     private static final class Scene {
         /** A player with a knife, or one of his villagers. */
@@ -73,6 +84,12 @@ public final class Backstab {
     public static boolean inScene(LivingEntity e) {
         for (Scene s : SCENES) if (s.attacker == e || s.victim == e) return true;
         return false;
+    }
+
+    /** How many ticks into their scene this one is (either end of the knife), or -1 if they're not in one. */
+    public static int sceneTick(LivingEntity e) {
+        for (Scene s : SCENES) if (s.attacker == e || s.victim == e) return s.t;
+        return -1;
     }
 
     // ================================================================ starting
@@ -122,8 +139,10 @@ public final class Backstab {
         if (anywhere && dir.lengthSqr() > 36) dir = Vec3.ZERO; // from a command, far away: just appear behind them
         if (dir.lengthSqr() < 1e-4) dir = Vec3.directionFromRotation(0, victim.getYHeadRot()).scale(-1);
         dir = dir.normalize();
-        // (a villager holds the knife out in front of their crossed arms: they stand a little further back)
-        Vec3 spot = victim.position().add(dir.scale(attacker instanceof net.minecraft.world.entity.npc.Villager ? 0.85 : 0.72));
+        // Close enough for a hand on their shoulder, with room for the knife arm to swing: so far from their back,
+        // however big they are. (A villager holds the knife out in front of their crossed arms: a little further back.)
+        double reach = (attacker instanceof net.minecraft.world.entity.npc.Villager ? 0.6 : 0.55) + victim.getBbWidth() * 0.5;
+        Vec3 spot = victim.position().add(dir.scale(reach));
         Vec3 attackerAt = attacker.level().noCollision(attacker, attacker.getBoundingBox().move(spot.subtract(attacker.position())))
                 ? spot : null;
         if (attackerAt == null) {
@@ -142,8 +161,6 @@ public final class Backstab {
             }
         }
         send(s, new BackstabPayload(attacker.getId(), victim.getId(), true));
-        s.level().playSound(null, victim.getX(), victim.getY() + 1, victim.getZ(), SoundEvents.ARMOR_EQUIP_LEATHER.value(),
-                SoundSource.PLAYERS, 0.8f, 0.6f);
         return null;
     }
 
@@ -162,7 +179,13 @@ public final class Backstab {
             }
             hold(s.attacker, s.attackerAt, s.yaw, 20f, false);
             if (!s.killed) hold(s.victim, s.victimAt, s.yaw, 5f, false);
-            for (int i = 0; i < STABS.length; i++) if (s.t == STABS[i]) stab(s, i == STABS.length - 1);
+            if (s.t == GRIP) {
+                // the hand on their shoulder: cloth, gripped
+                s.level().playSound(null, s.victim.getX(), s.victim.getY() + s.victim.getBbHeight() * 0.78, s.victim.getZ(),
+                        SoundEvents.ARMOR_EQUIP_LEATHER.value(), SoundSource.PLAYERS, 0.8f, 0.6f);
+            }
+            for (int i = 0; i < STABS.length; i++) if (s.t == STABS[i]) stab(s, i);
+            if (s.t == KILL) kill(s);
             // a totem saved them: it's over
             if (s.t >= LENGTH || (s.killed && s.victim.isAlive() && s.t > KILL + 4)) {
                 end(s);
@@ -188,21 +211,42 @@ public final class Backstab {
         }
     }
 
-    private static void stab(Scene s, boolean last) {
+    /** Where the blade is: their back, on the attacker's side, {@code height} of the way up them. */
+    private static Vec3 back(Scene s, float height) {
+        LivingEntity v = s.victim;
+        return v.position().add(s.behind.scale(v.getBbWidth() * 0.5)).add(0, v.getBbHeight() * height, 0);
+    }
+
+    private static DamageSource source(Scene s) {
+        return new DamageSource(s.level().registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(BACKSTAB), s.attacker);
+    }
+
+    /**
+     * The knife goes in (the {@code i}th time). No swing is sent: everyone watching draws the arm from the scene's
+     * own clock (client/BackstabPose), so the blade is in on this very tick, with the sound and the blood.
+     */
+    private static void stab(Scene s, int i) {
         ServerLevel level = s.level();
         LivingEntity v = s.victim;
-        s.attacker.swing(InteractionHand.MAIN_HAND, true);
-        Vec3 back = v.position().add(s.behind.scale(v.getBbWidth() * 0.5)).add(0, v.getBbHeight() * 0.55, 0);
-        float pitch = 1.15f + v.getRandom().nextFloat() * 0.2f;
-        level.playSound(null, back.x, back.y, back.z, SoundEvents.TRIDENT_HIT, SoundSource.PLAYERS, 1.0f, last ? 0.85f : pitch);
-        if (last) level.playSound(null, back.x, back.y, back.z, SoundEvents.PLAYER_ATTACK_CRIT, SoundSource.PLAYERS, 0.9f, 0.7f);
+        boolean last = i == STABS.length - 1, wild = i == 2;
+        Vec3 back = back(s, HEIGHTS[i % HEIGHTS.length]);
+        // the first clean, the third hard and careless, the last low and heavy
+        float pitch = last ? 0.85f : (wild ? 1.3f : 1.12f) + v.getRandom().nextFloat() * 0.14f;
+        level.playSound(null, back.x, back.y, back.z, SoundEvents.TRIDENT_HIT, SoundSource.PLAYERS, wild ? 1.15f : 1.0f, pitch);
         level.sendParticles(new DustParticleOptions(new Vector3f(0.42f, 0.02f, 0.03f), 0.9f),
-                back.x, back.y, back.z, last ? 14 : 6, 0.08, 0.1, 0.08, 0);
-        DamageSource source = new DamageSource(level.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(BACKSTAB), s.attacker);
-        if (!last) {
-            level.broadcastDamageEvent(v, source); // they flinch and cry out (no damage yet)
-            return;
-        }
+                back.x, back.y, back.z, last ? 10 : wild ? 8 : 6, 0.08, 0.1, 0.08, 0);
+        level.broadcastDamageEvent(v, source(s)); // they cry out (no damage yet: the last one's twist does it all)
+    }
+
+    /** The last one, still in them, is twisted: that's the end of them (unless a totem says otherwise). */
+    private static void kill(Scene s) {
+        ServerLevel level = s.level();
+        LivingEntity v = s.victim;
+        Vec3 back = back(s, HEIGHTS[HEIGHTS.length - 1]);
+        level.playSound(null, back.x, back.y, back.z, SoundEvents.TRIDENT_HIT, SoundSource.PLAYERS, 0.8f, 0.6f);
+        level.playSound(null, back.x, back.y, back.z, SoundEvents.PLAYER_ATTACK_CRIT, SoundSource.PLAYERS, 0.9f, 0.7f);
+        level.sendParticles(new DustParticleOptions(new Vector3f(0.42f, 0.02f, 0.03f), 0.9f),
+                back.x, back.y, back.z, 14, 0.08, 0.1, 0.08, 0);
         s.killed = true;
         v.invulnerableTime = 0;
         // One of his villagers: the death message names them ("stabbed in the back by Gideon"), just for that moment.
@@ -210,7 +254,7 @@ public final class Backstab {
         if (named) s.attacker.setCustomName(net.minecraft.network.chat.Component.literal(
                 com.faceless.village.Villagers.soul((net.minecraft.world.entity.npc.Villager) s.attacker).name));
         // (a lot, but finite: twice Float.MAX_VALUE is infinity, and infinity minus infinity breaks the game's sums)
-        v.hurt(source, 1.0e6f);
+        v.hurt(source(s), 1.0e6f);
         if (named) s.attacker.setCustomName(null);
     }
 
@@ -233,7 +277,7 @@ public final class Backstab {
 
     /**
      * While it happens, nothing else hurts the one being stabbed. The one with the knife can be hurt (by anyone but
-     * them): kill them before the last stab and it's over, and the one they had lives.
+     * them): kill them before the last stab's twisted and it's over, and the one they had lives.
      */
     public static void onIncomingDamage(LivingIncomingDamageEvent event) {
         if (event.getSource().is(BACKSTAB)) return;

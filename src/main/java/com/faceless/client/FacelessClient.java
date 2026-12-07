@@ -54,10 +54,13 @@ public class FacelessClient {
                     e.registerItem(KnifeView.HAND, com.faceless.registry.ModItems.KNIFE.get());
                 });
         NeoForge.EVENT_BUS.addListener(MaskView::onClientTick);
+        NeoForge.EVENT_BUS.addListener(KnifeView::onClientTick);
+        NeoForge.EVENT_BUS.addListener(KnifeView::onLoggingOut);
+        NeoForge.EVENT_BUS.addListener(KnifeView::onCameraAngles);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, DeathClient::onRenderPre);
         NeoForge.EVENT_BUS.addListener(DeathClient::onRenderPost);
-        NeoForge.EVENT_BUS.addListener(VillagerKnife::onRenderPre);
-        NeoForge.EVENT_BUS.addListener(VillagerKnife::onRenderPost);
+        NeoForge.EVENT_BUS.addListener(BackstabPose::onRenderPre);
+        NeoForge.EVENT_BUS.addListener(BackstabPose::onRenderPost);
         NeoForge.EVENT_BUS.addListener(VillagerMaskFit::onRenderPre);
         NeoForge.EVENT_BUS.addListener(VillagerMaskFit::onRenderPost);
         NeoForge.EVENT_BUS.addListener(MaskView::onRightClickEmpty);

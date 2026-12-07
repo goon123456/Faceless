@@ -3896,4 +3896,64 @@ public class FacelessGameTests {
         }
         helper.succeed();
     }
+
+    /**
+     * A backstab from the hand on their shoulder to the body at his feet: the stabs before the end only draw blood,
+     * so they're alive right up to the tick before the last one's twisted; that kills them; and when it's all over
+     * (he's stood over them a while) neither of them is held in it any more.
+     */
+    @GameTest(template = "empty", batch = "backstabscene", timeoutTicks = 160)
+    public static void backstabKillsOnTheLastTwist(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos c = helper.absolutePos(new BlockPos(2, 1, 2));
+        int kill = com.faceless.haunt.Backstab.KILL, length = com.faceless.haunt.Backstab.LENGTH;
+        // (a pig, not a second player: someone who's only just arrived can't be hurt for a few seconds)
+        var pig = net.minecraft.world.entity.EntityType.PIG.create(level);
+        helper.assertTrue(pig != null, "a pig");
+        pig.moveTo(c.getX() + 0.5, c.getY(), c.getZ() + 0.5, 0f, 0f);
+        level.addFreshEntity(pig);
+        ServerPlayer attacker = survivalPlayer(level, "Knifer", c.offset(0, 0, -1)); // right behind it
+        attacker.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(com.faceless.registry.ModItems.KNIFE.get()));
+        Runnable leave = () -> {
+            level.getServer().getPlayerList().remove(attacker);
+            if (!pig.isRemoved()) pig.discard();
+        };
+        String no = com.faceless.haunt.Backstab.start(attacker, pig, false);
+        if (no != null || !com.faceless.haunt.Backstab.inScene(attacker) || !com.faceless.haunt.Backstab.inScene(pig)) {
+            leave.run();
+            helper.fail("it didn't start: " + no);
+            return;
+        }
+        final int[] ticks = {0}, last = {-1};
+        final boolean[] before = {false}, after = {false};
+        helper.onEachTick(() -> {
+            ticks[0]++;
+            int t = com.faceless.haunt.Backstab.sceneTick(attacker); // (the scene's own clock, whenever in the tick we're asked)
+            String wrong = null;
+            if (t >= 0 && t < kill) {
+                if (!pig.isAlive()) wrong = "dead at tick " + t + ": nothing kills before the twist at " + kill;
+                if (t == kill - 1) before[0] = true;
+            } else if (t >= kill) {
+                if (!before[0]) wrong = "the tick before the kill went by unseen";
+                else if (!pig.isDeadOrDying()) wrong = "still alive at tick " + t + ": the twist at " + kill + " kills";
+                after[0] = true;
+            } else if (!after[0]) {
+                wrong = "it stopped at tick " + last[0] + ", before the kill at " + kill;
+            } else if (last[0] != length - 1) {
+                wrong = "it stopped at tick " + last[0] + ", not when it's over at " + length;
+            } else if (com.faceless.haunt.Backstab.inScene(pig) || com.faceless.haunt.Backstab.inScene(attacker)) {
+                wrong = "over, and one of them is still held in it";
+            } else {
+                leave.run();
+                helper.succeed();
+                return;
+            }
+            if (t >= 0) last[0] = t;
+            if (wrong == null && ticks[0] > length + 10) wrong = "still going after " + ticks[0] + " ticks (it's " + length + " long)";
+            if (wrong != null) {
+                leave.run();
+                helper.fail(wrong);
+            }
+        });
+    }
 }
