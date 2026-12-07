@@ -50,7 +50,7 @@ public final class TendrilSounds {
         float strongestLash = 0f;
         FacelessEntity lasher = null;
         for (FacelessEntity f : mc.level.getEntitiesOfClass(FacelessEntity.class, player.getBoundingBox().inflate(HEAR_DISTANCE + 2),
-                CamcorderView::canSee)) {
+                f -> f.scare == null && CamcorderView.canSee(f))) { // (not the one put in your face: see Jumpscares; that makes its own noise)
             float dist = f.distanceTo(player);
             if (dist < HEAR_DISTANCE && !LOOPS.containsKey(f.getId())) {
                 Loop loop = new Loop(f);

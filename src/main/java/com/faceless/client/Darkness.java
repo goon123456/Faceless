@@ -175,6 +175,11 @@ public final class Darkness {
         if (world && ShaderPacks.inUse()) {
             prepare(); // (the pack may not have the game work out its table at all: the kind of dark is worked out here)
             if (on) want = 1f - Mth.clamp(seen(mc), 0f, 1f);
+            // (he's put in front of you to be seen: the dark over the picture opens for him, at once)
+            if (Jumpscares.showing()) {
+                want = Math.min(want, 0.4f);
+                shut = Math.min(shut, want);
+            }
         }
         // (quick to go dark, a moment to come back: eyes adjusting)
         shut += (want - shut) * (want > shut ? 0.25f : 0.1f);

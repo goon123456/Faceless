@@ -145,7 +145,7 @@ public class MothParticle extends TextureSheetParticle {
     static void tick(ClientLevel level, net.minecraft.client.player.LocalPlayer p) {
         him = null;
         for (FacelessEntity f : level.getEntitiesOfClass(FacelessEntity.class, new AABB(p.blockPosition()).inflate(48))) {
-            if (!f.isInvisible()) {
+            if (!f.isInvisible() && f.scare == null) {
                 him = f.position();
                 break;
             }

@@ -1105,7 +1105,14 @@ public final class Proxy {
             }
             Him.whisper(player, "you couldn't. i knew you couldn't. come and see where i live.");
             Net.send(player, JumpscarePayload.now(4));
-            if (DeadForest.enter(player, data)) return;
+            if (DeadForest.level(player.getServer()) != null) {
+                // (him first, in your face; the dark, and his woods, a moment after: as when the last page is taken)
+                Correspondence.later(player, 35, p -> {
+                    Net.send(p, new com.faceless.network.BlackoutPayload(80));
+                    DeadForest.enter(p, p.getData(ModAttachments.HAUNT));
+                });
+                return;
+            }
             // (no forest to take you to: then the ordinary punishment, below)
         }
         data.missionType = "";

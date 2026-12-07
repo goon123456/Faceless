@@ -54,6 +54,11 @@ public final class BackstabClient {
 
     // our own scene (we're in it)
     private static boolean watching;
+
+    /** Is a knife scene being shown to you right now (it has the camera)? */
+    public static boolean watching() {
+        return watching;
+    }
     private static int start, attackerId, victimId;
     private static CameraType savedCamera;
     private static float lockYaw, lockPitch;

@@ -34,7 +34,7 @@ public final class CamcorderView {
     /** 0..1: how badly he's disturbing the picture right now. */
     private static float interference(LocalPlayer player) {
         double nearest = 999;
-        for (FacelessEntity f : player.level().getEntitiesOfClass(FacelessEntity.class, player.getBoundingBox().inflate(40))) {
+        for (FacelessEntity f : player.level().getEntitiesOfClass(FacelessEntity.class, player.getBoundingBox().inflate(40), f -> f.scare == null)) {
             nearest = Math.min(nearest, f.distanceTo(player));
         }
         return (float) Mth.clamp((32.0 - nearest) / 26.0, 0.0, 1.0);

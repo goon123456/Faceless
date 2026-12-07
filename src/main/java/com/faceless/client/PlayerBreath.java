@@ -41,7 +41,7 @@ public final class PlayerBreath {
         if (p == null || mc.level == null || mc.isPaused() || !p.isAlive() || p.isSpectator()) return;
         winded = Mth.clamp(winded + (p.isSprinting() ? 0.012f : -0.004f), 0f, 1f);
         float fear = Heartbeat.fear();
-        boolean near = !mc.level.getEntitiesOfClass(FacelessEntity.class, p.getBoundingBox().inflate(20), CamcorderView::canSee).isEmpty();
+        boolean near = !mc.level.getEntitiesOfClass(FacelessEntity.class, p.getBoundingBox().inflate(20), f -> f.scare == null && CamcorderView.canSee(f)).isEmpty();
 
         // ---- breath you can see, in the cold
         if (p.tickCount % 2 == 0) {

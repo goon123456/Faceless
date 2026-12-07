@@ -61,7 +61,8 @@ public final class Jumpscares {
     private static final int FAKE_ID = -99170;
     /** After: how long it's black (and silent), and how long it takes to come back to yourself altogether. */
     private static final int DARK = 9, OUT = 84;
-    private static final ResourceLocation LAYER = com.faceless.Faceless.id("jumpscare"), STATIC = com.faceless.Faceless.id("static");
+    private static final ResourceLocation LAYER = com.faceless.Faceless.id("jumpscare"), STATIC = com.faceless.Faceless.id("static"),
+            DARKNESS = com.faceless.Faceless.id("dark");
     /** His head, up him (blocks), and from his hips to it; and where his hips are when he stands. */
     private static final float HEAD = 3.28f, SPINE = 1.406f;
     /**
@@ -119,8 +120,8 @@ public final class Jumpscares {
         if (FootageReplay.playing() || HimHud.active()) return; // (watching a tape, or being him: not now)
         if (mc.screen instanceof PageScreen) mc.setScreen(null); // he doesn't wait for you to finish reading
         boolean now = (packed & 15) >= 5 || (packed & NOW) != 0;
-        if (!now && mc.screen != null) {
-            // (something's open: it can wait till it's shut, a little while)
+        if (BackstabClient.watching() || !now && mc.screen != null) {
+            // (something's open, or you're being shown a knife go in: it can wait till that's done, a little while)
             pending = packed;
             pendingFor = 20 * 12;
             return;
@@ -142,6 +143,7 @@ public final class Jumpscares {
         seen = false;
         tendrils = R.nextFloat() * 100f;
         java.util.Arrays.fill(mark, 0);
+        java.util.Arrays.fill(spot, null);
         // (never the same length twice: so there's no counting it)
         dread = fast ? 0 : switch (kind) {
             case RUSH -> 90 + R.nextInt(50);
@@ -166,7 +168,7 @@ public final class Jumpscares {
     /** Which, this time: not the one before, if it can be helped, and only what there's room for. */
     private static int choose(LocalPlayer p) {
         if (fast) return R.nextInt(3) == 0 ? BLINK : RUSH;
-        Vec3 eye = p.getEyePosition(), look = flat(p.getViewVector(1f));
+        Vec3 eye = p.getEyePosition(), look = heading(p);
         boolean ahead = clear(p, eye.add(0, -0.9, 0), look, 8) > 6.5 && clear(p, eye, look, 8) > 6.5;
         boolean over = clear(p, eye, new Vec3(0, 1, 0), 3) > 1.1;
         int[] pool = {RUSH, RUSH, RUSH, BEHIND, BEHIND, GRAB, GRAB, GRAB, FAKEOUT, FAKEOUT, BLINK, BLINK, BLINK,
@@ -187,7 +189,7 @@ public final class Jumpscares {
             him.setSilent(true);
             him.scare = POSE;
             reset();
-            Vec3 at = p.position().subtract(flat(p.getViewVector(1f)).scale(5));
+            Vec3 at = p.position().subtract(heading(p).scale(5));
             him.moveTo(at.x, at.y, at.z, 0f, 0f);
             mc.level.addEntity(him);
             actor = him;
@@ -226,7 +228,7 @@ public final class Jumpscares {
             return;
         }
         if (pending >= 0 && kind == ANY) {
-            if (mc.screen == null) {
+            if (!BackstabClient.watching() && (mc.screen == null || (pending & 15) >= 5 || (pending & NOW) != 0)) {
                 int go = pending;
                 pending = -1;
                 start(go);
@@ -237,7 +239,23 @@ public final class Jumpscares {
             end();
             return;
         }
-        if (actor != null && (actor.isRemoved() || actor.level() != mc.level)) actor = null; // (another world: he's not come with you)
+        if (BackstabClient.watching()) { // (a knife scene has the camera now: his part's off, and the view's left as that left it)
+            camera = null;
+            end();
+            return;
+        }
+        if (actor != null && (actor.isRemoved() || actor.level() != mc.level)) {
+            // another world (or something's taken him out of this one): he comes too, and if his part had begun, he's
+            // on you at once (where he was going to stand is somewhere else now)
+            actor = null;
+            if (outAt < 0) {
+                summon(mc, p);
+                if (actAt >= 0) {
+                    aim(p);
+                    strike(mc, 1f);
+                }
+            }
+        }
         t++;
         if (!mc.options.getCameraType().isFirstPerson() && DevTune.get("scarecam", 0f) <= 0f) { // (dev only: watched from outside)
             if (camera == null) camera = mc.options.getCameraType();
@@ -262,18 +280,30 @@ public final class Jumpscares {
             }
             if (outAt >= 0) {
                 int o = t - outAt;
-                // your heart: hammering, and slowing
-                for (int i = 0; i < AFTER.length; i++) {
-                    if (o == DARK + AFTER[i]) sound(ModSounds.HEARTBEAT.get(), 0.95f - 0.1f * i, 1.2f - 0.06f * i);
+                if (!scripted(mc)) {
+                    // your heart: hammering, and slowing
+                    for (int i = 0; i < AFTER.length; i++) {
+                        if (o == DARK + AFTER[i]) sound(ModSounds.HEARTBEAT.get(), 0.95f - 0.1f * i, 1.2f - 0.06f * i);
+                    }
+                    if (o == DARK + 1) at(ModSounds.BREATH.get(), p.getEyePosition(), 0.7f, 1.25f); // (your own breath, coming back)
                 }
-                if (o == DARK + 1) at(ModSounds.BREATH.get(), p.getEyePosition(), 0.7f, 1.25f); // (your own breath, coming back)
                 if (o >= OUT) end();
             }
         }
         if (kind != ANY) {
-            gain(mc, duck);
+            gain(mc, outAt >= 0 && scripted(mc) ? 0f : duck);
             Darkness.dread(lamps);
         }
+    }
+
+    /** Is what comes after him already on the screen (run through on a branch, an ending)? Then that has the sound to itself. */
+    private static boolean scripted(Minecraft mc) {
+        return mc.screen instanceof ImpaleScreen || mc.screen instanceof EndingScreen;
+    }
+
+    /** Is he there to be seen, this frame? (So the dark that's laid over the picture when a shader pack's in the way lets him through.) */
+    static boolean showing() {
+        return kind != ANY && actor != null && POSE.visible;
     }
 
     /** When your heart beats, after (ticks from when the dark lifts): further and further apart. */
@@ -291,7 +321,7 @@ public final class Jumpscares {
         if (hole > 0 && t == dread - hole) Minecraft.getInstance().getSoundManager().stop(ModSounds.DRONE.get().getLocation(), null);
         if (t == mark[7]) {
             // there: far off, at the very edge (gone in a moment)
-            Vec3 look = flat(p.getViewVector(1f)), to = turn(look, side * (50f + R.nextFloat() * 8f));
+            Vec3 look = heading(p), to = turn(look, side * (50f + R.nextFloat() * 8f));
             double far = Math.min(14.0, clear(p, p.getEyePosition(), to, 15) - 0.8);
             spot[4] = far > 4 ? ground(p, p.getEyePosition().add(to.scale(far))) : null;
         }
@@ -303,7 +333,7 @@ public final class Jumpscares {
         Vec3 eye = p.getEyePosition();
         from = eye;
         floor = p.getY();
-        fwd = axis = flat(p.getViewVector(1f));
+        fwd = axis = heading(p);
         right = new Vec3(-fwd.z, 0, fwd.x);
         startYaw = p.getYRot();
         spot[4] = null;
@@ -356,6 +386,12 @@ public final class Jumpscares {
             }
             case ABOVE -> {
                 double room = clear(p, eye, new Vec3(0, 1, 0), 3);
+                if (room <= 1.1) {
+                    // (a roof's come over you since: nowhere to hang. In front of you, then, between one blink and the next)
+                    kind = last = BLINK;
+                    begin(mc, p);
+                    return;
+                }
                 mark[0] = -1; // (when you looked up)
                 mark[5] = (int) (Math.min(1.5, room - 0.35) * 100); // how far over you he hangs (hundredths)
                 axis = fwd.scale(0.3).add(0, 0.954, 0).normalize(); // (over you, and the least bit ahead)
@@ -386,7 +422,7 @@ public final class Jumpscares {
                     if (turned >= 100f || a >= 150) {
                         // there (whichever way you're facing now, or are about to be)
                         mark[0] = a;
-                        fwd = axis = a >= 150 && turned < 100f ? flat(Vec3.directionFromRotation(0f, startYaw + 180f)) : flat(p.getViewVector(1f));
+                        fwd = axis = a >= 150 && turned < 100f ? flat(Vec3.directionFromRotation(0f, startYaw + 180f)) : heading(p);
                         right = new Vec3(-fwd.z, 0, fwd.x);
                         from = p.getEyePosition();
                         floor = p.getY();
@@ -405,13 +441,13 @@ public final class Jumpscares {
             case FAKEOUT -> {
                 if (a == mark[0]) {
                     // he's there: just past the edge of what you can see
-                    Vec3 look = flat(p.getViewVector(1f)), to = turn(look, side * (56f + R.nextFloat() * 6f));
+                    Vec3 look = heading(p), to = turn(look, side * (56f + R.nextFloat() * 6f));
                     double far = Mth.clamp(clear(p, p.getEyePosition(), to, 5) - 0.6, 1.6, 3.4);
                     spot[0] = ground(p, p.getEyePosition().add(to.scale(far)));
                 }
                 if (a > mark[0] && mark[1] < 0) {
                     Vec3 to = flat(spot[0].subtract(p.position()));
-                    double facing = to.dot(flat(p.getViewVector(1f)));
+                    double facing = to.dot(heading(p));
                     if (facing > 0.9 || a >= mark[0] + 90) {
                         mark[1] = a; // you looked (or wouldn't)
                         aimAt(p, spot[0]);
@@ -449,8 +485,7 @@ public final class Jumpscares {
 
     /** In front of you as you're facing now: that's where he'll be. */
     private static void aim(LocalPlayer p) {
-        fwd = axis = flat(p.getViewVector(1f));
-        if (fwd.lengthSqr() < 0.5) fwd = axis = flat(Vec3.directionFromRotation(0f, p.getYRot()));
+        fwd = axis = heading(p);
         right = new Vec3(-fwd.z, 0, fwd.x);
         from = p.getEyePosition();
         floor = p.getY();
@@ -459,6 +494,7 @@ public final class Jumpscares {
     /** He's over there: that's where he comes from. */
     private static void aimAt(LocalPlayer p, Vec3 him) {
         fwd = axis = flat(him.subtract(p.position()));
+        if (fwd.lengthSqr() < 0.5) fwd = axis = heading(p); // (he's right on top of you: then the way you're facing)
         right = new Vec3(-fwd.z, 0, fwd.x);
         from = p.getEyePosition();
         floor = p.getY();
@@ -502,7 +538,7 @@ public final class Jumpscares {
             zoom = -0.055f * u;
             trauma = 0.05f * u * (1f - still); // (your hands aren't steady)
             if (actAt < 0) {
-                if (spot[4] != null && now >= mark[7] && now < mark[7] + 5f) {
+                if (mark[7] >= 0 && spot[4] != null && now >= mark[7] && now < mark[7] + 5f) {
                     stand(spot[4], flat(eye.subtract(spot[4])));
                     POSE.tilt = side * 0.5f;
                     POSE.light = 9;
@@ -551,7 +587,7 @@ public final class Jumpscares {
                 }
                 // he comes: down out of his height, faster and faster, to your face
                 float u = Ease.span(a, go, there);
-                swoop(head(at), eye, u);
+                swoop(head(at), at.y, eye, u, 0.3f, 0.3f);
                 POSE.agitation = 1f;
                 wide(actor != null ? actor.position() : at, facing, 1f - u, 0.2f);
                 bare = true;
@@ -587,8 +623,7 @@ public final class Jumpscares {
             }
             case GRAB -> {
                 float shut = mark[0], dark = mark[1], open = mark[2];
-                Vec3 look = p.getViewVector(1f), lookFlat = flat(look);
-                if (lookFlat.lengthSqr() < 0.5) lookFlat = fwd;
+                Vec3 look = p.getViewVector(1f), lookFlat = heading(p);
                 Vec3 r = new Vec3(-lookFlat.z, 0, lookFlat.x), up = r.cross(look).normalize();
                 if (a < open - 1f) {
                     // at your back, over you; his hands come past your face, his left a little before his right
@@ -648,7 +683,7 @@ public final class Jumpscares {
                     steer(p, head(at), 0.35f, dt);
                     return 0.5f;
                 }
-                swoop(head(at), eye, Ease.span(since, 3f, 6f));
+                swoop(head(at), at.y, eye, Ease.span(since, 3f, 6f), 0.3f, 0.3f);
                 POSE.agitation = 1f;
                 bare = true;
                 steer(p, eye.add(axis.scale(0.6)), 0.6f, dt);
@@ -683,8 +718,9 @@ public final class Jumpscares {
                 } else {
                     crawl(low, facing, eye, a * 2f, 1f, rise);
                     Vec3 headNow = low.add(facing.scale(0.9)).add(0, 0.75, 0);
-                    swoop(headNow, eye, rise);
-                    POSE.crouch = 0.9f * (1f - rise) + 0.3f;
+                    // (up off his hands: his hips where his knees have them now, not sunk as well)
+                    swoop(headNow, low.y, eye, rise, 1.2f, 0.3f);
+                    POSE.sink = 0f;
                 }
                 POSE.agitation = 1f;
                 bare = true;
@@ -775,7 +811,7 @@ public final class Jumpscares {
             POSE.tilt = side * (0.5f + 0.6f * Ease.smooth(Ease.span(h, 5f, 28f))) + 0.5f * twitch(h, 71);
             for (int s = 0; s < 2; s++) {
                 // his hands: swung in from either side (one, then the other), and closing
-                float out = s == 0 ? -1f : 1f, late = (s == 0) == (side > 0) ? 1f : 2.5f;
+                float out = s == 0 ? 1f : -1f, late = (s == 0) == (side > 0) ? 1f : 2.5f; // (hung facing your way: his right's your right)
                 float in = Ease.outBack(Ease.span(h, late, late + 4f), 0.12f), closing = Ease.smooth(Ease.span(h, 7f, hold));
                 Vec3 at2 = eye.add(axis.scale(0.55)).add(right.scale(out * (0.46f - 0.08f * closing))).add(fwd.scale(s == 0 ? 0.2 : -0.16));
                 hand(s, at2, right.scale(out).add(axis.scale(0.4)), right.scale(-out).subtract(axis.scale(0.6)), in, 0.08f + 0.45f * closing, 1f);
@@ -918,21 +954,33 @@ public final class Jumpscares {
      * go wherever that puts them (he doesn't walk: he's where he is).
      */
     private static void headAt(Vec3 at, Vec3 facing, float crouch) {
+        headAt(at, facing, crouch, floor);
+    }
+
+    /** ...his feet at this height ({@code feetY}), or as near it as his back can bend to (so his head's where it's meant to be whatever the ground's done). */
+    private static void headAt(Vec3 at, Vec3 facing, float crouch, double feetY) {
         float hip = (28f * Mth.cos(crouch) + 2f) / 16f;
-        float bow = (float) Math.acos(Mth.clamp((at.y - floor - hip) / SPINE, -0.45, 1.0));
+        double base = Mth.clamp(feetY, at.y - hip - SPINE, at.y - hip + 0.45 * SPINE);
+        float bow = (float) Math.acos(Mth.clamp((at.y - base - hip) / SPINE, -0.45, 1.0));
         double back = SPINE * Mth.sin(bow);
         POSE.visible = true;
         POSE.bow = bow;
         POSE.crouch = crouch;
-        put(new Vec3(at.x - facing.x * back, floor, at.z - facing.z * back), facing);
+        put(new Vec3(at.x - facing.x * back, base, at.z - facing.z * back), facing);
     }
 
     /** Coming down out of his height at you: his head from {@code high} to a hand's width off your face, {@code u} 0..1 of the way (gathering speed). */
     private static void swoop(Vec3 high, Vec3 eye, float u) {
+        swoop(high, floor, eye, u, 0.3f, 0.3f);
+    }
+
+    /** ...from ground at this height ({@code ground}: where he was standing) to yours; his knees bent from {@code crouch0} to {@code crouch1}. */
+    private static void swoop(Vec3 high, double ground, Vec3 eye, float u, float crouch0, float crouch1) {
         Vec3 to = eye.add(axis.scale(CLOSE));
         float along = Ease.in(u), down = Ease.smooth(Math.min(1f, u * 1.25f));
         Vec3 at = new Vec3(Mth.lerp(along, high.x, to.x), Mth.lerp(down, high.y, to.y), Mth.lerp(along, high.z, to.z));
-        headAt(at, flat(eye.subtract(at)).lengthSqr() < 0.5 ? fwd.scale(-1) : flat(eye.subtract(at)), 0.3f * down);
+        float crouch = crouch0 == crouch1 ? crouch1 * down : Mth.lerp(down, crouch0, crouch1);
+        headAt(at, flat(eye.subtract(at)).lengthSqr() < 0.5 ? fwd.scale(-1) : flat(eye.subtract(at)), crouch, Mth.lerp(along, ground, floor));
         look(eye, 1f);
         POSE.stretch = 1f + 0.1f * (1f - down);
         POSE.light = 13;
@@ -975,7 +1023,7 @@ public final class Jumpscares {
      */
     private static void dangle(Vec3 eye, float down, float drawn) {
         for (int s = 0; s < 2; s++) {
-            float out = s == 0 ? -1f : 1f; // (hung head down, facing the way you are: his right's your left)
+            float out = s == 0 ? 1f : -1f; // (hung head down, turned over about his shoulders, facing the way you are: his right's your right)
             double sway = 0.03 * Mth.sin(now * 0.21f + s * 2.4f);
             double high = Mth.lerp(down, 0.95f, s == 0 ? -0.2f : 0.02f) + 0.5 * drawn;
             Vec3 h = eye.add(fwd.scale(0.5 + sway * 0.5)).add(right.scale(out * 0.42 + sway)).add(0, high, 0);
@@ -1067,6 +1115,11 @@ public final class Jumpscares {
         return f.lengthSqr() < 1e-6 ? new Vec3(0, 0, 0) : f.normalize();
     }
 
+    /** The way you're facing, level: whatever you're looking up or down at (straight up, straight down: still a way). */
+    private static Vec3 heading(LocalPlayer p) {
+        return Vec3.directionFromRotation(0f, p.getYRot());
+    }
+
     /** {@code v} (level), turned {@code degrees} to the right. */
     private static Vec3 turn(Vec3 v, float degrees) {
         float r = degrees * Mth.DEG_TO_RAD, c = Mth.cos(r), s = Mth.sin(r);
@@ -1088,7 +1141,7 @@ public final class Jumpscares {
 
     /** Breathing, right at your back. */
     private static void breathe(LocalPlayer p, double behind) {
-        Vec3 back = p.getEyePosition().subtract(flat(p.getViewVector(1f)).scale(behind));
+        Vec3 back = p.getEyePosition().subtract(heading(p).scale(behind));
         at(ModSounds.BREATH.get(), back, 1f, 0.8f);
     }
 
@@ -1165,7 +1218,9 @@ public final class Jumpscares {
 
     /** Nor the hotbar, nor anything else that isn't his. */
     public static void onGuiLayer(net.neoforged.neoforge.client.event.RenderGuiLayerEvent.Pre event) {
-        if (kind != ANY && bare && !event.getName().equals(LAYER) && !event.getName().equals(STATIC)) event.setCanceled(true);
+        if (kind == ANY || !bare || event.getName().equals(LAYER) || event.getName().equals(STATIC)) return;
+        if (outAt >= 0 && event.getName().equals(DARKNESS)) return; // (he's gone: the dark's the dark again)
+        event.setCanceled(true);
     }
 
     // ================================================================ over the picture
