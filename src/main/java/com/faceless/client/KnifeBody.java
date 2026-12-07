@@ -90,6 +90,9 @@ public final class KnifeBody {
         m.rightArm.x = -Mth.cos(turned) * 5f;
         m.leftArm.z = -Mth.sin(turned) * 5f;
         m.leftArm.x = Mth.cos(turned) * 5f;
+        // (a thrust comes from the shoulder: it goes forward with the blade)
+        float reach = on * k[KnifeView.REACH];
+        arm.z -= reach * Mth.cos(turned);
 
         // the knife arm
         float x = HOLD_X + 0.3f * stride + (m.crouching ? 0.3f : 0f) - (m.riding ? 0.3f : 0f) + 0.03f * breath + k[KnifeView.ARM_X];

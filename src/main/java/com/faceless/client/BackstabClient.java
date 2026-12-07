@@ -181,10 +181,12 @@ public final class BackstabClient {
         dir = dir.lengthSqr() < 1e-4 ? Vec3.directionFromRotation(0, a.getYRot()) : dir.normalize();
         forward = dir;
         center = a.position().add(v.position()).scale(0.5).add(0, 1.02, 0);
-        Vec3 left = new Vec3(-dir.z, 0, dir.x), right = left.scale(-1);
-        float roomLeft = room(mc, me, center, left), roomRight = room(mc, me, center, right);
-        side = roomRight >= roomLeft - 0.3f ? right : left;
-        distance = Mth.clamp(Math.max(roomLeft, roomRight) - 0.45f, 1.2f, 3.1f);
+        // (the knife's side, if there's about as much room there: that's where there's something to see)
+        boolean leftHanded = a instanceof LivingEntity l && l.getMainArm() == net.minecraft.world.entity.HumanoidArm.LEFT;
+        Vec3 knife = new Vec3(-dir.z, 0, dir.x).scale(leftHanded ? -1 : 1), other = knife.scale(-1);
+        float roomKnife = room(mc, me, center, knife), roomOther = room(mc, me, center, other);
+        side = roomKnife >= roomOther - 0.3f ? knife : other;
+        distance = Mth.clamp(Math.max(roomKnife, roomOther) - 0.45f, 1.2f, 3.1f);
         mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
     }
 

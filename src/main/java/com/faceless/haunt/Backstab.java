@@ -203,6 +203,10 @@ public final class Backstab {
             if (first || moved || Math.abs(net.minecraft.util.Mth.wrapDegrees(p.getYRot() - yaw)) > 25f) {
                 p.connection.teleport(at.x, at.y, at.z, yaw, pitch);
             }
+            // (which way their body's turned is each game's own business while they're alive; but it's ours that the
+            // body they leave falls from, and it must fall from how everyone saw them standing)
+            p.setYBodyRot(yaw);
+            p.yBodyRotO = yaw;
         } else {
             if (first || moved) e.moveTo(at.x, at.y, at.z, yaw, pitch);
             e.setYRot(yaw);
@@ -249,6 +253,7 @@ public final class Backstab {
                 back.x, back.y, back.z, 14, 0.08, 0.1, 0.08, 0);
         s.killed = true;
         v.invulnerableTime = 0;
+        v.setYBodyRot(s.yaw);
         // One of his villagers: the death message names them ("stabbed in the back by Gideon"), just for that moment.
         boolean named = s.attacker instanceof net.minecraft.world.entity.npc.Villager vil && vil.getCustomName() == null;
         if (named) s.attacker.setCustomName(net.minecraft.network.chat.Component.literal(

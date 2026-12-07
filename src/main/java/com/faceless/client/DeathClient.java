@@ -22,9 +22,14 @@ public final class DeathClient {
         blood = bloodOn;
     }
 
+    /** Does this one's death leave a body lying there (so it isn't shown tipping over, or vanishing in smoke)? */
+    public static boolean leavesBody(LivingEntity e) {
+        return corpses && Corpses.leavesBody(e);
+    }
+
     public static void onRenderPre(RenderLivingEvent.Pre<?, ?> event) {
         LivingEntity e = event.getEntity();
-        if (corpses && e.isDeadOrDying() && Corpses.leavesBody(e)) {
+        if (e.isDeadOrDying() && leavesBody(e)) {
             event.setCanceled(true); // its body is drawn instead
             return;
         }

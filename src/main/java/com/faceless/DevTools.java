@@ -43,7 +43,13 @@ public final class DevTools {
         ServerPlayer dummy = new ServerPlayer(level.getServer(), level, profile, cookie.clientInformation());
         Connection connection = new Connection(PacketFlow.SERVERBOUND);
         new EmbeddedChannel(connection);
-        level.getServer().getPlayerList().placeNewPlayer(connection, dummy, cookie);
+        try {
+            level.getServer().getPlayerList().placeNewPlayer(connection, dummy, cookie);
+        } catch (RuntimeException e) {
+            // (another mod greeting someone who has no game to greet: they're in by then, which is all we wanted)
+            Faceless.LOGGER.debug("Stand-in {}: {}", profile.getName(), e.toString());
+            if (dummy.isRemoved() || level.getServer().getPlayerList().getPlayer(profile.getId()) != dummy) return 0;
+        }
         dummy.setGameMode(GameType.SURVIVAL);
         Vec3 ahead = Vec3.directionFromRotation(0, you.getYRot()).scale(1.6);
         dummy.connection.teleport(you.getX() + ahead.x, you.getY(), you.getZ() + ahead.z, you.getYRot(), 0f);

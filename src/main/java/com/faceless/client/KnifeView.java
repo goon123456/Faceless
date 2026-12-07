@@ -314,12 +314,13 @@ public final class KnifeView {
         float past = Ease.hump(u, STAB_BACK - 1.5f, STAB_BACK + 0.1f, STAB_END);
         float wound = back * (1f - go), cocked = back * (1f - turn), in = go * (1f - out), aimed = turn * (1f - unturn);
         float depth = (s.hit ? 0.36f : 0.42f) * reach; // (into someone: not as far as into the air)
-        o[X] = 0.05f * wound - (0.26f + offX) * in + 0.09f * low;
-        o[Y] = -0.05f * wound + (0.16f + offY) * in + 0.008f * jolt * in - 0.10f * low - 0.015f * past;
-        o[Z] = 0.14f * wound - depth * in - 0.06f * jolt * (1f - out) + 0.035f * past;
-        o[YAW] = -6f * cocked + 20f * aimed;
-        o[ROLL] = -8f * cocked + 7f * low;
-        o[PITCH] = 14f * cocked - 88f * aimed - 4f * jolt * (1f - unturn) + 5f * past;
+        // (drawn back it's still in front of you: closer, a little in and up, the point already tipping forward)
+        o[X] = -0.08f * wound - (0.26f + offX) * in + 0.09f * low;
+        o[Y] = 0.05f * wound + (0.16f + offY) * in + 0.008f * jolt * in - 0.10f * low - 0.015f * past;
+        o[Z] = 0.12f * wound - depth * in - 0.06f * jolt * (1f - out) + 0.035f * past;
+        o[YAW] = 4f * cocked + 20f * aimed;
+        o[ROLL] = 6f * cocked + 7f * low;
+        o[PITCH] = -24f * cocked - 88f * aimed - 4f * jolt * (1f - unturn) + 5f * past;
         o[TWIST] = -flat * back * (1f - unturn);
         // all the way in, the hand's straining: it trembles (hard, while the blade's stuck)
         float grip = in * (0.35f + bite(s, t));
@@ -344,21 +345,22 @@ public final class KnifeView {
         float across = hand * (1f - ret), round = blade * (1f - retBlade);
         float push = Mth.sin(Mth.PI * Mth.clamp(hand, 0f, 1f)) * (1f - ret); // (an arc: furthest from you in the middle of it)
         if (!s.backhand) {
-            // from up and out beside you, down across to the other side
-            o[X] = size * (0.10f * up - 0.32f * across);
-            o[Y] = size * ((0.15f + high) * up - 0.13f * across) - 0.07f * low;
-            o[Z] = 0.05f * up - 0.12f * across - 0.11f * push + 0.03f * low;
-            o[YAW] = -28f * laid + 34f * round;
-            o[ROLL] = (-32f + tilt) * laid + (58f + tilt) * round;
-            o[PITCH] = 14f * laid - 40f * round - 8f * push;
+            // from up beside you, down across in front of you to the other side (all of it where you can see it: the
+            // blade never laid back past your eyes, and the cut ending above your hands, not below the screen)
+            o[X] = size * (-0.08f * up - 0.46f * across);
+            o[Y] = size * ((0.24f + high) * up + 0.10f * across) - 0.06f * low;
+            o[Z] = 0.02f * up - 0.16f * across - 0.10f * push + 0.03f * low;
+            o[YAW] = -8f * laid + 30f * round;
+            o[ROLL] = (-22f + tilt) * laid + (78f + tilt) * round;
+            o[PITCH] = -6f * laid - 46f * round - 8f * push;
         } else {
             // the back of the hand: from low across your body, up and out to its own side
-            o[X] = size * (-0.30f * up + 0.08f * across) + 0.05f * low;
-            o[Y] = size * (-0.12f * up + (0.14f + high) * across) - 0.03f * low;
-            o[Z] = -0.02f * up - 0.10f * across - 0.10f * push + 0.05f * low;
-            o[YAW] = 24f * laid - 34f * round;
-            o[ROLL] = (72f + tilt) * laid + (-34f + tilt) * round;
-            o[PITCH] = -28f * laid - 16f * round - 6f * push;
+            o[X] = size * (-0.42f * up - 0.10f * across) + 0.05f * low;
+            o[Y] = size * (0.06f * up + (0.26f + high) * across) - 0.04f * low;
+            o[Z] = -0.10f * up - 0.08f * across - 0.10f * push + 0.05f * low;
+            o[YAW] = 20f * laid - 20f * round;
+            o[ROLL] = (85f + tilt) * laid + (-30f + tilt) * round;
+            o[PITCH] = -30f * laid - 30f * round - 6f * push;
         }
         o[TWIST] = 0f;
         // dragging through someone: it judders
@@ -418,9 +420,9 @@ public final class KnifeView {
     // what the body does in a swing (on top of how it stands with a knife: see KnifeBody). The knife arm: swung back,
     // turned inward, lifted out sideways. The shoulders: turned (knife side forward), leaning (forward), sunk (model
     // pixels). The head: bowed, turned with the shoulders. The legs (back is +): knife side, other side. The other arm:
-    // swung back, lifted out sideways.
+    // swung back, lifted out sideways. And the knife shoulder pushed forward (model pixels).
     static final int ARM_X = 0, ARM_IN = 1, ARM_OUT = 2, TWIST_BODY = 3, LEAN = 4, SINK = 5, HEAD_X = 6, HEAD_TURN = 7,
-            LEG = 8, OFF_LEG = 9, OFF_X = 10, OFF_OUT = 11, BODY_N = 12;
+            LEG = 8, OFF_LEG = 9, OFF_X = 10, OFF_OUT = 11, REACH = 12, BODY_N = 13;
     private static final float[] BODY_NOW = new float[BODY_N], BODY_WAS = new float[BODY_N];
 
     /** Where the body is in its swing right now (the same swing, on the same clock, as the hand in first person). */
@@ -465,11 +467,14 @@ public final class KnifeView {
         float past = Ease.hump(u, STAB_BACK - 1.6f, STAB_BACK, STAB_END); // (back past where it's held, then up to it)
         float wound = coil * (1f - turn), cocked = draw * (1f - go), ducked = duck * (1f - nod);
         float lunge = turn * (1f - unturn), in = go * (1f - out), bowed = nod * (1f - unnod);
-        o[ARM_X] = 0.85f * cocked - (0.83f + high) * force * in - 0.07f * jolt * (1f - out) + 0.14f * past;
+        // (the blade stands forward of the fist: an arm thrown straight out would point it at the sky. So it's driven
+        // in low, underhand, the point level; the shoulder and the weight behind it are what carry it forward)
+        o[ARM_X] = 0.85f * cocked - (0.26f + high) * force * in - 0.07f * jolt * (1f - out) + 0.14f * past;
+        o[REACH] = -1.2f * cocked + 2.6f * force * in;
         o[ARM_IN] = -0.22f * cocked + 0.06f * in - 0.10f * wide;
         o[ARM_OUT] = 0.28f * cocked + 0.24f * wide + 0.05f * past;
-        o[TWIST_BODY] = -0.27f * wound + 0.36f * force * lunge + 0.05f * jolt * (1f - unturn) - 0.06f * past;
-        o[LEAN] = -0.05f * wound + 0.15f * lunge + 0.03f * jolt * (1f - unturn);
+        o[TWIST_BODY] = -0.27f * wound + 0.5f * force * lunge + 0.05f * jolt * (1f - unturn) - 0.06f * past;
+        o[LEAN] = -0.05f * wound + 0.2f * lunge + 0.03f * jolt * (1f - unturn);
         o[SINK] = 0.5f * wound + 0.9f * lunge;
         o[HEAD_X] = 0.06f * ducked + 0.13f * bowed;
         o[HEAD_TURN] = -0.07f * ducked + 0.10f * bowed;
