@@ -291,6 +291,31 @@ public final class SpindlyMesh implements IDynamicBakedModel {
 
     // ================================================================ the shape
 
+    /** Where a fingertip's point is: on past its middle, lifting a little. */
+    private static Vec3 point(Node n) {
+        Vec3 dir = n.at.subtract(n.parent.at).normalize();
+        long h = Mth.getSeed(n.pos.getX(), n.pos.getY(), n.pos.getZ());
+        return n.at.add(dir.scale(0.36)).add(0, 0.06 + ((h >> 28) & 7) * 0.012, 0);
+    }
+
+    /**
+     * The end of the limb in the block at {@code pos}, as it's drawn: where it passes through that block, where its
+     * point is (the same place, if it carries on into more of the tree), and (x of the third) how thick it is there.
+     * Null if that's no limb of his trees. (For whatever has to meet it exactly: the branch through someone, see
+     * ImpalePose.)
+     */
+    @Nullable
+    public static Vec3[] limbEnd(BlockAndTintGetter level, BlockPos pos) {
+        try {
+            if (!SpindlyBranchBlock.joins(level.getBlockState(pos))) return null;
+            Node n = tree(level, pos);
+            if (n.parent == null || n.girth == 2) return null;
+            return new Vec3[] {n.at, n.main == null ? point(n) : n.at, new Vec3(n.r, 0, 0)};
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
     private static List<BakedQuad> build(BlockAndTintGetter level, BlockPos pos, TextureAtlasSprite bark) {
         Node n = tree(level, pos);
         Mesh mesh = new Mesh(pos, bark);
@@ -302,10 +327,7 @@ public final class SpindlyMesh implements IDynamicBakedModel {
                 mesh.curve(m0, c, mid(n, n.main), r0, n.r, edgeRadius(n, n.main), true);
             } else {
                 // a fingertip: on past the middle to a point
-                Vec3 dir = c.subtract(n.parent.at).normalize();
-                long h = Mth.getSeed(pos.getX(), pos.getY(), pos.getZ());
-                Vec3 tip = c.add(dir.scale(0.36)).add(0, 0.06 + ((h >> 28) & 7) * 0.012, 0);
-                mesh.curve(m0, c, tip, r0, n.r, 0.006, false);
+                mesh.curve(m0, c, point(n), r0, n.r, 0.006, false);
             }
         } else if (n.main != null) {
             // the foot: up out of the ground, flaring, with roots

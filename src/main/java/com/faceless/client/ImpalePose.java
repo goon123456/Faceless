@@ -45,6 +45,7 @@ public final class ImpalePose {
             ON.remove(entity);
             WAY.remove(entity);
             LEFT.remove(entity);
+            LIMBS.remove(entity);
         }
     }
 
@@ -67,6 +68,7 @@ public final class ImpalePose {
         SINCE.clear();
         OFF.clear();
         LAST_WAY.clear();
+        LIMBS.clear();
     }
 
     /** When each of them was first seen on it (their own age then), so they ease into how they hang; and when they came off. */
@@ -316,6 +318,41 @@ public final class ImpalePose {
         ps.popPose();
     }
 
+    /** The tree's limb each of them is on, once found: the block it's in, and where it ends (out in the world). */
+    private static final it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap<Object[]> LIMBS = new it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap<>();
+
+    /**
+     * The end of the tree's limb {@code p} hangs off (through the chest: they're off the end of the low branch, or of
+     * one up in the crown, facing out along it), in their body's own space as {@code ps} has it: its last middle, its
+     * point, and (first of the third) how thick. Null if it can't be found, or isn't where it would have to be (then
+     * the branch is drawn off their back as it always was).
+     */
+    @javax.annotation.Nullable
+    private static double[][] limb(AbstractClientPlayer p, PoseStack ps) {
+        var out = net.minecraft.core.Direction.fromYRot(p.yBodyRot);
+        var block = net.minecraft.core.BlockPos.containing(p.getX() - out.getStepX() * 0.55, p.getY() + 1.3, p.getZ() - out.getStepZ() * 0.55);
+        Object[] known = LIMBS.get(p.getId());
+        if (known == null || !block.equals(known[0]) || known[1] == null && p.tickCount % 20 == 0) {
+            known = new Object[] {block, SpindlyMesh.limbEnd(p.level(), block)};
+            LIMBS.put(p.getId(), known);
+        }
+        if (!(known[1] instanceof net.minecraft.world.phys.Vec3[] end)) return null;
+        // out in the world (from the eye that's looking) into their body's space
+        var cam = net.minecraft.client.Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+        org.joml.Matrix4f back = new org.joml.Matrix4f(ps.last().pose()).invert();
+        double[][] got = new double[3][];
+        for (int i = 0; i < 2; i++) {
+            org.joml.Vector3f v = back.transformPosition(new org.joml.Vector3f((float) (end[i].x - cam.x), (float) (end[i].y - cam.y), (float) (end[i].z - cam.z)));
+            got[i] = new double[] {v.x, v.y, v.z};
+        }
+        // (somewhere behind their back, where a branch they're on would be: not this, in the inventory's picture of you, say)
+        double[] breast = MODEL.at(ImpaleWay.BREAST);
+        double dx = got[0][0] - breast[0], dy = got[0][1] - breast[1], dz = got[0][2] - (breast[2] + 0.55);
+        if (dx * dx + dy * dy + dz * dz > 0.45 * 0.45) return null;
+        got[2] = new double[] {end[2].x * 1.06 / 0.9375, 0, 0};
+        return got;
+    }
+
     /** Mod bus: every player gets the layer. */
     public static void onAddLayers(EntityRenderersEvent.AddLayers event) {
         for (var skin : event.getSkins()) {
@@ -336,7 +373,22 @@ public final class ImpalePose {
             if (!on(p) || p.isInvisible()) return;
             ps.pushPose();
             getParentModel().body.translateAndRotate(ps);
-            SpikeMesh.draw(buffers, ps.last(), MODEL, way(p), left(p), light);
+            ImpaleWay way = way(p);
+            double[][] end = way == ImpaleWay.CHEST || way == ImpaleWay.CROWN ? limb(p, ps) : null;
+            if (end == null) {
+                SpikeMesh.draw(buffers, ps.last(), MODEL, way, left(p), light);
+            } else {
+                // the one through their chest is the end of the tree's own limb: drawn on from where the tree leaves off
+                var vc = buffers.getBuffer(RenderType.entityCutoutNoCull(SpikeMesh.BARK));
+                var spikes = way.spikes(left(p));
+                ImpaleWay.Spike chest = spikes.get(0);
+                double[] breast = MODEL.at(ImpaleWay.BREAST);
+                SpikeMesh.drawFrom(vc, ps.last(), end[0], end[1], new double[] {breast[0], breast[1], breast[2] + 0.15}, SpikeMesh.pointOf(MODEL, chest),
+                        end[2][0], chest.r(), light);
+                for (ImpaleWay.Spike s : spikes.subList(1, spikes.size())) {
+                    SpikeMesh.draw(vc, ps.last(), SpikeMesh.baseOf(MODEL, s), SpikeMesh.pointOf(MODEL, s), s.r(), s.blood(), light);
+                }
+            }
             ps.popPose();
         }
     }

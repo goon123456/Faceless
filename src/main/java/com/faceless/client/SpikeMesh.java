@@ -43,6 +43,83 @@ public final class SpikeMesh {
         }
     }
 
+    /** Where a branch through {@code body} starts, behind them. */
+    static double[] baseOf(Body body, ImpaleWay.Spike s) {
+        return place(body, s.from(), s.fr(), s.fu(), s.fb());
+    }
+
+    /** Where a branch through {@code body} ends: its point. */
+    static double[] pointOf(Body body, ImpaleWay.Spike s) {
+        return place(body, s.to(), s.tr(), s.tu(), s.tb());
+    }
+
+    /**
+     * One branch that's the end of a real limb of one of his trees: from {@code a} (the limb's last middle, {@code r0}
+     * thick there, as the tree draws it) on through {@code via} (where the tree's own point is: it's inside this) and
+     * through them to {@code b}, its point; {@code r} thick where it goes through them; into them nearest {@code in}.
+     */
+    public static void drawFrom(VertexConsumer vc, PoseStack.Pose pose, double[] a, double[] via, double[] in, double[] b, double r0, double r, int light) {
+        int steps = 26;
+        // a curve from a to b that passes through via (if there's a via to speak of)
+        double la = dist(a, via), lb = dist(via, b);
+        double[] c;
+        if (la < 0.02 || lb < 0.02) {
+            c = new double[] {(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2};
+        } else {
+            double t = la / (la + lb), k = 2 * t * (1 - t);
+            c = new double[3];
+            for (int i = 0; i < 3; i++) c[i] = (via[i] - (1 - t) * (1 - t) * a[i] - t * t * b[i]) / k;
+        }
+        double[][] at = new double[steps + 1][3];
+        float blood = 0.4f;
+        double nearest = Double.MAX_VALUE, len = 0;
+        for (int i = 0; i <= steps; i++) {
+            double s = i / (double) steps, u = 1 - s;
+            for (int j = 0; j < 3; j++) at[i][j] = u * u * a[j] + 2 * u * s * c[j] + s * s * b[j];
+            double d = dist(at[i], in);
+            if (d < nearest) {
+                nearest = d;
+                blood = (float) s;
+            }
+            if (i > 0) len += dist(at[i], at[i - 1]);
+        }
+        blood = Mth.clamp(blood, 0.15f, 0.8f);
+        float[][] ring = new float[steps + 1][];
+        double[][] ns = new double[steps + 1][], ms = new double[steps + 1][];
+        for (int i = 0; i <= steps; i++) {
+            float s = i / (float) steps;
+            double[] p0 = at[Math.max(i - 1, 0)], p1 = at[Math.min(i + 1, steps)];
+            double tl = Math.max(dist(p0, p1), 1e-6);
+            double[] t = {(p1[0] - p0[0]) / tl, (p1[1] - p0[1]) / tl, (p1[2] - p0[2]) / tl};
+            double[] ref = Math.abs(t[1]) < 0.9 ? new double[] {0, 1, 0} : new double[] {1, 0, 0};
+            double d = ref[0] * t[0] + ref[1] * t[1] + ref[2] * t[2];
+            double[] n = {ref[0] - t[0] * d, ref[1] - t[1] * d, ref[2] - t[2] * d};
+            double nl = Math.sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
+            n[0] /= nl; n[1] /= nl; n[2] /= nl;
+            ns[i] = n;
+            ms[i] = new double[] {t[1] * n[2] - t[2] * n[1], t[2] * n[0] - t[0] * n[2], t[0] * n[1] - t[1] * n[0]};
+            // as thick as the limb where it leaves it; its own thickness by the time it's into them
+            double grown = Mth.clamp(s / (blood * 0.8f), 0f, 1f);
+            grown = grown * grown * (3 - 2 * grown);
+            ring[i] = new float[] {(float) at[i][0], (float) at[i][1], (float) at[i][2], (float) (radius(s, blood) * (r0 + (r - r0) * grown)), colour(s, blood)};
+        }
+        for (int i = 0; i < steps; i++) {
+            for (int k = 0; k < SIDES; k++) {
+                double a0 = Math.PI * 2 * k / SIDES, a1 = Math.PI * 2 * (k + 1) / SIDES;
+                float v0 = (float) (i * len / steps % 1.0), v1 = v0 + (float) (len / steps);
+                vertex(vc, pose, ring[i], ns[i], ms[i], a0, k / (float) SIDES, v0, light);
+                vertex(vc, pose, ring[i], ns[i], ms[i], a1, (k + 1) / (float) SIDES, v0, light);
+                vertex(vc, pose, ring[i + 1], ns[i + 1], ms[i + 1], a1, (k + 1) / (float) SIDES, v1, light);
+                vertex(vc, pose, ring[i + 1], ns[i + 1], ms[i + 1], a0, k / (float) SIDES, v1, light);
+            }
+        }
+    }
+
+    private static double dist(double[] a, double[] b) {
+        double x = a[0] - b[0], y = a[1] - b[1], z = a[2] - b[2];
+        return Math.sqrt(x * x + y * y + z * z);
+    }
+
     private static double[] place(Body body, int at, double r, double u, double b) {
         double[] p = body.at(at), R = body.right(), U = body.up(), B = body.back();
         double k = body.scale();

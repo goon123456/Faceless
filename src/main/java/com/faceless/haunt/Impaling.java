@@ -158,8 +158,7 @@ public final class Impaling {
                     if (!level.getBlockState(near).is(com.faceless.registry.ModBlocks.SPINDLY_BRANCH.get())
                             || !level.getBlockState(tip).is(com.faceless.registry.ModBlocks.SPINDLY_BRANCH.get())) continue;
                     if (!level.getBlockState(tip.relative(d)).isAir() || !level.getBlockState(tip.relative(d).below()).isAir()) continue;
-                    boolean taken = !level.getEntitiesOfClass(CorpseEntity.class, new net.minecraft.world.phys.AABB(tip).inflate(1.5)).isEmpty();
-                    if (taken) continue;
+                    if (!free(level, tip)) continue;
                     SpindlyTree.Grown tree = new SpindlyTree.Grown(base, tip, d, 0, java.util.List.of());
                     if (way != ImpaleWay.CHEST && r != null && place(level, tree, way, r).way != way) continue;
                     return tree;
@@ -193,8 +192,7 @@ public final class Impaling {
         Direction out = tree.out();
         switch (way) {
             case CROWN -> {
-                var perch = SpindlyTree.crownPerch(level, tree.base(), r,
-                        b -> level.getEntitiesOfClass(CorpseEntity.class, new net.minecraft.world.phys.AABB(b).inflate(1.5)).isEmpty());
+                var perch = SpindlyTree.crownPerch(level, tree.base(), r, b -> free(level, b));
                 if (perch != null) return new Pin(tree, level, way, perch.branch(), perch.out());
             }
             case STAKE -> {
@@ -210,6 +208,13 @@ public final class Impaling {
             default -> {}
         }
         return new Pin(tree, level, ImpaleWay.CHEST, tip, out);
+    }
+
+    /** Nobody's on the branch at {@code at} (or near enough to be in the way): not one of his bodies, and nobody still alive on it. */
+    private static boolean free(ServerLevel level, BlockPos at) {
+        if (!level.getEntitiesOfClass(CorpseEntity.class, new net.minecraft.world.phys.AABB(at).inflate(1.5)).isEmpty()) return false;
+        for (Pin pin : PINS.values()) if (pin.level == level && pin.anchor.closerThan(at, 2.5)) return false;
+        return true;
     }
 
     private static boolean air(ServerLevel level, BlockPos... at) {
