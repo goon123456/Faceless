@@ -168,6 +168,116 @@ public class FacelessGameTests {
     }
 
     /** His hand-written replies: right mood, right affection, and distress always gets the gentle answer. */
+    /**
+     * His people get to you: up a step where a path meets grass in a corner, through a shut door, and up a ledge twice
+     * their reach (they haul themselves up). A wall taller than that stops them.
+     */
+    @GameTest(template = "empty", batch = "proxychase", timeoutTicks = 400)
+    public static void proxiesGetToYou(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos o = helper.absolutePos(new BlockPos(0, 30, 0));
+        var grass = net.minecraft.world.level.block.Blocks.GRASS_BLOCK.defaultBlockState();
+        var path = net.minecraft.world.level.block.Blocks.DIRT_PATH.defaultBlockState();
+        var dirt = net.minecraft.world.level.block.Blocks.DIRT.defaultBlockState();
+        var air = net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
+        var tuft = net.minecraft.world.level.block.Blocks.SHORT_GRASS.defaultBlockState();
+        var door = net.minecraft.world.level.block.Blocks.OAK_DOOR.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.DoorBlock.FACING, net.minecraft.core.Direction.EAST);
+        // (the lanes go up, not along: everything stays in the test's own loaded chunks)
+        final int STEP = 0, DOOR = 1, LEDGE = 2, WALL = 3, LANES = 4;
+        for (int cx = -1; cx <= 1; cx++) for (int cz = -1; cz <= 1; cz++) level.setChunkForced((o.getX() >> 4) + cx, (o.getZ() >> 4) + cz, true);
+        java.util.List<com.faceless.entity.ProxyEntity> proxies = new java.util.ArrayList<>();
+        java.util.List<ServerPlayer> players = new java.util.ArrayList<>();
+        for (int n = 0; n < LANES; n++) {
+            BlockPos l = o.offset(0, n * 10, 0);
+            int high = n == STEP ? 1 : n == LEDGE ? 2 : n == WALL ? 3 : 0;
+            for (int x = -1; x <= 12; x++) for (int z = 0; z < 5; z++) for (int y = 0; y <= 8; y++) {
+                boolean edge = x == -1 || x == 12 || z == 0 || z == 4;
+                var st = air;
+                if (edge) st = dirt;
+                else if (y == 0) st = z == 2 ? path : grass;
+                else if (x >= 6 && y <= high) st = n == STEP ? (z == 1 ? path : y == 1 && z == 2 ? grass : dirt) : dirt;
+                else if (n == STEP && x >= 6 && y == 2 && z != 1) st = z == 2 ? air : dirt; // a one-wide stair in the corner, by a wall
+                else if (n == DOOR && x == 6 && y <= 4) st = z == 2 && y <= 2 ? air : dirt;
+                level.setBlock(l.offset(x, y, z), st, 2);
+            }
+            if (n == DOOR) {
+                level.setBlock(l.offset(6, 1, 2), door.setValue(net.minecraft.world.level.block.DoorBlock.HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.LOWER), 2);
+                level.setBlock(l.offset(6, 2, 2), door.setValue(net.minecraft.world.level.block.DoorBlock.HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER), 2);
+            }
+            for (int x = 0; x <= 5; x++) for (int z = 1; z <= 3; z += 2) if ((x + z) % 2 == 0) level.setBlock(l.offset(x, 1, z), tuft, 2);
+            var proxy = com.faceless.entity.ProxyEntity.make(level, l.offset(1, 1, 2), null);
+            level.addFreshEntity(proxy);
+            ServerPlayer player = survivalPlayer(level, "Chased" + n, l.offset(n == STEP || n == DOOR ? 9 : 6, high + 1, n == STEP ? 1 : 2));
+            if (n == LEDGE || n == WALL) player.teleportTo(level, l.getX() + 6.5, l.getY() + high + 1, l.getZ() + 2.5, 0f, 0f);
+            proxy.setTarget(player);
+            proxies.add(proxy);
+            players.add(player);
+        }
+        // (they may be knocked back down again, or step off: what counts is that they got there, and how high they ever got)
+        boolean[] reached = new boolean[LANES];
+        double[] highest = new double[LANES];
+        for (int t = 2; t < 300; t += 2) {
+            final int at = t;
+            helper.runAfterDelay(t, () -> {
+                for (int n = 0; n < LANES; n++) {
+                    var e = proxies.get(n);
+                    var pl = players.get(n);
+                    if (at % 20 == 0) pl.setHealth(20f);
+                    if (e.distanceTo(pl) < 2.2 && Math.abs(e.getY() - pl.getY()) < 0.6) reached[n] = true;
+                    highest[n] = Math.max(highest[n], e.getY() - o.getY() - n * 10);
+                }
+            });
+        }
+        helper.runAfterDelay(300, () -> {
+            try {
+                String[] what = {"up the corner step", "through the door", "up the ledge", "(not) up the wall"};
+                for (int n = 0; n < LANES; n++) {
+                    var e = proxies.get(n);
+                    BlockPos l = o.offset(0, n * 10, 0);
+                    String where = String.format("%s: at %.1f, %.2f, %.1f, %.1f from them, got as high as %.2f", what[n], e.getX() - l.getX(), e.getY() - l.getY(),
+                            e.getZ() - l.getZ(), e.distanceTo(players.get(n)), highest[n]);
+                    if (n == WALL) helper.assertTrue(!reached[n] && highest[n] < 2.7, where);
+                    else helper.assertTrue(reached[n], where);
+                }
+            } finally {
+                for (var pl : players) level.getServer().getPlayerList().remove(pl);
+                for (var e : proxies) e.discard();
+                for (int cx = -1; cx <= 1; cx++) for (int cz = -1; cz <= 1; cz++) level.setChunkForced((o.getX() >> 4) + cx, (o.getZ() >> 4) + cz, false);
+            }
+            helper.succeed();
+        });
+    }
+
+    /** With no AI key, a villager still answers what was asked, and never with a stock line that doesn't fit. */
+    @GameTest(template = "empty")
+    public static void villagersAnswerWhatYouAsked(GameTestHelper helper) {
+        var r = net.minecraft.util.RandomSource.create(7);
+        String[] asked = {"can i have your teeth", "Can I have your teeth?", "hey can i have your teeth", "give me your eyes", "i want blood",
+                "what's your name", "who are you", "how are you", "what do you do", "can i have some bread", "just kidding", "where are you from",
+                "do you like cats", "the moon is made of cheese", "what's in the woods", "hello", "good morning", "bye", "why", "ok",
+                "will you marry me", "any news", "can you give me a hand"};
+        for (int mood = 0; mood < 3; mood++) {
+            String last = "";
+            for (String q : asked) {
+                for (int i = 0; i < 6; i++) {
+                    String a = com.faceless.village.Villagers.smallTalk(q, mood, "Flint", "librarian", last, r);
+                    helper.assertTrue(a != null && !a.isBlank() && !a.contains("{"), "an answer to \"" + q + "\"");
+                    helper.assertTrue(!a.equals(last), "not the same line twice running (\"" + q + "\")");
+                    helper.assertTrue(!a.contains("Fair enough") && !a.equals("Is that so?") && !a.equals("Well, I never."), "no stock line for \"" + q + "\": " + a);
+                    if (q.toLowerCase(java.util.Locale.ROOT).contains("teeth")) helper.assertTrue(a.contains("teeth") || a.startsWith("No") || a.startsWith("Don't"), "teeth: " + a);
+                    if (q.contains("name") || q.equals("who are you")) helper.assertTrue(a.contains("Flint"), "their name: " + a);
+                    if (q.equals("can you give me a hand")) helper.assertTrue(!a.contains("My hand") && !a.contains("emeralds"), "an idiom, not a request for a hand: " + a);
+                    if (q.equals("i want blood")) helper.assertTrue(a.contains("blood") || a.startsWith("No") || a.startsWith("Don't"), "blood: " + a);
+                    last = a;
+                }
+            }
+        }
+        helper.assertTrue(com.faceless.village.Villagers.smallTalk("the moon is made of cheese", 0, "Flint", "librarian", "", r).matches(".*(mean|follow).*"),
+                "they say so when they can't tell what you meant");
+        helper.succeed();
+    }
+
     @GameTest(template = "empty")
     public static void fallbackReplies(GameTestHelper helper) {
         net.minecraft.util.RandomSource r = net.minecraft.util.RandomSource.create(42);

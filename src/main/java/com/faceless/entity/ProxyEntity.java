@@ -95,9 +95,20 @@ public class ProxyEntity extends Monster {
     /** A wanderer goes at dawn (camp people stay). */
     private boolean wanderer;
 
+    /**
+     * Coming for someone and getting nowhere: for how long, and where they were when they last got anywhere. Then, for
+     * a while ({@code pressing}), they stop waiting on a way round and go straight at them; {@code climbing}: hauling
+     * themselves up a ledge, to this height and this way.
+     */
+    private int stalled, pressing, climbing;
+    private Vec3 stalledAt = Vec3.ZERO;
+    private double climbTo, climbX, climbZ;
+
     public ProxyEntity(EntityType<? extends ProxyEntity> type, Level level) {
         super(type, level);
         setPersistenceRequired();
+        // they're people: a shut door is nothing to them (see OpenDoorGoal below, which needs this to do anything)
+        if (getNavigation() instanceof net.minecraft.world.entity.ai.navigation.GroundPathNavigation ground) ground.setCanOpenDoors(true);
     }
 
     public static AttributeSupplier.Builder createAttributes() {
@@ -156,7 +167,12 @@ public class ProxyEntity extends Monster {
     @Override
     protected void registerGoals() {
         goalSelector.addGoal(0, new FloatGoal(this));
-        goalSelector.addGoal(1, new OpenDoorGoal(this, false));
+        goalSelector.addGoal(1, new OpenDoorGoal(this, true) {
+            @Override
+            public void stop() {
+                // (they don't shut it after them)
+            }
+        });
         goalSelector.addGoal(2, new MeleeAttackGoal(this, 1.15, false));
         goalSelector.addGoal(4, new MoveTowardsRestrictionGoal(this, 0.8));
         goalSelector.addGoal(5, new CampLife(this));
@@ -339,6 +355,102 @@ public class ProxyEntity extends Monster {
         }
         if (!level().isClientSide && wanderer && level().isDay() && tickCount % 40 == 0 && getTarget() == null
                 && level().getNearestPlayer(this, 32) == null) discard();
+    }
+
+    /**
+     * A block up is a step to them, not a jump (and so is a full block from the sunk top of a path): they don't
+     * stop at the foot of one, whatever else in the world has a say about how things jump.
+     */
+    @Override
+    public float maxUpStep() {
+        return Math.max(super.maxUpStep(), 1.1f);
+    }
+
+    @Override
+    protected void customServerAiStep() {
+        super.customServerAiStep();
+        press();
+    }
+
+    /**
+     * They don't stand at the bottom of a step looking up at you. Someone they're after, close by, and a second gone without getting any nearer: they stop waiting for a way round and come straight on. A block in
+     * the way they jump; a ledge twice that they haul themselves up (as anyone could); only a wall taller than that
+     * stops them. (This runs after their path's had its say and before their legs move, so for these moments it wins.)
+     */
+    private void press() {
+        LivingEntity t = getTarget();
+        if (t == null || !t.isAlive() || sorry() || isPassenger()) {
+            stalled = pressing = climbing = 0;
+            return;
+        }
+        double dx = t.getX() - getX(), dz = t.getZ() - getZ(), flat = Math.sqrt(dx * dx + dz * dz);
+        Vec3 dir = flat < 1e-3 ? Vec3.directionFromRotation(0, getYRot()) : new Vec3(dx / flat, 0, dz / flat);
+        if (climbing > 0) {
+            // up the face of it, then over the lip and onto the top
+            climbing--;
+            fallDistance = 0f;
+            hasImpulse = true;
+            getLookControl().setLookAt(t, 30f, 30f);
+            if (onGround() && getY() >= climbTo - 0.01) climbing = 0;                                        // up
+            else if (getY() < climbTo + 0.06) setDeltaMovement(climbX * 0.04, 0.22, climbZ * 0.04);         // the face of it
+            else setDeltaMovement(climbX * 0.2, getDeltaMovement().y, climbZ * 0.2);                         // over the lip
+            return;
+        }
+        if (isWithinMeleeAttackRange(t)) {
+            stalled = pressing = 0;
+            return;
+        }
+        if (position().distanceToSqr(stalledAt) > 0.5 * 0.5) {
+            stalledAt = position();
+            stalled = 0;
+        } else {
+            stalled++;
+        }
+        if (pressing <= 0) {
+            if (stalled < 20) return;
+            pressing = 60;
+        }
+        pressing--;
+        if (flat > 12 || flat < 1e-3) return;
+        BlockPos ahead = BlockPos.containing(getX() + dir.x * (getBbWidth() * 0.5 + 0.35), getY() + 0.1, getZ() + dir.z * (getBbWidth() * 0.5 + 0.35));
+        boolean sameColumn = ahead.getX() == getBlockX() && ahead.getZ() == getBlockZ();
+        // how much is in the way, right in front of their feet (0: nothing; 3: too much)
+        int wall = 0;
+        while (wall < 3 && !sameColumn && solid(ahead.above(wall))) wall++;
+        if (wall == 0 && !safeAhead(ahead)) return; // not off a cliff, not into fire
+        if (wall >= 3) return;                       // nothing to be done about that: they stand and look up at you
+        getLookControl().setLookAt(t, 30f, 30f);
+        if (onGround() && wall == 2 && t.getY() > getY() + 1.2 && !solid(ahead.above(2)) && !solid(ahead.above(3))
+                && !solid(blockPosition().above(2)) && !solid(blockPosition().above(3))) {
+            climbing = 40;
+            climbTo = ahead.getY() + 2;
+            climbX = dir.x;
+            climbZ = dir.z;
+            getNavigation().stop();
+            level().playSound(null, blockPosition(), net.minecraft.sounds.SoundEvents.ARMOR_EQUIP_LEATHER.value(),
+                    net.minecraft.sounds.SoundSource.HOSTILE, 0.7f, 0.7f);
+            return;
+        }
+        if (wall == 2) return; // a ledge with no room over it, or they're not up there: nothing to climb for
+        getMoveControl().setWantedPosition(t.getX(), t.getY(), t.getZ(), 1.15);
+        if (onGround() && wall == 1 && !solid(ahead.above(1)) && !solid(ahead.above(2)) && !solid(blockPosition().above(2))) getJumpControl().jump();
+    }
+
+    private boolean solid(BlockPos at) {
+        return !level().getBlockState(at).getCollisionShape(level(), at).isEmpty();
+    }
+
+    /** Ground to walk on within a short drop of {@code at}, and nothing there that burns. */
+    private boolean safeAhead(BlockPos at) {
+        for (int down = 0; down <= 4; down++) {
+            BlockPos q = at.below(down);
+            var state = level().getBlockState(q);
+            if (state.getFluidState().is(net.minecraft.tags.FluidTags.LAVA) || state.is(net.minecraft.tags.BlockTags.FIRE)
+                    || state.is(net.minecraft.world.level.block.Blocks.MAGMA_BLOCK) || state.is(net.minecraft.world.level.block.Blocks.CACTUS)
+                    || state.is(net.minecraft.world.level.block.Blocks.SWEET_BERRY_BUSH)) return false;
+            if (down > 0 && solid(q)) return true;
+        }
+        return false;
     }
 
     @Override

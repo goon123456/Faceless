@@ -18,7 +18,7 @@ import net.minecraft.world.entity.npc.Villager;
 /**
  * Typing to a villager. With an AI key set (the same one he uses), they answer as themselves: their name, their job and
  * temper, how frightened the village is, what they know about you. Without one (or if it doesn't answer in time) they
- * answer from a few lines of their own, by how frightened they are.
+ * answer for themselves (see {@link VillagerSmallTalk}): what you asked about, by how frightened they are.
  */
 final class VillagerChat {
     private VillagerChat() {}
@@ -26,10 +26,13 @@ final class VillagerChat {
     /** The last few things said between each player and the villager they're talking to ("You: ...", "Name: ..."). */
     private static final Map<UUID, Deque<String>> LOG = new ConcurrentHashMap<>();
     private static final Map<UUID, Long> LAST = new ConcurrentHashMap<>();
+    /** The last thing a villager answered each player, so they don't say the same line twice running. */
+    private static final Map<UUID, String> SAID = new ConcurrentHashMap<>();
 
     static void forget(UUID player) {
         LOG.remove(player);
         LAST.remove(player);
+        SAID.remove(player);
     }
 
     /** Remembers {@code line} in the conversation (cleared when you start talking to someone else). */
@@ -52,13 +55,14 @@ final class VillagerChat {
         Bloodshed.Tone tone = Bloodshed.tone(clean);
         Bloodshed.View view = Bloodshed.view(p, v, s);
         String own = Bloodshed.answer(p, v, s, tone, view);
-        String fallback = own != null ? own : fallback(clean, mood, s, p.getRandom());
+        String fallback = own != null ? own : fallback(clean, mood, s.name, Villagers.jobWord(v), SAID.getOrDefault(p.getUUID(), ""), p.getRandom());
         long now = System.currentTimeMillis();
         Long last = LAST.get(p.getUUID());
         if (!FacelessAI.enabled() || last != null && now - last < 1500) {
             keep(p, s, clean);
             note(p, "You", clean);
             note(p, s.name, fallback);
+            SAID.put(p.getUUID(), fallback);
             answer.accept(fallback);
             return;
         }
@@ -70,9 +74,10 @@ final class VillagerChat {
         note(p, "You", clean);
         keep(p, s, clean);
         final String said = clean;
-        Groq.ask(system, user, 0.7, 90).whenComplete((text, error) -> p.getServer().execute(() -> {
+        Groq.ask(system, user, 0.7, 200).whenComplete((text, error) -> p.getServer().execute(() -> {
             String reply = error != null || text == null ? "" : tidy(text);
-            if (reply.isEmpty() || reply.length() > 260) reply = own != null ? own : fallback(said, mood, s, p.getRandom());
+            if (reply.isEmpty() || reply.length() > 260) reply = fallback;
+            SAID.put(p.getUUID(), reply);
             note(p, s.name, reply);
             answer.accept(reply);
         }));
@@ -148,26 +153,36 @@ final class VillagerChat {
         return b.toString();
     }
 
-    /** No AI to ask: an answer of their own. */
-    private static String fallback(String message, int mood, VillagerSoul s, RandomSource r) {
-        String m = message.toLowerCase(java.util.Locale.ROOT);
-        String[] pool;
-        if (m.matches(".*\\b(hi|hello|hey|morning|evening)\\b.*")) pool = new String[][] {
-                {"Hello to you too!", "Good day!", "Hello, hello."}, {"Hello. Stay near the lamps.", "Hi. Sorry, I'm a bit on edge."},
-                {"Hello. Quickly, please.", "Hi. Is it getting dark? It feels like it's getting dark."}}[mood];
-        else if (m.matches(".*\\b(tall|faceless|slender|him|woods|forest|trees)\\b.*")) pool = new String[][] {
-                {"The woods? Just stories, mostly.", "My grandad used to talk about a tall man in the trees. He talked about a lot of things."},
-                {"Don't. Don't talk about him out loud.", "I've seen something by the trees. I'd rather not say more."},
-                {"Please. Not him. Not now.", "You've seen him? Where? Was he close? Go inside, please."}}[mood];
-        else if (m.matches(".*\\b(bye|goodbye|see you|later)\\b.*")) pool = new String[][] {
-                {"Take care!", "Come back soon."}, {"Get home before dark.", "Go safely."}, {"Go straight home, okay? Don't stop.", "Lock your door."}}[mood];
-        else if (m.trim().endsWith("?")) pool = new String[][] {
-                {"Hm. I couldn't say.", "Good question. I don't know.", "Ask me after harvest."},
-                {"I don't know. Sorry. I can't think straight lately.", "Maybe. Things are strange lately."},
-                {"I don't know! Please, I just want to get inside.", "Nobody knows. Nobody tells me anything anyway."}}[mood];
-        else pool = new String[][] {
-                {"Is that so?", "Ha! Fair enough.", "Well, I never."}, {"Hm. If you say so.", "Sorry, I'm distracted. The trees..."},
-                {"...Did you hear that?", "I'm sorry, I can't think. I keep looking at the treeline."}}[mood];
-        return pool[r.nextInt(pool.length)];
+    private static final String[][] HELLO = {
+            {"Hello to you too!", "Good day!", "Hello, hello."}, {"Hello. Stay near the lamps.", "Hi. Sorry, I'm a bit on edge."},
+            {"Hello. Quickly, please.", "Hi. Is it getting dark? It feels like it's getting dark."}};
+    private static final String[][] GOODBYE = {
+            {"Take care!", "Come back soon."}, {"Get home before dark.", "Go safely."}, {"Go straight home, okay? Don't stop.", "Lock your door."}};
+    private static final String[][] HIM = {
+            {"The woods? Just stories, mostly.", "My grandad used to talk about a tall man in the trees. He talked about a lot of things."},
+            {"Don't. Don't talk about him out loud.", "I've seen something by the trees. I'd rather not say more."},
+            {"Please. Not him. Not now.", "You've seen him? Where? Was he close? Go inside, please."}};
+
+    /**
+     * No AI to ask: an answer of their own. They work out what it was about (see {@link VillagerSmallTalk}) and answer
+     * that; if they can't tell, they say they don't follow, rather than something that doesn't fit what you said.
+     */
+    static String fallback(String message, int mood, String name, String job, String avoid, RandomSource r) {
+        String m = VillagerSmallTalk.plain(message);
+        int words = m.isEmpty() ? 0 : m.split(" ").length;
+        boolean hello = m.matches(".*\\b(hi|hello|hey|hiya|howdy|greetings|good (morning|evening|day|afternoon)|morning|evening)\\b.*");
+        boolean bye = m.matches(".*\\b(bye|goodbye|see you|see ya|farewell|good ?night|i'?m off|got to go|gotta go)\\b.*");
+        // just a hello or a goodbye
+        if (hello && words <= 3) return VillagerSmallTalk.pick(HELLO[mood], avoid, r);
+        if (bye && words <= 4) return VillagerSmallTalk.pick(GOODBYE[mood], avoid, r);
+        if (VillagerSmallTalk.part(m) == null && m.matches(".*\\b(tall man|faceless|slender ?man|slender|the woods|the forest|the trees|treeline|in the woods)\\b.*")) {
+            return VillagerSmallTalk.pick(HIM[mood], avoid, r);
+        }
+        String answer = VillagerSmallTalk.answer(message, mood, name, job, avoid, r);
+        if (answer != null) return answer;
+        if (m.matches(".*\\b(him|he|woods|forest|trees)\\b.*")) return VillagerSmallTalk.pick(HIM[mood], avoid, r);
+        if (bye) return VillagerSmallTalk.pick(GOODBYE[mood], avoid, r);
+        if (hello) return VillagerSmallTalk.pick(HELLO[mood], avoid, r);
+        return VillagerSmallTalk.lost(message, mood, avoid, r);
     }
 }

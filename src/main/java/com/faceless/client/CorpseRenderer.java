@@ -151,10 +151,55 @@ public class CorpseRenderer extends EntityRenderer<CorpseEntity> {
                 spike(body, shape, scale, info, at, ps, buffers, light);
             } else {
                 // the branches through them, round like the trees' limbs (see ImpaleWay)
-                SpikeMesh.draw(buffers, ps.last(), places(shape, scale, p, f), way, way.count(), light);
+                SpikeMesh.Body places = places(shape, scale, p, f);
+                boolean chest = way == com.faceless.death.ImpaleWay.CHEST || way == com.faceless.death.ImpaleWay.CROWN;
+                // (where they're held is the middle of the branch block they're on: the server doesn't send the block itself)
+                double[][] end = chest ? limb(body, net.minecraft.core.BlockPos.containing(holds.get(0)[1], holds.get(0)[2], holds.get(0)[3]), ex, ey, ez,
+                        places.at(com.faceless.death.ImpaleWay.BREAST)) : null;
+                if (end == null) {
+                    SpikeMesh.draw(buffers, ps.last(), places, way, way.count(), light);
+                } else {
+                    // the one through their chest is the end of the tree's own limb: drawn on from where the tree leaves off
+                    // (as on someone still alive on it: see ImpalePose), so it meets the tree wherever the wind has turned them
+                    VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(SpikeMesh.BARK));
+                    var spikes = way.spikes(way.count());
+                    var through = spikes.get(0);
+                    double[] breast = places.at(com.faceless.death.ImpaleWay.BREAST), back = places.back();
+                    double[] in = {breast[0] + back[0] * 0.15 * places.scale(), breast[1] + back[1] * 0.15 * places.scale(), breast[2] + back[2] * 0.15 * places.scale()};
+                    SpikeMesh.drawFrom(vc, ps.last(), end[0], end[1], in, SpikeMesh.pointOf(places, through), end[2][0], through.r() * places.scale(), light);
+                    for (var sp : spikes.subList(1, spikes.size())) {
+                        SpikeMesh.draw(vc, ps.last(), SpikeMesh.baseOf(places, sp), SpikeMesh.pointOf(places, sp), sp.r() * places.scale(), sp.blood(), light);
+                    }
+                }
             }
             if (way == com.faceless.death.ImpaleWay.CHEST || way == com.faceless.death.ImpaleWay.CROWN) wound(body, shape, scale, f, at, ps, buffers, light);
         }
+    }
+
+    /** The limb each body on a branch is on the end of: the branch block, what the tree says of its end there, and when that was asked. */
+    private static final it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap<Object[]> LIMBS = new it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap<>();
+
+    /**
+     * The end of the tree's limb {@code body} is on (through the chest; {@code anchor}: its last block), next to where the body's being drawn
+     * ({@code ex, ey, ez}): its last middle, its point, and (first of the third) how thick. Null if it can't be found,
+     * or isn't anywhere near their chest (then the branch is drawn off their back, as it would be anyway).
+     */
+    @javax.annotation.Nullable
+    private static double[][] limb(CorpseEntity body, net.minecraft.core.BlockPos anchor, double ex, double ey, double ez, double[] breast) {
+        Object[] known = LIMBS.get(body.getId());
+        long now = body.level().getGameTime();
+        if (known == null || !anchor.equals(known[0]) || now - (Long) known[2] > (known[1] == null ? 20 : 100)) {
+            if (LIMBS.size() > 256) LIMBS.clear();
+            known = new Object[] {anchor.immutable(), SpindlyMesh.limbEnd(body.level(), anchor), now};
+            LIMBS.put(body.getId(), known);
+        }
+        if (!(known[1] instanceof Vec3[] end)) return null;
+        double[][] got = new double[3][];
+        for (int i = 0; i < 2; i++) got[i] = new double[] {end[i].x - ex, end[i].y - ey, end[i].z - ez};
+        double dx = got[0][0] - breast[0], dy = got[0][1] - breast[1], dz = got[0][2] - breast[2];
+        if (dx * dx + dy * dy + dz * dz > 1.1 * 1.1) return null;
+        got[2] = new double[] {end[2].x * 1.06, 0, 0};
+        return got;
     }
 
     /** Where on a ragdolled person a branch goes in or out (see ImpaleWay), and their right, up and back. */

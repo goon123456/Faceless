@@ -95,6 +95,14 @@ public final class Villagers {
         return job.equals("none") || job.equals("nitwit") || job.isEmpty() ? "villager" : job.replace('_', ' ');
     }
 
+    /**
+     * What a villager called {@code name} (a {@code job}) says to {@code message} with no AI to ask, at this much fear
+     * (0 calm, 1 uneasy, 2 terrified); {@code avoid} is what they said last.
+     */
+    public static String smallTalk(String message, int mood, String name, String job, String avoid, net.minecraft.util.RandomSource r) {
+        return VillagerChat.fallback(message, Math.max(0, Math.min(2, mood)), name, job, avoid, r);
+    }
+
     /** The heart of their village: the bell they meet at, or their bed, or just where they are. */
     public static BlockPos center(Villager v) {
         var brain = v.getBrain();
