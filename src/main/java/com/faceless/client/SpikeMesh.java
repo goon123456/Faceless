@@ -71,30 +71,92 @@ public final class SpikeMesh {
             for (int i = 0; i < 3; i++) c[i] = (via[i] - (1 - t) * (1 - t) * a[i] - t * t * b[i]) / k;
         }
         double[][] at = new double[steps + 1][3];
-        float blood = 0.4f;
-        double nearest = Double.MAX_VALUE, len = 0;
         for (int i = 0; i <= steps; i++) {
             double s = i / (double) steps, u = 1 - s;
             for (int j = 0; j < 3; j++) at[i][j] = u * u * a[j] + 2 * u * s * c[j] + s * s * b[j];
+        }
+        tube(vc, pose, at, in, r0, r, light);
+    }
+
+    /**
+     * One branch that's the end of a real limb of one of his trees, turned up into someone: on from {@code a} (the
+     * limb's last middle, {@code r0} thick there) the way the limb points ({@code toward}, its own point), bending round
+     * into them at {@code in}, and straight on through them to {@code b}, its point; {@code r} thick through them.
+     */
+    public static void drawBent(VertexConsumer vc, PoseStack.Pose pose, double[] a, double[] toward, double[] in, double[] b, double r0, double r, int light) {
+        // (round from the limb into them, meeting them at in already going their way; then straight on through)
+        double reach = dist(a, in), on = dist(in, b);
+        double[] d0 = unit(dist(a, toward) < 0.02 ? new double[] {in[0] - a[0], in[1] - a[1], in[2] - a[2]}
+                : new double[] {toward[0] - a[0], toward[1] - a[1], toward[2] - a[2]});
+        double[] d1 = unit(new double[] {b[0] - in[0], b[1] - in[1], b[2] - in[2]});
+        double[] c0 = new double[3], c1 = new double[3];
+        for (int j = 0; j < 3; j++) {
+            c0[j] = a[j] + d0[j] * reach * 0.45;
+            c1[j] = in[j] - d1[j] * reach * 0.45;
+        }
+        int bend = 22, straight = Math.max(4, (int) Math.round(22 * on / Math.max(reach * 1.3, 0.05)));
+        straight = Math.min(straight, 30);
+        double[][] at = new double[bend + straight + 1][3];
+        for (int i = 0; i <= bend; i++) {
+            double s = i / (double) bend, u = 1 - s;
+            for (int j = 0; j < 3; j++) at[i][j] = u * u * u * a[j] + 3 * u * u * s * c0[j] + 3 * u * s * s * c1[j] + s * s * s * in[j];
+        }
+        for (int i = 1; i <= straight; i++) {
+            double s = i / (double) straight;
+            for (int j = 0; j < 3; j++) at[bend + i][j] = in[j] + (b[j] - in[j]) * s;
+        }
+        tube(vc, pose, at, in, r0, r, light);
+    }
+
+    /**
+     * Where a real limb of his trees (the line through {@code a} and {@code b}, {@code r} thick) goes right through
+     * someone, at {@code in}: that stretch of it, as wet with them as any.
+     */
+    public static void drawAlong(VertexConsumer vc, PoseStack.Pose pose, double[] a, double[] b, double[] in, double r, int light) {
+        double[] d = unit(new double[] {b[0] - a[0], b[1] - a[1], b[2] - a[2]});
+        double t = (in[0] - a[0]) * d[0] + (in[1] - a[1]) * d[1] + (in[2] - a[2]) * d[2];
+        double[] q = {a[0] + d[0] * t, a[1] + d[1] * t, a[2] + d[2] * t};
+        double[] from = new double[3], to = new double[3];
+        for (int j = 0; j < 3; j++) {
+            from[j] = q[j] - d[j] * 0.22;
+            to[j] = q[j] + d[j] * 0.7;
+        }
+        drawFrom(vc, pose, from, q, in, to, r, r, light);
+    }
+
+    /** Its middle through {@code at}, bloody from nearest {@code in} on; {@code r0} thick at the start, growing to {@code r}. */
+    private static void tube(VertexConsumer vc, PoseStack.Pose pose, double[][] at, double[] in, double r0, double r, int light) {
+        int steps = at.length - 1;
+        float blood = 0.4f;
+        double nearest = Double.MAX_VALUE, len = 0;
+        for (int i = 0; i <= steps; i++) {
             double d = dist(at[i], in);
             if (d < nearest) {
                 nearest = d;
-                blood = (float) s;
+                blood = i / (float) steps;
             }
             if (i > 0) len += dist(at[i], at[i - 1]);
         }
         blood = Mth.clamp(blood, 0.15f, 0.8f);
         float[][] ring = new float[steps + 1][];
         double[][] ns = new double[steps + 1][], ms = new double[steps + 1][];
+        double[] n = null;
         for (int i = 0; i <= steps; i++) {
             float s = i / (float) steps;
             double[] p0 = at[Math.max(i - 1, 0)], p1 = at[Math.min(i + 1, steps)];
             double tl = Math.max(dist(p0, p1), 1e-6);
             double[] t = {(p1[0] - p0[0]) / tl, (p1[1] - p0[1]) / tl, (p1[2] - p0[2]) / tl};
-            double[] ref = Math.abs(t[1]) < 0.9 ? new double[] {0, 1, 0} : new double[] {1, 0, 0};
+            // (each ring turned on from the last, so a bend doesn't twist it)
+            double[] ref = n != null ? n : Math.abs(t[1]) < 0.9 ? new double[] {0, 1, 0} : new double[] {1, 0, 0};
             double d = ref[0] * t[0] + ref[1] * t[1] + ref[2] * t[2];
-            double[] n = {ref[0] - t[0] * d, ref[1] - t[1] * d, ref[2] - t[2] * d};
+            n = new double[] {ref[0] - t[0] * d, ref[1] - t[1] * d, ref[2] - t[2] * d};
             double nl = Math.sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
+            if (nl < 1e-6) {
+                ref = Math.abs(t[1]) < 0.9 ? new double[] {0, 1, 0} : new double[] {1, 0, 0};
+                d = ref[0] * t[0] + ref[1] * t[1] + ref[2] * t[2];
+                n = new double[] {ref[0] - t[0] * d, ref[1] - t[1] * d, ref[2] - t[2] * d};
+                nl = Math.sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
+            }
             n[0] /= nl; n[1] /= nl; n[2] /= nl;
             ns[i] = n;
             ms[i] = new double[] {t[1] * n[2] - t[2] * n[1], t[2] * n[0] - t[0] * n[2], t[0] * n[1] - t[1] * n[0]};
@@ -113,6 +175,11 @@ public final class SpikeMesh {
                 vertex(vc, pose, ring[i + 1], ns[i + 1], ms[i + 1], a0, k / (float) SIDES, v1, light);
             }
         }
+    }
+
+    private static double[] unit(double[] v) {
+        double l = Math.max(Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]), 1e-9);
+        return new double[] {v[0] / l, v[1] / l, v[2] / l};
     }
 
     private static double dist(double[] a, double[] b) {

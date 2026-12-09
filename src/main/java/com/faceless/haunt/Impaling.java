@@ -196,10 +196,10 @@ public final class Impaling {
                 if (perch != null) return new Pin(tree, level, way, perch.branch(), perch.out());
             }
             case STAKE -> {
-                if (air(level, tip.above(), tip.above(2))) return new Pin(tree, level, way, tip, out);
+                if (air(level, tip.relative(out), tip.relative(out).above(), tip.relative(out).above(2))) return new Pin(tree, level, way, tip, out);
             }
             case BACK -> {
-                if (air(level, tip.above(), tip.relative(out).above(), tip.relative(out.getOpposite()).above())) return new Pin(tree, level, way, tip, out);
+                if (air(level, tip.relative(out), tip.relative(out, 2), tip.relative(out).above())) return new Pin(tree, level, way, tip, out);
             }
             case THROAT -> {
                 BlockPos near = tip.relative(out.getOpposite());
@@ -230,12 +230,8 @@ public final class Impaling {
     private static Vec3 hangAt(Pin pin) {
         BlockPos b = pin.anchor;
         Vec3 c = Vec3.atCenterOf(b), out = Vec3.atLowerCornerOf(pin.dir.getNormal());
-        return switch (pin.way) {
-            case CHEST, CROWN -> new Vec3(c.x + out.x * 0.55, b.getY() - 0.8, c.z + out.z * 0.55);
-            case STAKE -> new Vec3(c.x, b.getY() + 0.9, c.z);
-            case BACK -> new Vec3(c.x + out.x * 0.8, b.getY() + 1.05 + 0.5 - 1.62, c.z + out.z * 0.8);
-            case THROAT -> new Vec3(c.x - out.x * 0.4, b.getY() - 0.91, c.z - out.z * 0.4);
-        };
+        double o = pin.way.feetOut();
+        return new Vec3(c.x + out.x * o, b.getY() + pin.way.feetUp(), c.z + out.z * o);
     }
 
     /** Which way they face on it (their feet's way, laid on their back), and how far down they're looking. */
@@ -259,7 +255,10 @@ public final class Impaling {
             ServerPlayer p = event.getServer().getPlayerList().getPlayer(e.getKey());
             Pin pin = e.getValue();
             if (p == null || !p.isAlive() || p.level() != pin.level) {
-                if (p != null) seen(p, false);
+                if (p != null) {
+                    seen(p, false);
+                    p.setForcedPose(null);
+                }
                 it.remove();
                 continue;
             }
@@ -277,6 +276,11 @@ public final class Impaling {
             else if (p.position().distanceToSqr(at) > 0.01) p.teleportTo(p.serverLevel(), at.x, at.y, at.z, yaw, p.getXRot());
             if (pin.age == 41 || pin.age % 100 == 0) seen(p, true); // (and again now and then, for anyone who's come near since)
             p.setYBodyRot(yaw);
+            if (pin.age == 40) {
+                p.setYHeadRot(yaw);
+                // upright as they're held (in amongst the wood, the game would have them crawling)
+                p.setForcedPose(net.minecraft.world.entity.Pose.STANDING);
+            }
             p.setDeltaMovement(Vec3.ZERO);
             p.fallDistance = 0;
         }
@@ -362,6 +366,7 @@ public final class Impaling {
 
     private static void release(ServerPlayer p, Pin pin) {
         PINS.remove(p.getUUID());
+        p.setForcedPose(null);
         seen(p, false);
         Net.send(p, new ImpalePayload(ImpalePayload.END, 0, 0f, 0, 0));
         // off the end of the branch, and down to the ground under it
@@ -402,6 +407,7 @@ public final class Impaling {
     public static boolean bodyOnBranch(ServerPlayer dead, CorpseEntity body) {
         Pin pin = PINS.remove(dead.getUUID());
         if (pin == null) return false;
+        dead.setForcedPose(null);
         seen(dead, false);
         Net.send(dead, new ImpalePayload(ImpalePayload.END, 0, 0f, 0, 0));
         body.setLie(CorpseEntity.Lie.IMPALED);

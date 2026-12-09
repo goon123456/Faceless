@@ -141,6 +141,25 @@ public class CorpseRenderer extends EntityRenderer<CorpseEntity> {
             }
             f = Ragdoll.frame(shape, p);
         }
+        // on a branch: which block of it (sent with it; or, from before that was, where it's held)
+        net.minecraft.core.BlockPos branch = !impaled ? null : info.contains("anchor") ? net.minecraft.core.BlockPos.of(info.getLong("anchor"))
+                : net.minecraft.core.BlockPos.containing(holds.get(0)[1], holds.get(0)[2], holds.get(0)[3]);
+        if (impaled && shape.person() && body.way() == com.faceless.death.ImpaleWay.THROAT) {
+            // their neck right on the tree's limb through it, wherever the tree has it (it's a little off the middle of its block)
+            double[] neck = places(shape, scale, p, f).at(com.faceless.death.ImpaleWay.NECK);
+            double[][] line = limb(body, branch, com.faceless.death.ImpaleWay.THROAT, f, ex, ey, ez, neck);
+            if (line != null) {
+                double[] d = {line[1][0] - line[0][0], line[1][1] - line[0][1], line[1][2] - line[0][2]};
+                double dl = Math.max(Math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]), 1e-6), t = 0;
+                for (int k = 0; k < 3; k++) t += (neck[k] - line[0][k]) * d[k] / dl;
+                double[] by = new double[3];
+                for (int k = 0; k < 3; k++) by[k] = line[0][k] + d[k] / dl * t - neck[k];
+                if (by[0] * by[0] + by[1] * by[1] + by[2] * by[2] < 0.3 * 0.3) {
+                    for (int i = 0; i < p[0].length; i++) for (int k = 0; k < 3; k++) p[k][i] += by[k];
+                    f = Ragdoll.frame(shape, p);
+                }
+            }
+        }
         if (body.person()) person(body, shape, scale, p, f, hanged, ps, buffers, light, tint);
         else creature(body, shape, scale, info, p, f, hanged, partial, ps, tint == -1 ? buffers : new Tinted(buffers, tint), light);
         ropes(body, shape, scale, f, holds, p, ex, ey, ez, ps, buffers, light);
@@ -152,23 +171,33 @@ public class CorpseRenderer extends EntityRenderer<CorpseEntity> {
             } else {
                 // the branches through them, round like the trees' limbs (see ImpaleWay)
                 SpikeMesh.Body places = places(shape, scale, p, f);
-                boolean chest = way == com.faceless.death.ImpaleWay.CHEST || way == com.faceless.death.ImpaleWay.CROWN;
-                // (where they're held is the middle of the branch block they're on: the server doesn't send the block itself)
-                double[][] end = chest ? limb(body, net.minecraft.core.BlockPos.containing(holds.get(0)[1], holds.get(0)[2], holds.get(0)[3]), ex, ey, ez,
-                        places.at(com.faceless.death.ImpaleWay.BREAST)) : null;
+                var spikes = way.spikes(way.count());
+                var first = spikes.get(0);
+                double k = places.scale();
+                double[] back = places.back();
+                // where the tree's limb goes into them
+                double[] in = switch (way) {
+                    case STAKE -> places.at(com.faceless.death.ImpaleWay.CROTCH);
+                    case THROAT -> places.at(com.faceless.death.ImpaleWay.NECK);
+                    default -> {
+                        double[] at0 = places.at(way == com.faceless.death.ImpaleWay.BACK ? com.faceless.death.ImpaleWay.BELLY : com.faceless.death.ImpaleWay.BREAST);
+                        yield new double[] {at0[0] + back[0] * 0.15 * k, at0[1] + back[1] * 0.15 * k, at0[2] + back[2] * 0.15 * k};
+                    }
+                };
+                double[][] end = limb(body, branch, way, f, ex, ey, ez, in);
                 if (end == null) {
                     SpikeMesh.draw(buffers, ps.last(), places, way, way.count(), light);
                 } else {
-                    // the one through their chest is the end of the tree's own limb: drawn on from where the tree leaves off
-                    // (as on someone still alive on it: see ImpalePose), so it meets the tree wherever the wind has turned them
+                    // drawn on from the tree's own limb (as on someone still alive on it: see ImpalePose), so it meets the
+                    // tree wherever the wind has turned them
                     VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(SpikeMesh.BARK));
-                    var spikes = way.spikes(way.count());
-                    var through = spikes.get(0);
-                    double[] breast = places.at(com.faceless.death.ImpaleWay.BREAST), back = places.back();
-                    double[] in = {breast[0] + back[0] * 0.15 * places.scale(), breast[1] + back[1] * 0.15 * places.scale(), breast[2] + back[2] * 0.15 * places.scale()};
-                    SpikeMesh.drawFrom(vc, ps.last(), end[0], end[1], in, SpikeMesh.pointOf(places, through), end[2][0], through.r() * places.scale(), light);
+                    switch (way) {
+                        case STAKE, BACK -> SpikeMesh.drawBent(vc, ps.last(), end[0], end[1], in, SpikeMesh.pointOf(places, first), end[2][0], first.r() * k, light);
+                        case THROAT -> SpikeMesh.drawAlong(vc, ps.last(), end[0], end[1], in, end[2][0] * 1.4, light);
+                        default -> SpikeMesh.drawFrom(vc, ps.last(), end[0], end[1], in, SpikeMesh.pointOf(places, first), end[2][0], first.r() * k, light);
+                    }
                     for (var sp : spikes.subList(1, spikes.size())) {
-                        SpikeMesh.draw(vc, ps.last(), SpikeMesh.baseOf(places, sp), SpikeMesh.pointOf(places, sp), sp.r() * places.scale(), sp.blood(), light);
+                        SpikeMesh.draw(vc, ps.last(), SpikeMesh.baseOf(places, sp), SpikeMesh.pointOf(places, sp), sp.r() * k, sp.blood(), light);
                     }
                 }
             }
@@ -176,27 +205,31 @@ public class CorpseRenderer extends EntityRenderer<CorpseEntity> {
         }
     }
 
-    /** The limb each body on a branch is on the end of: the branch block, what the tree says of its end there, and when that was asked. */
+    /** The limb each body on a branch is on: the branch block, what the tree says of it there, and when that was asked. */
     private static final it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap<Object[]> LIMBS = new it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap<>();
 
     /**
-     * The end of the tree's limb {@code body} is on (through the chest; {@code anchor}: its last block), next to where the body's being drawn
-     * ({@code ex, ey, ez}): its last middle, its point, and (first of the third) how thick. Null if it can't be found,
-     * or isn't anywhere near their chest (then the branch is drawn off their back, as it would be anyway).
+     * The tree's limb {@code body} is on {@code way} ({@code anchor}: its block; see SpindlyMesh.impaleLimb), next to
+     * where the body's being drawn ({@code ex, ey, ez}): its last middle, its point (through the neck: the next of it on
+     * out), and (first of the third) how thick. Null if it can't be found, or isn't anywhere near where it goes into them
+     * ({@code in}): then the branch is drawn on its own, as it would be anyway.
      */
     @javax.annotation.Nullable
-    private static double[][] limb(CorpseEntity body, net.minecraft.core.BlockPos anchor, double ex, double ey, double ez, double[] breast) {
+    private static double[][] limb(CorpseEntity body, net.minecraft.core.BlockPos anchor, com.faceless.death.ImpaleWay way, Ragdoll.Frame f,
+                                   double ex, double ey, double ez, double[] in) {
         Object[] known = LIMBS.get(body.getId());
         long now = body.level().getGameTime();
-        if (known == null || !anchor.equals(known[0]) || now - (Long) known[2] > (known[1] == null ? 20 : 100)) {
+        if (known == null || !anchor.equals(known[0]) || known[3] != way || now - (Long) known[2] > (known[1] == null ? 20 : 100)) {
             if (LIMBS.size() > 256) LIMBS.clear();
-            known = new Object[] {anchor.immutable(), SpindlyMesh.limbEnd(body.level(), anchor), now};
+            // (which way the branch points: out in front of them, pinned by the neck)
+            var out = net.minecraft.core.Direction.getNearest(-f.back()[0], 0, -f.back()[2]);
+            known = new Object[] {anchor.immutable(), SpindlyMesh.impaleLimb(body.level(), anchor, way, out), now, way};
             LIMBS.put(body.getId(), known);
         }
         if (!(known[1] instanceof Vec3[] end)) return null;
         double[][] got = new double[3][];
         for (int i = 0; i < 2; i++) got[i] = new double[] {end[i].x - ex, end[i].y - ey, end[i].z - ez};
-        double dx = got[0][0] - breast[0], dy = got[0][1] - breast[1], dz = got[0][2] - breast[2];
+        double dx = got[0][0] - in[0], dy = got[0][1] - in[1], dz = got[0][2] - in[2];
         if (dx * dx + dy * dy + dz * dz > 1.1 * 1.1) return null;
         got[2] = new double[] {end[2].x * 1.06, 0, 0};
         return got;

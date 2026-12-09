@@ -3,6 +3,7 @@ package com.faceless.client;
 import com.faceless.Faceless;
 import com.faceless.death.ImpaleWay;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.PlayerModel;
@@ -37,6 +38,9 @@ public final class ImpalePose {
             LEFT = new it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap();
 
     public static void set(int entity, boolean on, int way, int left) {
+        // (you, on it: upright as you're held, not squeezed down to crawl by the wood you're in; as the server has it too)
+        var me = net.minecraft.client.Minecraft.getInstance().player;
+        if (me != null && me.getId() == entity) me.setForcedPose(on ? net.minecraft.world.entity.Pose.STANDING : null);
         if (on) {
             ON.add(entity);
             WAY.put(entity, way);
@@ -62,6 +66,8 @@ public final class ImpalePose {
     }
 
     public static void clear() {
+        var me = net.minecraft.client.Minecraft.getInstance().player;
+        if (me != null && ON.contains(me.getId())) me.setForcedPose(null);
         ON.clear();
         WAY.clear();
         LEFT.clear();
@@ -168,8 +174,9 @@ public final class ImpalePose {
                 m.head.xRot = to(w, m.head.xRot, -0.95f + 0.04f * breath + 0.3f * arch);
                 m.head.yRot = to(w, m.head.yRot, lookY);
                 m.head.zRot = to(w, m.head.zRot, 0.15f * weak * Ease.hash(2, id));
-                m.rightLeg.xRot = to(w, m.rightLeg.xRot, 0.75f + swing - 0.4f * arch);
-                m.leftLeg.xRot = to(w, m.leftLeg.xRot, 0.7f - swing - 0.4f * arch);
+                // (near enough straight down off the hips: they're past the branch's point, so it's not between them)
+                m.rightLeg.xRot = to(w, m.rightLeg.xRot, 1.2f + swing - 0.4f * arch);
+                m.leftLeg.xRot = to(w, m.leftLeg.xRot, 1.15f - swing - 0.4f * arch);
                 m.rightLeg.zRot = to(w, m.rightLeg.zRot, 0.08f);
                 m.leftLeg.zRot = to(w, m.leftLeg.zRot, -0.08f);
             }
@@ -215,10 +222,32 @@ public final class ImpalePose {
     public static void onRenderPlayerPre(net.neoforged.neoforge.client.event.RenderPlayerEvent.Pre event) {
         turned = false;
         var p = event.getEntity();
-        if (!on(p) || way(p) != ImpaleWay.BACK) return;
-        event.getPoseStack().pushPose();
-        lieBack(event.getPoseStack(), Mth.rotLerp(event.getPartialTick(), p.yBodyRotO, p.yBodyRot));
-        turned = true;
+        if (!on(p)) return;
+        ImpaleWay way = way(p);
+        // square to the branch (it's straight out one of the four ways), whichever way they're looking
+        if (p instanceof AbstractClientPlayer) {
+            float square = net.minecraft.core.Direction.fromYRot(p.getYRot()).toYRot();
+            p.yBodyRot = p.yBodyRotO = square;
+        }
+        if (way == ImpaleWay.BACK) {
+            event.getPoseStack().pushPose();
+            lieBack(event.getPoseStack(), Mth.rotLerp(event.getPartialTick(), p.yBodyRotO, p.yBodyRot));
+            turned = true;
+        } else if (way == ImpaleWay.THROAT) {
+            // their neck right on the tree's limb, wherever the tree has it (it's a little off the middle of its block)
+            var line = p instanceof AbstractClientPlayer cp ? worldLimb(cp, way) : null;
+            if (line == null) return;
+            float partial = event.getPartialTick();
+            var neck = new net.minecraft.world.phys.Vec3(Mth.lerp(partial, p.xo, p.getX()), Mth.lerp(partial, p.yo, p.getY()) + 1.424,
+                    Mth.lerp(partial, p.zo, p.getZ()));
+            var d = line[1].subtract(line[0]).normalize();
+            var q = line[0].add(d.scale(neck.subtract(line[0]).dot(d)));
+            var by = q.subtract(neck);
+            if (by.lengthSqr() > 0.3 * 0.3) return;
+            event.getPoseStack().pushPose();
+            event.getPoseStack().translate(by.x, by.y, by.z);
+            turned = true;
+        }
     }
 
     public static void onRenderPlayerPost(net.neoforged.neoforge.client.event.RenderPlayerEvent.Post event) {
@@ -309,8 +338,14 @@ public final class ImpalePose {
         m.body.translateAndRotate(ps);
         if (way == ImpaleWay.STAKE) {
             // (only up into you: the rest of it goes up through your head, behind your eyes)
-            SpikeMesh.draw(buffers.getBuffer(RenderType.entityCutoutNoCull(SpikeMesh.BARK)), ps.last(), new double[] {0, 12.2 / 16 + 0.95, 0},
-                    new double[] {0, 12.2 / 16 - 0.35, 0}, 0.095, 0.7f, light);
+            var vc = buffers.getBuffer(RenderType.entityCutoutNoCull(SpikeMesh.BARK));
+            double[][] end = limb(p, ps, way);
+            double[] crotch = MODEL.at(ImpaleWay.CROTCH);
+            if (end != null) {
+                SpikeMesh.drawBent(vc, ps.last(), end[0], end[1], crotch, new double[] {crotch[0], crotch[1] - 0.35, crotch[2]}, end[2][0], 0.095, light);
+            } else {
+                SpikeMesh.draw(vc, ps.last(), new double[] {0, 12.2 / 16 + 0.95, 0}, new double[] {0, 12.2 / 16 - 0.35, 0}, 0.095, 0.7f, light);
+            }
         } else {
             SpikeMesh.draw(buffers, ps.last(), MODEL, way, left(p), light);
         }
@@ -318,25 +353,54 @@ public final class ImpalePose {
         ps.popPose();
     }
 
-    /** The tree's limb each of them is on, once found: the block it's in, and where it ends (out in the world). */
+    /** The tree's limb each of them is on, once found: the block it's in, how they're on it, and what the tree says of it there. */
     private static final it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap<Object[]> LIMBS = new it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap<>();
 
     /**
-     * The end of the tree's limb {@code p} hangs off (through the chest: they're off the end of the low branch, or of
-     * one up in the crown, facing out along it), in their body's own space as {@code ps} has it: its last middle, its
-     * point, and (first of the third) how thick. Null if it can't be found, or isn't where it would have to be (then
-     * the branch is drawn off their back as it always was).
+     * The tree's limb {@code p} is on {@code way}, out in the world (see SpindlyMesh.impaleLimb), found from where they
+     * are (ImpaleWay.feetOut: the server doesn't send the branch block). Null if it can't be found.
      */
     @javax.annotation.Nullable
-    private static double[][] limb(AbstractClientPlayer p, PoseStack ps) {
-        var out = net.minecraft.core.Direction.fromYRot(p.yBodyRot);
-        var block = net.minecraft.core.BlockPos.containing(p.getX() - out.getStepX() * 0.55, p.getY() + 1.3, p.getZ() - out.getStepZ() * 0.55);
+    private static net.minecraft.world.phys.Vec3[] worldLimb(AbstractClientPlayer p, ImpaleWay way) {
+        var facing = net.minecraft.core.Direction.fromYRot(p.yBodyRot);
+        var out = way == ImpaleWay.BACK ? facing.getOpposite() : facing;
+        double o = way.feetOut();
+        var block = net.minecraft.core.BlockPos.containing(p.getX() - out.getStepX() * o, p.getY() - way.feetUp() + 0.5, p.getZ() - out.getStepZ() * o);
         Object[] known = LIMBS.get(p.getId());
-        if (known == null || !block.equals(known[0]) || known[1] == null && p.tickCount % 20 == 0) {
-            known = new Object[] {block, SpindlyMesh.limbEnd(p.level(), block)};
+        if (known == null || !block.equals(known[0]) || known[2] != way || known[1] == null && p.tickCount % 20 == 0) {
+            if (LIMBS.size() > 256) LIMBS.clear();
+            known = new Object[] {block, SpindlyMesh.impaleLimb(p.level(), block, way, out), way};
             LIMBS.put(p.getId(), known);
         }
-        if (!(known[1] instanceof net.minecraft.world.phys.Vec3[] end)) return null;
+        return known[1] instanceof net.minecraft.world.phys.Vec3[] end ? end : null;
+    }
+
+    /** Where the limb is from where they're each on it (its last middle, in their body's own space, as MODEL has it). */
+    private static double[] expected(ImpaleWay way) {
+        double[] at = MODEL.at(switch (way) {
+            case STAKE -> ImpaleWay.CROTCH;
+            case BACK -> ImpaleWay.BELLY;
+            case THROAT -> ImpaleWay.NECK;
+            default -> ImpaleWay.BREAST;
+        });
+        double[] off = switch (way) {
+            case STAKE -> new double[] {0, 0.5, 0.55};  // under them and behind (toward the trunk)
+            case BACK -> new double[] {0, 0.75, 0.26};  // toward their feet, and under their back
+            case THROAT -> new double[] {0, 0, -0.16};  // right through the neck: a little out in front of the middle of it
+            default -> new double[] {0, 0, 0.55};       // behind their back
+        };
+        return new double[] {at[0] + off[0] / 0.9375, at[1] + off[1] / 0.9375, at[2] + off[2] / 0.9375};
+    }
+
+    /**
+     * The tree's limb {@code p} is on, in their body's own space as {@code ps} has it: its last middle, its point (or,
+     * through the neck, the next of it on out), and (first of the third) how thick. Null if it can't be found, or isn't
+     * where it would have to be (in the inventory's picture of them, say: then the branch is drawn on its own).
+     */
+    @javax.annotation.Nullable
+    private static double[][] limb(AbstractClientPlayer p, PoseStack ps, ImpaleWay way) {
+        var end = worldLimb(p, way);
+        if (end == null) return null;
         // out in the world (from the eye that's looking) into their body's space
         var cam = net.minecraft.client.Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
         org.joml.Matrix4f back = new org.joml.Matrix4f(ps.last().pose()).invert();
@@ -345,12 +409,36 @@ public final class ImpalePose {
             org.joml.Vector3f v = back.transformPosition(new org.joml.Vector3f((float) (end[i].x - cam.x), (float) (end[i].y - cam.y), (float) (end[i].z - cam.z)));
             got[i] = new double[] {v.x, v.y, v.z};
         }
-        // (somewhere behind their back, where a branch they're on would be: not this, in the inventory's picture of you, say)
-        double[] breast = MODEL.at(ImpaleWay.BREAST);
-        double dx = got[0][0] - breast[0], dy = got[0][1] - breast[1], dz = got[0][2] - (breast[2] + 0.55);
-        if (dx * dx + dy * dy + dz * dz > 0.45 * 0.45) return null;
+        double[] e = expected(way);
+        double dx = got[0][0] - e[0], dy = got[0][1] - e[1], dz = got[0][2] - e[2];
+        if (dx * dx + dy * dy + dz * dz > (way == ImpaleWay.CHEST || way == ImpaleWay.CROWN ? 0.45 * 0.45 : 0.55 * 0.55)) return null;
         got[2] = new double[] {end[2].x * 1.06 / 0.9375, 0, 0};
         return got;
+    }
+
+    /** Draws what's through {@code p} on {@code way} from the tree's own limb ({@code end}: see limb), in their body's space. */
+    private static void fromLimb(VertexConsumer vc, PoseStack ps, ImpaleWay way, double[][] end, int left, int light) {
+        var spikes = way.spikes(left);
+        ImpaleWay.Spike first = spikes.get(0);
+        switch (way) {
+            case STAKE -> SpikeMesh.drawBent(vc, ps.last(), end[0], end[1], MODEL.at(ImpaleWay.CROTCH), SpikeMesh.pointOf(MODEL, first), end[2][0],
+                    first.r(), light);
+            case BACK -> {
+                double[] belly = MODEL.at(ImpaleWay.BELLY);
+                SpikeMesh.drawBent(vc, ps.last(), end[0], end[1], new double[] {belly[0], belly[1], belly[2] + 0.15}, SpikeMesh.pointOf(MODEL, first),
+                        end[2][0], first.r(), light);
+            }
+            case THROAT -> SpikeMesh.drawAlong(vc, ps.last(), end[0], end[1], MODEL.at(ImpaleWay.NECK), end[2][0] * 1.4, light);
+            default -> {
+                // the one through their chest is the end of the tree's own limb: drawn on from where the tree leaves off
+                double[] breast = MODEL.at(ImpaleWay.BREAST);
+                SpikeMesh.drawFrom(vc, ps.last(), end[0], end[1], new double[] {breast[0], breast[1], breast[2] + 0.15}, SpikeMesh.pointOf(MODEL, first),
+                        end[2][0], first.r(), light);
+            }
+        }
+        for (ImpaleWay.Spike sp : spikes.subList(1, spikes.size())) {
+            SpikeMesh.draw(vc, ps.last(), SpikeMesh.baseOf(MODEL, sp), SpikeMesh.pointOf(MODEL, sp), sp.r(), sp.blood(), light);
+        }
     }
 
     /** Mod bus: every player gets the layer. */
@@ -374,21 +462,9 @@ public final class ImpalePose {
             ps.pushPose();
             getParentModel().body.translateAndRotate(ps);
             ImpaleWay way = way(p);
-            double[][] end = way == ImpaleWay.CHEST || way == ImpaleWay.CROWN ? limb(p, ps) : null;
-            if (end == null) {
-                SpikeMesh.draw(buffers, ps.last(), MODEL, way, left(p), light);
-            } else {
-                // the one through their chest is the end of the tree's own limb: drawn on from where the tree leaves off
-                var vc = buffers.getBuffer(RenderType.entityCutoutNoCull(SpikeMesh.BARK));
-                var spikes = way.spikes(left(p));
-                ImpaleWay.Spike chest = spikes.get(0);
-                double[] breast = MODEL.at(ImpaleWay.BREAST);
-                SpikeMesh.drawFrom(vc, ps.last(), end[0], end[1], new double[] {breast[0], breast[1], breast[2] + 0.15}, SpikeMesh.pointOf(MODEL, chest),
-                        end[2][0], chest.r(), light);
-                for (ImpaleWay.Spike s : spikes.subList(1, spikes.size())) {
-                    SpikeMesh.draw(vc, ps.last(), SpikeMesh.baseOf(MODEL, s), SpikeMesh.pointOf(MODEL, s), s.r(), s.blood(), light);
-                }
-            }
+            double[][] end = limb(p, ps, way);
+            if (end == null) SpikeMesh.draw(buffers, ps.last(), MODEL, way, left(p), light);
+            else fromLimb(buffers.getBuffer(RenderType.entityCutoutNoCull(SpikeMesh.BARK)), ps, way, end, left(p), light);
             ps.popPose();
         }
     }

@@ -443,7 +443,14 @@ public class CorpseEntity extends Entity {
     public void startRagdoll(Ragdoll rd) {
         ragdoll = rd;
         savedRagdoll = null;
-        entityData.set(POSE, rd.save());
+        entityData.set(POSE, sent(rd));
+    }
+
+    /** Its ragdoll as sent: with the branch block it's on, if it's on one (the client draws the branch on from the tree's limb there). */
+    private CompoundTag sent(Ragdoll rd) {
+        CompoundTag tag = rd.save();
+        if (anchor != null && lie() == Lie.IMPALED) tag.putLong("anchor", anchor.asLong());
+        return tag;
     }
 
     @Nullable
@@ -641,8 +648,10 @@ public class CorpseEntity extends Entity {
         Ragdoll rd;
         switch (way) {
             case STAKE -> {
-                // the crotch just over the branch's end, the stake up through them; upright, and stays so
-                rd = Ragdoll.standing(shape, w, h, yaw, ax, ay + 0.4, az, false);
+                // the crotch half a block over the branch's end and a little past it (it bends up into them: see
+                // client/CorpseRenderer), the stake up through them; upright, and stays so (as someone alive on it: ImpaleWay.feetOut)
+                double o = way.feetOut();
+                rd = Ragdoll.standing(shape, w, h, yaw, ax + ox * o, ay + 0.5 - shape.hipY * k, az + oz * o, false);
                 for (int i : new int[] {Ragdoll.HIP_L, Ragdoll.HIP_R, Ragdoll.SH_L, Ragdoll.SH_R, Ragdoll.HEAD}) rd.pin(i);
             }
             case BACK -> {
@@ -652,8 +661,9 @@ public class CorpseEntity extends Entity {
                 Ragdoll.Frame f = Ragdoll.frame(shape, p);
                 double[] up = {ox, 0, oz}, back = {0, -1, 0};
                 double[] right = {up[1] * back[2] - up[2] * back[1], up[2] * back[0] - up[0] * back[2], up[0] * back[1] - up[1] * back[0]};
+                // (the belly past the branch's point, so it bends up into their back; their back just over the limb)
                 double belly = (shape.shY - shape.hipY) * k * 0.3;
-                double cx = ax - up[0] * belly, cy = ay + 0.95, cz = az - up[2] * belly;
+                double cx = ax + up[0] * (0.7 - belly), cy = ay + 0.12 + shape.torsoR * k, cz = az + up[2] * (0.7 - belly);
                 for (int i = 0; i < p[0].length; i++) {
                     double vx = p[0][i] - f.ox(), vy = p[1][i] - f.oy(), vz = p[2][i] - f.oz();
                     double lr = vx * f.right()[0] + vy * f.right()[1] + vz * f.right()[2];
@@ -671,7 +681,8 @@ public class CorpseEntity extends Entity {
             }
             default -> {
                 // THROAT: their back to the trunk, the branch through their neck, feet off the ground
-                double x = ax - ox * 0.4, z = az - oz * 0.4;
+                // (out from the trunk enough that the back of their head isn't in it: see ImpaleWay.feetOut)
+                double x = ax + ox * way.feetOut(), z = az + oz * way.feetOut();
                 rd = Ragdoll.standing(shape, w, h, yaw, x, ay - shape.neckY * k, z, false);
                 for (int i : new int[] {Ragdoll.HEAD, Ragdoll.SH_L, Ragdoll.SH_R}) rd.pin(i);
             }
@@ -834,10 +845,10 @@ public class CorpseEntity extends Entity {
                 ragdoll = makeRagdoll();
                 if (!lie().anchored() && age > 1) ragdoll.settle(level(), 200);
             }
-            entityData.set(POSE, ragdoll.save());
+            entityData.set(POSE, sent(ragdoll));
         }
         if (ragdoll.tick(level())) {
-            entityData.set(POSE, ragdoll.save());
+            entityData.set(POSE, sent(ragdoll));
             follow();
         }
         if (age % 20 == 0) com.faceless.death.Corpses.everySecond(this, (ServerLevel) level());

@@ -53,6 +53,31 @@ public enum ImpaleWay {
         };
     }
 
+    /**
+     * Where someone on a branch this way stands (their feet), out along the branch from the middle of its block (see
+     * haunt/Impaling; client/ImpalePose finds the branch again from it). Sat on the upturned point: their crotch half a
+     * block over the limb's end and a little past it, so it bends up into them. Laid face up: their back just over the
+     * limb, their belly past its point, their eyes (which they're turned about) the rest of the way out. Pinned by the
+     * neck: far enough out from the trunk that their head (forced back) doesn't go into it.
+     */
+    public double feetOut() {
+        return switch (this) {
+            case CHEST, CROWN, STAKE -> 0.55;
+            case BACK -> 0.7 + 0.74;
+            case THROAT -> -0.15;
+        };
+    }
+
+    /** ...and up from the bottom of its block (see feetOut). */
+    public double feetUp() {
+        return switch (this) {
+            case CHEST, CROWN -> -0.8;
+            case STAKE -> 1.0 - 0.69;
+            case BACK -> 0.74 - 1.62;
+            case THROAT -> 0.5 - 1.424;
+        };
+    }
+
     /** How many branches are through them at first. */
     public int count() {
         return this == CROWN ? 3 : 1;

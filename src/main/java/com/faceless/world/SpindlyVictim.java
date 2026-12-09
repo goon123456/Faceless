@@ -76,8 +76,8 @@ public final class SpindlyVictim {
                     out = perch.out();
                 }
             }
-            case STAKE -> anchor = air(level, tip.above(), tip.above(2)) ? tip : null;
-            case BACK -> anchor = air(level, tip.above(), tip.relative(out).above(), tip.relative(out.getOpposite()).above()) ? tip : null;
+            case STAKE -> anchor = air(level, tip.relative(out), tip.relative(out).above(), tip.relative(out).above(2)) ? tip : null;
+            case BACK -> anchor = air(level, tip.relative(out), tip.relative(out, 2), tip.relative(out).above()) ? tip : null;
             case THROAT -> anchor = air(level, tip.relative(out.getOpposite()).below()) ? tip.relative(out.getOpposite()) : null;
             default -> {}
         }

@@ -316,6 +316,19 @@ public final class SpindlyMesh implements IDynamicBakedModel {
         }
     }
 
+    /**
+     * The tree's limb someone's on {@code way} at {@code pos} (its block; {@code out}: which way the branch points):
+     * as limbEnd says, except through the neck, where it goes on past them: then the middle of it there, the middle of
+     * the next of it out along (or a little out, if there's no more), and its thickness. Null if it isn't there.
+     */
+    public static Vec3[] impaleLimb(BlockAndTintGetter level, BlockPos pos, com.faceless.death.ImpaleWay way, net.minecraft.core.Direction out) {
+        Vec3[] end = limbEnd(level, pos);
+        if (end == null || way != com.faceless.death.ImpaleWay.THROAT) return end;
+        Vec3[] next = limbEnd(level, pos.relative(out));
+        Vec3 on = next != null && next[0].distanceTo(end[0]) > 0.3 ? next[0] : end[0].add(Vec3.atLowerCornerOf(out.getNormal()));
+        return new Vec3[] {end[0], on, end[2]};
+    }
+
     private static List<BakedQuad> build(BlockAndTintGetter level, BlockPos pos, TextureAtlasSprite bark) {
         Node n = tree(level, pos);
         Mesh mesh = new Mesh(pos, bark);
