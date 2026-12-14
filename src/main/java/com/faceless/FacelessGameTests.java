@@ -646,6 +646,91 @@ public class FacelessGameTests {
         helper.succeed();
     }
 
+    /**
+     * The named ones: at least twenty of them, each with a boss's health and a boss's blow and a face of its own; one of
+     * each in the world; one that leaves comes back with its wounds (and a quarter mended); one that's killed is gone
+     * for good, and leaves what it carried.
+     */
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void namedProxiesAreOnePerWorld(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        var server = level.getServer();
+        com.faceless.haunt.NamedProxies.reset(server);
+        BlockPos at = helper.absolutePos(new BlockPos(2, 1, 2));
+        ServerPlayer player = survivalPlayer(level, "Hunted", at);
+        var who = com.faceless.entity.NamedProxy.MASKY;
+        var first = com.faceless.haunt.NamedProxies.spawn(level, who, at.east(3), null, null);
+        // (someone dressed as him who the world knows nothing about: gone as soon as it looks)
+        var fake = com.faceless.registry.ModEntities.PROXY.get().create(level);
+        fake.moveTo(at.getX() + 4.5, at.getY(), at.getZ() + 2.5, 0f, 0f);
+        fake.become(who);
+        level.addFreshEntity(fake);
+        helper.runAfterDelay(4, () -> {
+            try {
+                var ids = new java.util.HashSet<Integer>();
+                for (var n : com.faceless.entity.NamedProxy.values()) {
+                    helper.assertTrue(n.health >= 200f && n.health <= 300f, n.name + ": a boss's health");
+                    helper.assertTrue(n.damage >= 12f && n.damage <= 16f, n.name + ": a boss's blow");
+                    helper.assertTrue(n.tricks != 0, n.name + ": something of their own to do in a fight");
+                    helper.assertTrue(FacelessGameTests.class.getResource("/assets/faceless/textures/entity/named/" + n.key + ".png") != null, n.name + ": a face of their own");
+                    helper.assertTrue(com.faceless.entity.NamedProxy.byId(n.id) == n && com.faceless.entity.NamedProxy.byKey(n.key) == n, n.name + ": found by number and by name");
+                    ids.add(n.id);
+                }
+                helper.assertTrue(ids.size() == com.faceless.entity.NamedProxy.values().length && ids.size() >= 20, "twenty of them at least, no two with a number: " + ids.size());
+
+                helper.assertTrue(first != null && first.who() == who && first.isAlive(), "he's here");
+                helper.assertTrue(first.getMaxHealth() == who.health && first.getHealth() == who.health, "with all his health: " + first.getHealth());
+                helper.assertTrue(first.getCustomName() != null && first.getCustomName().getString().equals(who.name), "by name");
+                helper.assertTrue(com.faceless.haunt.NamedProxies.keep(first, who), "the world knows this one");
+                helper.assertTrue(fake.isRemoved() || !com.faceless.haunt.NamedProxies.keep(fake, who), "and knows nothing about the other, which goes");
+                fake.discard();
+                helper.assertTrue(com.faceless.haunt.NamedProxies.spawn(level, who, at.east(4), null, null) == null, "no second while one's about");
+                helper.assertTrue(first.wants(player) && first.canAttack(player), "he comes for a stranger, as they all do");
+
+                // a blow is exactly what he's down for (on something with no armor to take the edge off)
+                var golem = net.minecraft.world.entity.EntityType.IRON_GOLEM.create(level);
+                golem.moveTo(at.getX() + 3.5, at.getY(), at.getZ() + 1.5, 0f, 0f);
+                level.addFreshEntity(golem);
+                float before = golem.getHealth();
+                helper.assertTrue(first.doHurtTarget(golem), "the blow lands");
+                helper.assertTrue(Math.abs(before - golem.getHealth() - who.damage) < 0.01f, "for " + who.damage + ": " + (before - golem.getHealth()));
+                golem.discard();
+
+                // hurt, and gone back into the trees: next time he has what he left with and a quarter more
+                first.setHealth(100f);
+                com.faceless.haunt.NamedProxies.left(first, who);
+                first.discard();
+                var back = com.faceless.haunt.NamedProxies.spawn(level, who, at.east(3), null, null);
+                helper.assertTrue(back != null, "he can come again");
+                helper.assertTrue(Math.abs(back.getHealth() - (100f + who.health * 0.25f)) < 0.01f, "with his wounds, a quarter mended: " + back.getHealth());
+
+                // saved and brought back: still him
+                var tag = new net.minecraft.nbt.CompoundTag();
+                back.saveWithoutId(tag);
+                var copy = com.faceless.registry.ModEntities.PROXY.get().create(level);
+                copy.load(tag);
+                helper.assertTrue(copy.who() == who && copy.named() != null && copy.getMaxHealth() == who.health, "who he is is kept with him");
+                copy.discard();
+
+                // killed: that's the end of him, for everybody
+                helper.assertTrue(back.hurt(level.damageSources().playerAttack(player), 10000f) && !back.isAlive(), "he can be killed");
+                var all = com.faceless.haunt.NamedProxies.get(server);
+                helper.assertTrue(all.state(who) == com.faceless.haunt.NamedProxies.DEAD && all.killer(who).equals("Hunted"), "and the world knows who did it: " + all.killer(who));
+                helper.assertTrue(com.faceless.haunt.NamedProxies.spawn(level, who, at.east(3), null, null) == null, "dead stays dead");
+                boolean pipe = !level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(at).inflate(8),
+                        i -> i.getItem().getHoverName().getString().equals(who.weaponName)).isEmpty();
+                helper.assertTrue(pipe, "and what he carried is on the ground with his name on it");
+                helper.assertTrue(com.faceless.haunt.NamedProxies.spawn(level, com.faceless.entity.NamedProxy.HOODIE, at.east(3), null, null) != null, "the others are still to be met");
+            } finally {
+                com.faceless.haunt.NamedProxies.reset(server);
+                for (var i : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(at).inflate(8))) i.discard();
+                for (var x : level.getEntitiesOfClass(net.minecraft.world.entity.ExperienceOrb.class, new net.minecraft.world.phys.AABB(at).inflate(8))) x.discard();
+                level.getServer().getPlayerList().remove(player);
+            }
+            helper.succeed();
+        });
+    }
+
     /** His people each have a manner of their own: it's kept with them, it sets how fast they get about, and what they do at camp shows. */
     @GameTest(template = "empty", timeoutTicks = 60)
     public static void proxiesHaveManners(GameTestHelper helper) {

@@ -88,6 +88,7 @@ public final class HauntManager {
         Radio.tick(player, data, now, stage);
         Ribbons.tick(player, data, now, stage);
         ProxyWanderers.tick(player, data, now, stage);
+        NamedProxies.tick(player, data, now, stage);
         Framing.tick(player, data, now, stage);
         MissingTrail.tick(player, data, now, stage);
         Company.splitUp(player, data, now, stage);
@@ -542,6 +543,7 @@ public final class HauntManager {
                 }))
                 .then(endingArgs())
                 .then(proxyArgs())
+                .then(namedArgs())
                 // /faceless backstab <attacker> <victim>: the attacker (a player holding the knife, or a villager) appears behind them and does it.
                 .then(Commands.literal("backstab")
                         .then(Commands.argument("attacker", net.minecraft.commands.arguments.EntityArgument.entity())
@@ -882,6 +884,40 @@ public final class HauntManager {
                 .executes(ctx -> action.run(ctx, ctx.getSource().getPlayerOrException()))
                 .then(Commands.argument("player", net.minecraft.commands.arguments.EntityArgument.player())
                         .executes(ctx -> action.run(ctx, net.minecraft.commands.arguments.EntityArgument.getPlayer(ctx, "player"))));
+    }
+
+    /**
+     * /faceless named list | reset | &lt;who&gt; [player]: the named ones (entity/NamedProxy). list: who's been met and who's
+     * dead. reset: all of them back as if nobody had met one. A name: that one, a few steps in front of you, now.
+     */
+    private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> namedArgs() {
+        var node = Commands.literal("named")
+                .then(Commands.literal("list").executes(ctx -> {
+                    NamedProxies all = NamedProxies.get(ctx.getSource().getServer());
+                    long now = ctx.getSource().getServer().overworld().getGameTime();
+                    StringBuilder out = new StringBuilder();
+                    for (com.faceless.entity.NamedProxy n : com.faceless.entity.NamedProxy.values()) {
+                        int state = all.state(n);
+                        out.append(out.length() == 0 ? "" : "\n").append(n.key).append(" (").append(n.name).append("): ")
+                                .append(state == NamedProxies.DEAD ? "dead" + (all.killer(n).isEmpty() ? "" : ", killed by " + all.killer(n))
+                                        : all.about(n, now) ? "about right now" : state == NamedProxies.MET ? "met, still alive" : "not met yet");
+                    }
+                    ctx.getSource().sendSuccess(() -> Component.literal(out.toString()), false);
+                    return 1;
+                }))
+                .then(Commands.literal("reset").executes(ctx -> {
+                    NamedProxies.reset(ctx.getSource().getServer());
+                    ctx.getSource().sendSuccess(() -> Component.literal("All the named ones are back, as if nobody had met any of them."), true);
+                    return 1;
+                }));
+        for (com.faceless.entity.NamedProxy n : com.faceless.entity.NamedProxy.values()) {
+            node.then(forPlayer(n.key, (ctx, p) -> {
+                Component said = NamedProxies.summon(p, n, ahead(p, 6));
+                ctx.getSource().sendSuccess(() -> said, false);
+                return 1;
+            }));
+        }
+        return node;
     }
 
     private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> proxyArgs() {

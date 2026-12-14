@@ -74,6 +74,8 @@ public class ProxyEntity extends Monster {
     /** What they're doing with themselves at camp: nothing, hands out to the fire, sat whittling a stick, sat on the ground. */
     public static final byte NOTHING = 0, WARMING = 1, CARVING = 2, SITTING = 3;
     private static final EntityDataAccessor<Byte> DOING = SynchedEntityData.defineId(ProxyEntity.class, EntityDataSerializers.BYTE);
+    /** Which of the named ones this is (see {@link NamedProxy}); 0 for nobody in particular. */
+    private static final EntityDataAccessor<Integer> WHO = SynchedEntityData.defineId(ProxyEntity.class, EntityDataSerializers.INT);
     /** (To everyone watching: the knife goes down the stick now.) */
     private static final byte STROKE = 110;
     /** (To everyone watching: they cringe from the one who hit them, and say sorry.) */
@@ -94,6 +96,9 @@ public class ProxyEntity extends Monster {
     private java.util.UUID sorryTo;
     /** A wanderer goes at dawn (camp people stay). */
     private boolean wanderer;
+    /** One of the named ones: what it keeps in its head (only where the world is really run; null for anyone else). */
+    @Nullable
+    private Named named;
 
     /**
      * Coming for someone and getting nowhere: for how long, and where they were when they last got anywhere. Then, for
@@ -126,6 +131,66 @@ public class ProxyEntity extends Monster {
         builder.define(MASKED, false);
         builder.define(MANNER, 0);
         builder.define(DOING, NOTHING);
+        builder.define(WHO, 0);
+    }
+
+    /** Which of the named ones this is, or null (nobody in particular). */
+    @Nullable
+    public NamedProxy who() {
+        return NamedProxy.byId(entityData.get(WHO));
+    }
+
+    /** What a named one keeps in its head (null for an ordinary one, and for anyone only watching). */
+    @Nullable
+    public Named named() {
+        return named;
+    }
+
+    /**
+     * This is one of the named ones from now on: their face, what they carry, how they stand and move, and ten times
+     * the life in them. (Who's allowed to be about is haunt/NamedProxies' business, not this.)
+     */
+    public void become(NamedProxy who) {
+        entityData.set(WHO, who.id);
+        entityData.set(MASKED, false);
+        entityData.set(SKIN, 0);
+        setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
+        setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
+        setItemSlot(EquipmentSlot.MAINHAND, who.weapon == null ? ItemStack.EMPTY : trophy(who, who.weapon.get()));
+        setItemSlot(EquipmentSlot.OFFHAND, who.offhand == null ? ItemStack.EMPTY : trophy(who, who.offhand.get()));
+        // (what they carry is yours if you can take it off them: all but the gun)
+        setDropChance(EquipmentSlot.MAINHAND, who.weapon != null && who.weapon.get() == ModItems.PISTOL.get() ? 0f : 2f);
+        setDropChance(EquipmentSlot.OFFHAND, 2f);
+        setManner(who.manner);
+        set(Attributes.SCALE, who.scale);
+        set(Attributes.MAX_HEALTH, who.health);
+        set(Attributes.ATTACK_DAMAGE, who.damage);
+        set(Attributes.FOLLOW_RANGE, who.way == NamedProxy.Way.SENT ? 64 : 40);
+        set(Attributes.KNOCKBACK_RESISTANCE, who.has(Named.NO_PAIN) ? 1.0 : 0.3);
+        setHealth(who.health);
+        setCustomName(Component.literal(who.name));
+        wanderer = false;
+        xpReward = 80;
+        if (!level().isClientSide) named = new Named(this, who);
+    }
+
+    private void set(net.minecraft.core.Holder<net.minecraft.world.entity.ai.attributes.Attribute> which, double value) {
+        var a = getAttribute(which);
+        if (a != null) a.setBaseValue(value);
+    }
+
+    /** What one of the named ones carries, as it'll be when it's lying on the ground after: with their name on it. */
+    private ItemStack trophy(NamedProxy who, net.minecraft.world.item.Item item) {
+        ItemStack s = new ItemStack(item);
+        if (who.weaponName == null || who.weapon == null || who.weapon.get() != item) return s;
+        s.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME,
+                Component.literal(who.weaponName).withStyle(st -> st.withItalic(false).withColor(net.minecraft.ChatFormatting.DARK_RED)));
+        s.set(net.minecraft.core.component.DataComponents.LORE, new net.minecraft.world.item.component.ItemLore(java.util.List.of(
+                Component.literal("Taken from " + who.name + ".").withStyle(st -> st.withItalic(false).withColor(net.minecraft.ChatFormatting.GRAY)))));
+        level().registryAccess().lookup(net.minecraft.core.registries.Registries.ENCHANTMENT)
+                .flatMap(reg -> reg.get(net.minecraft.world.item.enchantment.Enchantments.SHARPNESS)).ifPresent(sharp -> s.enchant(sharp, 3));
+        s.set(net.minecraft.core.component.DataComponents.ENCHANTMENT_GLINT_OVERRIDE, false); // (it's a pipe, not a wand)
+        return s;
     }
 
     /** How they carry themselves: one of {@link #PROWL} .. {@link #BOLT}. */
@@ -136,7 +201,8 @@ public class ProxyEntity extends Monster {
     public void setManner(int manner) {
         entityData.set(MANNER, Math.floorMod(manner, MANNERS));
         var speed = getAttribute(Attributes.MOVEMENT_SPEED);
-        if (speed != null) speed.setBaseValue(0.3 * PACE[manner()]);
+        NamedProxy who = who();
+        if (speed != null) speed.setBaseValue(0.3 * (who != null ? who.speed : PACE[manner()]));
     }
 
     /** What they're doing at camp: one of {@link #NOTHING} .. {@link #SITTING}. */
@@ -173,6 +239,7 @@ public class ProxyEntity extends Monster {
                 // (they don't shut it after them)
             }
         });
+        goalSelector.addGoal(1, new Named.Hold(this));
         goalSelector.addGoal(2, new MeleeAttackGoal(this, 1.15, false));
         goalSelector.addGoal(4, new MoveTowardsRestrictionGoal(this, 0.8));
         goalSelector.addGoal(5, new CampLife(this));
@@ -234,7 +301,9 @@ public class ProxyEntity extends Monster {
 
     @Override
     public boolean hurt(net.minecraft.world.damagesource.DamageSource source, float amount) {
+        if (named != null && named.who.has(Named.FIRE) && source.is(net.minecraft.tags.DamageTypeTags.IS_FIRE)) return false;
         boolean landed = super.hurt(source, amount);
+        if (landed && named != null) named.onHurt();
         if (landed && level() instanceof ServerLevel level && source.getEntity() instanceof ServerPlayer p && !p.isSpectator() && his(p)) struckByOneOfHis(level, p);
         return landed;
     }
@@ -263,6 +332,42 @@ public class ProxyEntity extends Monster {
         for (ProxyEntity other : level.getEntitiesOfClass(ProxyEntity.class, getBoundingBox().inflate(20), o -> o.isAlive() && !o.isNoAi())) {
             if (other.getTarget() == null) other.setTarget(p);
         }
+    }
+
+    /** A named one's blow is exactly what they're down for, whatever's in their hand; and it leaves you with something. */
+    @Override
+    public boolean doHurtTarget(net.minecraft.world.entity.Entity target) {
+        if (named == null) return super.doHurtTarget(target);
+        return named.strike(target, 1f, 0f, false);
+    }
+
+    @Override
+    public boolean canDisableShield() {
+        return named != null && named.breaksShield() || super.canDisableShield();
+    }
+
+    @Override
+    public void die(net.minecraft.world.damagesource.DamageSource source) {
+        boolean was = isRemoved() || dead;
+        super.die(source);
+        if (!was && named != null) named.died(source);
+    }
+
+    @Override
+    public void remove(RemovalReason reason) {
+        if (named != null) named.gone();
+        super.remove(reason);
+    }
+
+    /** One of the named ones leaves more behind than a knife: something worth the fight. */
+    @Override
+    protected void dropCustomDeathLoot(ServerLevel level, net.minecraft.world.damagesource.DamageSource source, boolean recentlyHit) {
+        super.dropCustomDeathLoot(level, source, recentlyHit);
+        NamedProxy who = who();
+        if (who == null) return;
+        spawnAtLocation(new ItemStack(net.minecraft.world.item.Items.DIAMOND, 2 + getRandom().nextInt(3) + (who.weaponName == null ? 2 : 0)));
+        spawnAtLocation(new ItemStack(net.minecraft.world.item.Items.GOLDEN_APPLE, 1 + getRandom().nextInt(2)));
+        spawnAtLocation(new ItemStack(net.minecraft.world.item.Items.EMERALD, 4 + getRandom().nextInt(6)));
     }
 
     @Override
@@ -353,7 +458,7 @@ public class ProxyEntity extends Monster {
             Player to = level().getPlayerByUUID(sorryTo);
             if (to != null) getLookControl().setLookAt(to, 30f, 30f);
         }
-        if (!level().isClientSide && wanderer && level().isDay() && tickCount % 40 == 0 && getTarget() == null
+        if (!level().isClientSide && wanderer && named == null && level().isDay() && tickCount % 40 == 0 && getTarget() == null
                 && level().getNearestPlayer(this, 32) == null) discard();
     }
 
@@ -369,6 +474,8 @@ public class ProxyEntity extends Monster {
     @Override
     protected void customServerAiStep() {
         super.customServerAiStep();
+        if (named != null) named.tick();
+        if (isRemoved()) return;
         press();
     }
 
@@ -379,7 +486,7 @@ public class ProxyEntity extends Monster {
      */
     private void press() {
         LivingEntity t = getTarget();
-        if (t == null || !t.isAlive() || sorry() || isPassenger()) {
+        if (t == null || !t.isAlive() || sorry() || isPassenger() || named != null && named.holding()) {
             stalled = pressing = climbing = 0;
             return;
         }
@@ -466,6 +573,11 @@ public class ProxyEntity extends Monster {
         tag.putBoolean("Wanderer", wanderer);
         tag.putInt("Manner", manner());
         if (isNoAi() && doing() != NOTHING) tag.putByte("Doing", doing()); // (one that's been posed stays posed)
+        NamedProxy who = who();
+        if (who != null) {
+            tag.putInt("Who", who.id);
+            if (named != null) named.save(tag);
+        }
     }
 
     @Override
@@ -474,6 +586,14 @@ public class ProxyEntity extends Monster {
         entityData.set(SKIN, tag.getInt("Skin"));
         entityData.set(MASKED, tag.getBoolean("Masked"));
         wanderer = tag.getBoolean("Wanderer");
+        // (one of the named ones: what they carry, their health and so on came back with the rest of them)
+        NamedProxy who = NamedProxy.byId(tag.getInt("Who"));
+        entityData.set(WHO, who == null ? 0 : who.id);
+        if (who != null && !level().isClientSide) {
+            named = new Named(this, who);
+            named.load(tag);
+            xpReward = 80;
+        }
         // (one from before they had manners: whichever they'd always have had)
         setManner(tag.contains("Manner") ? tag.getInt("Manner") : getUUID().hashCode());
         if (tag.contains("Doing")) setDoing((byte) Mth.clamp(tag.getByte("Doing"), NOTHING, SITTING));
@@ -502,7 +622,7 @@ public class ProxyEntity extends Monster {
 
         @Override
         public boolean canUse() {
-            if (me.wanderer || !me.hasRestriction() || me.getTarget() != null || !day() || me.getRandom().nextInt(80) != 0) return false;
+            if (me.wanderer || me.who() != null || !me.hasRestriction() || me.getTarget() != null || !day() || me.getRandom().nextInt(80) != 0) return false;
             BlockPos fire = me.getRestrictCenter();
             var r = me.getRandom();
             int what = r.nextInt(8);

@@ -32,6 +32,8 @@ public class ProxyRenderer extends HumanoidMobRenderer<ProxyEntity, PlayerModel<
 
     @Override
     public ResourceLocation getTextureLocation(ProxyEntity e) {
+        var who = e.who();
+        if (who != null) return Faceless.id("textures/entity/named/" + who.key + ".png");
         return e.masked()
                 ? Faceless.id(String.format("textures/entity/players/p%02d.png", e.skin()))
                 : Faceless.id("textures/entity/skins/" + ProxyEntity.HIKERS[Math.floorMod(e.skin(), ProxyEntity.HIKERS.length)] + ".png");
@@ -46,7 +48,7 @@ public class ProxyRenderer extends HumanoidMobRenderer<ProxyEntity, PlayerModel<
         @Override
         public void render(PoseStack ps, MultiBufferSource buffers, int light, ProxyEntity e, float limb, float limbAmount, float partial,
                            float age, float yaw, float pitch) {
-            if (e.masked() || e.isInvisible()) return; // (the masked wear the real mask: CustomHeadLayer)
+            if (e.masked() || e.who() != null || e.isInvisible()) return; // (the masked wear the real mask: CustomHeadLayer)
             var head = getParentModel().head;
             // (a hair bigger than the head itself, so the charcoal sits on the face and doesn't flicker into it)
             float sx = head.xScale, sy = head.yScale, sz = head.zScale;

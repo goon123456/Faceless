@@ -202,6 +202,7 @@ public final class Radio {
         }
         NEXT_TUNE.put(p.getUUID(), now + 20 * 90);
         numbers(p, radio);
+        NamedProxies.radio(p);
     }
 
     /** A flat voice, between the static, reading out where something is: one of his trees, your own bed, the old tower. */
