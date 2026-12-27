@@ -3966,8 +3966,8 @@ public class FacelessGameTests {
         var preset = access.registryOrThrow(net.minecraft.core.registries.Registries.MULTI_NOISE_BIOME_SOURCE_PARAMETER_LIST)
                 .getHolderOrThrow(net.minecraft.world.level.biome.MultiNoiseBiomeSourceParameterLists.OVERWORLD);
         long seed = 12345L;
-        var source = new com.faceless.world.WoodsBiomeSource(net.minecraft.world.level.biome.MultiNoiseBiomeSource.createFromPreset(preset), woods,
-                com.faceless.world.Woods.BECOMES, seed);
+        var source = new com.faceless.world.WoodsBiomeSource(net.minecraft.world.level.biome.MultiNoiseBiomeSource.createFromPreset(preset),
+                java.util.List.of(new com.faceless.world.WoodsBiomeSource.Kind(woods, com.faceless.world.Woods.BECOMES, com.faceless.world.Woods.TAKES_IN)), seed);
         helper.assertTrue(source.possibleBiomes().contains(woods), "it's one of the world's biomes now");
         // (this throws if his biome's features can't be ordered with everyone else's)
         var steps = net.minecraft.world.level.biome.FeatureSorter.buildFeaturesPerStep(java.util.List.copyOf(source.possibleBiomes()),
@@ -3977,7 +3977,7 @@ public class FacelessGameTests {
         for (var step : woods.value().getGenerationSettings().features()) for (var f : step) f.unwrapKey().ifPresent(k -> names.add(k.location().toString()));
         helper.assertTrue(names.contains("faceless:woods_trees") && names.contains("faceless:woods_spindly_tree"), "his trees grow there: " + names);
 
-        // a real overworld's climate, over 8 km by 8 km: some of the forest is his, and only forest
+        // a real overworld's climate, over 8 km by 8 km: some of the forest is his, and nothing but forest and grass
         var random = net.minecraft.world.level.levelgen.RandomState.create(access.asGetterLookup(),
                 net.minecraft.world.level.levelgen.NoiseGeneratorSettings.OVERWORLD, seed);
         var plain = net.minecraft.world.level.biome.MultiNoiseBiomeSource.createFromPreset(preset);
@@ -3989,16 +3989,16 @@ public class FacelessGameTests {
             if (was.is(com.faceless.world.Woods.BECOMES)) forest++;
             if (is.is(com.faceless.world.Woods.BIOME)) {
                 his++;
-                if (!was.is(com.faceless.world.Woods.BECOMES)) wrong++;
+                if (!was.is(com.faceless.world.Woods.BECOMES) && !was.is(com.faceless.world.Woods.TAKES_IN)) wrong++;
             } else if (is != was) wrong++;
         }
-        helper.assertTrue(wrong == 0, "only forest and taiga change, and only into his woods: " + wrong);
+        helper.assertTrue(wrong == 0, "only forest and grass change, and only into his woods: " + wrong);
         // and where it's cold, his woods are the frozen ones: snowy taiga and groves, nothing else
         var frozen = biomes.getHolderOrThrow(com.faceless.world.Woods.FROZEN);
         helper.assertTrue(frozen.value().coldEnoughToSnow(new BlockPos(0, 70, 0)), "it snows there");
         var both = new com.faceless.world.WoodsBiomeSource(plain, java.util.List.of(
-                new com.faceless.world.WoodsBiomeSource.Kind(woods, com.faceless.world.Woods.BECOMES),
-                new com.faceless.world.WoodsBiomeSource.Kind(frozen, com.faceless.world.Woods.BECOMES_FROZEN)), seed);
+                new com.faceless.world.WoodsBiomeSource.Kind(woods, com.faceless.world.Woods.BECOMES, com.faceless.world.Woods.TAKES_IN),
+                new com.faceless.world.WoodsBiomeSource.Kind(frozen, com.faceless.world.Woods.BECOMES_FROZEN, com.faceless.world.Woods.TAKES_IN_FROZEN)), seed);
         net.minecraft.world.level.biome.FeatureSorter.buildFeaturesPerStep(java.util.List.copyOf(both.possibleBiomes()),
                 b -> b.value().getGenerationSettings().features(), true);
         int cold = 0, coldWrong = 0;
@@ -4006,12 +4006,52 @@ public class FacelessGameTests {
             var is = both.getNoiseBiome(x, 20, z, random.sampler());
             if (!is.is(com.faceless.world.Woods.FROZEN)) continue;
             cold++;
-            if (!plain.getNoiseBiome(x, 20, z, random.sampler()).is(com.faceless.world.Woods.BECOMES_FROZEN)) coldWrong++;
+            var was = plain.getNoiseBiome(x, 20, z, random.sampler());
+            if (!was.is(com.faceless.world.Woods.BECOMES_FROZEN) && !was.is(com.faceless.world.Woods.TAKES_IN_FROZEN)) coldWrong++;
         }
         helper.assertTrue(cold > 0 && coldWrong == 0, "the frozen woods grow where it was snowy taiga or grove, and only there: " + cold + ", " + coldWrong);
         helper.assertTrue(forest > 0 && his > 0 && his * 100 / forest >= 3 && his * 100 / forest <= 30,
                 "some of the forest is his: " + his + " of " + forest + " (of " + all + ")");
+        // and wherever his woods are, they're woods: hardly any of it is in scraps
+        String sizes = woodsAreWhole(both, random.sampler());
+        com.faceless.Faceless.LOGGER.info("His woods: {}", sizes);
+        helper.assertTrue(!sizes.startsWith("no:"), sizes);
         helper.succeed();
+    }
+
+    /** How big the pieces of his woods are, over 9.6 km by 9.6 km ("no: ..." if too much of it's in scraps under 150 blocks across, or there's hardly any). */
+    private static String woodsAreWhole(net.minecraft.world.level.biome.BiomeSource source, net.minecraft.world.level.biome.Climate.Sampler sampler) {
+        int n = 400, step = 6; // (biome steps: 24 blocks)
+        boolean[][] his = new boolean[n][n];
+        for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) {
+            var b = source.getNoiseBiome((i - n / 2) * step, 17, (j - n / 2) * step, sampler);
+            his[i][j] = b.is(com.faceless.world.Woods.BIOME) || b.is(com.faceless.world.Woods.FROZEN);
+        }
+        var sizes = new java.util.ArrayList<Integer>();
+        for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) {
+            if (!his[i][j]) continue;
+            int size = 0;
+            var todo = new java.util.ArrayDeque<int[]>();
+            todo.add(new int[]{i, j});
+            his[i][j] = false;
+            while (!todo.isEmpty()) {
+                int[] c = todo.poll();
+                size++;
+                for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                    int a = c[0] + d[0], b = c[1] + d[1];
+                    if (a < 0 || b < 0 || a >= n || b >= n || !his[a][b]) continue;
+                    his[a][b] = false;
+                    todo.add(new int[]{a, b});
+                }
+            }
+            sizes.add(size * 24 * 24);
+        }
+        sizes.sort(null);
+        long all = sizes.stream().mapToLong(Integer::longValue).sum(), scraps = sizes.stream().filter(a -> a < 150 * 150).mapToLong(Integer::longValue).sum();
+        long whole = sizes.stream().filter(a -> a >= 150 * 150).count(), few = sizes.size() - whole;
+        String said = whole + " woods and " + few + " scraps; middling wood " + (sizes.isEmpty() ? 0 : Math.round(Math.sqrt(sizes.stream().filter(a -> a >= 150 * 150).skip(whole / 2).findFirst().orElse(0)))) + " blocks across; "
+                + (all == 0 ? 0 : scraps * 100 / all) + "% of it in scraps; " + all * 100 / (9600L * 9600L) + "% of the world";
+        return whole < 6 || scraps * 100 > all * 2 ? "no: " + said : said;
     }
 
     /**

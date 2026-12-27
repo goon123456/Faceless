@@ -29,6 +29,9 @@ public final class Woods {
     /** His woods where it's cold: the same dead trees, under snow. */
     public static final ResourceKey<Biome> FROZEN = ResourceKey.create(Registries.BIOME, ResourceLocation.fromNamespaceAndPath(Faceless.MODID, "frozen_slender_woods"));
     public static final TagKey<Biome> BECOMES_FROZEN = TagKey.create(Registries.BIOME, ResourceLocation.fromNamespaceAndPath(Faceless.MODID, "becomes_frozen_slender_woods"));
+    /** What else they take in, inside a patch: the open grass between the trees (so his woods are one wood, and not scraps of one). */
+    public static final TagKey<Biome> TAKES_IN = TagKey.create(Registries.BIOME, ResourceLocation.fromNamespaceAndPath(Faceless.MODID, "slender_woods_take_in"));
+    public static final TagKey<Biome> TAKES_IN_FROZEN = TagKey.create(Registries.BIOME, ResourceLocation.fromNamespaceAndPath(Faceless.MODID, "frozen_slender_woods_take_in"));
     /** How much more he's at you in there. */
     public static final double PRESSURE = 1.5;
 
@@ -53,8 +56,8 @@ public final class Woods {
         var biomes = server.registryAccess().registryOrThrow(Registries.BIOME);
         long seed = server.getWorldData().worldGenOptions().seed();
         WoodsBiomeSource source = new WoodsBiomeSource((MultiNoiseBiomeSource) generator.getBiomeSource(), List.of(
-                new WoodsBiomeSource.Kind(biomes.getHolderOrThrow(BIOME), BECOMES),
-                new WoodsBiomeSource.Kind(biomes.getHolderOrThrow(FROZEN), BECOMES_FROZEN)), seed);
+                new WoodsBiomeSource.Kind(biomes.getHolderOrThrow(BIOME), BECOMES, TAKES_IN),
+                new WoodsBiomeSource.Kind(biomes.getHolderOrThrow(FROZEN), BECOMES_FROZEN, TAKES_IN_FROZEN)), seed);
         generator.biomeSource = source;
         // (what gets generated where is worked out from the biomes there can be: again, now there's one more)
         generator.featuresPerStep = Suppliers.memoize(() -> FeatureSorter.buildFeaturesPerStep(List.copyOf(source.possibleBiomes()),
