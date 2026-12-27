@@ -1,7 +1,7 @@
 """Real recordings in place of the computer-made and borrowed sounds: his static, drone and sting, the knock, the knife,
 the flashlight, pages, the camera, radios, an axe; and new ones for the named proxies and their houses. Mixed here.
 
-  python3 tools/import_better_sounds.py <folder> [out folder]
+  python3 tools/import_better_sounds.py <folder> [out folder] [which functions...]
 
 The folder holds the downloads (raw/) and the unpacked zips (x/<zip name>/). Sources (OpenGameArt, all CC0):
   "Radio Noise 1", "Static" (pixelkitty), "Ambient horror" (Pixels67), "Droning Sound Effects",
@@ -10,6 +10,9 @@ The folder holds the downloads (raw/) and the unpacked zips (x/<zip name>/). Sou
   "10 Clicks and Switches" (PFNienow), "Various Paper Sound Effects", "202 More Sound Effects" (maocleal),
   "Tape Recorder Opening and Closing Sound Effects", "Deep Bone Crack/Break SFX", "tree chop fall thud", "cutlery sounds",
   "Ticking clock." (XilliX), "Zippo click sound" (LitmusDragon), "Catching fire" (frances), "Maniacal Laughter Pack 1"
+And for the second lot: "80 CC0 RPG SFX" (NoirPhantom89), "100 CC0 metal and wood SFX" (Barina), "40 wet towel club/pound/hit/attack
+  sounds", "Fabric Rustling", "Tree Creaking" (AntumDeluge), "Flare ignition", "Scrapes", "Scissors", "various scissors", "Camera",
+  "Do you remember laughter?" (archpablo), "Group giggling", "Breathing Tired" (mikeask), "Sick Noises"
 """
 import glob, os, subprocess, sys
 import numpy as np
@@ -215,5 +218,125 @@ def supper():
         save('supper%d' % v, fade(low(room(mix(9.5, *parts), 0.8, 0.5, 1500), 1900)[:int(9.5 * SR)], 0.05, 0.8), -5.0)
 
 
-for f in (static, drone, sting, knock, knife, hands, axe, named, supper):
-    f()
+# ---- the second lot ----
+
+def bodies():
+    """Somebody over your shoulder, put down again; onto the hook; hanged from a branch."""
+    cloth = fade(norm(low(high(load('raw/rustling.ogg', 5.3, 6.25), 120), 5000)), 0.05, 0.2)
+    cloth2 = fade(norm(low(high(load('raw/rustling.ogg', 10.3, 11.1), 120), 5000)), 0.05, 0.15)
+    slap = [norm(load('wet_towel_on_body-%02d.flac' % i)) for i in (5, 20, 12)]
+    thud = norm(low(rate(load('bfh1_hit_05.ogg'), 0.35), 160))
+    save('body_lift', fade(mix(1.3, (0, 0.9, cloth), (0.18, 0.35, low(rate(slap[1], 0.7), 900)), (0.55, 0.45, rate(cloth2, 0.9))), 0.02, 0.3), -4.0)
+    for k in range(2):
+        a = mix(1.4, (0, 0.35, cloth2 if k else cloth), (0.22, 1.0, low(rate(slap[k], 0.62), 1400)), (0.22, 1.0, thud), (0.42, 0.45, low(rate(slap[2], 0.7), 1200)), (0.42, 0.4, rate(thud, 1.25)))
+        save('body_drop%d' % (k + 1), fade(soft(a, 1.5), 0.01, 0.35), -1.5)
+    ch = [norm(low(load('chain_0%d.ogg' % i), 7000)) for i in (1, 2, 3)]
+    meat = load('raw/rippingintomeat_0.mp3')
+    s = onset(meat, 19.4)
+    rip = norm(meat[int(s * SR):int((s + 0.5) * SR)])
+    creak = norm(load('wood_squeak_01.ogg'))
+    a = mix(3.0, (0, 0.5, rate(ch[0], 0.8)), (0.35, 1.0, rate(rip, 0.8)), (0.35, 0.8, low(rate(slap[0], 0.7), 1500)), (0.62, 0.55, rate(ch[1], 0.7)),
+            (1.15, 0.28, rate(ch[2], 0.65)), (1.2, 0.22, rate(creak, 0.5)), (2.0, 0.12, rate(ch[2], 0.6)))
+    save('body_hook', fade(room(a, 0.5, 0.12, 3000)[:int(3 * SR)], 0.004, 0.6), -2.0)
+    tree = norm(high(load('raw/tree_creak.flac', 0.2, 3.4), 150))
+    a = mix(3.6, (0, 0.6, rate(cloth, 1.1)), (0.45, 0.9, low(rate(slap[0], 0.75), 1000)), (0.45, 0.5, rate(creak, 0.8)), (0.45, 0.6, thud), (0.75, 0.6, rate(tree, 1.2)), (1.6, 0.3, rate(creak, 0.55)))
+    save('body_hang', fade(a, 0.01, 0.8), -2.5)
+
+
+def mask():
+    """Over your face: cloth, the porcelain against something, and your own breath inside it."""
+    cloth = fade(norm(high(load('raw/rustling.ogg', 11.4, 12.3), 160)), 0.04, 0.2)
+    tap = norm(load('raw/cup_on_table_01.ogg'))
+    air = load('raw/tired.wav', 0.85, 1.5)
+    air = norm(band(rate(air, 0.85), 260, 1100))
+    save('mask_on', fade(mix(1.7, (0, 0.7, cloth), (0.32, 0.4, rate(tap, 1.15)), (0.72, 0.55, fade(air, 0.08, 0.2))), 0.01, 0.2), -5.0)
+    save('mask_off', fade(mix(0.9, (0, 0.35, rate(tap, 1.3)), (0.05, 0.7, cloth)), 0.004, 0.2), -6.0)
+
+
+def flare():
+    f = norm(high(load('raw/ignition.flac'), 200))
+    strike = norm(load('raw/zipclick.flac', 0.08, 0.13))
+    save('flare_light', fade(mix(1.6, (0, 0.6, rate(strike, 0.8)), (0.1, 1.0, f), (0.55, 0.7, rate(f[int(0.3 * SR):], 0.8))), 0.002, 0.5), -3.0)
+    # (the burning: bits of the same hiss laid over each other, so that it never comes round the same)
+    core, n = f[int(0.32 * SR):int(0.85 * SR)], int(5 * SR)
+    out = np.zeros(n + SR)
+    env = np.hanning(len(core))
+    for at in range(0, n, int(0.09 * SR)):
+        g = rate(core * env, rng.uniform(0.82, 1.15))[:SR]
+        out[at:at + len(g)] += g * rng.uniform(0.6, 1.0)
+    crackle = norm(high(load('raw/fire.wav', 3, 3 + len(out) / SR), 800))
+    save('flare_burn', loop(out[int(0.4 * SR):int(4.9 * SR)] / np.abs(out).max() + 0.2 * crackle[:int(4.5 * SR)], 0.5), -7.0)
+
+
+def work():
+    """A nail going in; a knife on a stone."""
+    w = [norm(load('wood_hammer_0%d.ogg' % i)) for i in (1, 2)]
+    h = norm(high(load('hammer_03.ogg'), 700))
+    for k in range(3):
+        r = (0.95, 1.02, 0.9)[k]
+        save('hammer%d' % (k + 1), fade(room(mix(0.5, (0, 0.9, rate(w[k % 2], r)), (0, 0.4, rate(h, r))), 0.4, 0.15, 2500), 0.001, 0.2), -2.0)
+    for k, (i, j) in enumerate(((4, 6), (7, 5))):
+        a, b = (fade(norm(high(load('scrape-%d.ogg' % q, 0.02, 0.95), 900)), 0.12, 0.25) for q in (i, j))
+        save('sharpen%d' % (k + 1), fade(mix(2.3, (0, 0.9, rate(a, 1.35)), (1.05, 1.0, rate(b, 1.45)))), -5.0)
+
+
+def named2():
+    """More of them you hear first."""
+    sc, gs = norm(load('raw/scissors_0.ogg')), [norm(load('raw/garden_shears_0%d.mp3' % i)) for i in (1, 2)]
+    save('ann_shears', fade(room(mix(2.4, (0, 0.8, rate(gs[0], 0.8)), (0.95, 1.0, rate(gs[1], 0.78)), (0.98, 0.3, rate(sc[int(0.12 * SR):int(0.4 * SR)], 0.8))), 0.5, 0.12, 4000), 0.004, 0.4), -4.0)
+    ch = [norm(low(load('chain_0%d.ogg' % i), 6000)) for i in (1, 2, 3)]
+    drag = norm(low(load('scrape-1.ogg'), 1600))
+    save('deadhead_chain', fade(mix(3.8, *[p for i in range(3) for p in ((i * 1.15, 0.5, fade(rate(drag, 1.05), 0.2, 0.3)), (i * 1.15 + 0.08, 0.7, rate(ch[i], 0.62)), (i * 1.15 + 0.5, 0.35, rate(ch[(i + 1) % 3], 0.7)))]), 0.02, 0.5), -4.0)
+    ring = norm(load('bfh1_metal_hit_02.ogg'))
+    gr = norm(band(load('scrape-2.ogg'), 180, 3500))
+    save('masky_pipe', fade(mix(3.2, (0, 0.8, fade(gr, 0.25, 0.3)), (1.05, 0.35, rate(ring, 0.62)), (1.3, 0.8, fade(rate(gr, 0.92), 0.25, 0.4)), (2.55, 0.45, rate(ring, 0.58))), 0.02, 0.4), -4.0)
+    st = norm(high(load('scrape-5.ogg', 0.0, 1.3), 700))
+    un = norm(high(load('seax-unsheathe-03.wav', 0.1, 0.5), 500))
+    save('judge_sword', fade(room(mix(2.8, (0, 0.55, un), (0.3, 0.8, fade(rate(st, 0.72), 0.3, 0.4)), (2.0, 0.25, rate(ring, 1.5))), 0.9, 0.2, 5000)[:int(2.8 * SR)], 0.005, 0.5), -5.0)
+    tap = [norm(low(load('wood_misc_0%d.ogg' % i)[:int(0.14 * SR)], 2600)) for i in (3, 4)]
+    step = norm(low(load('boots-leather-step-01.wav'), 1500))
+    save('persolus_stick', fade(mix(3.4, *[p for i in range(3) for p in ((i * 1.1, 0.9, fade(rate(tap[i % 2], 0.8), 0, 0.05)), (i * 1.1 + 0.3, 0.3, step), (i * 1.1 + 0.72, 0.4, rate(step, 0.9)))]), 0.002, 0.3), -4.0)
+    joints, sq = norm(load('item_wood_01.ogg')), [norm(high(load('wood_squeak_0%d.ogg' % i), 300)) for i in (1, 2)]
+    string = norm(high(load('raw/tree_creak.flac', 0.2, 3.4), 500))
+    save('puppeteer_strings', fade(room(mix(3.4, (0, 0.5, rate(string, 1.7)), (0.5, 0.7, rate(joints, 1.15)), (1.2, 0.5, rate(sq[0], 1.5)), (1.75, 0.8, rate(joints, 1.3)), (2.2, 0.45, rate(sq[1], 1.7))), 0.8, 0.22, 4500)[:int(3.4 * SR)], 0.02, 0.6), -4.0)
+    # (Cursor: a laugh that won't load, going round on the same bit of itself)
+    g = norm(load('raw/group_giggling.ogg', 0.1, 1.4))
+    noise = norm(high(load('raw/radio_noise_loop.wav', 3, 4), 1500))
+    out, t = np.zeros(int(2.3 * SR)), 0.0
+    for at, ln, n in ((0.05, 0.07, 5), (0.28, 0.045, 7), (0.05, 0.42, 1), (0.50, 0.06, 6), (0.73, 0.03, 9)):
+        bit = g[int(at * SR):int((at + ln) * SR)]
+        bit = 0.4 * bit + 0.45 * norm(bit)
+        for q in range(n):
+            b = np.round(fade(bit, 0.001, 0.002) * 12) / 12
+            b = np.repeat(b[::6], 6)[:len(bit)]
+            i = int(t * SR)
+            m = min(len(b), len(out) - i)
+            if m > 0: out[i:i + m] += b[:m]
+            t += ln
+        i = int(t * SR); m = min(int(0.05 * SR), len(out) - i)
+        if m > 0: out[i:i + m] += noise[:m] * 0.35
+        t += 0.09
+    save('cursor_glitch', fade(out, 0.001, 0.02), -7.0)
+    ph = norm(high(load('raw/photo.ogg', 0.08), 150))
+    save('observer_camera', fade(room(mix(1.2, (0, 1.0, ph[:int(0.2 * SR)]), (0.42, 0.5, ph[int(0.4 * SR):])), 0.5, 0.15, 5000), 0.002, 0.3), -5.0)
+    la = load('raw/ogalaughter_2.ogg')
+    for k, (s, e, r) in enumerate(((2.75, 4.25, 0.84), (15.4, 16.95, 0.86))):
+        save('jeff_laugh%d' % (k + 1), fade(room(norm(low(high(rate(la[int(s * SR):int(e * SR)], r), 110), 4200)), 0.35, 0.12, 2500), 0.03, 0.3), -4.0)
+    ml = load('raw/maniacal_laughter_pack_1.ogg')
+    for k, (s, e, r) in enumerate(((10.9, 12.2, 1.1), (7.55, 9.7, 1.12))):
+        save('nina_giggle%d' % (k + 1), fade(room(norm(high(rate(ml[int(s * SR):int(e * SR)], r), 250)), 0.9, 0.25, 4000), 0.02, 0.4), -4.5)
+    br = load('raw/tired.wav')
+    br = norm(band(rate(br, 0.74), 230, 1500, 3))
+    tube = br + 0.8 * np.concatenate([np.zeros(int(0.0021 * SR)), br])[:len(br)] + 0.5 * np.concatenate([np.zeros(int(0.0043 * SR)), br])[:len(br)]
+    save('jack_breath', fade(tube, 0.1, 0.4), -6.0)
+    si = load('raw/sickness.wav')
+    for k, (s, e) in enumerate(((0.0, 0.95), (1.4, 1.95))):
+        c = norm(low(high(rate(si[int(s * SR):int(e * SR)], 0.93), 160), 2300))
+        save('xvirus_cough%d' % (k + 1), fade(room(c, 0.3, 0.12, 1800), 0.005, 0.2), -4.0)
+
+
+# (the first lot share one run of random numbers, so they only come out exactly the same all together; the second lot start their own)
+FIRST, SECOND = (static, drone, sting, knock, knife, hands, axe, named, supper), (bodies, mask, flare, work, named2)
+for f in FIRST + SECOND:
+    if f in SECOND: rng = np.random.default_rng(7)
+    if len(sys.argv) <= 3 or f.__name__ in sys.argv[3:]: f()
