@@ -245,6 +245,7 @@ public final class VoiceHandler {
         HauntData data = speaker.getData(ModAttachments.HAUNT);
         if (data.forest.active || data.firstTick < 0) return;
         if (speaker.level().dimension() != Level.OVERWORLD) return;
+        if (com.faceless.haunt.NamedTalk.heard(speaker, text)) return; // (said to one of the named ones, who's standing there)
         long now = speaker.getServer().overworld().getGameTime();
         boolean about = aboutHim(text);
         int sentiment = FallbackReplies.sentiment(text);

@@ -448,6 +448,10 @@ public class ProxyEntity extends Monster {
             return InteractionResult.SUCCESS;
         }
         if (player instanceof ServerPlayer p && his(p) && getTarget() == null) {
+            if (named != null && com.faceless.config.FacelessConfig.namedTalk()) {
+                if (hand == InteractionHand.MAIN_HAND) com.faceless.haunt.NamedTalk.greet(p, this);
+                return InteractionResult.SUCCESS;
+            }
             p.sendSystemMessage(Component.literal("<???> " + TALK[getRandom().nextInt(TALK.length)]).withStyle(net.minecraft.ChatFormatting.GRAY));
             getLookControl().setLookAt(p);
             return InteractionResult.SUCCESS;

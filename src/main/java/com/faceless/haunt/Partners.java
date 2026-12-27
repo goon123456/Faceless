@@ -134,6 +134,7 @@ public final class Partners {
         if (who == null) return;
         ProxyEntity e = NamedProxies.find(player.getServer(), who);
         if (e == null || e.named() == null || !e.named().with(player)) return;
+        if (done) NamedTalk.regard(player, who, 1);
         if (done && e.level() == player.level() && e.distanceToSqr(player) < 40 * 40) say(player, who, WORDS.get(who).bye());
         e.named().goHome();
     }
@@ -164,6 +165,7 @@ public final class Partners {
             return;
         }
         if (far < FAR && now >= data.partnerNext && e.getTarget() == null && !e.named().waiting()) help(player, data, e, now);
+        if (far < 16 && e.getTarget() == null && e.named().remarks()) NamedTalk.remark(player, e);
     }
 
     /** Out of the trees, a little way off, where you aren't looking; and over to you. */
@@ -435,6 +437,7 @@ public final class Partners {
     /** You've hit them: twice they let it go. {@code times}: how many that makes. */
     public static void struck(ServerPlayer player, NamedProxy who, int times) {
         boolean quiet = who.line == null;
+        NamedTalk.regard(player, who, -1);
         if (times == 1) say(player, who, quiet ? "*stops and looks at you." : "watch where you swing that.");
         else if (times == 2) say(player, who, quiet ? "*steps right up to you and doesn't move." : "once more and i hit back.");
         else {
@@ -494,6 +497,8 @@ public final class Partners {
     /** They've got to you. */
     public static void hello(ServerPlayer player, NamedProxy who) {
         say(player, who, WORDS.get(who).hello());
+        ProxyEntity e = NamedProxies.find(player.getServer(), who);
+        if (e != null) NamedTalk.open(player, e); // (they're listening)
     }
 
     /** You've used them, empty-handed or not: a word; sneaking, they wait where they are, or come on again. */
@@ -501,7 +506,8 @@ public final class Partners {
         NamedProxy who = e.who();
         e.getLookControl().setLookAt(player, 60f, 60f);
         if (!player.isShiftKeyDown()) {
-            say(player, who, WORDS.get(who).work());
+            if (FacelessConfig.namedTalk()) NamedTalk.greet(player, e);
+            else say(player, who, WORDS.get(who).work());
             return;
         }
         boolean wait = !e.named().waiting();

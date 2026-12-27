@@ -22,13 +22,18 @@ You can paste the short note at the bottom into the mod's description.
 | Eyeless Jack | creepypasta | Azelf5000 |
 | Laughing Jack | creepypasta | SnuffBomb |
 | Bloody Painter | creepypasta | DeluCat |
-| Kagekao | creepypasta | Gingaakam |
+| Kagekao | creepypasta | Jinbeizamezama (formerly GingaAkam) |
 | The Puppeteer | creepypasta | BleedingHeartworks |
-| Judge Angels | creepypasta | **not confirmed: please check before publishing** |
-| Nurse Ann | creepypasta | **not confirmed: please check before publishing** |
-| Nathan the Nobody | creepypasta | **not confirmed: please check before publishing** |
-| X-Virus | creepypasta | **not confirmed: please check before publishing** |
+| Judge Angels | creepypasta | Yaguyi |
+| Nurse Ann | creepypasta | Yaguyi |
+| Nathan the Nobody | creepypasta | IvyDarkRose (also DarkIvyRose) |
+| X-Virus | creepypasta | MamaPorcupine (from a second-hand source: worth checking) |
 | The Runner | this mod | original to this mod |
+
+The way each of them talks, and what they say, was written for this mod from their published stories; none of it is
+quoted. Where little or nothing official exists (DeadHead, Persolus, Swain, Cursor, Nurse Ann, and parts of Bloody
+Painter, Ticci-Toby and Clockwork), it leans on fan pages and guesswork. Cat Hunter's creator asks that the character
+not be used to make money without permission.
 
 Left out on purpose: Kate "the Chaser" and Charlie (they belong to the game *Slender: The Arrival*), BEN Drowned,
 Sally and Smile Dog.

@@ -47,6 +47,14 @@ public final class Memories {
     /** Learns what it can from something they said. Returns what was learned (for tests), or null. */
     @Nullable
     public static String learn(ServerPlayer player, String message) {
+        String found = find(message);
+        if (found != null) keep(player, found);
+        return found;
+    }
+
+    /** Something about themselves in what they said, as it's stored, or null. */
+    @Nullable
+    private static String find(String message) {
         String t = " " + message.toLowerCase(Locale.ROOT).replace('’', '\'').replaceAll("\\s+", " ").trim();
         String found = null;
         Matcher m;
@@ -57,8 +65,28 @@ public final class Memories {
         else if ((m = DISLIKE.matcher(t)).find() && thing(m.group(1))) found = "dislike|" + clean(m.group(1));
         else if ((m = LIKE.matcher(t)).find() && thing(m.group(1))) found = "like|" + clean(m.group(1));
         else if ((m = DOING.matcher(t)).find() && thing(m.group(1))) found = "doing|" + clean(m.group(1));
-        if (found != null) keep(player, found);
         return found;
+    }
+
+    /** The same, in plain words ("they like cake"): for anyone else who's listening (see haunt/NamedTalk). */
+    @Nullable
+    public static String overheard(String message) {
+        String found = find(message);
+        return found == null ? null : plain(found);
+    }
+
+    /** {@code fact} (written by the AI) as it's fit to be kept, or null: nothing that could be someone's address, number, age or a link. */
+    @Nullable
+    public static String fit(@Nullable String fact) {
+        if (fact == null) return null;
+        String f = fact.replaceAll("\\s+", " ").replace("|", " ").trim().toLowerCase(Locale.ROOT).replaceAll("[.!]+$", "");
+        return f.length() < 3 || f.length() > 90 || !safe(f) || f.equals("none") || f.equals("nothing") ? null : f;
+    }
+
+    /** Are these the same thing said two ways? */
+    public static boolean same(String a, String b) {
+        String x = " " + gist(a) + " ", y = " " + gist(b) + " ";
+        return x.isBlank() || y.isBlank() || x.contains(y) || y.contains(x);
     }
 
     /** Something the AI decided was worth remembering (in its own words), unless he already knows it. */
@@ -142,22 +170,24 @@ public final class Memories {
     /** For the AI: what he knows about them, in plain words. */
     public static List<String> describe(ServerPlayer player) {
         List<String> out = new ArrayList<>();
-        for (String f : of(player)) {
-            String[] p = f.split("\\|");
-            out.add(switch (p[0]) {
-                case "name" -> "they want to be called " + p[1];
-                case "real" -> "their friends call them " + p[1] + " out loud (their real name: they never told you, you overheard it; "
-                        + "using it now and then frightens them)";
-                case "pet" -> "they have a " + (p.length > 2 ? p[2] : "pet") + " called " + p[1];
-                case "like" -> "they like " + p[1];
-                case "dislike" -> "they hate " + p[1];
-                case "fear" -> "they are scared of " + p[1];
-                case "fav" -> "their favourite " + p[1] + " is " + (p.length > 2 ? p[2] : "");
-                case "doing" -> "they are building " + p[1];
-                default -> p.length > 1 ? p[1] : f;
-            });
-        }
+        for (String f : of(player)) out.add(plain(f));
         return out;
+    }
+
+    private static String plain(String f) {
+        String[] p = f.split("\\|");
+        return switch (p[0]) {
+            case "name" -> "they want to be called " + p[1];
+            case "real" -> "their friends call them " + p[1] + " out loud (their real name: they never told you, you overheard it; "
+                    + "using it now and then frightens them)";
+            case "pet" -> "they have a " + (p.length > 2 ? p[2] : "pet") + " called " + p[1];
+            case "like" -> "they like " + p[1];
+            case "dislike" -> "they hate " + p[1];
+            case "fear" -> "they are scared of " + p[1];
+            case "fav" -> "their favourite " + p[1] + " is " + (p.length > 2 ? p[2] : "");
+            case "doing" -> "they are building " + p[1];
+            default -> p.length > 1 ? p[1] : f;
+        };
     }
 
     /** What he says when he's just learned it (built-in brain), or null. group: 0 cold, 1 his favorite. */

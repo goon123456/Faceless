@@ -95,13 +95,13 @@ public final class Groq {
 
     /**
      * Sends a chat request ({@code base} without a model) and completes with the reply's text. If the model
-     * is gone, picks another and tries once more.
+     * is gone, or has had enough for this minute, picks another and tries again (twice at most).
      */
     static CompletableFuture<String> chat(JsonObject base, int timeoutSeconds) {
         boolean groq = !FacelessConfig.groqKey().isEmpty(), openai = !FacelessConfig.openaiKey().isEmpty();
         if (!groq) return openai ? openAI(base, timeoutSeconds) : CompletableFuture.failedFuture(new IllegalStateException("no AI key set"));
         refresh();
-        CompletableFuture<String> first = send(base, timeoutSeconds, true);
+        CompletableFuture<String> first = send(base, timeoutSeconds, 2);
         if (!openai) return first;
         // Groq couldn't answer (busy, down, a model gone): ask ChatGPT instead, so nobody's left waiting on nothing
         return first.handle((text, error) -> error == null && text != null && !text.isBlank() ? CompletableFuture.completedFuture(text)
@@ -147,7 +147,7 @@ public final class Groq {
         return chat(body, 12);
     }
 
-    private static CompletableFuture<String> send(JsonObject base, int timeoutSeconds, boolean retry) {
+    private static CompletableFuture<String> send(JsonObject base, int timeoutSeconds, int retries) {
         String model = model();
         JsonObject body = base.deepCopy();
         body.addProperty("model", model);
@@ -162,12 +162,12 @@ public final class Groq {
         return HTTP.sendAsync(req, HttpResponse.BodyHandlers.ofString()).thenCompose(resp -> {
             if (resp.statusCode() == 200) return CompletableFuture.completedFuture(content(resp.body()));
             String b = resp.body() == null ? "" : resp.body();
-            if (retry && (resp.statusCode() == 404 || resp.statusCode() == 400) && b.contains("model")) {
+            if (retries > 0 && (resp.statusCode() == 404 || resp.statusCode() == 400) && b.contains("model")) {
                 Faceless.LOGGER.warn("Faceless AI: Groq model {} can't be used ({}); trying another", model, resp.statusCode());
                 GONE.add(model);
                 askedAt = 0;
                 refresh();
-                return send(base, timeoutSeconds, false);
+                return send(base, timeoutSeconds, retries - 1);
             }
             if (resp.statusCode() == 400 && b.contains("json_validate_failed")) {
                 // It answered, just not as JSON: what it wrote is usually the reply itself.
@@ -191,7 +191,7 @@ public final class Groq {
                 }).orElse(10.0);
                 BUSY.put(model, System.currentTimeMillis() + (long) (Math.min(120, Math.max(1, wait)) * 1000));
                 String next = model();
-                if (retry && !next.equals(model) && usable(next)) return send(base, timeoutSeconds, false);
+                if (retries > 0 && !next.equals(model) && usable(next)) return send(base, timeoutSeconds, retries - 1);
             }
             return CompletableFuture.failedFuture(new IllegalStateException("Groq answered HTTP " + resp.statusCode() + ": "
                     + b.substring(0, Math.min(300, b.length()))));

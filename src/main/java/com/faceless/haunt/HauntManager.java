@@ -1187,6 +1187,7 @@ public final class HauntManager {
     }
 
     public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
+        NamedTalk.forget(event.getEntity().getUUID());
         if (event.getEntity() instanceof ServerPlayer player) DeadForest.clearLight(player);
     }
 

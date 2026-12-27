@@ -23,6 +23,7 @@ public final class FacelessConfig {
     public static final ModConfigSpec.BooleanValue VILLAGER_TALK;
     public static final ModConfigSpec.BooleanValue CORPSES;
     public static final ModConfigSpec.IntValue PARTNER_CHANCE;
+    public static final ModConfigSpec.BooleanValue NAMED_TALK;
     public static final ModConfigSpec.IntValue BODY_MINUTES;
     public static final ModConfigSpec.IntValue PLAYER_BODY_MINUTES;
     public static final ModConfigSpec.BooleanValue BLOOD;
@@ -111,6 +112,8 @@ public final class FacelessConfig {
                 .define("punishFullbright", true);
         PARTNER_CHANCE = b.comment("How often (percent) he sends one of the named proxies along when he gives a player proxy a job. 0: never.")
                 .defineInRange("partnerChance", 35, 0, 100);
+        NAMED_TALK = b.comment("The named proxies answer when you talk near them, each in their own way (with an AI key, in their own words).")
+                .define("namedTalk", true);
         ROMANCE = b.comment("His dark obsession: he fixes on the one who resists him most, never harms them, and takes away everything",
                         "and everyone they keep close (pets, their village, their friends), until they go to him or break it.")
                 .define("romance", true);
@@ -176,6 +179,10 @@ public final class FacelessConfig {
 
     public static int partnerChance() {
         return SPEC.isLoaded() ? PARTNER_CHANCE.get() : 35;
+    }
+
+    public static boolean namedTalk() {
+        return !SPEC.isLoaded() || NAMED_TALK.get();
     }
 
     public static boolean thunder() {

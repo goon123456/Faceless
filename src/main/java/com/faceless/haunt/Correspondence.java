@@ -405,6 +405,7 @@ public final class Correspondence {
         MinecraftServer server = player.getServer();
         if (server == null) return;
         if (Strangers.onChat(player, message)) return; // (said to someone who isn't there: they answer, not him)
+        if (NamedTalk.onChat(player, message)) return; // (said to one of the named ones, who's standing there)
         if (inConversation(player)) {
             // Talking to him: nobody else sees it. You see your own words, like any chat message.
             event.setCanceled(true);

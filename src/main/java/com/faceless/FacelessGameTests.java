@@ -779,6 +779,75 @@ public class FacelessGameTests {
         });
     }
 
+    /** The named ones have minds of their own: everyone's written down in full, and you can talk to them. */
+    @GameTest(template = "empty", batch = "namedtalk", timeoutTicks = 500)
+    public static void namedOnesTalk(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        var server = level.getServer();
+        String wrong = com.faceless.ai.NamedMindTests.check(level.getRandom());
+        helper.assertTrue(wrong == null, String.valueOf(wrong));
+
+        com.faceless.haunt.NamedProxies.reset(server);
+        BlockPos at = helper.absolutePos(new BlockPos(2, 1, 2));
+        for (int cx = -1; cx <= 1; cx++) for (int cz = -1; cz <= 1; cz++) level.setChunkForced((at.getX() >> 4) + cx, (at.getZ() >> 4) + cz, true);
+        ServerPlayer player = survivalPlayer(level, "Talker", at);
+        var data = player.getData(com.faceless.registry.ModAttachments.HAUNT);
+        data.proxy = true;
+        data.missionsDone = 1;
+        long now = server.overworld().getGameTime();
+        com.faceless.haunt.Proxy.assign(player, data, now, com.faceless.haunt.Proxy.Mission.KILL_VILLAGERS);
+        data.partner = com.faceless.entity.NamedProxy.TOBY.id;
+        data.conversationUntil = 0;
+        var toby = com.faceless.haunt.NamedProxies.spawn(level, com.faceless.entity.NamedProxy.TOBY, at.east(4), null, null);
+        toby.named().goWith(player);
+        var masky = com.faceless.haunt.NamedProxies.spawn(level, com.faceless.entity.NamedProxy.MASKY, at.east(7), null, null);
+        masky.setNoAi(true);
+        helper.runAfterDelay(50, () -> {
+            data.conversationUntil = 0; // (he's just told them what to do)
+            try {
+                var nearest = com.faceless.haunt.NamedTalk.heardBy(player, "is it always this cold?");
+                helper.assertTrue(nearest == toby, "on your own with them, the nearest answers, not " + (nearest == null ? "nobody" : nearest.who()) + "; toby " + toby.distanceTo(player)
+                        + " off, " + (toby.isAlive() ? "there" : "gone") + ", loaded: " + level.isPositionEntityTicking(toby.blockPosition()));
+                helper.assertTrue(com.faceless.haunt.NamedTalk.heardBy(player, "masky, are you coming?") == masky, "or the one you name");
+                helper.assertTrue(com.faceless.haunt.NamedTalk.heardBy(player, "slenderman, are you there") == null, "but not when it's him you're calling");
+                com.faceless.haunt.Correspondence.openConversation(player, data, server.overworld().getGameTime() + 1);
+                helper.assertTrue(com.faceless.haunt.NamedTalk.heardBy(player, "yes. i'll do it.") == null, "nor when he's just spoken to you");
+                helper.assertTrue(com.faceless.haunt.NamedTalk.heardBy(player, "toby what do i say") == toby, "unless you name them");
+                data.conversationUntil = 0;
+                ServerPlayer friend = survivalPlayer(level, "Bystander", at.west());
+                com.faceless.haunt.NamedTalk.forget(player.getUUID()); // (he'd said hello: they were talking)
+                helper.assertTrue(com.faceless.haunt.NamedTalk.heardBy(player, "nice house") == null, "with a friend there, it could be the friend you mean");
+                com.faceless.haunt.NamedTalk.greet(player, toby);
+                helper.assertTrue(com.faceless.haunt.NamedTalk.heardBy(player, "nice house") == toby, "but you'd started talking to this one");
+                helper.assertTrue(com.faceless.haunt.NamedTalk.heardBy(player, "what do you think of masky?") == toby, "who's being asked about the other");
+                helper.assertTrue(com.faceless.haunt.NamedTalk.heardBy(player, "masky, come here") == masky, "and names still count");
+                server.getPlayerList().remove(friend);
+            } catch (RuntimeException e) {
+                server.getPlayerList().remove(player);
+                com.faceless.haunt.NamedProxies.reset(server);
+                throw e;
+            }
+        });
+        String[] say = {"wait here", "i like foxes", "you're an idiot"};
+        for (int i = 0; i < say.length; i++) {
+            String line = say[i];
+            helper.runAfterDelay(80L * i + 90, () -> com.faceless.haunt.NamedTalk.hear(player, toby, line));
+        }
+        helper.runAfterDelay(80L * say.length + 90, () -> {
+            var toldHim = com.faceless.haunt.NamedTalk.facts(player, com.faceless.entity.NamedProxy.TOBY);
+            boolean waits = toby.named().waiting(), saved = com.faceless.haunt.NamedTalk.survivesSaving(server, player, com.faceless.entity.NamedProxy.TOBY);
+            for (int cx = -1; cx <= 1; cx++) for (int cz = -1; cz <= 1; cz++) level.setChunkForced((at.getX() >> 4) + cx, (at.getZ() >> 4) + cz, false);
+            int regard = com.faceless.haunt.NamedTalk.regard(player, com.faceless.entity.NamedProxy.TOBY), other = com.faceless.haunt.NamedTalk.regard(player, com.faceless.entity.NamedProxy.MASKY);
+            server.getPlayerList().remove(player);
+            com.faceless.haunt.NamedProxies.reset(server);
+            helper.assertTrue(waits, "told to wait, he waits");
+            helper.assertTrue(toldHim.contains("they like foxes"), "he remembers what you like: " + toldHim);
+            helper.assertTrue(regard < 0 && other == 0, "and what you called him; nobody else holds it against you: " + regard + ", " + other);
+            helper.assertTrue(saved, "and it's kept with the world");
+            helper.succeed();
+        });
+    }
+
     /**
      * A partner's share of the work: his mark on a tree, a page, a sign, a thing out of a chest, the makings of a circle, a
      * villager; half of it and no more, only while you're dressed for it, and never put where there's anything but air.

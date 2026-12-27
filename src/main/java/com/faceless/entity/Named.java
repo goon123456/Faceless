@@ -83,6 +83,10 @@ public final class Named {
     private int homeBy, partnerGone, targetSince, struck, struckAt = -100000;
     @Nullable
     private LivingEntity lastTarget;
+    /** Someone's talking to them (haunt/NamedTalk): they stand and face that one, till then. And when they'll next say something nobody asked for. */
+    @Nullable
+    private UUID facing;
+    private int faceUntil, nextRemark = 20 * 100;
 
     Named(ProxyEntity me, NamedProxy who) {
         this.me = me;
@@ -134,6 +138,10 @@ public final class Named {
         }
         LivingEntity t = me.getTarget();
         if (t != null && (!t.isAlive() || t.level() != level)) t = null;
+        if (t == null && faceUntil > age && facing != null && level.getPlayerByUUID(facing) instanceof ServerPlayer p) {
+            me.getLookControl().setLookAt(p, 30f, 30f);
+            if (!tame()) me.getNavigation().stop();
+        }
         if (tame()) {
             if (partnerTick(level, t)) return;
             t = me.getTarget();
@@ -430,6 +438,20 @@ public final class Named {
     @Nullable
     public ServerPlayer partner() {
         return partner == null || me.getServer() == null ? null : me.getServer().getPlayerList().getPlayer(partner);
+    }
+
+    /** They're in a conversation with this one. */
+    public void face(ServerPlayer p) {
+        facing = p.getUUID();
+        faceUntil = age + 140;
+        nextRemark = Math.max(nextRemark, age + 20 * 90);
+    }
+
+    /** Every few minutes, one on a job with you has something to say without being asked. */
+    public boolean remarks() {
+        if (!met || age < nextRemark) return false;
+        nextRemark = age + 20 * (150 + me.getRandom().nextInt(180));
+        return true;
     }
 
     boolean quarry(ServerPlayer other) {
