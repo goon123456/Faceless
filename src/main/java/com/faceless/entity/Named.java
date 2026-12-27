@@ -104,10 +104,20 @@ public final class Named {
     /** Where the one they've come to see was, and since when they've been there. */
     private double stillX, stillZ;
     private int stillSince;
+    /** What they've set out to do, a thing at a time; what they're carrying besides what they fight with; and how near they like to be (-1: closer; 1: further off). */
+    final Errand errand;
+    final List<ItemStack> pocket = new java.util.ArrayList<>();
+    int gap;
+    /** Where they were told to stay (and whether to stand guard there); sat down because they wanted to; and not picking any fights, till then. */
+    @Nullable
+    Vec3 spot;
+    private boolean guarding, sat;
+    private int peaceful;
 
     Named(ProxyEntity me, NamedProxy who) {
         this.me = me;
         this.who = who;
+        this.errand = new Errand(me, this);
         this.bar = new ServerBossEvent(Component.literal(who.name), BossEvent.BossBarColor.RED, BossEvent.BossBarOverlay.PROGRESS);
     }
 
@@ -399,7 +409,7 @@ public final class Named {
         }
     }
 
-    private static boolean stands(ServerLevel level, BlockPos q) {
+    static boolean stands(ServerLevel level, BlockPos q) {
         return !level.getBlockState(q.below()).getCollisionShape(level, q.below()).isEmpty()
                 && level.getBlockState(q).getCollisionShape(level, q).isEmpty() && level.getFluidState(q).isEmpty()
                 && level.getBlockState(q.above()).getCollisionShape(level, q.above()).isEmpty();
@@ -497,6 +507,8 @@ public final class Named {
 
     void died(DamageSource source) {
         bar.removeAllPlayers();
+        for (ItemStack s : pocket) me.spawnAtLocation(s);
+        pocket.clear();
         ServerPlayer p = company != null ? null : partner();
         partner = null;
         company = null;
@@ -547,7 +559,8 @@ public final class Named {
         company = null;
         hunted = null;
         homeBy = 0;
-        waiting = false;
+        waiting = guarding = sat = false;
+        errand.drop();
         me.setDoing(ProxyEntity.NOTHING);
         bar.setColor(BossEvent.BossBarColor.WHITE);
         me.setTarget(null);
@@ -582,12 +595,88 @@ public final class Named {
     /** Told to stay where they are (and leave it alone), or to come on. */
     public void waitHere(boolean wait) {
         waiting = wait;
+        guarding = false;
+        spot = wait ? me.position() : null;
+        if (!wait) getUp();
         me.getNavigation().stop();
         if (wait) me.setTarget(null);
     }
 
+    /** The same, and going for anything that comes near. */
+    void guard() {
+        waitHere(true);
+        guarding = true;
+    }
+
+    void sitDown() {
+        sat = true;
+        me.getNavigation().stop();
+        me.setDoing(ProxyEntity.SITTING);
+    }
+
+    void getUp() {
+        sat = false;
+        if (me.doing() != ProxyEntity.NOTHING) me.setDoing(ProxyEntity.NOTHING);
+    }
+
+    /** They leave everything be for a while. */
+    void leaveIt() {
+        peaceful = age + 200;
+    }
+
+    /** They'd like to go now. (Not one that's been sent on a job: that isn't up to them.) */
+    void takesLeave() {
+        if (company != null) goHome();
+    }
+
+    /** Into a pocket: there's room for a few things, and the first goes to make room for the next. */
+    void keep(ItemStack s) {
+        if (s.isEmpty()) return;
+        pocket.add(s);
+        while (pocket.size() > 5) me.spawnAtLocation(pocket.remove(0));
+    }
+
+    /** They've made up their mind to do these, one after another ({@code p}: who asked, or who they're with). */
+    public void does(ServerPlayer p, List<com.faceless.ai.Deed> deeds) {
+        errand.start(p, deeds);
+    }
+
+    /** What they're doing just now, in a few words; and what's in their pockets. */
+    public String doing() {
+        if (errand.busy()) return errand.describe();
+        if (guarding) return "standing guard where they told you to";
+        if (waiting) return "waiting where they told you to";
+        return me.doing() == ProxyEntity.SITTING ? "sitting on the ground" : tame() && partner != null ? "going along with them" : "";
+    }
+
+    /** At something they've set out to do. */
+    public boolean busy() {
+        return errand.busy();
+    }
+
+    public List<ItemStack> pockets() {
+        return List.copyOf(pocket);
+    }
+
+    boolean goingHome() {
+        return homeBy > 0;
+    }
+
+    /** In the middle of a conversation. */
+    boolean talking() {
+        return facing != null && faceUntil > age;
+    }
+
+    /** In the air, stood watching, backing off or listening: their feet are spoken for. */
+    boolean busyFighting() {
+        return lunging > 0 || holding();
+    }
+
     /** That's the job over: back into the trees. */
     public void goHome() {
+        errand.drop();
+        guarding = sat = waiting = false;
+        gap = 0;
         partner = null;
         company = null;
         hunted = null;
@@ -656,6 +745,7 @@ public final class Named {
             return false;
         }
         if (t == null && age % 40 == 0) me.heal(1f);
+        about(p, t);
         // who you're fighting, they're fighting; and they don't chase anyone for ever
         if (t != lastTarget) {
             lastTarget = t;
@@ -663,11 +753,33 @@ public final class Named {
         }
         if (t != null && (me.distanceToSqr(p) > 34 * 34 || age - targetSince > 500 && me.getLastHurtMob() != t)) {
             me.setTarget(null);
-        } else if (t == null && !waiting && age % 5 == 0) {
-            LivingEntity foe = Partners.fight(p, me);
+        } else if (t == null && (!waiting || guarding) && age >= peaceful && age % 5 == 0) {
+            LivingEntity foe = guarding ? comes(p) : Partners.fight(p, me);
             if (foe != null) me.setTarget(foe);
         }
         return false;
+    }
+
+    /** Something come near what they're guarding (or that whoever they're with is fighting). */
+    @Nullable
+    private LivingEntity comes(ServerPlayer p) {
+        LivingEntity best = Partners.fight(p, me);
+        if (best != null) return best;
+        for (net.minecraft.world.entity.Mob m : me.level().getEntitiesOfClass(net.minecraft.world.entity.Mob.class, me.getBoundingBox().inflate(12, 5, 12),
+                m -> m instanceof net.minecraft.world.entity.monster.Enemy && Partners.foe(p, me, m) && me.hasLineOfSight(m))) {
+            if (best == null || m.distanceToSqr(me) < best.distanceToSqr(me)) best = m;
+        }
+        return best;
+    }
+
+    /** Up on their feet if there's a fight, or if whoever they're with has gone on; and an eye out for anything worth a word. */
+    private void about(ServerPlayer p, @Nullable LivingEntity t) {
+        if (sat) {
+            if (t != null || me.distanceToSqr(p) > 11 * 11 || parleying()) getUp();
+            else if (me.doing() != ProxyEntity.SITTING) me.setDoing(ProxyEntity.SITTING);
+        }
+        if (t != null && me.doing() != ProxyEntity.NOTHING) me.setDoing(ProxyEntity.NOTHING);
+        if (met && age % 10 == 0 && !parleying()) com.faceless.haunt.NamedTalk.notice(p, me);
     }
 
     /** Come to see someone, or to help them: they say why, they keep them company, and after a while they go. */
@@ -690,8 +802,8 @@ public final class Named {
         }
         if (t == null && age % 40 == 0) me.heal(1f);
         if (t != null && me.distanceToSqr(p) > 34 * 34) me.setTarget(null);
-        else if (t == null && age % 5 == 0) {
-            LivingEntity foe = Partners.fight(p, me);
+        else if (t == null && age >= peaceful && age % 5 == 0) {
+            LivingEntity foe = guarding ? comes(p) : Partners.fight(p, me);
             if (foe != null) me.setTarget(foe);
         }
         // sat down by them, once they've been in one place a few seconds
@@ -701,10 +813,13 @@ public final class Named {
                 stillZ = p.getZ();
                 stillSince = age;
             }
-            boolean sit = company == Why.VISIT && met && me.getTarget() == null && age - stillSince > 80 && me.onGround() && me.distanceToSqr(p) < 5.5 * 5.5;
-            if (sit) me.getNavigation().stop();
-            me.setDoing(sit ? ProxyEntity.SITTING : ProxyEntity.NOTHING);
+            if (!sat && !waiting && !errand.busy()) {
+                boolean sit = company == Why.VISIT && met && me.getTarget() == null && age - stillSince > 160 && me.onGround() && me.distanceToSqr(p) < 5.5 * 5.5;
+                if (sit) me.getNavigation().stop();
+                me.setDoing(sit ? ProxyEntity.SITTING : ProxyEntity.NOTHING);
+            }
         }
+        about(p, t);
         if (company == Why.VISIT && met && t == null && remarks()) com.faceless.haunt.NamedTalk.remark(p, me);
         return false;
     }
@@ -714,70 +829,6 @@ public final class Named {
         com.faceless.haunt.Scenes.beaten(me, by);
         me.setTarget(null);
         goHome();
-    }
-
-    /** Keeping near the one they're on a job with; or, when it's done, going. */
-    static final class Follow extends Goal {
-        private final ProxyEntity me;
-        private int again;
-
-        Follow(ProxyEntity me) {
-            this.me = me;
-            setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK));
-        }
-
-        @Override
-        public boolean canUse() {
-            Named n = me.named();
-            if (n == null || !n.tame() || me.getTarget() != null) return false;
-            if (n.homeBy > 0 || n.waiting || me.doing() == ProxyEntity.SITTING) return true;
-            ServerPlayer p = n.partner();
-            return p != null && p.level() == me.level() && p.isAlive() && me.distanceToSqr(p) > (n.company == null ? 6 * 6 : 4.5 * 4.5);
-        }
-
-        @Override
-        public boolean canContinueToUse() {
-            Named n = me.named();
-            if (n == null || !n.tame() || me.getTarget() != null) return false;
-            if (n.homeBy > 0 || n.waiting || me.doing() == ProxyEntity.SITTING) return true;
-            ServerPlayer p = n.partner();
-            return p != null && p.level() == me.level() && p.isAlive() && me.distanceToSqr(p) > 3.5 * 3.5;
-        }
-
-        @Override
-        public void start() {
-            again = 0;
-        }
-
-        @Override
-        public void stop() {
-            me.getNavigation().stop();
-        }
-
-        @Override
-        public void tick() {
-            Named n = me.named();
-            if (n == null) return;
-            if (n.homeBy > 0) {
-                Player from = me.level().getNearestPlayer(me, 48);
-                if (me.getNavigation().isDone()) {
-                    Vec3 to = from == null ? null : DefaultRandomPos.getPosAway(me, 16, 7, from.position());
-                    if (to != null) me.getNavigation().moveTo(to.x, to.y, to.z, 1.0);
-                }
-                return;
-            }
-            ServerPlayer p = n.partner();
-            if (p == null) return;
-            me.getLookControl().setLookAt(p, 20f, 30f);
-            if (n.waiting || me.doing() == ProxyEntity.SITTING) {
-                me.getNavigation().stop();
-                return;
-            }
-            if (--again > 0) return;
-            again = adjustedTickDelay(10);
-            double d = me.distanceTo(p);
-            me.getNavigation().moveTo(p, d > 14 ? 1.45 : d > 8 || p.isSprinting() ? 1.25 : 0.95);
-        }
     }
 
     // ---- the cat
@@ -829,6 +880,12 @@ public final class Named {
         if (pet != null) tag.putUUID("NamedPet", pet);
         if (partner != null) tag.putUUID("NamedPartner", partner);
         if (homeBy > 0) tag.putBoolean("NamedGoing", true);
+        net.minecraft.nbt.ListTag things = new net.minecraft.nbt.ListTag();
+        for (ItemStack s : pocket) things.add(s.save(me.registryAccess()));
+        if (!things.isEmpty()) tag.put("NamedPocket", things);
+        if (waiting && spot != null) {
+            tag.putIntArray("NamedSpot", new int[]{Mth.floor(spot.x), Mth.floor(spot.y), Mth.floor(spot.z), guarding ? 1 : 0});
+        }
         if (partner != null) tag.putBoolean("NamedMet", met);
         if (company != null) {
             tag.putInt("NamedCompany", company.ordinal());
@@ -847,6 +904,13 @@ public final class Named {
         if (partner != null && tag.contains("NamedCompany")) {
             company = Why.values()[Mth.clamp(tag.getInt("NamedCompany"), 0, Why.values().length - 1)];
             stayUntil = tag.getInt("NamedStays");
+        }
+        for (net.minecraft.nbt.Tag t : tag.getList("NamedPocket", net.minecraft.nbt.Tag.TAG_COMPOUND)) ItemStack.parse(me.registryAccess(), t).ifPresent(pocket::add);
+        int[] stay = tag.getIntArray("NamedSpot");
+        if (stay.length == 4) {
+            waiting = true;
+            guarding = stay[3] != 0;
+            spot = new Vec3(stay[0] + 0.5, stay[1], stay[2] + 0.5);
         }
         if (tag.getBoolean("NamedGoing")) homeBy = 1; // (they'd gone, by now)
         if (partner != null) bar.setColor(BossEvent.BossBarColor.WHITE);

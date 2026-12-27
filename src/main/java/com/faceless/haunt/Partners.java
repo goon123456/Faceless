@@ -136,6 +136,7 @@ public final class Partners {
         if (e == null || e.named() == null || !e.named().with(player)) return;
         if (done) NamedTalk.regard(player, who, 1);
         if (done) Bonds.closer(player, who, 5, false);
+        if (done) NamedTalk.lived(player, who, "you did a job for him together");
         if (done && e.level() == player.level() && e.distanceToSqr(player) < 40 * 40) say(player, who, WORDS.get(who).bye());
         e.named().goHome();
     }
@@ -165,7 +166,7 @@ public final class Partners {
             catchUp(player, e);
             return;
         }
-        if (far < FAR && now >= data.partnerNext && e.getTarget() == null && !e.named().waiting()) help(player, data, e, now);
+        if (far < FAR && now >= data.partnerNext && e.getTarget() == null && !e.named().waiting() && !e.named().busy()) help(player, data, e, now);
         if (far < 16 && e.getTarget() == null && e.named().remarks()) NamedTalk.remark(player, e);
     }
 

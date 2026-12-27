@@ -2,7 +2,7 @@ package com.faceless.village;
 
 import com.faceless.ai.FacelessAI;
 import com.faceless.ai.FallbackReplies;
-import com.faceless.ai.Groq;
+import com.faceless.ai.Online;
 import com.faceless.haunt.HauntData;
 import com.faceless.registry.ModAttachments;
 import java.util.ArrayDeque;
@@ -74,7 +74,7 @@ final class VillagerChat {
         note(p, "You", clean);
         keep(p, s, clean);
         final String said = clean;
-        Groq.ask(system, user, 0.7, 200).whenComplete((text, error) -> p.getServer().execute(() -> {
+        Online.ask(system, user, 0.7, 200).whenComplete((text, error) -> p.getServer().execute(() -> {
             String reply = error != null || text == null ? "" : tidy(text);
             if (reply.isEmpty() || reply.length() > 260) reply = fallback;
             SAID.put(p.getUUID(), reply);

@@ -12,12 +12,14 @@ public final class NamedMindTests {
 
     static NamedMind.Moment moment(NamedProxy who, NamedMind.Terms terms, List<String[]> turns) {
         return new NamedMind.Moment(who, "Sam", terms, terms == NamedMind.Terms.PARTNER ? "kill three villagers (1 of 3 done)" : "", false, false, 0, turns.size(),
-                List.of("they like foxes"), turns, "You are both out in the open, in the forest. It's night. They have an iron axe in their hand. They look all right.", "");
+                List.of("they like foxes"), turns, "You are both out in the open, in the forest. It's night. They have an iron axe in their hand. They look all right.", "", NamedMind.Heart.NONE,
+                new NamedMind.Life("", List.of("yesterday, they gave you a pie"), "chest (3 steps north)", "", "2 apples", "", "", "", List.of("a minute ago: a zombie hurt Sam"), "they'll ask about the pie",
+                        List.of("the zombie: you'd win, and it'd hurt"), terms == NamedMind.Terms.PARTNER || terms == NamedMind.Terms.COMPANY ? Deed.ALL : List.of(), null));
     }
 
     private static NamedMind.Moment hunting(NamedProxy who, int doubts, List<String[]> turns) {
         return new NamedMind.Moment(who, "Sam", NamedMind.Terms.HUNTING, "", false, false, 0, turns.size(), List.of(), turns, "You are both out in the open. It's night.", "",
-                new NamedMind.Heart("", NamedMind.Romance.NEVER, doubts, null, null));
+                new NamedMind.Heart("", NamedMind.Romance.NEVER, doubts, null, null), NamedMind.Life.NONE);
     }
 
 
@@ -40,7 +42,7 @@ public final class NamedMindTests {
             for (NamedMind.Terms t : NamedMind.Terms.values()) {
                 String s = NamedMind.system(moment(who, t, List.of()), "hi");
                 if (!s.contains(p.about("who")) || !s.contains("never tell them to hurt or kill themselves")) return who.name + "'s mind isn't all there";
-                if (s.contains("wait (stop here") != (t == NamedMind.Terms.PARTNER || t == NamedMind.Terms.COMPANY)) return "only a partner does as they're asked: " + who.name;
+                if (s.contains("- wait: stop here") != (t == NamedMind.Terms.PARTNER || t == NamedMind.Terms.COMPANY)) return "only a partner does as they're asked: " + who.name;
             }
             for (String m : new String[]{"hi", "who are you?", "what happened to your family", "i built a house today", "do you like cake?", "(nobody has said anything)"}) {
                 String line = NamedMind.own(moment(who, NamedMind.Terms.PARTNER, new ArrayList<>()), m, r).line();
@@ -68,11 +70,11 @@ public final class NamedMindTests {
 
         // what the AI sends back, tidied
         var a = NamedMind.parse("{\"does\":\"He shrugs\",\"says\":\"Fine. It's NOT my axe.\",\"feeling\":9,\"action\":\"dance\",\"remember\":\"\"}", Personas.Mode.SPEAKS, 170);
-        if (!a.does().equals("shrugs.") || !a.says().equals("fine. it's NOT my axe.") || a.feeling() != 3 || !a.action().equals("none") || a.remember() != null) return "tidying: " + a;
+        if (!a.does().equals("shrugs.") || !a.words().equals("fine. it's NOT my axe.") || a.feeling() != 3 || !a.action().equals("none") || a.remember() != null) return "tidying: " + a;
         a = NamedMind.parse("{\"does\":\"nods\",\"says\":\"yes\",\"feeling\":0,\"action\":\"wait\"}", Personas.Mode.SILENT, 170);
         if (!a.says().isEmpty() || !a.action().equals("wait")) return "the silent ones never speak: " + a;
         for (String fine : new String[]{"my dog is a good dog.", "the forest is cold. i want my coat.", "no time. there's a zombie."}) {
-            if (!NamedMind.parse("{\"says\":\"" + fine + "\"}", Personas.Mode.SPEAKS, 170).says().equals(fine)) return "that's fine to say: " + fine;
+            if (!NamedMind.parse("{\"says\":\"" + fine + "\"}", Personas.Mode.SPEAKS, 170).words().equals(fine)) return "that's fine to say: " + fine;
         }
         for (String bad : new String[]{"{\"says\":\"\",\"does\":\"\"}", "{\"says\":\"as an ai i can't\"}", "{\"says\":\"loneliness is a quiet echo\"}",
                 "{\"says\":\"i understand the fear, but the night is ours to claim\"}"}) {
@@ -82,6 +84,27 @@ public final class NamedMindTests {
                 // their own words instead
             }
         }
+        // it thinks it through, says more than one thing, and gets up and does something about it
+        a = NamedMind.parse("{\"thinking\":{\"why\":\"they're cold\",\"could\":[\"laugh -> they'd go off me\",\"get wood -> they'd sit with me\"],\"so\":\"the wood\"},\"says\":[\"Wait.\",\"I'll get some wood.\",\"loneliness is a quiet echo\"],"
+                + "\"does\":\"\",\"body\":\"nod\",\"mood\":\"Tired.\",\"do\":[{\"act\":\"fetch\",\"what\":\"The Oak Logs\"},{\"act\":\"fly\",\"what\":\"\"},{\"act\":\"sit\"}],\"expect\":\"they'll thank me\"}", Personas.Mode.SPEAKS, 170);
+        if (a.says().size() != 2 || a.deeds().size() != 2 || !a.deeds().get(0).equals(new Deed("fetch", "the oak logs")) || !a.body().equals("nod") || !a.mood().equals("tired")
+                || !a.expect().equals("they'll thank me")) return "thinking it through: " + a;
+        if (!NamedMind.parse("{\"says\":[],\"does\":\"\"}", Personas.Mode.SPEAKS, 170, 3, true).says().isEmpty()) return "they may keep quiet";
+        String knows = NamedMind.system(moment(NamedProxy.TOBY, NamedMind.Terms.PARTNER, List.of()), "hi");
+        for (String must : List.of("WHAT WOULD COME OF IT", "LATELY", "they'll ask about the pie", "chest (3 steps north)", "\"could\"")) if (!knows.contains(must)) return "it isn't told: " + must;
+        String[][] asks = {{"sit down with me", "sit", ""}, {"bring me some bread", "fetch", "bread"}, {"can you get me the oak logs please", "fetch", "oak logs"}, {"give me an apple", "give", "apple"},
+                {"take me to the village", "lead", "village"}, {"take me home", "lead", "home"}, {"check north", "scout", "north"}, {"hide!", "hide", ""}, {"kill the zombie", "fight", "zombie"},
+                {"stop fighting", "stop", ""}, {"back off a bit", "back", ""}, {"find us some food", "food", ""}, {"go to the campfire", "go", "campfire"}, {"wait here", "wait", ""}};
+        for (String[] q : asks) {
+            var got = Deed.asked(q[0]);
+            if (got.size() != 1 || !got.get(0).equals(new Deed(q[1], q[2]))) return "'" + q[0] + "' asks for " + q[1] + " " + q[2] + ", not " + got;
+        }
+        for (String no : new String[]{"i sat down for a bit", "why did you run", "don't run", "give me a break", "i get scared here", "nice weather"}) if (!Deed.asked(no).isEmpty()) return "'" + no + "' asks for nothing, not " + Deed.asked(no);
+        for (String[] k : new String[][]{{"gsk_x", "Groq"}, {"sk-or-v1-x", "OpenRouter"}, {"AIzax", "Google Gemini"}, {"nvapi-x", "NVIDIA"}, {"https://api.example.com/v1/ k", "api.example.com"}, {"http://localhost:11434/v1", "localhost"}}) {
+            String[] at = Online.place(k[0]);
+            if (at == null || !at[1].equals(k[1])) return "whose key is " + k[0];
+        }
+        if (Online.place("http://example.com/v1 k") != null || Online.place("something") != null) return "a key sent who knows where";
         // what gets through to them, with no AI to judge it: each their own way in, the same words only once, and begging's another matter
         for (NamedProxy who : NamedProxy.values()) {
             var m = hunting(who, 0, List.of());
@@ -106,4 +129,5 @@ public final class NamedMindTests {
         if (Memories.fit("they live in 221 baker street") != null || Memories.fit("they like foxes") == null) return "what's fit to remember";
         return null;
     }
+
 }

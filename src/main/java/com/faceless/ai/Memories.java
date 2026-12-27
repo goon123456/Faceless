@@ -83,6 +83,11 @@ public final class Memories {
         return f.length() < 3 || f.length() > 90 || !safe(f) || f.equals("none") || f.equals("nothing") ? null : f;
     }
 
+    /** Nothing in it that could be somebody's address, number, age or a link. */
+    static boolean harmless(String s) {
+        return safe(s.toLowerCase(Locale.ROOT));
+    }
+
     /** Are these the same thing said two ways? */
     public static boolean same(String a, String b) {
         String x = " " + gist(a) + " ", y = " " + gist(b) + " ";

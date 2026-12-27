@@ -49,7 +49,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
  * He writes back. Signs left near where you sleep get a sign in reply, and once he's shown himself (and
  * knows you a little) he listens to what you say in chat.
  *
- * Everything he's told goes through {@link FacelessAI}, which uses the Groq key if there is one and
+ * Everything he's told goes through {@link FacelessAI}, which uses a key to one of the services (ai/Online) if there is one and
  * his hand-written lines if not. Real distress always gets the gentle out-of-character answer.
  */
 public final class Correspondence {

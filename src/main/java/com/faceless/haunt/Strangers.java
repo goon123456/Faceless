@@ -248,7 +248,7 @@ public final class Strangers {
             Correspondence.later(player, wait, p -> say(p, name, reply));
             return true;
         }
-        com.faceless.ai.Groq.ask(persona(name, wrongness(life)), message, 0.8, 60).whenComplete((text, error) -> player.getServer().execute(() -> {
+        com.faceless.ai.Online.ask(persona(name, wrongness(life)), message, 0.8, 60).whenComplete((text, error) -> player.getServer().execute(() -> {
             String reply = error != null || text == null || text.isBlank() || text.length() > 90 ? answer(message, life, player.getRandom())
                     : text.trim().toLowerCase(java.util.Locale.ROOT).replace("\"", "");
             Correspondence.later(player, wait, p -> say(p, name, reply));

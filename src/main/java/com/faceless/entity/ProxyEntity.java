@@ -25,7 +25,6 @@ import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
-import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
 import net.minecraft.world.entity.ai.goal.MoveTowardsRestrictionGoal;
 import net.minecraft.world.entity.ai.goal.OpenDoorGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
@@ -71,8 +70,8 @@ public class ProxyEntity extends Monster {
     private static final double[] PACE = {0.94, 1.0, 0.9, 0.96, 1.0, 1.03};
     private static final EntityDataAccessor<Integer> MANNER = SynchedEntityData.defineId(ProxyEntity.class, EntityDataSerializers.INT);
 
-    /** What they're doing with themselves at camp: nothing, hands out to the fire, sat whittling a stick, sat on the ground. */
-    public static final byte NOTHING = 0, WARMING = 1, CARVING = 2, SITTING = 3;
+    /** What they're doing with themselves at camp: nothing, hands out to the fire, sat whittling a stick, sat on the ground; or keeping low. */
+    public static final byte NOTHING = 0, WARMING = 1, CARVING = 2, SITTING = 3, CROUCHING = 4;
     private static final EntityDataAccessor<Byte> DOING = SynchedEntityData.defineId(ProxyEntity.class, EntityDataSerializers.BYTE);
     /** Which of the named ones this is (see {@link NamedProxy}); 0 for nobody in particular. */
     private static final EntityDataAccessor<Integer> WHO = SynchedEntityData.defineId(ProxyEntity.class, EntityDataSerializers.INT);
@@ -80,6 +79,8 @@ public class ProxyEntity extends Monster {
     private static final byte STROKE = 110;
     /** (To everyone watching: they cringe from the one who hit them, and say sorry.) */
     private static final byte SORRY = 111;
+    /** (To everyone watching: a nod, a shake of the head, a shrug, a wave, pointing at what they're looking at, come on, here you are.) */
+    public static final byte NOD = 112, SHAKE = 113, SHRUG = 114, WAVE = 115, POINT = 116, BECKON = 117, OFFER = 118;
 
     /** How long they hold it against one of their own who hit them (from the last blow). */
     public static final int GRUDGE_TICKS = 2400;
@@ -89,7 +90,9 @@ public class ProxyEntity extends Monster {
     // What a watcher's game keeps of them, to draw them by (only ever counted there): how far into each of these they
     // are, 0..1, now and a tick ago; and when (by their own age) they last saw someone to go for, and last cut the stick.
     public float hunt, huntO, sit, sitO, warm, warmO, carve, carveO;
-    public int noticedAt = -1000, strokeAt = -1000, sorryAt = -1000;
+    public int noticedAt = -1000, strokeAt = -1000, sorryAt = -1000, gestureAt = -1000;
+    public byte gesture;
+    public float crouch, crouchO;
     /** Until when (by their own age) they stand there being sorry, to whom, and when they last said so. */
     private int sorryUntil, sorrySaidAt = -1000, sorryLine;
     @Nullable
@@ -219,6 +222,11 @@ public class ProxyEntity extends Monster {
         setDropChance(EquipmentSlot.OFFHAND, 0f);
     }
 
+    /** Something they do with their hands, or their head: one of {@link #NOD} .. {@link #OFFER}. */
+    public void gesture(byte which) {
+        if (!level().isClientSide && isAlive()) level().broadcastEntityEvent(this, which);
+    }
+
     public int skin() {
         return entityData.get(SKIN);
     }
@@ -241,8 +249,9 @@ public class ProxyEntity extends Monster {
             }
         });
         goalSelector.addGoal(1, new Named.Hold(this));
-        goalSelector.addGoal(2, new MeleeAttackGoal(this, 1.15, false));
-        goalSelector.addGoal(3, new Named.Follow(this));
+        goalSelector.addGoal(2, new Duel(this));
+        goalSelector.addGoal(3, new Errand.Run(this));
+        goalSelector.addGoal(3, new Beside(this));
         goalSelector.addGoal(4, new MoveTowardsRestrictionGoal(this, 0.8));
         goalSelector.addGoal(5, new CampLife(this));
         goalSelector.addGoal(5, new WaterAvoidingRandomStrollGoal(this, 0.7));
@@ -383,6 +392,9 @@ public class ProxyEntity extends Monster {
     @Override
     public boolean killedEntity(ServerLevel level, LivingEntity dead) {
         if (dead instanceof ServerPlayer p) forgive(p); // (that's settled)
+        if (named != null && !(dead instanceof ServerPlayer) && named.partner() != null) {
+            com.faceless.haunt.NamedTalk.killed(named.partner(), this, dead);
+        }
         return super.killedEntity(level, dead);
     }
 
@@ -408,6 +420,8 @@ public class ProxyEntity extends Monster {
         sit = toward(sit, doing == SITTING || doing == CARVING, 0.07f, 0.11f);
         warmO = warm;
         warm = toward(warm, doing == WARMING, 0.08f, 0.12f);
+        crouchO = crouch;
+        crouch = toward(crouch, doing == CROUCHING, 0.12f, 0.12f);
         carveO = carve;
         carve = toward(carve, doing == CARVING, 0.08f, 0.14f);
     }
@@ -420,6 +434,10 @@ public class ProxyEntity extends Monster {
     public void handleEntityEvent(byte id) {
         if (id == STROKE) strokeAt = tickCount;
         else if (id == SORRY) sorryAt = tickCount;
+        else if (id >= NOD && id <= OFFER) {
+            gesture = id;
+            gestureAt = tickCount;
+        }
         else super.handleEntityEvent(id);
     }
 

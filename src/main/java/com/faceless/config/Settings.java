@@ -82,6 +82,7 @@ public final class Settings {
         CompoundTag keys = new CompoundTag();
         keys.putBoolean(Secrets.GROQ, Secrets.has(Secrets.GROQ));
         keys.putBoolean(Secrets.OPENAI, Secrets.has(Secrets.OPENAI));
+        keys.putBoolean(Secrets.FREE, Secrets.has(Secrets.FREE));
         keys.putBoolean(Secrets.ASSEMBLY, Secrets.has(Secrets.ASSEMBLY));
         state.put("keys", keys);
         return state;
@@ -101,14 +102,24 @@ public final class Settings {
         String status = "";
         if (what.startsWith("key:")) {
             String which = what.substring(4);
-            if (which.equals(Secrets.GROQ) || which.equals(Secrets.OPENAI) || which.equals(Secrets.ASSEMBLY)) {
+            if (which.equals(Secrets.GROQ) || which.equals(Secrets.OPENAI) || which.equals(Secrets.FREE) || which.equals(Secrets.ASSEMBLY)) {
                 Secrets.set(which, arg);
                 status = arg.isBlank() ? "Key removed." : "Key saved. It won't be shown again.";
+                if (!arg.isBlank() && !which.equals(Secrets.ASSEMBLY)) {
+                    status = "Key saved. Trying it out: the answer comes up in chat.";
+                    test(player);
+                }
             }
         } else if (what.startsWith("set:")) {
             status = set(what.substring(4), arg) ? "Saved." : "That can't be set to that.";
         }
         return state(status);
+    }
+
+    /** Tries the services out, and tells whoever asked how it went. */
+    public static void test(ServerPlayer player) {
+        var server = player.getServer();
+        com.faceless.ai.Online.test(line -> server.execute(() -> player.sendSystemMessage(net.minecraft.network.chat.Component.literal(line).withStyle(net.minecraft.ChatFormatting.GRAY))));
     }
 
     /** Sets the option called {@code id} from {@code value} ("true"/"false", or a number in range). */

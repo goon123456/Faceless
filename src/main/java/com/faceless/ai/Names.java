@@ -21,7 +21,7 @@ import net.minecraft.server.level.ServerPlayer;
 /**
  * He listens to what people call each other. When someone in voice chat calls a friend by their real name ("Tim, come
  * here"), he works out who was meant, and once he's heard it enough to be sure, that's what he calls them too. Working
- * out who a name belongs to takes the AI (a Groq key) and what was said as text (a speech-to-text key); without them he
+ * out who a name belongs to takes the AI (a key to one of the services) and what was said as text (a speech-to-text key); without them he
  * only knows the names people tell him themselves.
  */
 public final class Names {
@@ -106,7 +106,7 @@ public final class Names {
         body.add("response_format", format);
         UUID speakerId = speaker.getUUID();
         var server = speaker.getServer();
-        Groq.chat(body, 12).whenComplete((content, error) -> {
+        Online.chat(body, 12, true).whenComplete((content, error) -> {
             if (error != null || content == null) return;
             server.execute(() -> {
                 try {

@@ -939,6 +939,93 @@ public class FacelessGameTests {
         });
     }
 
+    /** Asked to do things, they do them: bread out of a chest, sitting down, standing guard, walking at your side; and not something plainly stupid. */
+    @GameTest(template = "empty", batch = "errands", timeoutTicks = 1500)
+    public static void namedOnesDoThings(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        var server = level.getServer();
+        com.faceless.haunt.NamedProxies.reset(server);
+        BlockPos at = helper.absolutePos(new BlockPos(2, 1, 2));
+        var forced = new java.util.ArrayList<net.minecraft.world.level.ChunkPos>();
+        for (int cx = -1; cx <= 2; cx++) for (int cz = -1; cz <= 1; cz++) {
+            var ch = new net.minecraft.world.level.ChunkPos((at.getX() >> 4) + cx, (at.getZ() >> 4) + cz);
+            if (level.setChunkForced(ch.x, ch.z, true)) forced.add(ch);
+        }
+        ServerPlayer player = survivalPlayer(level, "Asker", at);
+        player.setInvulnerable(true);
+        // (only the ones that weren't in the way)
+        BlockPos box = at.offset(5, 0, 3);
+        level.setBlock(box, net.minecraft.world.level.block.Blocks.CHEST.defaultBlockState(), 3);
+        ((net.minecraft.world.level.block.entity.ChestBlockEntity) level.getBlockEntity(box)).setItem(4, new ItemStack(net.minecraft.world.item.Items.BREAD, 3));
+        var mobs = new java.util.ArrayList<net.minecraft.world.entity.Entity>();
+        Runnable done = () -> {
+            for (var m : mobs) m.discard();
+            for (var i : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(at).inflate(40))) i.discard();
+            if (level.getBlockEntity(box) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity c) c.clearContent();
+            level.removeBlock(box, false);
+            for (var ch : forced) level.setChunkForced(ch.x, ch.z, false);
+            server.getPlayerList().remove(player);
+            com.faceless.haunt.NamedProxies.reset(server);
+        };
+        java.util.function.BiConsumer<Boolean, String> must = (ok, what) -> {
+            if (!ok) done.run();
+            helper.assertTrue(ok, what);
+        };
+        var toby = com.faceless.haunt.NamedProxies.spawn(level, com.faceless.entity.NamedProxy.TOBY, at.east(3), null, null);
+        toby.named().hangAbout(player, 4000);
+        helper.runAfterDelay(50, () -> com.faceless.haunt.NamedTalk.hear(player, toby, "can you get me some bread please"));
+        var got = new boolean[1];
+        helper.onEachTick(() -> {
+            if (got[0] || helper.getTick() > 420) return;
+            for (var i : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, player.getBoundingBox().inflate(6), i -> i.getItem().is(net.minecraft.world.item.Items.BREAD))) got[0] = true;
+            got[0] |= player.getInventory().countItem(net.minecraft.world.item.Items.BREAD) > 0;
+        });
+        helper.runAfterDelay(420, () -> {
+            must.accept(got[0], "the bread's fetched out of the chest: he's " + toby.named().doing() + ", carrying " + toby.named().pockets() + ", " + toby.distanceTo(player) + " off");
+            must.accept(((net.minecraft.world.level.block.entity.ChestBlockEntity) level.getBlockEntity(box)).isEmpty(), "and it isn't in the chest as well");
+            com.faceless.haunt.NamedTalk.hear(player, toby, "sit down with me");
+        });
+        helper.runAfterDelay(500, () -> {
+            must.accept(toby.doing() == com.faceless.entity.ProxyEntity.SITTING, "he sits when he's asked to");
+            // off they go: he gets up and comes along
+            com.faceless.haunt.NamedTalk.hear(player, toby, "come on, let's go");
+        });
+        for (int i = 0; i < 60; i++) {
+            int n = i;
+            helper.runAfterDelay(580 + i, () -> player.teleportTo(at.getX() + 0.5 + n * 0.2, at.getY(), at.getZ() + 0.5));
+        }
+        helper.runAfterDelay(660, () -> {
+            double d = toby.distanceTo(player);
+            must.accept(toby.doing() == com.faceless.entity.ProxyEntity.NOTHING && d < 6.5 && d > 0.8, "and walks with them: " + d + " off, " + toby.doing());
+            com.faceless.haunt.NamedTalk.hear(player, toby, "guard this place");
+        });
+        helper.runAfterDelay(740, () -> {
+            must.accept(toby.named().waiting(), "he stays to guard it");
+            var zombie = net.minecraft.world.entity.EntityType.ZOMBIE.create(level);
+            zombie.setNoAi(true);
+            zombie.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(net.minecraft.world.item.Items.LEATHER_HELMET));
+            zombie.moveTo(toby.getX() + 5, toby.getY(), toby.getZ());
+            level.addFreshEntity(zombie);
+            mobs.add(zombie);
+        });
+        helper.runAfterDelay(940, () -> {
+            must.accept(!mobs.get(0).isAlive(), "and nothing gets past him");
+            var creeper = net.minecraft.world.entity.EntityType.CREEPER.create(level);
+            creeper.setNoAi(true);
+            creeper.moveTo(player.getX() + 3, player.getY(), player.getZ());
+            level.addFreshEntity(creeper);
+            mobs.add(creeper);
+            com.faceless.haunt.NamedTalk.hear(player, toby, "follow me");
+            toby.named().waitHere(false);
+            com.faceless.haunt.NamedTalk.hear(player, toby, "kill the creeper");
+        });
+        helper.runAfterDelay(1000, () -> {
+            must.accept(toby.getTarget() != mobs.get(1), "but he won't set off a creeper with them stood next to it");
+            done.run();
+            helper.succeed();
+        });
+    }
+
     /**
      * A partner's share of the work: his mark on a tree, a page, a sign, a thing out of a chest, the makings of a circle, a
      * villager; half of it and no more, only while you're dressed for it, and never put where there's anything but air.

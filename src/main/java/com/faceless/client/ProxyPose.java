@@ -330,7 +330,72 @@ public final class ProxyPose {
             a.headX += (0.12f + 0.05f * push) * carve;
         }
 
+        float low = Ease.smooth(Mth.lerp(partial, p.crouchO, p.crouch));
+        if (low > 0f) {
+            // keeping low: down on one knee, near enough, and peering out from under
+            a.drop += 5.2f * low;
+            a.lean += (0.42f + 0.03f * Mth.sin(clock * 0.07f)) * low;
+            a.rLegX -= (side > 0f ? 1.25f : -0.95f) * low;
+            a.lLegX -= (side > 0f ? -0.95f : 1.25f) * low;
+            a.headX -= 0.3f * low;
+            a.oArmX -= 0.55f * low * (1f - strike);
+            a.oArmIn += 0.25f * low * (1f - strike);
+        }
+        gesture(a, p, age - p.gestureAt, 1f - strike);
+
         apply(m, a, right);
+    }
+
+    /** What they mean by it: a nod, a shrug, an arm put out to point at the thing. {@code t}: how long since it started. */
+    private static void gesture(Add a, ProxyEntity p, float t, float hands) {
+        if (t < 0f || t > 60f) return;
+        switch (p.gesture) {
+            case ProxyEntity.NOD -> {
+                float on = in(t, 3f, 20f, 6f);
+                a.headX += (0.16f + 0.24f * Mth.sin(t * 0.62f)) * on;
+            }
+            case ProxyEntity.SHAKE -> a.headY += 0.42f * Mth.sin(t * 0.55f) * in(t, 4f, 24f, 7f);
+            case ProxyEntity.SHRUG -> {
+                float on = in(t, 5f, 16f, 8f);
+                a.rShoulder -= 1.4f * on;
+                a.lShoulder -= 1.4f * on;
+                a.headZ += 0.16f * on;
+                a.oArmX -= 0.55f * on * hands;
+                a.kArmX -= 0.35f * on * hands;
+                a.oArmOut += 0.42f * on * hands;
+                a.kArmOut += 0.32f * on * hands;
+            }
+            case ProxyEntity.WAVE -> {
+                float on = in(t, 6f, 32f, 8f);
+                a.oArmX -= 2.45f * on * hands;
+                a.oArmOut += (0.35f + 0.28f * Mth.sin(t * 0.55f)) * on * hands;
+            }
+            case ProxyEntity.POINT -> {
+                float on = in(t, 5f, 34f, 9f);
+                a.oArmX -= 1.5f * on * hands;
+                a.oArmIn += 0.08f * on * hands;
+                a.headOut += 0.4f * on;
+                a.lean += 0.06f * on;
+            }
+            case ProxyEntity.BECKON -> {
+                float on = in(t, 6f, 34f, 8f);
+                a.oArmX -= (1.35f + 0.42f * Mth.sin(t * 0.42f)) * on * hands;
+                a.oArmIn += 0.2f * on * hands;
+            }
+            case ProxyEntity.OFFER -> {
+                float on = in(t, 5f, 18f, 8f);
+                a.oArmX -= 1.2f * on * hands;
+                a.oArmIn += 0.2f * on * hands;
+                a.lean += 0.12f * on;
+                a.headX += 0.1f * on;
+            }
+            default -> {}
+        }
+    }
+
+    /** Up over {@code up} ticks, held till {@code until}, and let go over {@code down}. */
+    private static float in(float t, float up, float until, float down) {
+        return Ease.smooth(Ease.span(t, 0f, up)) * (1f - Ease.smooth(Ease.span(t, until, until + down)));
     }
 
     /**

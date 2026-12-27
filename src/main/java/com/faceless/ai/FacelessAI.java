@@ -20,7 +20,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
- * His voice. With a Groq key he writes his own replies, knowing what he knows (his lore, where you are,
+ * His voice. With a key to any of the services (ai/Online) he writes his own replies, knowing what he knows (his lore, where you are,
  * what has happened between you lately, what he remembers about you) and choosing what to do about it;
  * without one, or if anything goes wrong, his built-in mind answers (FallbackReplies). Replies always
  * arrive on the server thread.
@@ -56,7 +56,7 @@ public final class FacelessAI {
     private static volatile boolean warnedOnce;
 
     public static boolean enabled() {
-        return !FacelessConfig.groqKey().isEmpty() || !FacelessConfig.openaiKey().isEmpty();
+        return Online.any();
     }
 
     /**
@@ -91,7 +91,7 @@ public final class FacelessAI {
         List<String> actions = channel == Channel.CHAT || channel == Channel.VOICE || channel == Channel.TERSE
                 ? TalkActions.allowed(player) : List.of();
         JsonObject body = request(player, author, channel, text, actions, true);
-        Groq.chat(body, 15).whenComplete((content, error) -> {
+        Online.chat(body, 15, false).whenComplete((content, error) -> {
             Reply reply = null;
             try {
                 if (error != null) throw error;
@@ -130,7 +130,7 @@ public final class FacelessAI {
         }
         LAST_CALL.put(player.getUUID(), now);
         JsonObject body = request(player, player.getGameProfile().getName(), channel, brief, List.of(), false);
-        Groq.chat(body, 20).whenComplete((content, error) -> {
+        Online.chat(body, 20, true).whenComplete((content, error) -> {
             String text = null;
             try {
                 if (error == null) text = parse(content, channel).text();

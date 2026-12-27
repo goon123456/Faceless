@@ -14,6 +14,8 @@ public final class FacelessConfig {
     public static final ModConfigSpec.ConfigValue<String> OPENAI_API_KEY;
 
     public static final ModConfigSpec.ConfigValue<String> OPENAI_MODEL;
+    public static final ModConfigSpec.ConfigValue<String> FREE_API_KEY;
+    public static final ModConfigSpec.ConfigValue<String> FREE_MODEL;
     public static final ModConfigSpec.ConfigValue<String> GROQ_MODEL;
     public static final ModConfigSpec.ConfigValue<String> ASSEMBLYAI_API_KEY;
     public static final ModConfigSpec.BooleanValue LISTEN_TO_CHAT;
@@ -58,11 +60,16 @@ public final class FacelessConfig {
         GROQ_MODEL = b.comment("Groq model name (console.groq.com/docs/models), or \"auto\" to use the best one Groq offers.",
                         "A model Groq has retired is skipped automatically.")
                 .define("groqModel", "auto");
-        OPENAI_API_KEY = b.comment("OpenAI (ChatGPT) API key (platform.openai.com/api-keys). Optional: a second service for generated text.",
-                        "Used when Groq is busy, fails or has no key, so there are fewer gaps in conversation.")
+        OPENAI_API_KEY = b.comment("OpenAI (ChatGPT) API key (platform.openai.com/api-keys). Paid, and the best of the services: asked first when it is set.")
                 .define("openaiApiKey", "");
-        OPENAI_MODEL = b.comment("OpenAI model name to use with that key.")
-                .define("openaiModel", "gpt-4o-mini");
+        OPENAI_MODEL = b.comment("OpenAI model name to use with that key, or \"auto\" for the best one (and a cheap one for small things).")
+                .define("openaiModel", "auto");
+        FREE_API_KEY = b.comment("A key to a free service. Which one is told from the key: Google Gemini (aistudio.google.com/apikey), OpenRouter (openrouter.ai/keys)",
+                        "or NVIDIA (build.nvidia.com). For any other that answers like OpenAI's, or a model on your own computer, put its address",
+                        "first, then a space, then the key: \"https://api.example.com/v1 yourkey\" or just \"http://localhost:11434/v1\".")
+                .define("freeApiKey", "");
+        FREE_MODEL = b.comment("Model name to use with that key, or \"auto\" for the best free one it has.")
+                .define("freeModel", "auto");
         ASSEMBLYAI_API_KEY = b.comment("AssemblyAI API key (assemblyai.com/dashboard). Enables speech-to-text for voice chat.")
                 .define("assemblyAiApiKey", "");
         LISTEN_TO_CHAT = b.comment("Allow replies to chat messages.")
@@ -254,6 +261,11 @@ public final class FacelessConfig {
     public static String openaiKey() {
         String kept = Secrets.get(Secrets.OPENAI);
         return !kept.isEmpty() ? kept : SPEC.isLoaded() ? OPENAI_API_KEY.get().trim() : "";
+    }
+
+    public static String freeKey() {
+        String kept = Secrets.get(Secrets.FREE);
+        return !kept.isEmpty() ? kept : SPEC.isLoaded() ? FREE_API_KEY.get().trim() : "";
     }
 
     public static String groqKey() {

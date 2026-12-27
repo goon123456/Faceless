@@ -26,8 +26,9 @@ import net.neoforged.neoforge.network.PacketDistributor;
  */
 public class SettingsScreen extends Screen {
     private static final String[][] KEYS = {
-            {"groq", "Groq key", "He writes his own replies. console.groq.com/keys"},
-            {"openai", "ChatGPT (OpenAI) key", "Used when Groq is busy or fails. platform.openai.com/api-keys"},
+            {"openai", "ChatGPT (OpenAI) key", "Paid, and the best: asked first. platform.openai.com/api-keys"},
+            {"free", "Free AI key", "Google Gemini: aistudio.google.com/apikey  OpenRouter: openrouter.ai/keys  NVIDIA: build.nvidia.com. Any other: its address, a space, then the key."},
+            {"groq", "Groq key (free)", "Asked when the others can't answer. console.groq.com/keys"},
             {"assembly", "AssemblyAI key", "He understands what's said in voice chat. assemblyai.com/dashboard"}};
     private static final int PER_PAGE = 8;
 
@@ -36,7 +37,7 @@ public class SettingsScreen extends Screen {
     private boolean keysPage;
     private int page;
     private final EditBox[] boxes = new EditBox[KEYS.length];
-    private final String[] typed = {"", "", ""};
+    private final String[] typed = {"", "", "", ""};
 
     public SettingsScreen(@Nullable Screen parent) {
         super(Component.literal("Ambient Woods"));
@@ -79,9 +80,9 @@ public class SettingsScreen extends Screen {
             CompoundTag keys = state.getCompound("keys");
             for (int i = 0; i < KEYS.length; i++) {
                 final int k = i;
-                int y = top + 14 + i * 44;
+                int y = top + 14 + i * 36;
                 EditBox box = new EditBox(font, cx - 150, y, 196, 18, Component.literal(KEYS[i][1]));
-                box.setMaxLength(200);
+                box.setMaxLength(400);
                 // (a password: what's typed shows as dots, here and nowhere else)
                 box.setFormatter((text, from) -> FormattedCharSequence.forward("\u2022".repeat(text.length()), Style.EMPTY));
                 box.setValue(typed[i]);
@@ -150,10 +151,10 @@ public class SettingsScreen extends Screen {
             CompoundTag keys = state.getCompound("keys");
             for (int i = 0; i < KEYS.length; i++) {
                 boolean set = keys.getBoolean(KEYS[i][0]);
-                g.drawString(font, KEYS[i][1], cx - 150, top + 2 + i * 44, 0xFFFFFF);
-                g.drawString(font, set ? "set" : "not set", cx - 150 + font.width(KEYS[i][1]) + 8, top + 2 + i * 44, set ? 0x80FF80 : 0xA0A0A0);
+                g.drawString(font, KEYS[i][1], cx - 150, top + 2 + i * 36, 0xFFFFFF);
+                g.drawString(font, set ? "set" : "not set", cx - 150 + font.width(KEYS[i][1]) + 8, top + 2 + i * 36, set ? 0x80FF80 : 0xA0A0A0);
             }
-            g.drawCenteredString(font, "Keys are kept with this world, hidden. They are never shown again.", cx, top + 14 + KEYS.length * 44, 0xA0A0A0);
+            g.drawCenteredString(font, "Keys are kept with this world, hidden. They are never shown again.", cx, top + 14 + KEYS.length * 36, 0xA0A0A0);
         } else {
             ListTag opts = state.getList("opts", Tag.TAG_COMPOUND);
             for (int i = page * PER_PAGE, row = 0; i < opts.size() && row < PER_PAGE; i++, row++) {

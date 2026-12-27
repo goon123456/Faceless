@@ -302,6 +302,7 @@ public final class Bonds extends SavedData {
             e.named().goHome();
         });
         com.faceless.ai.Events.note(p, "named", who.name + " was sent to kill them, and let them go");
+        NamedTalk.lived(p, who, "you were sent to kill them, and they talked you out of it");
         changed(p);
     }
 
@@ -427,6 +428,7 @@ public final class Bonds extends SavedData {
         all(p).forEach((other, o) -> {
             if (other != who && o.love) o.jealous = true;
         });
+        NamedTalk.lived(p, who, "you told each other how you feel, and you've been together since");
         feel(p, "You and " + who.name + " are together.");
         com.faceless.ai.Events.note(p, "named", who.name + ", one of your people, is in love with them, and they with " + who.name);
         changed(p);
@@ -446,6 +448,7 @@ public final class Bonds extends SavedData {
     public static void struck(ServerPlayer p, ProxyEntity e, int times) {
         NamedProxy who = e.who();
         closer(p, who, -6, false);
+        NamedTalk.lived(p, who, "they hit you, for no reason you could see");
         if (times < 3) {
             boolean quiet = who.line == null;
             Scenes.say(e, times == 1 ? quiet ? "*looks at where you hit them, and then at you." : "ow. what was that for?"
@@ -512,6 +515,7 @@ public final class Bonds extends SavedData {
         String what = held.getHoverName().getString().toLowerCase(Locale.ROOT);
         if (!p.getAbilities().instabuild) held.shrink(1);
         closer(p, who, best ? 5 : 2, false);
+        NamedTalk.lived(p, who, "they gave you " + what + (best ? ", which you love" : ""));
         NamedTalk.open(p, e);
         NamedTalk.think(p, e, "(they hold out " + what + " to you, as a present" + (best ? ". it's something you really like" : "") + ". you take it)", new Turn(null, "thanks", null));
         return true;

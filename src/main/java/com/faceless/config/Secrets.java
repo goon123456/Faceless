@@ -17,7 +17,7 @@ import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 
 /**
- * The keys to the online services (Groq, OpenAI, AssemblyAI), kept like passwords. They are not in the config file,
+ * The keys to the online services (ChatGPT, a free one, Groq, AssemblyAI), kept like passwords. They are not in the config file,
  * which anyone handed the pack could open: they live with the world (the server's own save, which players never get),
  * scrambled, and nothing ever shows them again once they've been typed in. Only whether each is set is ever told to
  * anyone, and only to the server's operators.
@@ -27,8 +27,8 @@ import net.neoforged.neoforge.event.server.ServerStoppedEvent;
  * save's files; it is not protection against someone who has both the save and this mod's code.
  */
 public final class Secrets extends SavedData {
-    public static final String GROQ = "groq", OPENAI = "openai", ASSEMBLY = "assembly";
-    private static final String[] ALL = {GROQ, OPENAI, ASSEMBLY};
+    public static final String GROQ = "groq", OPENAI = "openai", FREE = "free", ASSEMBLY = "assembly";
+    private static final String[] ALL = {GROQ, OPENAI, FREE, ASSEMBLY};
     private static final byte[] PEPPER = "ambientwoods.keys.v1/not-a-secret-on-its-own".getBytes(StandardCharsets.UTF_8);
     /** What the running server uses (empty until a world's started). */
     private static final Map<String, String> LIVE = new ConcurrentHashMap<>();
@@ -71,6 +71,7 @@ public final class Secrets extends SavedData {
             boolean moved = false;
             moved |= takeIn(GROQ, FacelessConfig.GROQ_API_KEY);
             moved |= takeIn(OPENAI, FacelessConfig.OPENAI_API_KEY);
+            moved |= takeIn(FREE, FacelessConfig.FREE_API_KEY);
             moved |= takeIn(ASSEMBLY, FacelessConfig.ASSEMBLYAI_API_KEY);
             if (moved) {
                 FacelessConfig.SPEC.save();

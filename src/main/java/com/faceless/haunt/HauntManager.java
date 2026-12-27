@@ -66,6 +66,7 @@ public final class HauntManager {
         if (player.level().dimension() == Level.OVERWORLD) PageManager.show(player, data, now);
         // (his people have minds of their own, whatever he's doing about you)
         Bonds.tick(player, data, now);
+        NamedTalk.tick(player, now);
         if (data.ending.stopsHaunting()) {
             Sanity.quiet(player);
             return;
@@ -592,6 +593,10 @@ public final class HauntManager {
                             return n;
                         })))
                 // The settings screen (the same one as Mods > this mod > Config).
+                .then(Commands.literal("ai").executes(ctx -> {
+                    com.faceless.config.Settings.test(ctx.getSource().getPlayerOrException());
+                    return 1;
+                }))
                 .then(Commands.literal("settings").executes(ctx -> {
                     ServerPlayer p = ctx.getSource().getPlayerOrException();
                     var state = com.faceless.config.Settings.allowed(p) ? com.faceless.config.Settings.state("") : com.faceless.config.Settings.nothing();
