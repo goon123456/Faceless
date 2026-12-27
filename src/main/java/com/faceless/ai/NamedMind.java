@@ -418,6 +418,9 @@ public final class NamedMind {
             if (!quiet) throw new IllegalStateException("empty reply");
         }
         if (!BODY.contains(body)) body = "";
+        // (fetching a thing is bringing it; and what they get up and do is there to be seen, without being told as well)
+        if (deeds.stream().anyMatch(d -> d.act().equals(Deed.FETCH) || d.act().equals(Deed.FOOD))) deeds.removeIf(d -> d.act().equals(Deed.GIVE));
+        if (!deeds.isEmpty() && !says.isEmpty()) does = "";
         return new Answer(List.copyOf(says), does, body, Math.max(-3, Math.min(3, feeling)), mood.length() > 30 ? "" : mood, List.copyOf(deeds),
                 remember.isEmpty() ? null : remember, Math.max(-1, Math.min(3, moved)), expect.length() > 160 ? "" : expect);
     }

@@ -553,7 +553,9 @@ public final class NamedTalk extends SavedData {
         all.setDirty();
         open(player, e);
         show(player, e, a);
-        act(player, e, a.deeds(), note);
+        // (having just brought them a thing, it doesn't go and bring it to them again)
+        boolean brought = note && message.contains("giv") && message.contains("them");
+        act(player, e, brought ? a.deeds().stream().filter(d -> !d.act().equals(Deed.GIVE) && !d.act().equals(Deed.FETCH)).toList() : a.deeds(), note);
         if (turn.after() != null) turn.after().run();
         if (hunting && !note && e.getTarget() == player) Bonds.heard(player, e, again ? Math.min(a.moved(), 0) : a.moved());
         chipIn(player, e, message, a);

@@ -78,6 +78,7 @@ public final class Secrets extends SavedData {
                 Faceless.LOGGER.info("Service keys found in the config file were moved into the world's protected store and removed from the file.");
             }
         }
+        com.faceless.ai.Online.warm();
     }
 
     private static boolean takeIn(String which, net.neoforged.neoforge.common.ModConfigSpec.ConfigValue<String> inFile) {

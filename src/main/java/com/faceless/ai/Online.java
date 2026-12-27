@@ -75,6 +75,11 @@ public final class Online {
         return had != null && had.same(kind, base, key, model) ? had : new Service(kind, name, base, key, model);
     }
 
+    /** Before anybody's said a word: finds out who's answering today (once in a while; costs next to nothing). */
+    public static void warm() {
+        for (Service s : services()) s.scout();
+    }
+
     /** Is there a key for any of them? */
     static boolean any() {
         return !FacelessConfig.openaiKey().isEmpty() || !FacelessConfig.groqKey().isEmpty() || place(FacelessConfig.freeKey()) != null;
@@ -141,7 +146,8 @@ public final class Online {
         }
         for (Service s : all) {
             long from = System.currentTimeMillis();
-            s.chat(request("Answer in one short sentence.", "Say hello.", 0.5, 60), from + 15_000L, false).whenComplete((text, error) -> tell.accept(error == null
+            s.fresh();
+            s.chat(request("Answer in one short sentence.", "Say hello.", 0.5, 60), from + 30_000L, false).whenComplete((text, error) -> tell.accept(error == null
                     ? s.name + " works (" + s.using + ", " + String.format(Locale.ROOT, "%.1f", (System.currentTimeMillis() - from) / 1000.0) + " seconds)."
                     : s.name + " doesn't work: " + (s.trouble.isEmpty() ? reason(error) : s.trouble) + "."));
         }

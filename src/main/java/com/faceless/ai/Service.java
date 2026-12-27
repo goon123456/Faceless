@@ -29,6 +29,7 @@ final class Service {
     enum Kind { OPENAI, GROQ, GEMINI, OPENROUTER, NVIDIA, OTHER }
 
     private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build();
+    private static final Pattern RETRY = Pattern.compile("retry in ([0-9.]+)s");
     private static final Pattern VERSION = Pattern.compile("(\\d+(?:\\.\\d+)?)");
 
     final Kind kind;
@@ -43,8 +44,12 @@ final class Service {
     private final Map<String, Long> busy = new ConcurrentHashMap<>();
     /** Models that say how many requests they've left, and how many there were to start with. */
     private final Map<String, int[]> left = new ConcurrentHashMap<>();
-    /** What this one won't take: 0: takes everything; 1: no temperature or effort; 2: nor being told to write JSON. */
-    private volatile int plain;
+    /** What a model won't take: 0: takes everything; 1: no temperature or effort; 2: nor being told to write JSON. */
+    private final Map<String, Integer> plain = new ConcurrentHashMap<>();
+    /** The model that's answering, and in good time: it's kept to till it lets us down ("" for none yet). */
+    private volatile String settled = "";
+    /** When the better ones were last tried, and when one last said it had had enough. */
+    private volatile long scoutedAt, limitedAt;
     /** It won't have the key: not worth asking again for a while. */
     private volatile long refusedUntil;
     volatile String using = "", trouble = "";
@@ -103,6 +108,7 @@ final class Service {
                     return Double.compare(version(b), version(a));
                 });
                 all.addAll(flash);
+                for (String m : av) if (m.contains("gemma") && talks(m)) all.add(m);
             } else {
                 // (on OpenRouter only the ones that cost nothing)
                 List<String> ok = new ArrayList<>();
@@ -116,12 +122,22 @@ final class Service {
         }
         long now = System.currentTimeMillis();
         all.removeIf(m -> gone.contains(m) || busy.getOrDefault(m, 0L) > now);
+        if (!small && wanted.isEmpty() && all.remove(settled)) all.add(0, settled);
         return all;
     }
 
     private static double version(String id) {
         Matcher m = VERSION.matcher(id);
         return m.find() ? Double.parseDouble(m.group(1)) : 0;
+    }
+
+    /** Whoever runs the place wants to know how it is now: not how it was a minute ago. */
+    void fresh() {
+        busy.clear();
+        refusedUntil = 0;
+        limitedAt = 0;
+        trouble = "";
+        settled = "";
     }
 
     /** Anything here that could answer just now? */
@@ -131,6 +147,8 @@ final class Service {
 
     /** Running low on what it'll do in a day (or a minute): what's left is for talking to people. */
     boolean low(String model) {
+        // (some never say how much is left: only, all at once, that it's gone)
+        if (System.currentTimeMillis() - limitedAt < 600_000L) return true;
         int[] l = left.get(model);
         return l != null && l[1] > 0 && l[1] <= 5000 && l[0] < Math.max(10, l[1] / 5);
     }
@@ -169,7 +187,73 @@ final class Service {
         CompletableFuture<Void> known = refresh();
         // (the ones whose models can't be guessed: that has to be known first)
         boolean guess = available != null || kind == Kind.OPENAI || kind == Kind.GROQ || !wanted.isEmpty();
-        return guess ? send(request, until, small, 3) : known.thenCompose(v -> send(request, until, small, 3));
+        return guess ? send(request, until, small, 6) : known.thenCompose(v -> send(request, until, small, 6));
+    }
+
+    /**
+     * Finds out which of the good ones is answering just now, before anybody's stood waiting for it: the newest are often
+     * swamped, or hang, or aren't free at all, and there's no way to tell but to ask. At most every half hour.
+     */
+    void scout() {
+        long now = System.currentTimeMillis();
+        if (now - scoutedAt < 1_800_000L || now < refusedUntil || !wanted.isEmpty() || kind == Kind.OPENAI || kind == Kind.GROQ) return;
+        scoutedAt = now;
+        refresh().thenRun(() -> {
+            String had = settled;
+            settled = "";
+            List<String> all = models(false);
+            settled = had;
+            int upTo = all.indexOf(had);
+            scout(upTo < 0 ? all : all.subList(0, upTo), 0);
+        });
+    }
+
+    private void scout(List<String> all, int i) {
+        if (i >= Math.min(8, all.size())) return;
+        String model = all.get(i);
+        ask(Online.request("Answer in one word.", "Say hello.", 0.5, 20), model, 4500).whenComplete((resp, error) -> {
+            if (error == null && resp.statusCode() == 200) {
+                settled = model;
+                return;
+            }
+            if (error != null) busy.put(model, System.currentTimeMillis() + 300_000L);
+            else refuse(resp, model);
+            if (System.currentTimeMillis() >= refusedUntil) scout(all, i + 1);
+        });
+    }
+
+    private CompletableFuture<HttpResponse<String>> ask(JsonObject request, String model, long ms) {
+        HttpRequest.Builder req = HttpRequest.newBuilder(URI.create(base + "/chat/completions")).timeout(Duration.ofMillis(ms)).header("Content-Type", "application/json");
+        if (!key.isEmpty()) req.header("Authorization", "Bearer " + key);
+        return HTTP.sendAsync(req.POST(HttpRequest.BodyPublishers.ofString(fit(request, model).toString())).build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    /** This model's said no: how long to leave it alone for, in seconds (0: it isn't there at all, or isn't free). */
+    private int refuse(HttpResponse<String> resp, String model) {
+        int code = resp.statusCode();
+        int rest = 60;
+        String b = resp.body() == null ? "" : resp.body();
+        if (code == 404 || (code == 429 && b.contains("limit: 0,"))) {
+            gone.add(model); // (Google has some with a free allowance of nothing)
+            rest = 0;
+        } else if (code == 429 || code == 402) {
+            limitedAt = System.currentTimeMillis();
+            int wait = number(resp, "retry-after");
+            Matcher m = RETRY.matcher(b);
+            if (wait <= 0 && m.find()) wait = (int) Math.ceil(Double.parseDouble(m.group(1)));
+            // (used up for the day: the seconds it gives mean nothing)
+            rest = b.contains("per day") ? 3600 : wait > 0 ? Math.min(3600, wait) : 20;
+        } else if (code >= 500) {
+            rest = 120;
+        }
+        if (rest > 0) busy.put(model, System.currentTimeMillis() + rest * 1000L);
+        if (model.equals(settled)) settled = "";
+        return rest;
+    }
+
+    /** How long one of them gets before another's asked instead. */
+    private long patience(String model) {
+        return kind == Kind.OPENAI ? 10_000 : kind == Kind.GROQ || model.equals(settled) ? 7_000 : 4_500;
     }
 
     private CompletableFuture<String> send(JsonObject request, long until, boolean small, int tries) {
@@ -178,10 +262,14 @@ final class Service {
         long ms = until - System.currentTimeMillis();
         if (models.isEmpty() || ms < 1500) return CompletableFuture.failedFuture(new IllegalStateException(name + (models.isEmpty() ? " has nothing free just now" : " took too long")));
         String model = models.get(0);
-        HttpRequest.Builder req = HttpRequest.newBuilder(URI.create(base + "/chat/completions")).timeout(Duration.ofMillis(ms)).header("Content-Type", "application/json");
-        if (!key.isEmpty()) req.header("Authorization", "Bearer " + key);
-        return HTTP.sendAsync(req.POST(HttpRequest.BodyPublishers.ofString(fit(request, model).toString())).build(), HttpResponse.BodyHandlers.ofString())
-                .thenCompose(resp -> answered(resp, model, request, until, small, tries));
+        long given = models.size() > 1 ? Math.min(ms, patience(model)) : ms;
+        return ask(request, model, given).handle((resp, error) -> {
+            if (error == null) return answered(resp, model, request, until, small, tries);
+            // (it hung: another of them may not)
+            trouble = "it takes too long to answer, or can't be reached";
+            if (model.equals(settled)) settled = "";
+            return again(new IllegalStateException(name + " can't be reached, or took too long"), model, given < 4000 ? 20 : 300, request, until, small, tries);
+        }).thenCompose(f -> f);
     }
 
     /** The request the way this service, and this model, will take it. */
@@ -190,7 +278,7 @@ final class Service {
         body.addProperty("model", model);
         int words = body.has("max_tokens") ? body.get("max_tokens").getAsInt() : 400;
         // some think before they speak, and what they think counts as words
-        boolean thinks = kind == Kind.OPENAI && !model.startsWith("gpt-4") || kind == Kind.GEMINI || model.contains("gpt-oss");
+        boolean thinks = kind == Kind.OPENAI && !model.startsWith("gpt-4") || kind == Kind.GEMINI && !model.contains("gemma") || model.contains("gpt-oss");
         if (kind == Kind.OPENAI) {
             body.remove("max_tokens");
             body.addProperty("max_completion_tokens", thinks ? words + 1500 : words);
@@ -198,6 +286,7 @@ final class Service {
         } else if (thinks) {
             body.addProperty("max_tokens", words + (kind == Kind.GEMINI ? 1500 : 500));
         }
+        int plain = this.plain.getOrDefault(model, 0);
         if (thinks && plain < 1) body.addProperty("reasoning_effort", "low");
         if (plain >= 1) body.remove("temperature");
         if (plain >= 2) body.remove("response_format");
@@ -216,13 +305,16 @@ final class Service {
                 Faceless.LOGGER.info("Generated text: {} ({})", name, model);
             }
             try {
-                return CompletableFuture.completedFuture(content(b));
+                String said = content(b);
+                if (!small) settled = model;
+                scout();
+                return CompletableFuture.completedFuture(said);
             } catch (RuntimeException e) {
                 return again(new IllegalStateException(name + " answered with nothing"), model, 20, request, until, small, tries);
             }
         }
         IllegalStateException wrong = new IllegalStateException(name + " answered HTTP " + code + ": " + b.substring(0, Math.min(240, b.length())).replaceAll("\\s+", " "));
-        if (code == 401 || code == 403 && !b.contains("model")) {
+        if (code == 401 || code == 403 && !b.contains("model") || code == 400 && b.contains("API key")) {
             trouble = "it won't take the key";
             refusedUntil = System.currentTimeMillis() + 600_000L;
             return CompletableFuture.failedFuture(wrong);
@@ -243,19 +335,20 @@ final class Service {
                 refusedUntil = System.currentTimeMillis() + 600_000L;
                 return CompletableFuture.failedFuture(wrong);
             }
-            int wait = number(resp, "retry-after");
-            return again(wrong, model, wait > 0 ? Math.min(3600, wait) : 20, request, until, small, tries);
+            refuse(resp, model);
+            return again(wrong, model, 0, request, until, small, tries);
         }
         if (code == 404 || (code == 400 || code == 403) && b.contains("model") && (b.contains("not exist") || b.contains("not found") || b.contains("decommission") || b.contains("access"))) {
             gone.add(model);
             return again(wrong, model, 0, request, until, small, tries);
         }
-        if ((code == 400 || code == 422) && plain < 2 && tries > 0) {
-            plain++; // (something in it this one doesn't know: say it more simply from now on)
+        if ((code == 400 || code == 422) && plain.getOrDefault(model, 0) < 2 && tries > 0) {
+            plain.merge(model, 1, Integer::sum); // (something in it this one doesn't know: say it more simply from now on)
             return send(request, until, small, tries - 1);
         }
         trouble = "HTTP " + code;
-        return again(wrong, model, code >= 500 ? 30 : 60, request, until, small, tries);
+        refuse(resp, model);
+        return again(wrong, model, 0, request, until, small, tries);
     }
 
     /** This model's no use for {@code rest} seconds: another of theirs, if there is one. */

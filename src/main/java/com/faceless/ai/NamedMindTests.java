@@ -89,6 +89,8 @@ public final class NamedMindTests {
                 + "\"does\":\"\",\"body\":\"nod\",\"mood\":\"Tired.\",\"do\":[{\"act\":\"fetch\",\"what\":\"The Oak Logs\"},{\"act\":\"fly\",\"what\":\"\"},{\"act\":\"sit\"}],\"expect\":\"they'll thank me\"}", Personas.Mode.SPEAKS, 170);
         if (a.says().size() != 2 || a.deeds().size() != 2 || !a.deeds().get(0).equals(new Deed("fetch", "the oak logs")) || !a.body().equals("nod") || !a.mood().equals("tired")
                 || !a.expect().equals("they'll thank me")) return "thinking it through: " + a;
+        a = NamedMind.parse("{\"says\":[\"fine.\"],\"does\":\"walks to the chest\",\"do\":[{\"act\":\"fetch\",\"what\":\"bread\"},{\"act\":\"give\",\"what\":\"bread\"}]}", Personas.Mode.SPEAKS, 170);
+        if (a.deeds().size() != 1 || !a.does().isEmpty()) return "fetching it once is enough: " + a;
         if (!NamedMind.parse("{\"says\":[],\"does\":\"\"}", Personas.Mode.SPEAKS, 170, 3, true).says().isEmpty()) return "they may keep quiet";
         String knows = NamedMind.system(moment(NamedProxy.TOBY, NamedMind.Terms.PARTNER, List.of()), "hi");
         for (String must : List.of("WHAT WOULD COME OF IT", "LATELY", "they'll ask about the pie", "chest (3 steps north)", "\"could\"")) if (!knows.contains(must)) return "it isn't told: " + must;
