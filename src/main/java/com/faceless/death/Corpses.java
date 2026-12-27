@@ -82,7 +82,8 @@ public final class Corpses {
             Bleeding.pool(level, dead);
             return;
         }
-        if (source.getEntity() instanceof net.minecraft.server.level.ServerPlayer killer) body.setKiller(killer.getUUID());
+        net.minecraft.server.level.ServerPlayer killer = com.faceless.haunt.Partners.worker(source.getEntity()); // (you, or the one he sent with you)
+        if (killer != null) body.setKiller(killer.getUUID());
         boolean backstab = source.is(Backstab.BACKSTAB);
         CorpseEntity.Lie lie = lieFor(dead, backstab);
         body.setLie(lie);

@@ -220,6 +220,35 @@ public final class NamedProxies extends SavedData {
         return e;
     }
 
+    /** The one that's about now, if its bit of the world is awake. */
+    @Nullable
+    public static ProxyEntity find(MinecraftServer server, NamedProxy who) {
+        UUID id = get(server).rec(who).active;
+        if (id == null) return null;
+        for (ServerLevel level : server.getAllLevels()) {
+            if (level.getEntity(id) instanceof ProxyEntity e && e.isAlive() && !e.isRemoved() && e.who() == who) return e;
+        }
+        return null;
+    }
+
+    /**
+     * This one, wanted there (haunt/Partners). If it was left behind in a bit of the world that's been put away, it's here
+     * now instead, as it was (the one left there goes when it's next seen: see {@link #keep}).
+     */
+    @Nullable
+    static ProxyEntity recall(ServerLevel level, NamedProxy who, BlockPos at) {
+        NamedProxies all = get(level.getServer());
+        if (find(level.getServer(), who) != null) return null;
+        Rec r = all.rec(who);
+        boolean same = r.active != null;
+        float hp = r.hp;
+        r.active = null;
+        all.setDirty();
+        ProxyEntity e = spawn(level, who, at, null, null);
+        if (e != null && same && hp > 0f) e.setHealth(Math.min(who.health, hp));
+        return e;
+    }
+
     /** All of them back as if nobody had ever met one (and any that are about, gone). */
     public static void reset(MinecraftServer server) {
         NamedProxies all = get(server);
@@ -239,17 +268,21 @@ public final class NamedProxies extends SavedData {
         ServerLevel level = p.serverLevel();
         NamedProxies all = get(level.getServer());
         if (all.state(who) == DEAD) return Component.literal(who.name + " is dead in this world. (/faceless named reset brings them all back.)");
-        // (if it's about somewhere else, it's here now instead)
-        for (ServerLevel l : level.getServer().getAllLevels()) {
+        clear(level.getServer(), who);
+        ProxyEntity e = spawn(level, who, at, null, null);
+        return Component.literal(e == null ? "No room for " + who.name + " there." : who.name + " is here.");
+    }
+
+    /** Not about any more, wherever it was (it keeps its wounds). */
+    public static void clear(MinecraftServer server, NamedProxy who) {
+        for (ServerLevel l : server.getAllLevels()) {
             for (ProxyEntity e : new ArrayList<>(l.getEntities(ModEntities.PROXY.get(), e -> e.who() == who))) {
                 left(e, who);
                 if (e.named() != null) e.named().dismiss();
                 else e.discard();
             }
         }
-        all.rec(who).active = null;
-        ProxyEntity e = spawn(level, who, at, null, null);
-        return Component.literal(e == null ? "No room for " + who.name + " there." : who.name + " is here.");
+        get(server).rec(who).active = null;
     }
 
     // ---- when one turns up
@@ -305,7 +338,7 @@ public final class NamedProxies extends SavedData {
     private static NamedProxy pick(ServerLevel level, NamedProxy.Way way, long now, RandomSource r) {
         NamedProxies all = get(level.getServer());
         List<NamedProxy> left = new ArrayList<>();
-        for (NamedProxy n : NamedProxy.values()) if (n.way == way && all.free(n, now)) left.add(n);
+        for (NamedProxy n : NamedProxy.values()) if (n.way == way && all.free(n, now) && !Partners.promised(level.getServer(), n)) left.add(n);
         return left.isEmpty() ? null : left.get(r.nextInt(left.size()));
     }
 

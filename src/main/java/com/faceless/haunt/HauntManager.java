@@ -931,7 +931,17 @@ public final class HauntManager {
                 return 1;
             }));
         }
+        // Someone to do the job with: whoever he feels like, one of them by name, or nobody.
+        var partner = Commands.literal("partner")
+                .then(forPlayer("random", (ctx, p) -> partner(ctx, p, null)))
+                .then(forPlayer("none", (ctx, p) -> {
+                    Partners.over(p, p.getData(ModAttachments.HAUNT), false);
+                    ctx.getSource().sendSuccess(() -> Component.literal(p.getGameProfile().getName() + " works alone."), false);
+                    return 1;
+                }));
+        for (com.faceless.entity.NamedProxy n : com.faceless.entity.NamedProxy.values()) partner.then(forPlayer(n.key, (ctx, p) -> partner(ctx, p, n)));
         return Commands.literal("proxy")
+                .then(partner)
                 .then(forPlayer("on", (ctx, p) -> {
                     Proxy.become(p, p.getData(ModAttachments.HAUNT), now(p));
                     return 1;
@@ -972,6 +982,22 @@ public final class HauntManager {
                     return 1;
                 }))
                 .then(mission);
+    }
+
+    /** Sends one of the named ones to do their job with them (a job, too, if they've none that suits). */
+    private static int partner(CommandContext<CommandSourceStack> ctx, ServerPlayer p, @javax.annotation.Nullable com.faceless.entity.NamedProxy who) {
+        HauntData d = p.getData(ModAttachments.HAUNT);
+        if (!d.proxy) Proxy.become(p, d, now(p));
+        if (!Partners.suits(Proxy.Mission.byName(d.missionType))) Proxy.assign(p, d, now(p), Proxy.Mission.MARK_TREES);
+        Partners.over(p, d, false);
+        if (who != null) NamedProxies.clear(p.getServer(), who);
+        com.faceless.entity.NamedProxy sent = Partners.send(p, d, who);
+        if (sent == null) {
+            ctx.getSource().sendFailure(Component.literal(who == null ? "There's nobody left to send." : who.name + " is dead in this world. (/faceless named reset brings them all back.)"));
+            return 0;
+        }
+        ctx.getSource().sendSuccess(() -> Component.literal(sent.name + " is on the way to " + p.getGameProfile().getName() + "."), false);
+        return 1;
     }
 
     private static long now(ServerPlayer p) {

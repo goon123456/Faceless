@@ -99,7 +99,8 @@ public final class Senses {
         if (d.proxy) {
             Proxy.Mission m = Proxy.Mission.byName(d.missionType);
             order = m == null ? "nothing yet; they are waiting for your next order"
-                    : Proxy.orderFor(d) + (m == Proxy.Mission.CUSTOM ? "" : " (" + d.missionProgress + " of " + d.missionGoal + " done)");
+                    : Proxy.orderFor(d) + (m == Proxy.Mission.CUSTOM ? "" : " (" + d.missionProgress + " of " + d.missionGoal + " done)")
+                    + (com.faceless.haunt.Partners.with(d) == null ? "" : "; you sent " + com.faceless.haunt.Partners.with(d).name + " with them");
         }
         String ending = switch (d.ending) {
             case PUT_ON_TREE -> "they fought you, so you put them on your tree; they can only watch now";

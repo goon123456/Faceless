@@ -117,6 +117,9 @@ public class HauntData implements INBTSerializable<CompoundTag> {
     public String vqFromName = "";
     @javax.annotation.Nullable public net.minecraft.core.BlockPos vqCenter;
     public int missionNotes;
+    /** Who he's sent to do the job with them (a NamedProxy's number; 0: nobody), how much that one's done, and when it next does something (see Partners). */
+    public int partner, partnerHelped;
+    public long partnerNext;
     /** How angry he is with his proxy for working with their face showing (see Proxy.scold). */
     /** A stranger who "left the game", to be found on one of his trees: their name, which skin, and from when (0: nobody). */
     public String strangerName = "";
@@ -275,6 +278,9 @@ public class HauntData implements INBTSerializable<CompoundTag> {
         px.putLong("missionStart", missionStart);
         px.putLong("nextTalk", nextProxyTalk);
         px.putInt("notes", missionNotes);
+        px.putInt("partner", partner);
+        px.putInt("partnerHelped", partnerHelped);
+        px.putLong("partnerNext", partnerNext);
         px.putInt("anger", proxyAnger);
         px.putInt("fails", proxyFails);
         px.putLong("savedAt", proxySavedAt);
@@ -414,6 +420,9 @@ public class HauntData implements INBTSerializable<CompoundTag> {
         missionStart = px.getLong("missionStart");
         nextProxyTalk = px.getLong("nextTalk");
         missionNotes = px.getInt("notes");
+        partner = px.getInt("partner");
+        partnerHelped = px.getInt("partnerHelped");
+        partnerNext = px.getLong("partnerNext");
         proxyAnger = px.getInt("anger");
         proxyFails = px.getInt("fails");
         proxySavedAt = px.getLong("savedAt");

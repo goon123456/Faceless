@@ -22,6 +22,7 @@ public final class FacelessConfig {
     public static final ModConfigSpec.BooleanValue ENDINGS;
     public static final ModConfigSpec.BooleanValue VILLAGER_TALK;
     public static final ModConfigSpec.BooleanValue CORPSES;
+    public static final ModConfigSpec.IntValue PARTNER_CHANCE;
     public static final ModConfigSpec.IntValue BODY_MINUTES;
     public static final ModConfigSpec.IntValue PLAYER_BODY_MINUTES;
     public static final ModConfigSpec.BooleanValue BLOOD;
@@ -108,6 +109,8 @@ public final class FacelessConfig {
                 .define("darkness", true);
         PUNISH_FULLBRIGHT = b.comment("Anyone whose game uses a brightness trick to see in the dark is torn in half by him, again and again until it's turned off.")
                 .define("punishFullbright", true);
+        PARTNER_CHANCE = b.comment("How often (percent) he sends one of the named proxies along when he gives a player proxy a job. 0: never.")
+                .defineInRange("partnerChance", 35, 0, 100);
         ROMANCE = b.comment("His dark obsession: he fixes on the one who resists him most, never harms them, and takes away everything",
                         "and everyone they keep close (pets, their village, their friends), until they go to him or break it.")
                 .define("romance", true);
@@ -169,6 +172,10 @@ public final class FacelessConfig {
 
     public static boolean punishFullbright() {
         return !SPEC.isLoaded() || PUNISH_FULLBRIGHT.get();
+    }
+
+    public static int partnerChance() {
+        return SPEC.isLoaded() ? PARTNER_CHANCE.get() : 35;
     }
 
     public static boolean thunder() {

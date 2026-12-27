@@ -647,11 +647,243 @@ public class FacelessGameTests {
     }
 
     /**
+     * One of the named ones sent along on a job: they're yours to work with (they go for nobody of his, take two careless
+     * knocks and no more), what they kill counts as your work, they take on what you're fighting, they're the same one there
+     * always was, and they go home when it's over.
+     */
+    @GameTest(template = "empty", batch = "partners", timeoutTicks = 200)
+    public static void partnerOnAJob(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        var server = level.getServer();
+        com.faceless.haunt.NamedProxies.reset(server);
+        BlockPos at = helper.absolutePos(new BlockPos(2, 1, 2));
+        for (int cx = -1; cx <= 1; cx++) for (int cz = -1; cz <= 1; cz++) level.setChunkForced((at.getX() >> 4) + cx, (at.getZ() >> 4) + cz, true); // (or it can stop dead)
+        ServerPlayer player = survivalPlayer(level, "Worker", at), friend = survivalPlayer(level, "Friend", at.east());
+        var data = player.getData(com.faceless.registry.ModAttachments.HAUNT);
+        var who = com.faceless.entity.NamedProxy.MASKY;
+        for (var n : com.faceless.entity.NamedProxy.values()) helper.assertTrue(com.faceless.haunt.Partners.hasWords(n), n.name + " has something to say");
+        data.proxy = true;
+        long now = server.overworld().getGameTime();
+        com.faceless.haunt.Proxy.assign(player, data, now, com.faceless.haunt.Proxy.Mission.KILL_VILLAGERS);
+        data.missionGoal = 6;
+        data.missionsDone = 1;
+        data.partner = 0;
+        player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(com.faceless.registry.ModItems.MASK.get()));
+        player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(com.faceless.registry.ModItems.HOOD.get()));
+        helper.assertTrue(com.faceless.haunt.Partners.send(player, data, who) == who && com.faceless.haunt.Partners.with(data) == who, "he's sent");
+        helper.assertTrue(com.faceless.haunt.Partners.promised(server, who), "and promised to nobody else");
+        helper.assertTrue(com.faceless.haunt.Proxy.journalText(data, now).contains("Going with you: Masky"), "it's in the journal");
+        var e = com.faceless.haunt.NamedProxies.spawn(level, who, at.east(3), null, null);
+        e.named().goWith(player);
+        var villager = net.minecraft.world.entity.EntityType.VILLAGER.create(level);
+        var zombie = net.minecraft.world.entity.EntityType.HUSK.create(level);
+        Runnable tidy = () -> {
+            com.faceless.haunt.NamedProxies.reset(server);
+            com.faceless.entity.ProxyEntity.forgive(player);
+            villager.discard();
+            zombie.discard();
+            server.getPlayerList().remove(player);
+            server.getPlayerList().remove(friend);
+            for (int cx = -1; cx <= 1; cx++) for (int cz = -1; cz <= 1; cz++) level.setChunkForced((at.getX() >> 4) + cx, (at.getZ() >> 4) + cz, false);
+        };
+        try {
+            helper.assertTrue(!e.wants(friend) && !e.wants(player) && !e.canAttack(player), "he goes for nobody who hasn't asked for it");
+
+            // saved and brought back: still on the job with you
+            var tag = new net.minecraft.nbt.CompoundTag();
+            e.saveWithoutId(tag);
+            var copy = com.faceless.registry.ModEntities.PROXY.get().create(level);
+            copy.load(tag);
+            helper.assertTrue(copy.named() != null && copy.named().with(player), "who he's with is kept");
+            copy.discard();
+            var again = new com.faceless.haunt.HauntData();
+            again.deserializeNBT(level.registryAccess(), data.serializeNBT(level.registryAccess()));
+            helper.assertTrue(again.partner == who.id, "and so is who you're with");
+
+            // one he kills is one done
+            villager.moveTo(at.getX() + 3.5, at.getY(), at.getZ() + 1.5, 0f, 0f);
+            level.addFreshEntity(villager);
+            com.faceless.village.Villagers.soul(villager).kind = com.faceless.village.VillagerSoul.ORDINARY;
+            int before = data.missionProgress;
+            villager.hurt(level.damageSources().mobAttack(e), 1000f);
+            helper.assertTrue(!villager.isAlive() && data.missionProgress == before + 1 && data.partnerHelped == 1, "his work counts as yours: " + data.missionProgress);
+
+            // what's got its hands on you, he takes on
+            zombie.moveTo(at.getX() + 1.5, at.getY(), at.getZ() + 3.5, 0f, 0f);
+            zombie.setNoAi(true);
+            level.addFreshEntity(zombie);
+            player.setLastHurtByMob(zombie);
+            helper.assertTrue(com.faceless.haunt.Partners.fight(player, e) == zombie, "he's seen who hit you");
+        } catch (RuntimeException ex) {
+            tidy.run();
+            throw ex;
+        }
+        helper.runAfterDelay(60, () -> {
+            try {
+                helper.assertTrue(!zombie.isAlive() || zombie.getHealth() < zombie.getMaxHealth(), "and dealt with it: " + zombie.getHealth());
+                zombie.discard();
+                e.setTarget(null);
+
+                // twice you can knock into him; not three times
+                float whole = e.getHealth();
+                helper.assertTrue(!e.hurt(level.damageSources().playerAttack(player), 5f) && e.getHealth() == whole && e.named().with(player), "once");
+            } catch (RuntimeException ex) {
+                tidy.run();
+                throw ex;
+            }
+        });
+        helper.runAfterDelay(80, () -> {
+            try {
+                helper.assertTrue(!e.hurt(level.damageSources().playerAttack(player), 5f) && e.named().with(player), "twice");
+            } catch (RuntimeException ex) {
+                tidy.run();
+                throw ex;
+            }
+        });
+        helper.runAfterDelay(100, () -> {
+            try {
+                e.invulnerableTime = 0;
+                helper.assertTrue(e.hurt(level.damageSources().playerAttack(player), 5f) && !e.named().with(player), "three times and he's done with you");
+                helper.assertTrue(e.canAttack(player) && e.wants(player) && data.partner == 0, "and comes for you");
+                e.setTarget(player);
+                helper.assertTrue(e.getTarget() == player, "mask or no mask");
+                com.faceless.entity.ProxyEntity.forgive(player);
+                e.setTarget(null);
+
+                // back on it; and when the job's done, he goes, with nothing on his mind
+                com.faceless.haunt.NamedProxies.clear(server, who);
+                helper.assertTrue(com.faceless.haunt.Partners.send(player, data, who) == who, "sent again");
+                var back = com.faceless.haunt.NamedProxies.spawn(level, who, at.east(3), null, null);
+                back.named().goWith(player);
+                com.faceless.haunt.Proxy.progress(player, data, com.faceless.haunt.Proxy.Mission.KILL_VILLAGERS, 50);
+                helper.assertTrue(data.missionType.isEmpty() && data.partner == 0 && !back.named().with(player), "the job's done, and so is he");
+                helper.assertTrue(!back.wants(friend), "going home, he leaves people be");
+
+                // killed on a job: dead like any other
+                data.missionType = "KILL_VILLAGERS";
+                com.faceless.haunt.NamedProxies.clear(server, who);
+                com.faceless.haunt.Partners.send(player, data, who);
+                var last = com.faceless.haunt.NamedProxies.spawn(level, who, at.east(3), null, null);
+                last.named().goWith(player);
+                last.hurt(level.damageSources().playerAttack(friend), 10000f);
+                helper.assertTrue(!last.isAlive() && data.partner == 0, "he can die of it");
+                helper.assertTrue(com.faceless.haunt.Partners.send(player, data, who) == null, "and then there's no sending him");
+                var other = com.faceless.haunt.Partners.send(player, data, null);
+                helper.assertTrue(other != null && other != who, "someone else, then");
+            } finally {
+                tidy.run();
+                for (var i : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(at).inflate(8))) i.discard();
+                for (var x : level.getEntitiesOfClass(net.minecraft.world.entity.ExperienceOrb.class, new net.minecraft.world.phys.AABB(at).inflate(8))) x.discard();
+            }
+            helper.succeed();
+        });
+    }
+
+    /**
+     * A partner's share of the work: his mark on a tree, a page, a sign, a thing out of a chest, the makings of a circle, a
+     * villager; half of it and no more, only while you're dressed for it, and never put where there's anything but air.
+     */
+    @GameTest(template = "empty", batch = "partnerwork", timeoutTicks = 60)
+    public static void partnerDoesHisShare(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        var server = level.getServer();
+        com.faceless.haunt.NamedProxies.reset(server);
+        BlockPos at = helper.absolutePos(new BlockPos(2, 1, 2));
+        ServerPlayer player = survivalPlayer(level, "Worker", at);
+        player.setRespawnPosition(level.dimension(), at, 0f, true, false);
+        var data = player.getData(com.faceless.registry.ModAttachments.HAUNT);
+        data.proxy = true;
+        data.missionsDone = 1;
+        player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(com.faceless.registry.ModItems.MASK.get()));
+        player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(com.faceless.registry.ModItems.HOOD.get()));
+        var who = com.faceless.entity.NamedProxy.HOODIE;
+        long now = server.overworld().getGameTime();
+        var air = net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
+        var tuft = net.minecraft.world.level.block.Blocks.SHORT_GRASS.defaultBlockState();
+        BlockPos his = at.east(2), log = at.offset(2, 1, 2);
+        var zone = new net.minecraft.world.phys.AABB(at).inflate(5);
+        java.util.function.Function<net.minecraft.world.level.block.Block, Integer> count = b -> (int) BlockPos.betweenClosedStream(at.offset(-4, -1, -4), at.offset(6, 4, 6))
+                .filter(q -> level.getBlockState(q).is(b)).count();
+        var villager = net.minecraft.world.entity.EntityType.VILLAGER.create(level);
+        try {
+            for (BlockPos q : BlockPos.betweenClosed(at.offset(-2, 0, -2), at.offset(5, 3, 5))) level.setBlock(q, air, 3);
+            for (BlockPos q : BlockPos.betweenClosed(at.offset(-2, -1, -2), at.offset(5, -1, 5))) level.setBlock(q, net.minecraft.world.level.block.Blocks.GRASS_BLOCK.defaultBlockState(), 3);
+            var e = com.faceless.haunt.NamedProxies.spawn(level, who, his, null, null);
+            e.named().goWith(player);
+            java.util.function.BiConsumer<com.faceless.haunt.Proxy.Mission, Integer> work = (m, goal) -> {
+                data.partner = 0;
+                com.faceless.haunt.Proxy.assign(player, data, now, m);
+                data.missionGoal = goal;
+                data.partner = who.id;
+                data.partnerHelped = 0;
+                e.named().goWith(player);
+                for (int i = 0; i < 8; i++) {
+                    data.partnerNext = 0;
+                    com.faceless.haunt.Partners.tick(player, data, now);
+                }
+            };
+
+            // a trunk with tufts of grass all round it: nowhere to draw. With one side clear: there, the once
+            level.setBlock(log, net.minecraft.world.level.block.Blocks.OAK_LOG.defaultBlockState(), 3);
+            for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+                level.setBlock(log.relative(d).below(), net.minecraft.world.level.block.Blocks.GRASS_BLOCK.defaultBlockState(), 3);
+                level.setBlock(log.relative(d), tuft, 3);
+            }
+            work.accept(com.faceless.haunt.Proxy.Mission.MARK_TREES, 6);
+            helper.assertTrue(count.apply(com.faceless.registry.ModBlocks.HIS_MARK.get()) == 0 && count.apply(tuft.getBlock()) == 4 && data.missionProgress == 0, "nothing's drawn over the grass");
+            level.setBlock(log.north(), air, 3);
+            work.accept(com.faceless.haunt.Proxy.Mission.MARK_TREES, 6);
+            helper.assertTrue(level.getBlockState(log.north()).is(com.faceless.registry.ModBlocks.HIS_MARK.get()) && data.missionProgress == 1, "a mark on the clear side, one to a tree: " + data.missionProgress);
+            level.setBlock(log.north(), air, 3);
+
+            // bare-faced, he does nothing for you
+            player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, ItemStack.EMPTY);
+            work.accept(com.faceless.haunt.Proxy.Mission.MARK_TREES, 6);
+            helper.assertTrue(data.missionProgress == 0, "not without your mask");
+            player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(com.faceless.registry.ModItems.MASK.get()));
+
+            // where people live (by your bed): a page, and signs, half the job at most
+            work.accept(com.faceless.haunt.Proxy.Mission.NAIL_PAGES, 4);
+            helper.assertTrue(data.missionProgress >= 1 && data.missionProgress <= 2 && count.apply(com.faceless.registry.ModBlocks.NAILED_PAGES.get()) == data.missionProgress, "pages: " + data.missionProgress);
+            work.accept(com.faceless.haunt.Proxy.Mission.POST_SIGNS, 4);
+            helper.assertTrue(data.missionProgress == 2 && count.apply(net.minecraft.world.level.block.Blocks.DARK_OAK_SIGN) == 2, "two signs of four: " + data.missionProgress);
+            helper.assertTrue(count.apply(tuft.getBlock()) == 3, "and the grass is all still there");
+
+            // the makings of a circle, once
+            work.accept(com.faceless.haunt.Proxy.Mission.BUILD_TOTEMS, 6);
+            int totems = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, zone, i -> i.getItem().is(com.faceless.registry.ModBlocks.STICK_TOTEM.get().asItem()))
+                    .stream().mapToInt(i -> i.getItem().getCount()).sum();
+            helper.assertTrue(totems == 3, "three totems for a circle of six: " + totems);
+
+            // and a villager, once you've started (or it's night)
+            villager.moveTo(at.getX() + 4.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+            villager.setNoAi(true);
+            level.addFreshEntity(villager);
+            com.faceless.village.Villagers.soul(villager).kind = com.faceless.village.VillagerSoul.ORDINARY;
+            work.accept(com.faceless.haunt.Proxy.Mission.KILL_VILLAGERS, 4);
+            e.setTarget(null);
+            data.missionProgress = 1;
+            data.partnerNext = 0;
+            com.faceless.haunt.Partners.tick(player, data, now);
+            helper.assertTrue(e.getTarget() == villager, "he goes for the villager: " + e.getTarget());
+            com.faceless.village.Villagers.soul(villager).kind = com.faceless.village.VillagerSoul.HIS;
+            helper.assertTrue(!com.faceless.haunt.Partners.foe(player, e, villager), "but never one of his");
+        } finally {
+            com.faceless.haunt.NamedProxies.reset(server);
+            villager.discard();
+            for (BlockPos q : BlockPos.betweenClosed(at.offset(-4, 0, -4), at.offset(6, 4, 6))) level.setBlock(q, air, 2);
+            for (var i : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, zone)) i.discard();
+            server.getPlayerList().remove(player);
+        }
+        helper.succeed();
+    }
+
+    /**
      * The named ones: at least twenty of them, each with a boss's health and a boss's blow and a face of its own; one of
      * each in the world; one that leaves comes back with its wounds (and a quarter mended); one that's killed is gone
      * for good, and leaves what it carried.
      */
-    @GameTest(template = "empty", timeoutTicks = 100)
+    @GameTest(template = "empty", batch = "named", timeoutTicks = 100)
     public static void namedProxiesAreOnePerWorld(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         var server = level.getServer();

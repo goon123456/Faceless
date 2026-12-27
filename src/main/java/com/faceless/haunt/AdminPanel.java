@@ -523,6 +523,7 @@ public final class AdminPanel {
                 out.add((m == Proxy.Mission.CUSTOM ? "Yours to judge" : "Done " + d.missionProgress + "/" + d.missionGoal)
                         + ", " + time(d.missionDeadline - now) + " left");
                 out.add("Reward: " + QuestBook.describe(d.questRewardMode, d.questReward));
+                if (Partners.with(d) != null) out.add("Working with " + Partners.with(d).name);
             }
         } else {
             out.add("Not his proxy");

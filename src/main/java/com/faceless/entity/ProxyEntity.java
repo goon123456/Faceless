@@ -241,6 +241,7 @@ public class ProxyEntity extends Monster {
         });
         goalSelector.addGoal(1, new Named.Hold(this));
         goalSelector.addGoal(2, new MeleeAttackGoal(this, 1.15, false));
+        goalSelector.addGoal(3, new Named.Follow(this));
         goalSelector.addGoal(4, new MoveTowardsRestrictionGoal(this, 0.8));
         goalSelector.addGoal(5, new CampLife(this));
         goalSelector.addGoal(5, new WaterAvoidingRandomStrollGoal(this, 0.7));
@@ -253,6 +254,7 @@ public class ProxyEntity extends Monster {
     /** Who they'll come for: anyone they see who isn't one of his own (or is, and has hit one of them). Day or night; hit first or not. */
     public boolean wants(LivingEntity e) {
         if (!(e instanceof ServerPlayer p) || p.isCreative() || p.isSpectator()) return false;
+        if (named != null && named.tame()) return named.quarry(p) && !his(p); // (on a job with one of his: nobody but who they were sent for)
         return !his(p) || grudge(p);
     }
 
@@ -289,7 +291,7 @@ public class ProxyEntity extends Monster {
 
     @Override
     public boolean canAttack(LivingEntity target) {
-        if (target instanceof ServerPlayer p && his(p) && !grudge(p)) return false;
+        if (target instanceof ServerPlayer p && (his(p) && !grudge(p) || named != null && named.with(p))) return false;
         return super.canAttack(target);
     }
 
@@ -302,6 +304,7 @@ public class ProxyEntity extends Monster {
     @Override
     public boolean hurt(net.minecraft.world.damagesource.DamageSource source, float amount) {
         if (named != null && named.who.has(Named.FIRE) && source.is(net.minecraft.tags.DamageTypeTags.IS_FIRE)) return false;
+        if (named != null && !level().isClientSide && source.getEntity() instanceof ServerPlayer p && named.with(p) && !dear(p) && named.letsItGo(p)) return false;
         boolean landed = super.hurt(source, amount);
         if (landed && named != null) named.onHurt();
         if (landed && level() instanceof ServerLevel level && source.getEntity() instanceof ServerPlayer p && !p.isSpectator() && his(p)) struckByOneOfHis(level, p);
@@ -329,7 +332,7 @@ public class ProxyEntity extends Monster {
         GRUDGES.put(p.getUUID(), level.getGameTime() + GRUDGE_TICKS);
         if (!already && isAlive()) p.sendSystemMessage(Component.literal("<???> " + TURNED_LINES[getRandom().nextInt(TURNED_LINES.length)]).withStyle(net.minecraft.ChatFormatting.GRAY));
         // (and every one of them near enough to have seen it)
-        for (ProxyEntity other : level.getEntitiesOfClass(ProxyEntity.class, getBoundingBox().inflate(20), o -> o.isAlive() && !o.isNoAi())) {
+        for (ProxyEntity other : level.getEntitiesOfClass(ProxyEntity.class, getBoundingBox().inflate(20), o -> o.isAlive() && !o.isNoAi() && o.canAttack(p))) {
             if (other.getTarget() == null) other.setTarget(p);
         }
     }
@@ -440,6 +443,10 @@ public class ProxyEntity extends Monster {
 
     @Override
     protected InteractionResult mobInteract(Player player, InteractionHand hand) {
+        if (named != null && player instanceof ServerPlayer p && named.with(p)) {
+            if (hand == InteractionHand.MAIN_HAND) com.faceless.haunt.Partners.talk(p, this);
+            return InteractionResult.SUCCESS;
+        }
         if (player instanceof ServerPlayer p && his(p) && getTarget() == null) {
             p.sendSystemMessage(Component.literal("<???> " + TALK[getRandom().nextInt(TALK.length)]).withStyle(net.minecraft.ChatFormatting.GRAY));
             getLookControl().setLookAt(p);

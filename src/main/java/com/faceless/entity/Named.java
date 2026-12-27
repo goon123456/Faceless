@@ -3,6 +3,7 @@ package com.faceless.entity;
 import com.faceless.Faceless;
 import com.faceless.death.Bleeding;
 import com.faceless.haunt.NamedProxies;
+import com.faceless.haunt.Partners;
 import com.faceless.network.MindPayload;
 import com.faceless.network.Net;
 import com.faceless.registry.ModSounds;
@@ -74,6 +75,14 @@ public final class Named {
     /** Who they were sent for (they keep after that one), their cat, and who's bleeding from them. */
     @Nullable
     private UUID hunted, pet, bleeding;
+    /** On a job with one of his players (haunt/Partners): who; told to wait here; and whether they've met yet. */
+    @Nullable
+    private UUID partner;
+    private boolean waiting, met;
+    /** Going back to the trees, by when (0: they're not); how long that player's been gone; after the same target since when; how often that player's hit them, and when last. */
+    private int homeBy, partnerGone, targetSince, struck, struckAt = -100000;
+    @Nullable
+    private LivingEntity lastTarget;
 
     Named(ProxyEntity me, NamedProxy who) {
         this.me = me;
@@ -125,6 +134,10 @@ public final class Named {
         }
         LivingEntity t = me.getTarget();
         if (t != null && (!t.isAlive() || t.level() != level)) t = null;
+        if (tame()) {
+            if (partnerTick(level, t)) return;
+            t = me.getTarget();
+        }
         if (age % 5 == 0) bar(level, t);
         if (t != null && !hadTarget) noticed(t);
         hadTarget = t != null;
@@ -339,7 +352,7 @@ public final class Named {
             said = true;
             p.sendSystemMessage(Component.literal("<" + who.name + "> " + who.line).withStyle(ChatFormatting.GRAY));
         }
-        if (who.has(STALK) && age - lastWatch > 1200 && me.distanceTo(t) > 9) {
+        if (who.has(STALK) && !tame() && age - lastWatch > 1200 && me.distanceTo(t) > 9) {
             lastWatch = age;
             watchUntil = age + 120 + me.getRandom().nextInt(100);
         }
@@ -348,7 +361,7 @@ public final class Named {
     /** Nobody in front of them: the one they were sent for, if that one's still anywhere near. */
     @Nullable
     private LivingEntity again(ServerLevel level) {
-        if (hunted == null || !(level.getPlayerByUUID(hunted) instanceof ServerPlayer p)) return null;
+        if (tame() || hunted == null || !(level.getPlayerByUUID(hunted) instanceof ServerPlayer p)) return null;
         if (!p.isAlive() || me.distanceToSqr(p) > 80 * 80 || !me.wants(p) || !me.canAttack(p)) return null;
         me.setTarget(p);
         return p;
@@ -356,7 +369,7 @@ public final class Named {
 
     /** Nobody near for half a minute (or it's morning, for the ones that walk at night): they go. They can come again. */
     private boolean leaving(ServerLevel level, @Nullable LivingEntity t) {
-        if (me.isNoAi()) return false;
+        if (me.isNoAi() || tame()) return false;
         boolean lives = who.way == NamedProxy.Way.CAMP && me.hasRestriction();
         boolean near = level.getNearestPlayer(me.getX(), me.getY(), me.getZ(), 64, e -> !e.isSpectator()) != null;
         alone = near ? 0 : alone + 1;
@@ -385,7 +398,8 @@ public final class Named {
             return;
         }
         for (ServerPlayer p : List.copyOf(bar.getPlayers())) if (p.level() != level || p.distanceToSqr(me) > 48 * 48) bar.removePlayer(p);
-        for (ServerPlayer p : level.players()) if (p.distanceToSqr(me) < 40 * 40) bar.addPlayer(p);
+        // (on a job with someone: that one, and whoever they're fighting)
+        for (ServerPlayer p : level.players()) if (p.distanceToSqr(me) < 40 * 40 && (!tame() || with(p) || p == t)) bar.addPlayer(p);
     }
 
     void gone() {
@@ -394,7 +408,192 @@ public final class Named {
 
     void died(DamageSource source) {
         bar.removeAllPlayers();
+        ServerPlayer p = partner();
+        partner = null;
         NamedProxies.died(me, who, source);
+        if (p != null) Partners.died(p, who, source.getEntity() == p);
+    }
+
+    // ---- on a job with one of his players (haunt/Partners has the rest of it)
+
+    /** On a job, or on the way home from one: they leave everybody be who leaves them be. */
+    boolean tame() {
+        return partner != null || homeBy > 0;
+    }
+
+    /** On a job with this one. */
+    public boolean with(ServerPlayer p) {
+        return partner != null && partner.equals(p.getUUID());
+    }
+
+    /** Who they're on a job with, if that one's about. */
+    @Nullable
+    public ServerPlayer partner() {
+        return partner == null || me.getServer() == null ? null : me.getServer().getPlayerList().getPlayer(partner);
+    }
+
+    boolean quarry(ServerPlayer other) {
+        ServerPlayer p = partner();
+        return p != null && Partners.quarry(p, other);
+    }
+
+    public void goWith(ServerPlayer p) {
+        partner = p.getUUID();
+        hunted = null;
+        homeBy = 0;
+        waiting = false;
+        bar.setColor(BossEvent.BossBarColor.WHITE);
+        me.setTarget(null);
+        me.getNavigation().moveTo(p, 1.1);
+    }
+
+    public boolean waiting() {
+        return waiting;
+    }
+
+    /** Told to stay where they are (and leave it alone), or to come on. */
+    public void waitHere(boolean wait) {
+        waiting = wait;
+        me.getNavigation().stop();
+        if (wait) me.setTarget(null);
+    }
+
+    /** That's the job over: back into the trees. */
+    public void goHome() {
+        partner = null;
+        homeBy = age + 600;
+        me.setTarget(null);
+        me.getNavigation().stop();
+    }
+
+    /** The one they're on a job with has hit them. Twice (in a minute or so) it does nothing; the third time they're done with that one. */
+    boolean letsItGo(ServerPlayer p) {
+        if (age - struckAt < 10) return true; // (the same swing)
+        if (age - struckAt > 1800) struck = 0;
+        struckAt = age;
+        struck++;
+        Partners.struck(p, who, struck);
+        if (struck < 3) return true;
+        partner = null;
+        bar.setColor(BossEvent.BossBarColor.RED);
+        return false;
+    }
+
+    /** True: they've gone. */
+    private boolean partnerTick(ServerLevel level, @Nullable LivingEntity t) {
+        if (homeBy > 0) {
+            // out of sight, or a way off with nobody looking, and they're gone; in the end, whoever's looking
+            if (age % 10 != 0) return false;
+            boolean seen = false;
+            for (ServerPlayer p : level.players()) {
+                seen |= !p.isSpectator() && p.distanceToSqr(me) < 64 * 64 && (p.distanceToSqr(me) < 8 * 8
+                        || com.faceless.haunt.Torment.isInView(p, me.getEyePosition()) && com.faceless.haunt.SightingFinder.canSee(p, me.getEyePosition()));
+            }
+            if (seen && age < homeBy) return false;
+            if (seen) level.sendParticles(ParticleTypes.LARGE_SMOKE, me.getX(), me.getY() + 1, me.getZ(), 16, 0.25, 0.5, 0.25, 0.01);
+            quit(level, true);
+            return true;
+        }
+        ServerPlayer p = partner();
+        if (p == null || p.level() != level) {
+            // (they've left the game, or the world: he sends this one again when they're back)
+            if (++partnerGone > 600) {
+                quit(level, true);
+                return true;
+            }
+            return false;
+        }
+        partnerGone = 0;
+        if (age % 10 == 0 && Partners.with(p.getData(com.faceless.registry.ModAttachments.HAUNT)) != who) {
+            goHome();
+            return false;
+        }
+        if (!met && me.distanceToSqr(p) < 7 * 7) {
+            met = true;
+            Partners.hello(p, who);
+        }
+        if (me.getHealth() < me.getMaxHealth() * 0.2f && !(me.getLastHurtByMob() instanceof Player)) {
+            Partners.hurt(p, who);
+            goHome();
+            return false;
+        }
+        if (t == null && age % 40 == 0) me.heal(1f);
+        // who you're fighting, they're fighting; and they don't chase anyone for ever
+        if (t != lastTarget) {
+            lastTarget = t;
+            targetSince = age;
+        }
+        if (t != null && (me.distanceToSqr(p) > 34 * 34 || age - targetSince > 500 && me.getLastHurtMob() != t)) {
+            me.setTarget(null);
+        } else if (t == null && !waiting && age % 5 == 0) {
+            LivingEntity foe = Partners.fight(p, me);
+            if (foe != null) me.setTarget(foe);
+        }
+        return false;
+    }
+
+    /** Keeping near the one they're on a job with; or, when it's done, going. */
+    static final class Follow extends Goal {
+        private final ProxyEntity me;
+        private int again;
+
+        Follow(ProxyEntity me) {
+            this.me = me;
+            setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK));
+        }
+
+        @Override
+        public boolean canUse() {
+            Named n = me.named();
+            if (n == null || !n.tame() || me.getTarget() != null) return false;
+            if (n.homeBy > 0 || n.waiting) return true;
+            ServerPlayer p = n.partner();
+            return p != null && p.level() == me.level() && p.isAlive() && me.distanceToSqr(p) > 6 * 6;
+        }
+
+        @Override
+        public boolean canContinueToUse() {
+            Named n = me.named();
+            if (n == null || !n.tame() || me.getTarget() != null) return false;
+            if (n.homeBy > 0 || n.waiting) return true;
+            ServerPlayer p = n.partner();
+            return p != null && p.level() == me.level() && p.isAlive() && me.distanceToSqr(p) > 3.5 * 3.5;
+        }
+
+        @Override
+        public void start() {
+            again = 0;
+        }
+
+        @Override
+        public void stop() {
+            me.getNavigation().stop();
+        }
+
+        @Override
+        public void tick() {
+            Named n = me.named();
+            if (n == null) return;
+            if (n.homeBy > 0) {
+                Player from = me.level().getNearestPlayer(me, 48);
+                if (me.getNavigation().isDone()) {
+                    Vec3 to = from == null ? null : DefaultRandomPos.getPosAway(me, 16, 7, from.position());
+                    if (to != null) me.getNavigation().moveTo(to.x, to.y, to.z, 1.0);
+                }
+                return;
+            }
+            ServerPlayer p = n.partner();
+            if (p == null) return;
+            me.getLookControl().setLookAt(p, 20f, 30f);
+            if (n.waiting) {
+                me.getNavigation().stop();
+                return;
+            }
+            if (--again > 0) return;
+            again = adjustedTickDelay(10);
+            double d = me.distanceTo(p);
+            me.getNavigation().moveTo(p, d > 14 ? 1.45 : d > 8 || p.isSprinting() ? 1.25 : 0.95);
+        }
     }
 
     // ---- the cat
@@ -444,6 +643,9 @@ public final class Named {
         tag.putBoolean("NamedSaid", said);
         if (hunted != null) tag.putUUID("NamedHunted", hunted);
         if (pet != null) tag.putUUID("NamedPet", pet);
+        if (partner != null) tag.putUUID("NamedPartner", partner);
+        if (homeBy > 0) tag.putBoolean("NamedGoing", true);
+        if (partner != null) tag.putBoolean("NamedMet", met);
     }
 
     void load(CompoundTag tag) {
@@ -452,6 +654,10 @@ public final class Named {
         hunted = tag.hasUUID("NamedHunted") ? tag.getUUID("NamedHunted") : null;
         pet = tag.hasUUID("NamedPet") ? tag.getUUID("NamedPet") : null;
         if (raging) fast();
+        partner = tag.hasUUID("NamedPartner") ? tag.getUUID("NamedPartner") : null;
+        met = tag.getBoolean("NamedMet");
+        if (tag.getBoolean("NamedGoing")) homeBy = 1; // (they'd gone, by now)
+        if (partner != null) bar.setColor(BossEvent.BossBarColor.WHITE);
     }
 
     /** Stood watching you before they come, or backing off after a blow: nothing else gets a say in where they go. */

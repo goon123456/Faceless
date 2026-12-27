@@ -170,6 +170,7 @@ public final class Proxy {
         Thirst.tick(player, data, now);
         hunted(player, data, now);
         missionTick(player, data, now);
+        Partners.tick(player, data, now);
         ProxyTalk.tick(player, data, now);
         maybeLoseTime(player, data, now);
         return true;
@@ -269,6 +270,7 @@ public final class Proxy {
         data.proxy = false;
         data.maskOffered = false;
         data.nextMaskOffer = 0;
+        Partners.over(player, data, false);
         data.missionType = "";
         Sickness.cure(player, data);
         Thirst.stop(player, data);
@@ -363,6 +365,7 @@ public final class Proxy {
             data.questReward = reward.copy();
             return;
         }
+        Partners.over(player, data, false);
         data.questRewardMode = rewardMode;
         data.questReward = reward.copy();
         data.missionType = m.name();
@@ -395,6 +398,7 @@ public final class Proxy {
     /** Taken back, no reward and no punishment; the next one comes in half a day. */
     public static boolean adminCancel(ServerPlayer player, HauntData data, long now) {
         if (Mission.byName(data.missionType) == null) return false;
+        Partners.over(player, data, false);
         data.missionType = "";
         data.missionTarget = "";
         data.missionProgress = 0;
@@ -459,6 +463,7 @@ public final class Proxy {
 
     /** Gives a new mission (a random one, or {@code forced}). */
     public static void assign(ServerPlayer player, HauntData data, long now, @Nullable Mission forced) {
+        Partners.over(player, data, false); // (whoever was on the last one with them)
         RandomSource r = player.getRandom();
         ServerPlayer other = randomOther(player);
         Mission m = forced;
@@ -544,10 +549,12 @@ public final class Proxy {
         Him.whisper(player, shortOrder(data));
         ProxyTalk.onAssign(player, data);
         com.faceless.config.FacelessConfig.hint(player, Component.literal("(your journal has the details)").withStyle(ChatFormatting.DARK_GRAY));
+        Partners.maybe(player, data);
     }
 
     /** One of his obsession's jobs (see Obsession.offerJob): about this person, or this place, this much of it. */
     public static void assignJob(ServerPlayer player, HauntData data, long now, Mission m, String target, int goal) {
+        Partners.over(player, data, false);
         data.missionType = m.name();
         data.missionProgress = 0;
         data.missionTarget = target;
@@ -562,6 +569,7 @@ public final class Proxy {
         Him.whisper(player, shortOrder(data));
         ProxyTalk.onAssign(player, data);
         com.faceless.config.FacelessConfig.hint(player, Component.literal("(your journal has the details)").withStyle(ChatFormatting.DARK_GRAY));
+        Partners.maybe(player, data);
     }
 
     /** The village to empty: the one they're in (or nearest, if one's about), else the nearest on the map, or null. */
@@ -744,6 +752,8 @@ public final class Proxy {
                 sb.append("\n\n").append(m == Mission.KILL_VILLAGE ? "The village: " : m == Mission.DELIVER_GIFT ? "Their bed: " : "Last seen at: ")
                         .append(data.missionX).append(" ").append(data.missionY).append(" ").append(data.missionZ);
             }
+            var partner = Partners.with(data);
+            if (partner != null) sb.append("\n\nGoing with you: ").append(partner.name).append(". They'll fight beside you and do some of it. If they die, they're dead for good. (Use them: a word. Sneak and use them: wait here, or come on.)");
             long left = Math.max(0, data.missionDeadline - now);
             sb.append("\n\nTime left: about ").append(String.format(Locale.ROOT, "%.1f", left / (double) HauntData.DAY)).append(" days.");
         }
@@ -921,6 +931,7 @@ public final class Proxy {
     private static void complete(ServerPlayer player, HauntData data, long now) {
         Mission done = Mission.byName(data.missionType);
         com.faceless.ai.Events.note(player, "quest_done", "they did the work you gave them");
+        Partners.over(player, data, true);
         data.missionType = "";
         data.proxyAnger = 0;
         int before = level(data);
@@ -1094,6 +1105,7 @@ public final class Proxy {
     /** Too slow. He's disappointed, and that makes you ill; and for a night, he hunts you. */
     private static void fail(ServerPlayer player, HauntData data, long now) {
         com.faceless.ai.Events.note(player, "quest_failed", "they failed the work you gave them");
+        Partners.over(player, data, false);
         if (Mission.byName(data.missionType) == Mission.SACRIFICE) {
             // The impossible one: you couldn't, so he takes you to where he lives.
             data.missionType = "";
@@ -1269,9 +1281,11 @@ public final class Proxy {
     }
 
     public static void onDeath(LivingDeathEvent event) {
-        if (!(event.getSource().getEntity() instanceof ServerPlayer killer)) return;
+        ServerPlayer killer = Partners.worker(event.getSource().getEntity()); // (their own work, or their partner's)
+        if (killer == null) return;
         HauntData data = killer.getData(ModAttachments.HAUNT);
         if (!data.proxy) return;
+        Partners.credit(data, event.getSource().getEntity());
         if (event.getEntity() instanceof AbstractVillager) progress(killer, data, Mission.KILL_VILLAGERS, 1);
         if (event.getEntity() instanceof AbstractVillager dead && Mission.byName(data.missionType) == Mission.KILL_VILLAGE && data.missionHasPos) {
             double dx = dead.getX() - data.missionX, dz = dead.getZ() - data.missionZ;
@@ -1358,7 +1372,8 @@ public final class Proxy {
         if (event.getEntity() instanceof Mob && event.getEntity() instanceof Enemy
                 && event.getNewAboutToBeSetTarget() instanceof ServerPlayer p
                 && p.getData(ModAttachments.HAUNT).proxy && MaskItem.wearing(p)
-                && !(event.getEntity() instanceof FacelessEntity)) {
+                && !(event.getEntity() instanceof FacelessEntity)
+                && !(event.getEntity() instanceof com.faceless.entity.ProxyEntity)) { // (his people know who's who without it: see ProxyEntity.wants)
             event.setCanceled(true);
         }
     }
