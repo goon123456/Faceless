@@ -96,7 +96,7 @@ public final class Scenes {
     }
 
     private static boolean idle(ProxyEntity e, long now) {
-        return e.getTarget() == null && !e.named().parleying() && now >= DONE.getOrDefault(e.getUUID(), 0L);
+        return e.getTarget() == null && !e.named().parleying() && e.named().home() == null && now >= DONE.getOrDefault(e.getUUID(), 0L);
     }
 
     /** {@code friend} cares about them; {@code foe} has come to kill them. {@code gives}: whether it backs down (null: however it goes). */

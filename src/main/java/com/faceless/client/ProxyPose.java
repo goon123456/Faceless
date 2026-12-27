@@ -84,7 +84,7 @@ public final class ProxyPose {
     public static void afterSetupAnim(LivingEntity entity, EntityModel<?> model, float partial) {
         if (!(entity instanceof ProxyEntity p) || !(model instanceof HumanoidModel<?> m)) return;
         // (not a body's stand-in, which lies as its ragdoll lies; nor one that's dying, or sat in something)
-        if (!p.isAlive() || m.riding || p.level().getEntity(p.getId()) != p) return;
+        if (!p.isAlive() || m.riding || p.isSleeping() || p.level().getEntity(p.getId()) != p) return;
 
         float age = p.tickCount + partial;
         int seed = p.getUUID().hashCode();

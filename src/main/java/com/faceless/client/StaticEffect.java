@@ -137,6 +137,8 @@ public final class StaticEffect {
             float seen = lookFactor * distFactor * stareFactor;
             // (waving at you, beckoning, with a child by the hand: he wants you to see; only a crackle, then)
             if (f instanceof FacelessEntity him && him.gesture() != FacelessEntity.Gesture.NONE) seen = Math.min(seen, 0.22f);
+            // (with somebody else, and he hasn't noticed you yet)
+            if (f instanceof FacelessEntity him && him.elsewhere()) seen = Math.min(seen, 0.05f);
             target = Math.max(target, near + seen);
         }
 

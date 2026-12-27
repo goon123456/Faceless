@@ -245,13 +245,15 @@ public class ProxyEntity extends Monster {
         goalSelector.addGoal(1, new OpenDoorGoal(this, true) {
             @Override
             public void stop() {
-                // (they don't shut it after them)
+                // (they don't shut it after them, unless it's their own)
+                if (named != null && named.home() != null && getTarget() == null) super.stop();
             }
         });
         goalSelector.addGoal(1, new Named.Hold(this));
         goalSelector.addGoal(2, new Duel(this));
         goalSelector.addGoal(3, new Errand.Run(this));
         goalSelector.addGoal(3, new Beside(this));
+        goalSelector.addGoal(3, new AtHome.Life(this));
         goalSelector.addGoal(4, new MoveTowardsRestrictionGoal(this, 0.8));
         goalSelector.addGoal(5, new CampLife(this));
         goalSelector.addGoal(5, new WaterAvoidingRandomStrollGoal(this, 0.7));
@@ -265,6 +267,7 @@ public class ProxyEntity extends Monster {
     public boolean wants(LivingEntity e) {
         if (!(e instanceof ServerPlayer p) || p.isCreative() || p.isSpectator()) return false;
         if (named != null && named.tame()) return named.company() == null && named.quarry(p) && !his(p); // (on a job with one of his: nobody but who they were sent for)
+        if (named != null && named.home() != null && !named.home().after(p)) return false; // (at home, with no idea anybody's there)
         if (com.faceless.haunt.Bonds.holds(p, who())) return false; // (not that one. not any more, or not tonight)
         return !his(p) || grudge(p);
     }

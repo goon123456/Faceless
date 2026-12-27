@@ -1,4 +1,4 @@
-"""Drafts of the houses his named proxies live in, waiting for a yes: nothing here is in the mod yet.
+"""The houses his named proxies live in, as they were drawn: data/faceless/structure/house_*.nbt are baked from these.
 Each is {(x,y,z): block}; y=0 is the first air layer over the ground, and the front faces south (+z)."""
 import random, math
 class H:
@@ -52,7 +52,7 @@ def cabin():
     # porch
     for x in (0,4,8,12): h.box(x,1,11,x,2,11,'stripped_spruce_log')
     for x in range(-1,14):
-        h.p(x,3,10,'dark_oak_slab[type=bottom]'); h.p(x,3,11,'dark_oak_slab[type=bottom]'); h.p(x,2,12,'dark_oak_slab[type=top]')
+        h.p(x,3,10,'dark_oak_slab[type=bottom]'); h.p(x,3,11,'dark_oak_slab[type=bottom]'); h.p(x,*((3,12,'dark_oak_slab[type=bottom]') if x in (5,6,7) else (2,12,'dark_oak_slab[type=top]'))) # (room to walk in under it)
     for x in (1,2,3,9,10,11): h.p(x,1,11,'spruce_fence')
     h.st(10,1,9,'spruce','north'); h.p(11,1,9,'barrel[facing=up]'); h.p(11,2,9,'lantern'); h.p(1,1,9,'spruce_log[axis=x]'); h.p(2,1,9,'spruce_log[axis=x]'); h.p(1,2,9,'spruce_log[axis=x]')
     # openings
@@ -67,15 +67,15 @@ def cabin():
     h.box(-1,0,3,-1,8,5,st); h.box(0,1,3,0,4,5,st); h.p(0,1,4,'campfire[facing=east]'); h.p(0,2,4,'stone_brick_stairs[facing=west,half=top]'); h.box(-1,9,4,-1,10,4,st); h.p(-1,9,3,None); h.p(1,0,4,'stone_bricks'); h.p(1,0,3,'stone_bricks'); h.p(1,0,5,'stone_bricks')
     # the big room: table for three, their jackets' chests, tapes on the shelf
     h.p(3,1,4,'dark_oak_slab[type=top]'); h.p(4,1,4,'dark_oak_slab[type=top]'); h.p(3,2,4,'candle[candles=2,lit=true]'); h.p(4,2,4,'flower_pot')
-    h.st(3,1,3,'spruce','north'); h.st(4,1,5,'spruce','south'); h.st(5,1,4,'spruce','east')
+    h.st(3,1,3,'spruce','north'); h.st(3,1,5,'spruce','south'); h.st(5,1,4,'spruce','east')
     h.p(1,1,1,'smoker[facing=south]'); h.p(2,1,1,'crafting_table'); h.p(3,1,1,'barrel[facing=up]'); h.p(4,1,1,'water_cauldron[level=2]'); h.p(1,2,1,'spruce_slab[type=top]'); h.p(4,3,1,'spruce_slab[type=top]')
     h.p(6,1,1,'bookshelf'); h.p(7,1,1,'chiseled_bookshelf[facing=south,slot_0_occupied=true,slot_1_occupied=true,slot_3_occupied=true,slot_5_occupied=true]'); h.p(7,2,1,'bookshelf'); h.p(6,2,1,'black_candle[candles=3]')
     h.p(1,1,7,'chest[facing=north]'); h.p(2,1,7,'jukebox')
     for x,z in ((3,6),(4,6),(3,7),(4,7),(2,6),(5,6)): h.p(x,1,z,'gray_carpet')
-    for y in range(1,5): h.p(7,y,6,'ladder[facing=west]')
+    for y in range(1,5): h.p(7,y,5,'ladder[facing=west]')
     # beams, lantern; the loft over the bunk room
     h.box(4,4,1,4,4,7,'stripped_spruce_log[axis=z]'); h.p(4,3,4,'lantern[hanging=true]')
-    h.box(8,4,1,11,4,7,'spruce_planks'); h.bed(10,5,4,'brown','east'); h.p(9,5,3,'chest[facing=south]'); h.p(11,5,3,'lantern'); h.p(10,5,5,'brown_carpet'); h.p(9,5,5,'brown_carpet')
+    h.box(8,4,1,11,4,7,'spruce_planks'); h.bed(10,5,4,'brown','east'); h.p(11,5,5,'chest[facing=west]'); h.p(11,5,3,'lantern'); h.p(10,5,3,'brown_carpet'); h.p(9,5,3,'brown_carpet'); h.p(10,5,5,'brown_carpet')
     # the bunk room
     h.bed(10,1,1,'orange','east'); h.bed(10,1,7,'yellow','east'); h.p(9,1,1,'barrel[facing=up]'); h.p(9,2,1,'candle[candles=1,lit=true]'); h.p(9,1,7,'chest[facing=north]'); h.p(11,1,4,'spruce_slab[type=top]'); h.p(11,2,4,'target'); h.p(10,3,4,'lantern[hanging=true]')
     return h
@@ -105,7 +105,7 @@ def clinic():
     for x in (5,6,7,8): h.p(x,3,10,'polished_deepslate_slab[type=top]'); h.p(x,3,11,'polished_deepslate_slab[type=top]')
     for x in (5,8): h.box(x,0,11,x,2,11,'iron_bars')
     h.box(5,0,10,8,0,10,'stone_brick_slab[type=bottom]'); h.box(6,0,11,7,0,11,'stone_brick_slab[type=bottom]')
-    for x,y in ((7,5),(7,6),(7,7),(6,6),(8,6)): h.p(x,y,10,'red_concrete')
+    for x,y in ((7,5),(7,6),(7,7),(6,6),(8,6)): h.p(x,y,10,'green_concrete')
     for x,y in ((6,5),(8,5),(6,7),(8,7)): h.p(x,y,10,'white_concrete')
     for y in (5,6,7): h.p(7,y,9,'polished_deepslate')
     # windows, some boarded
@@ -117,7 +117,7 @@ def clinic():
     # rooms: ward (west), front hall, operating room (east), dispensary (back middle)
     inner=['white_concrete']*4+['calcite']*2
     h.box(5,1,1,5,4,8,inner); h.box(9,1,1,9,4,8,inner); h.box(6,1,4,8,4,4,inner)
-    h.p(5,1,6,None); h.p(5,2,6,None); h.door(9,1,6,'iron','east'); h.door(7,1,4,'birch','north')
+    h.p(5,1,6,None); h.p(5,2,6,None); h.door(9,1,7,'iron','east','left','true'); h.door(7,1,4,'birch','north')
     # the ward: four beds, curtains between them
     for z,c in ((1,'white'),(3,'white'),(5,'light_gray'),(8,'white')):
         h.bed(2,1,z,c,'west')
@@ -306,7 +306,7 @@ def house():
     h.st(11,1,4,'birch','north'); h.st(12,1,7,'birch','south'); h.st(13,1,6,'birch','east'); h.st(10,1,5,'birch','west'); h.p(12,3,5,'lantern[hanging=true]'); h.p(13,1,9,'barrel[facing=up]')
     # upstairs: a landing and four rooms, one for each of them
     h.box(5,5,1,5,7,D-1,'birch_planks'); h.box(9,5,1,9,7,D-1,'birch_planks'); h.box(1,5,5,4,7,5,'birch_planks'); h.box(10,5,5,13,7,5,'birch_planks')
-    h.door(5,5,3,'dark_oak','west'); h.door(5,5,8,'spruce','west'); h.door(9,5,2,'birch','east') ; h.door(9,5,8,'iron','east')
+    h.door(5,5,3,'dark_oak','west'); h.door(5,5,8,'spruce','west'); h.door(9,5,2,'birch','east') ; h.door(9,5,8,'iron','east','left','true')
     h.p(6,7,5,'lantern[hanging=true]'); h.p(6,5,9,'potted_wither_rose'); h.p(7,5,9,'chest[facing=north]')
     #   Jeff: black, a window he never shuts
     h.bed(1,5,2,'white','north'); h.p(2,5,1,'red_candle[candles=1,lit=true]'); h.p(4,5,1,'barrel[facing=up]'); h.p(3,5,4,'red_carpet'); h.p(2,5,3,'red_carpet'); h.p(4,5,4,'cobweb'); h.p(3,6,0,None)

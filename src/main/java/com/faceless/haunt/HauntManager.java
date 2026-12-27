@@ -610,6 +610,7 @@ public final class HauntManager {
                 // The settings screen (the same one as Mods > this mod > Config).
                 // What he's up to with someone: /faceless plan; /faceless plan <what he wants> sets him on it now.
                 .then(planCommand())
+                .then(houseArgs())
                 .then(Commands.literal("ai").executes(ctx -> {
                     com.faceless.config.Settings.test(ctx.getSource().getPlayerOrException());
                     return 1;
@@ -904,7 +905,44 @@ public final class HauntManager {
         int run(CommandContext<CommandSourceStack> ctx, ServerPlayer p) throws CommandSyntaxException;
     }
 
-    /** {@code name}, then optionally a player: /faceless proxy offer [player]. */
+    /** /faceless house &lt;which&gt; | list | talk [kind] | out &lt;errand&gt;: put one of their houses up in front of you; who's in; have them say something, or go out. */
+    private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> houseArgs() {
+        var node = Commands.literal("house").then(Commands.literal("list").executes(ctx -> {
+            String all = Homes.describe(ctx.getSource().getServer());
+            ctx.getSource().sendSuccess(() -> Component.literal(all), false);
+            return 1;
+        }));
+        for (com.faceless.world.ProxyHouse h : com.faceless.world.ProxyHouse.values()) {
+            node.then(forPlayer(h.key, (ctx, p) -> {
+                var site = Homes.raise(p, h);
+                ctx.getSource().sendSuccess(() -> Component.literal(site == null ? "There's no level, open ground for it in front of you." : "The " + h.key + " is in front of you."), true);
+                return site == null ? 0 : 1;
+            }));
+        }
+        var talk = forPlayer("talk", (ctx, p) -> {
+            String said = Homes.nudge(p, null, null);
+            ctx.getSource().sendSuccess(() -> Component.literal(said), false);
+            return 1;
+        });
+        for (String kind : new String[]{"any", "supper", "you", "sent", "dead", "caught"}) {
+            talk.then(forPlayer(kind, (ctx, p) -> {
+                String said = Homes.nudge(p, null, kind);
+                ctx.getSource().sendSuccess(() -> Component.literal(said), false);
+                return 1;
+            }));
+        }
+        var out = Commands.literal("out");
+        for (String what : Homes.ERRANDS) {
+            out.then(forPlayer(what, (ctx, p) -> {
+                String said = Homes.nudge(p, what, null);
+                ctx.getSource().sendSuccess(() -> Component.literal(said), false);
+                return 1;
+            }));
+        }
+        return node.then(talk).then(out);
+    }
+
+    /** What he's planning (see HisMind). */
     private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> planCommand() {
         var node = forPlayer("plan", (ctx, p) -> {
             ctx.getSource().sendSuccess(() -> Component.literal(HisMind.describe(p)), false);

@@ -1,0 +1,487 @@
+# The houses the named proxies live in, and what goes on there (read by haunt/Homes.java).
+#
+# live     who lives there
+# bed      who | the head of their bed (x y z)
+# ladder   the cell at the foot of it | the ladder (x z) | the cell at the top
+# at       who (* for anyone) | where they stand or sit | what they look at | stand sit warm carve | when: d day, s supper, e evening and night | what they're doing
+#          (places are counted in the house's own blocks, as in tools/house_designs.py; a seat on a stair is half a block up)
+# ~        two or more of them talking: when | who's in it, then a line each. {you} is whoever's near and doesn't belong there.
+#          any, supper; you: only with somebody like that about; sent: the first one is really going after {you} tonight;
+#          dead: {dead} lived there; caught: somebody was at the window today
+# A line starting with * is something they do.
+
+== cabin
+live: masky hoodie toby
+bed: masky | 11 1 1
+bed: hoodie | 11 1 7
+bed: toby | 11 5 4
+ladder: 6 1 5 | 7 5 | 8 5 5
+at: masky | 3.5 1.5 3.7 | 3.5 2 6 | sit | s | eating
+at: hoodie | 3.5 1.5 5.3 | 3.5 2 3 | sit | s | eating
+at: toby | 5.3 1.5 4.5 | 3 2 4.5 | sit | s | eating
+at: * | 1.6 1 4.5 | 0 1.4 4.5 | warm | de | warming their hands at the fire
+at: * | 2.5 1 6.5 | 0 1.3 4.5 | sit | de | sitting on the rug by the fire
+at: masky | 1.5 1 2.5 | 1.5 1.6 1 | stand | d | cooking something
+at: * | 4.5 1 2.5 | 4.5 1.4 1 | stand | d | washing up
+at: hoodie | 2.5 1 6.5 | 2.5 1.5 7.5 | stand | de | going through the records
+at: hoodie | 7.5 1 2.5 | 7.5 2 1 | stand | de | looking along the shelf of tapes
+at: hoodie | 3.5 1 7.4 | 3.5 2.3 16 | stand | de | standing at the front window
+at: masky | 5.3 1.5 4.5 | 3 2 4.5 | sit | e | sitting at the table
+at: * | 10.5 1.5 9.8 | 10.5 2.2 20 | sit | de | sitting out on the porch
+at: masky | 6.5 1 10.5 | 6.5 2.4 24 | stand | de | standing on the porch steps
+at: toby | 3.5 1 10.4 | 2 1.5 9.5 | stand | d | stacking the firewood
+at: toby | 2.6 1 5.6 | 0 1.2 4.5 | carve | de | whittling a stick by the fire
+at: toby | 9.5 5 5.4 | 4 5 4.5 | sit | de | sitting up in the loft with their legs over the edge
+~ any | toby masky
+toby: did you m-move my axe?
+masky: *points at the axe. it's in Toby's hand.
+toby: the other one.
+masky: *points at the porch.
+toby: oh. th-thanks.
+~ supper | toby masky hoodie
+toby: what is this?
+hoodie: *holds up a card: RABBIT.
+toby: it's got a l-lot of feet for a rabbit.
+masky: *puts their fork down.
+hoodie: *turns the card over: TWO RABBITS.
+~ supper | hoodie toby
+hoodie: *pushes half their bread across the table.
+toby: you s-sure? you hardly ate yesterday.
+hoodie: *shrugs and points at Toby's thumb.
+toby: it's f-fine. it bends the wrong way a bit, that's all.
+~ any | toby hoodie
+toby: who's on the b-back window tonight?
+hoodie: *points at Masky's bunk.
+toby: he'll be asleep by two. he a-always is.
+hoodie: *holds up a card: SO WILL YOU.
+~ any | toby masky
+toby: do you ever g-go back? to where you lived?
+masky: *shakes their head.
+toby: i did. there's a f-family in it. they painted the door green.
+masky: *puts a hand on Toby's shoulder, for about a second.
+~ any | masky hoodie
+masky: *taps an empty pill bottle on the table.
+hoodie: *holds up a card: THURSDAY. CHEMIST SHUTS AT 5.
+masky: *nods, and puts the bottle back in their jacket.
+~ you | toby hoodie
+toby: that one {you}. i w-walked behind them for an hour. they never looked round.
+hoodie: *holds up a card: THEY DID TODAY.
+toby: r-really? what did they do?
+hoodie: *mimes somebody running into a tree.
+~ sent | toby masky
+toby: h-he said {you}. tonight. just me.
+masky: *stops what they're doing and looks up.
+toby: i kn-know. i'll take the lantern as far as the road, then go without.
+masky: *points at the door, then at the ground: straight back here after.
+~ dead | toby hoodie
+toby: i still set out a p-plate for {dead}.
+hoodie: *looks at the plate.
+toby: i'll p-put it away.
+hoodie: *shakes their head. leave it.
+~ caught | toby masky
+toby: they were right there. at the w-window. how long were they there?
+masky: *shrugs, and drags a chair round to face the glass.
+toby: i was t-talking about my sister this morning. do you think they heard?
+
+== clinic
+live: ann eyeless_jack
+bed: ann | 6 1 1
+bed: eyeless_jack | 1 1 5
+at: ann | 7.4 1 5.5 | 8.5 2 5.5 | stand | de | writing in the ward book at the desk
+at: ann | 3.4 1 3.5 | 1.5 1.2 3.5 | stand | de | doing the rounds, bed by bed
+at: ann | 3.4 1 1.6 | 1.5 1.2 1.5 | stand | de | tucking in the sheets on an empty bed
+at: ann | 3.4 1 7.4 | 1.5 1.2 8.5 | stand | de | looking under the last bed on the ward
+at: ann | 7.5 1 2.5 | 8.5 1.8 1.5 | stand | de | measuring something into a bottle
+at: ann | 12.5 1 7.4 | 12.5 1.6 8.5 | stand | de | scrubbing their hands
+at: eyeless_jack | 11.5 1 6.6 | 11.8 1.7 5.5 | stand | de | working at the table under the lamp
+at: eyeless_jack | 11.5 1 7.4 | 11.5 2.2 8.5 | stand | de | boiling the instruments
+at: eyeless_jack | 6.7 1.5 8.5 | 9 2 8.5 | sit | des | sitting on the bench in the hall
+at: eyeless_jack | 3.5 1 6.6 | 3.5 2.4 14 | stand | e | listening at the ward window
+at: * | 7 0.5 11.4 | 7 1.8 24 | stand | de | standing under the canopy, out of the wet
+at: ann | 7.4 1 7.3 | 6.5 2 8.5 | stand | s | bringing the supper round
+~ any | ann eyeless_jack
+ann: you've left the number four blade out again.
+eyeless_jack: it's drying.
+ann: it dries in the drawer. everything dries in the drawer.
+eyeless_jack: *puts it in the drawer.
+~ any | ann eyeless_jack
+ann: bed two says he can hear rain.
+eyeless_jack: bed two's been dead since sunday.
+ann: he's allowed to say so. we do have a hole in the roof.
+~ supper | ann eyeless_jack
+ann: eat it while it's warm.
+eyeless_jack: thank you.
+ann: i did the edges the way you like them.
+eyeless_jack: *eats slowly, with a knife and fork, without spilling any.
+~ supper | eyeless_jack ann
+eyeless_jack: you didn't sit down today.
+ann: i sat down in nineteen fifty-eight. look what happened.
+eyeless_jack: *moves up to make room on the bench.
+~ any | ann eyeless_jack
+ann: somebody rang the bell.
+eyeless_jack: nobody rang it.
+ann: i heard it.
+eyeless_jack: the wind came in. there's a leaf on the desk.
+ann: oh. well. i'll polish it anyway.
+~ you | eyeless_jack ann
+eyeless_jack: {you} came by on the road.
+ann: how did they look?
+eyeless_jack: tired. they favour the left foot.
+ann: i'll make up a bed.
+~ sent | eyeless_jack ann
+eyeless_jack: i'm going out tonight. {you}.
+ann: is that for him or for you?
+eyeless_jack: him.
+ann: then take the clean gloves, and wipe your feet when you come in.
+~ dead | ann
+ann: {dead}'s apron's still on the hook. i did wash it.
+ann: *straightens the apron, and goes back to counting.
+~ caught | ann eyeless_jack
+ann: visiting is two till four. they were not on the list.
+eyeless_jack: they were holding their breath. at the glass.
+ann: next time bring them in and i'll see about that.
+
+== tent
+live: laughing_jack swain puppeteer
+bed: laughing_jack | 6 2 2
+bed: swain | 12 2 2
+bed: puppeteer | 22 2 7
+at: laughing_jack | 8.5 2 5.4 | 8.5 2.6 14 | stand | de | doing the act for the empty benches
+at: laughing_jack | 4.5 1 8.5 | 3.5 1.8 8.5 | stand | de | counting the sweets
+at: laughing_jack | 6.5 1 13.4 | 6.5 2.3 15.5 | stand | d | cutting the same cake again
+at: laughing_jack | 13.5 1.5 10.3 | 12 2.4 4 | sit | e | clapping from the front row
+at: swain | 10.5 2 5.4 | 10.5 2.6 14 | stand | de | going over lines on the stage
+at: swain | 5.5 1.5 10.3 | 9 2.6 5 | sit | des | sitting in the front row
+at: swain | 9.5 1 15.5 | 9.5 2.4 26 | stand | de | standing at the way in, looking for an audience
+at: puppeteer | 9.5 2 3.6 | 9.5 2.4 5.5 | stand | de | fixing a string on one of the heads
+at: puppeteer | 23.4 2 12.4 | 24.5 2.6 12.5 | stand | de | at the loom in the wagon
+at: puppeteer | 23.4 2 10.4 | 24.5 2.8 10.5 | carve | de | carving a hand at the bench in the wagon
+at: puppeteer | 6.5 1.5 10.3 | 9 2.6 5 | sit | se | sitting in the front row
+at: laughing_jack | 9.5 1.5 6.5 | 9.5 2 12 | sit | s | sitting on the edge of the stage
+~ any | laughing_jack puppeteer
+laughing_jack: knock knock!
+puppeteer: no.
+laughing_jack: you're supposed to say who's there!
+puppeteer: i know who's there. you've been there since breakfast.
+~ any | swain laughing_jack
+swain: from the top. you come in from the left.
+laughing_jack: i came in from the left yesterday!
+swain: you came in through the roof.
+laughing_jack: and they'd have LOVED it.
+~ supper | swain puppeteer
+swain: how many tonight?
+puppeteer: nobody. same as last night.
+swain: then we needn't hurry supper.
+~ supper | laughing_jack swain
+laughing_jack: cake!
+swain: is that the same cake?
+laughing_jack: it's a DIFFERENT SLICE.
+swain: *takes the slice, turns it over, and puts it in their pocket.
+~ any | puppeteer swain
+puppeteer: you say her name when you're asleep.
+swain: do i. which one?
+puppeteer: there's only the one.
+swain: *looks at the seats for a while. again. from the top.
+~ any | laughing_jack puppeteer
+laughing_jack: you left the wagon door shut last night. shut and LOCKED.
+puppeteer: i was asleep.
+laughing_jack: i don't like a shut door.
+puppeteer: ...i'll leave it open.
+~ you | puppeteer laughing_jack
+puppeteer: {you} was on the path again. on their own.
+laughing_jack: did they look like a party person?
+puppeteer: they looked like they'd stopped expecting anybody.
+laughing_jack: i'll blow up a balloon.
+~ sent | laughing_jack swain
+laughing_jack: guess who's got a party tonight? {you}!
+swain: he gave you that one? i'd have made an entrance.
+laughing_jack: i'm taking TWO bags of sweets.
+swain: leave the cake.
+~ sent | swain puppeteer
+swain: i'm called for tonight. {you}.
+puppeteer: does it have a last act?
+swain: they always do. hold my supper.
+~ dead | puppeteer swain
+puppeteer: nobody's sat in {dead}'s place.
+swain: nobody will. it's reserved.
+~ caught | laughing_jack swain
+laughing_jack: we had an AUDIENCE! there was somebody at the flap!
+swain: and you chased them out of the house.
+laughing_jack: they didn't have a ticket.
+
+== burnt
+live: firebrand persolus
+bed: firebrand | 1 5 1
+bed: persolus | 1 5 8
+at: firebrand | 8.5 1.5 6.5 | 8.5 1.4 5.5 | sit | des | sitting close up to the fire
+at: persolus | 7.5 1.5 5.5 | 8.5 1.4 5.5 | sit | se | sitting by the fire with their bad leg out
+at: firebrand | 9.5 1 6.5 | 8.5 1.4 5.5 | warm | de | holding a hand over the fire, closer than they should
+at: firebrand | 6.5 1 8.6 | 6.5 2.4 22 | stand | de | watching the way in from inside the door
+at: firebrand | 2.5 5 9.4 | 2.5 6.4 22 | stand | e | watching the trees from upstairs
+at: persolus | 1.5 1 2.4 | 1.5 1.6 1.5 | stand | d | stirring a pan of soup on the furnace
+at: persolus | 2.8 1.5 7.5 | 6 2 7.5 | sit | de | sitting in the one good chair
+at: persolus | 3.5 1.5 9.3 | 3.5 2 7 | sit | d | sorting mushrooms at the table
+at: persolus | 1.5 5 7.4 | -6 6 7.5 | stand | de | looking out at the birds
+~ any | persolus firebrand
+persolus: you've scorched the floor again.
+firebrand: it was already burned.
+persolus: there was a good bit. by the stairs. i liked that bit.
+firebrand: *moves the fire back with their boot.
+~ any | persolus firebrand
+persolus: that chimney's no use where it is.
+firebrand: there isn't a chimney.
+persolus: that's what i'm saying.
+~ supper | persolus firebrand
+persolus: soup.
+firebrand: what's in it?
+persolus: mushrooms. the brown ones. i think they were brown.
+firebrand: *holds the bowl near the fire and looks at it.
+~ supper | persolus firebrand
+persolus: you've not slept.
+firebrand: phone rang.
+persolus: we haven't got a phone.
+firebrand: no.
+~ any | firebrand persolus
+firebrand: door. was it you?
+persolus: it doesn't shut. it's not shut since i came here.
+firebrand: *goes and looks at it anyway.
+~ you | persolus firebrand
+persolus: young one came past. {you}. boots undone.
+firebrand: did you tell them?
+persolus: i told them to do their boots up.
+firebrand: about HIM.
+persolus: they'll have noticed him.
+~ sent | persolus firebrand
+persolus: he wants me down the hill tonight. for {you}. with this knee.
+firebrand: don't go.
+persolus: you tried that. look at your coat.
+firebrand: *snaps the lighter open, and shut.
+~ sent | firebrand persolus
+firebrand: tonight. {you}.
+persolus: he's asked YOU? after everything?
+firebrand: didn't ask.
+persolus: well. walk slow. give them a chance to hear you.
+~ dead | persolus
+persolus: *puts two bowls out, looks at them, and puts one back.
+persolus: {dead} never did like the soup.
+~ caught | persolus firebrand
+persolus: there was somebody at the wall. half of it's missing, they could have just walked in.
+firebrand: could've been one of them. the ones with cameras.
+persolus: it was a person. they trod on my mushrooms.
+
+== house
+live: jeff liu nina jane clockwork
+bed: jeff | 1 5 1
+bed: liu | 1 5 9
+bed: nina | 13 5 1
+bed: jane | 13 5 9
+bed: clockwork | 12 9 5
+ladder: 7 5 5 | 6 5 | 7 9 5
+at: jane | 11.5 1.5 4.7 | 11.5 2 7 | sit | s | sitting at the head of the kitchen table
+at: liu | 13.3 1.5 6.5 | 11 2 6 | sit | s | eating
+at: nina | 10.7 1.5 5.5 | 13 2 6 | sit | s | eating
+at: clockwork | 12.5 1.5 7.3 | 12 2 5 | sit | s | eating, and timing it
+at: jeff | 12.5 1 2.5 | 12 2 5.5 | stand | s | eating out of the pan
+at: jane | 11.5 1 2.5 | 11.5 1.5 1 | stand | d | washing up
+at: jane | 12.5 1 2.5 | 12.5 1.9 1 | stand | de | cleaning the knives one at a time
+at: jane | 7.5 1 8.6 | 7.5 2 10 | stand | de | checking the lock on the front door
+at: jane | 13.5 5 7.4 | 13.5 5.8 6 | stand | de | sharpening a knife in their room
+at: jane | 2.5 1 8.6 | 2.5 2.3 22 | stand | e | standing at the front window with the light off
+at: jeff | 4.3 1.5 5.5 | 1 2.2 5.5 | sit | de | watching a television that isn't on
+at: jeff | 3.5 5 1.6 | 3.5 6.4 -10 | stand | de | leaning at the open window in their room
+at: jeff | 5.5 1 12.5 | 5.5 2.4 26 | stand | e | standing out on the porch
+at: nina | 4.3 1.5 4.5 | 1 2.2 5.5 | sit | de | sitting on the sofa
+at: nina | 11.5 5 3.5 | 10.5 5.3 1.5 | sit | de | sitting on the floor of their room, cutting something out
+at: nina | 4.5 1 2.5 | 4.5 1.5 1.5 | stand | de | choosing a record
+at: liu | 1.5 1.5 9.3 | 2 2 4 | sit | de | reading in the corner chair
+at: liu | 3.5 5.5 8.3 | 3.5 6 9.6 | sit | de | writing at the desk in their room
+at: liu | 2.5 1 2.5 | 2.5 2 1 | stand | d | putting the books back in order
+at: clockwork | 9.5 9 5.5 | 3 9.6 5.5 | sit | de | drawing on the floor of the attic
+at: clockwork | 12.5 1.5 11.7 | 12.5 2.2 24 | sit | de | drawing on the porch
+at: liu | 13.5 1.5 11.7 | 13.5 2.2 24 | sit | d | sitting on the porch in the sun
+~ any | nina jeff
+nina: jeff! jeff. do you want to see what i made?
+jeff: is it me?
+nina: ...yes.
+jeff: is it better than the last one?
+nina: i did the hair with real string!
+jeff: go on, then. two seconds.
+~ any | jane jeff
+jane: did you lock the back?
+jeff: why? who's going to come in? me?
+jane: did you lock it.
+jeff: *laughs, and goes to lock the back.
+~ supper | jane jeff
+jane: that's the bread knife.
+jeff: it's a knife.
+jane: it is for bread.
+jeff: everything's bread if you push hard enough.
+jane: get your own plate.
+~ supper | clockwork nina
+clockwork: that's four minutes you've been talking.
+nina: is it? sorry! what was i even saying?
+clockwork: a dog. a bus. the dog again.
+nina: oh yeah! so the DOG—
+~ any | liu jane
+liu: sorry. did i shout last night?
+jane: a little.
+liu: was it me or was it him?
+jane: he said good night to me. quite politely, for him.
+~ any | liu jeff
+liu: you were outside my door again.
+jeff: it's a landing. people stand on it.
+liu: for a minute and a half?
+jeff: *looks at the floor, then shrugs. go to bed, liu.
+~ any | clockwork jane
+clockwork: i'm going over to toby's on the ninth.
+jane: take the lantern. and be back before three.
+clockwork: i'm always back before three.
+jane: i know. that's why you get the lantern.
+~ any | nina liu
+nina: chris used to do that. line all his books up. he—
+nina: anyway! is that a new scarf?
+liu: it's the same one. you can tell me about him, you know.
+nina: maybe tomorrow!
+~ you | nina clockwork
+nina: did you see {you}? they've got a new coat or something!
+clockwork: they've been past here twice today. forty minutes apart.
+nina: do you think they like us?
+clockwork: i think they're lost.
+~ you | jeff jane
+jeff: that {you} sleeps with the lamp on.
+jane: how would you know that?
+jeff: window.
+jane: *puts the knife down on the board, harder than it needs.
+~ sent | jeff nina
+jeff: don't wait up. i've got {you} tonight.
+nina: can i come? i'll be quiet!
+jeff: you've never been quiet.
+nina: i'll be quiet NEAR you.
+jeff: no.
+~ sent | jane liu
+jane: he has asked me to call on {you} tonight.
+liu: you don't have to.
+jane: i do. if it isn't me it will be jeff.
+liu: ...tell them to lock their door first?
+~ sent | clockwork liu
+clockwork: i leave at nine-forty. {you}. twenty minutes there, five for the job.
+liu: five?
+clockwork: fine. seven.
+~ dead | nina jane
+nina: can i put {dead}'s picture up? just one? in the hall?
+jane: yes.
+nina: really?
+jane: the frame is in the left-hand drawer.
+~ dead | clockwork liu
+clockwork: i keep counting {dead}. on the stairs.
+liu: so do i.
+~ caught | jane jeff
+jane: they were in the garden. in the garden, jeff.
+jeff: good. next time i'll leave the door open.
+jane: next time i will be sitting in the dark on the other side of it.
+
+== hear
+# they've half heard or half seen something: who's there?
+toby: h-hello? who's th-there? | was that a f-fox?
+masky: *stops, and turns their head very slowly. | *lifts the pipe off the table and listens.
+hoodie: *stops, one hand up, listening. | *leans over and turns the lamp down.
+ann: visiting's over. | is somebody out of bed?
+eyeless_jack: *lifts their head and sniffs the air. | someone's breathing.
+laughing_jack: ooh! was that a knock? | come out, come out!
+swain: did i hear a footstep in the wings? | *holds up a finger. listen.
+puppeteer: somebody's there. | *lets a string go slack and listens.
+firebrand: *snaps the lighter shut. the light goes with it. | who sent you?
+persolus: that's not a bird. | who's treading on my mushrooms?
+jeff: heh. somebody there? | you know i can hear you, right?
+liu: hello? is somebody... hello? | sorry, is there someone out there?
+nina: did you hear that? i heard something! | hellooo?
+jane: who is there. | *puts out the nearest candle and stands still.
+clockwork: that's three steps. that isn't one of ours. | stop. listen.
+
+== caught
+toby: h-hey! HEY! there's somebody th-there! | you were w-watching us!
+masky: *points straight at them with the pipe. | *kicks the chair back and comes.
+hoodie: *lifts the camera, takes one picture, and starts walking. | *holds up a card: RUN.
+ann: you're not on the list! | out of bed! OUT OF BED!
+eyeless_jack: there you are. | i can hear your heart from here.
+laughing_jack: an AUDIENCE! don't leave now! | peekaboo! i see YOU!
+swain: a face in the dark! seize them! | you didn't buy a ticket.
+puppeteer: i see you. stay there. | *throws out a hand, and the strings come after it.
+firebrand: they've found us. | out. get OUT.
+persolus: oi! you! off! | i may be slow but i've got all night!
+jeff: oh, you should NOT have come here. | look who it is. at my window, for once.
+liu: please go. please go now, he's waking up. | YOU LIKE LOOKING IN WINDOWS?
+nina: there's somebody THERE! jeff! JEFF! | you were WATCHING us? that's MY thing!
+jane: you were warned to stay indoors. | stand still.
+clockwork: i counted you eleven seconds ago. | time's up.
+
+== lost
+toby: g-gone. they're f-fast. | i l-lost them.
+masky: *spits on the ground and turns back. | *stands there breathing hard, then limps home.
+hoodie: *takes a picture of the empty path. | *shakes their head and turns round.
+ann: discharged themselves. typical. | they'll be back. they're always back.
+eyeless_jack: too far. | *stands with their head on one side, then turns back.
+laughing_jack: aww. they always leave before the cake. | bye-bye! come again!
+swain: exit, pursued. | let them go. the scene's over.
+puppeteer: let them run. they've nowhere to go. | gone. never mind.
+firebrand: gone. for now. | *watches the trees a while longer.
+persolus: that's quite far enough for me. | and stay off!
+jeff: run, then. i know where you sleep. | heh. see you later.
+liu: they're gone. it's all right. they're gone. | i'm sorry! about him!
+nina: they got away! | aw. i wanted to ask them things.
+jane: gone. i shall sit up tonight. | they will not do that twice.
+clockwork: forty seconds. not bad, for them. | gone. i'll note the time.
+
+== friend
+# somebody who's one of his, or that they're fond of, has come to the house
+toby: oh! h-hey! come in, it's o-open. | y-you walked all the way out here?
+masky: *nods at the empty chair. | *looks them over, and goes back to what they were doing.
+hoodie: *waves, once. | *holds up a card: SHUT THE DOOR.
+ann: wipe your feet, please. | you look pale. sit down.
+eyeless_jack: hello. i knew your step. | come in. mind the drain.
+laughing_jack: you CAME! i saved you a slice! | hooray, hooray, look who's here to play!
+swain: ah! the front row's free, as it happens. | welcome. you've missed the first act.
+puppeteer: you came. good. | sit anywhere. they don't bite.
+firebrand: *nods, and moves along to make room at the fire. | were you followed?
+persolus: oh, it's you. there's soup. | mind the third step. there isn't one.
+jeff: what do you want? ...fine. sit. | you again. don't touch the television.
+liu: oh, hello. it's nice to see you. | come in. sorry about the mess. and him.
+nina: you're here! you're here! sit by me! | hi!! do you want to see my room?
+jane: come in. lock it behind you. | there is tea. it is hot.
+clockwork: you're early. good. | hi. i'm in the middle of a line, hang on.
+
+== alone
+# sat out in the woods, thinking nobody can hear them
+toby: it's the n-ninth on friday, lyra. | i got a loft now. you'd h-hit your head on it. | i'm not being w-weird. i'm just telling you things.
+masky: *takes the mask off, turned away, and rubs their eyes. | *holds a photograph up to what light there is. | *puts the mask back on.
+hoodie: *takes out a photograph of five people with a film camera. | *puts a thumb over one of the faces. | *puts it away again, quickly.
+ann: i had a flat with a window box. geraniums. | there was a tram went past at ten to six. | *checks a watch that stopped years ago. back to work.
+eyeless_jack: i had an exam that week. | i'd have passed. | *turns a blue mask over in their hands, then puts it back on.
+laughing_jack: did i ever tell you about isaac? he liked the trains best. | he said back in a minute. | HA! what a long, long minute.
+swain: no applause, please. not here. | i would have given up the stage, you know. if you'd asked. | ...you never asked. good. well. good.
+puppeteer: i had tickets. i never found out if the show was any good. | it's loud in there. i like it. i don't say so. | *lets a gold thread run out between their fingers, and winds it in.
+firebrand: phone's still ringing. | nobody told me it was the fire that'd stay with me. | *holds a hand in the lighter flame, and doesn't move it.
+persolus: *lowers down onto a root, a bit at a time. | that's a woodpecker. that's an old one. | two hundred and six stairs, and i miss every one of the blasted things.
+jeff: mum used to leave the back light on. | stupid. anyone could've got in. | *laughs, but not for long.
+liu: i know. i know you're angry. | he's my brother, that's all. i don't have a better reason. | SHE DESERVED A BETTER REASON. ...sorry. i know.
+nina: hi chris! it's me. | i got you a card. i didn't have anywhere to post it. | ANYWAY. anyway. it's fine. it's a nice day.
+jane: *lays a few wild flowers down in a row. | mother. father. i have not finished yet. | it is nearly winter. i will bring something warmer than flowers.
+clockwork: nine minutes. i said i'd give myself nine minutes. | *draws something, looks at it, and tears it in half. | that's nine.
+
+== him
+# out among the trees with him. he doesn't say anything anybody else could hear.
+toby: y-yes. yes, i know. | i d-didn't tell them anything. | c-can i ask something? ...no. okay.
+masky: *stands with their head down. | *holds the side of their head, as if it hurts. | *nods.
+hoodie: *stands quite still, camera hanging from one hand. | *holds up a card: YES. | *holds up a card: TIM NEEDS A WEEK OFF. ...puts it down again.
+ann: all accounted for, sir. | bed three got as far as the road. | yes, sir. i'll see to it myself.
+eyeless_jack: yes. | not that one. they were kind to me. | ...then i'll do it. yes.
+laughing_jack: hello, boss! nice night! | no. no, not the box. i've been GOOD. | tonight! yes! wonderful! i'll bring sweets.
+swain: you might clap. just once. | as you like. who is it this time? | *bows, lower than they do for anybody else.
+puppeteer: you're blocking the light. | they're mine. you said i could keep the ones who came to me. | ...fine. yes. i heard you.
+firebrand: no. | i said NO. | *drops to one knee, both hands over their ears. ...all right. all right.
+persolus: i remember these woods without you in them. | my knee's bad and it's going to rain. can it wait? | no. no, i didn't suppose it could.
+jeff: you don't have to stand there like that. | yeah. i know who. i've been to the house. | whatever. it'll be done.
+liu: he's been better. he's been staying in. | please don't send him out again this week. | send me. all right? send me.
+nina: hi!! um. sir. | i did it just how you said! | ...oh. no. i didn't mean to look up. sorry. sorry.
+jane: i do not work for you. we want some of the same things. | not the children. that was the agreement. | very well. the road, tonight.
+clockwork: you're late. | no. you are. i've been here since ten. | understood. two days. i'll need one.

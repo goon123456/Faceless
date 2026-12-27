@@ -112,6 +112,10 @@ public final class Named {
     @Nullable
     Vec3 spot;
     private boolean guarding, sat;
+    /** Living at home, with the others (haunt/Homes); and one that was, when this bit of the world was put away. */
+    @Nullable
+    private AtHome home;
+    private boolean wasHome;
     private int peaceful;
 
     Named(ProxyEntity me, NamedProxy who) {
@@ -215,6 +219,35 @@ public final class Named {
             doubtUntil = 0; // (and the listening)
             com.faceless.haunt.Bonds.struckListening(p, who);
         }
+        if (home != null && source.getEntity() instanceof ServerPlayer p) com.faceless.haunt.Homes.struck(me, p);
+    }
+
+    /** At home, or out for a walk from there; or null. */
+    @Nullable
+    public AtHome home() {
+        return home;
+    }
+
+    /** This is where they are now, and they've nowhere to be. */
+    public void settle(AtHome h) {
+        home = h;
+        hunted = null;
+        said = true; // (nobody's come for anybody)
+        me.getNavigation().setMaxVisitedNodesMultiplier(AtHome.THOROUGH);
+    }
+
+    /** Off from there: sent somewhere, or with somebody. */
+    void leaveHome() {
+        if (home == null) return;
+        home.rise(me);
+        home = null;
+        me.getNavigation().resetMaxVisitedNodesMultiplier();
+        com.faceless.haunt.Homes.gone(me);
+    }
+
+    /** Back into the trees with nobody any the wiser, and it's written down how they were. */
+    public void slipAway() {
+        if (me.level() instanceof ServerLevel level) quit(level, true);
     }
 
     // ---- every tick
@@ -222,6 +255,10 @@ public final class Named {
     void tick() {
         if (!(me.level() instanceof ServerLevel level)) return;
         age++;
+        if (wasHome) {
+            quit(level, true); // (whoever's home is seen to again when there's somebody near it)
+            return;
+        }
         if ((age == 1 || age % 100 == 0) && !NamedProxies.keep(me, who)) {
             quit(level, false); // (the world's already seen the last of this one, or there's another of them about)
             return;
@@ -467,7 +504,7 @@ public final class Named {
 
     /** Nobody near for half a minute (or it's morning, for the ones that walk at night): they go. They can come again. */
     private boolean leaving(ServerLevel level, @Nullable LivingEntity t) {
-        if (me.isNoAi() || tame()) return false;
+        if (me.isNoAi() || tame() || home != null) return false;
         boolean lives = who.way == NamedProxy.Way.CAMP && me.hasRestriction();
         boolean near = level.getNearestPlayer(me.getX(), me.getY(), me.getZ(), 64, e -> !e.isSpectator()) != null;
         alone = near ? 0 : alone + 1;
@@ -555,6 +592,7 @@ public final class Named {
     }
 
     public void goWith(ServerPlayer p) {
+        leaveHome();
         partner = p.getUUID();
         company = null;
         hunted = null;
@@ -644,6 +682,8 @@ public final class Named {
     /** What they're doing just now, in a few words; and what's in their pockets. */
     public String doing() {
         if (errand.busy()) return errand.describe();
+        if (home != null && home.chasing != null) return "going after somebody they caught spying on the house where they live";
+        if (home != null) return me.isSleeping() ? "in bed" : (home.mode == AtHome.Mode.OUT ? "out in the woods near the house you live in, " : "at home, ") + home.doing;
         if (guarding) return "standing guard where they told you to";
         if (waiting) return "waiting where they told you to";
         return me.doing() == ProxyEntity.SITTING ? "sitting on the ground" : tame() && partner != null ? "going along with them" : "";
@@ -663,7 +703,7 @@ public final class Named {
     }
 
     /** In the middle of a conversation. */
-    boolean talking() {
+    public boolean talking() {
         return facing != null && faceUntil > age;
     }
 
@@ -674,6 +714,7 @@ public final class Named {
 
     /** That's the job over: back into the trees. */
     public void goHome() {
+        leaveHome();
         errand.drop();
         guarding = sat = waiting = false;
         gap = 0;
@@ -880,6 +921,7 @@ public final class Named {
         if (pet != null) tag.putUUID("NamedPet", pet);
         if (partner != null) tag.putUUID("NamedPartner", partner);
         if (homeBy > 0) tag.putBoolean("NamedGoing", true);
+        if (home != null) tag.putBoolean("NamedHome", true);
         net.minecraft.nbt.ListTag things = new net.minecraft.nbt.ListTag();
         for (ItemStack s : pocket) things.add(s.save(me.registryAccess()));
         if (!things.isEmpty()) tag.put("NamedPocket", things);
@@ -901,6 +943,7 @@ public final class Named {
         if (raging) fast();
         partner = tag.hasUUID("NamedPartner") ? tag.getUUID("NamedPartner") : null;
         met = tag.getBoolean("NamedMet");
+        wasHome = tag.getBoolean("NamedHome");
         if (partner != null && tag.contains("NamedCompany")) {
             company = Why.values()[Mth.clamp(tag.getInt("NamedCompany"), 0, Why.values().length - 1)];
             stayUntil = tag.getInt("NamedStays");

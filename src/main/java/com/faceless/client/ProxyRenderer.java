@@ -28,6 +28,15 @@ public class ProxyRenderer extends HumanoidMobRenderer<ProxyEntity, PlayerModel<
         addLayer(new HumanoidArmorLayer<>(this, new HumanoidArmorModel<>(context.bakeLayer(ModelLayers.PLAYER_INNER_ARMOR)),
                 new HumanoidArmorModel<>(context.bakeLayer(ModelLayers.PLAYER_OUTER_ARMOR)), context.getModelManager()));
         addLayer(new Mark(this));
+        // (nobody sleeps with an axe in each hand: it's put down till they're up)
+        layers.removeIf(l -> l instanceof net.minecraft.client.renderer.entity.layers.ItemInHandLayer);
+        addLayer(new net.minecraft.client.renderer.entity.layers.ItemInHandLayer<>(this, context.getItemInHandRenderer()) {
+            @Override
+            public void render(com.mojang.blaze3d.vertex.PoseStack pose, net.minecraft.client.renderer.MultiBufferSource buffers, int light, ProxyEntity e,
+                               float swing, float amount, float partial, float age, float yaw, float pitch) {
+                if (!e.isSleeping()) super.render(pose, buffers, light, e, swing, amount, partial, age, yaw, pitch);
+            }
+        });
     }
 
     /** (Not their name as well, while there's a bubble there.) */

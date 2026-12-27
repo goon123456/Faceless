@@ -1,0 +1,34 @@
+{
+  "structures": [
+    {
+      "structure": "faceless:house_cabin",
+      "weight": 1
+    },
+    {
+      "structure": "faceless:house_clinic",
+      "weight": 1
+    },
+    {
+      "structure": "faceless:house_tent",
+      "weight": 1
+    },
+    {
+      "structure": "faceless:house_burnt",
+      "weight": 1
+    },
+    {
+      "structure": "faceless:house_house",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "spacing": 16,
+    "separation": 7,
+    "salt": 1604418237,
+    "exclusion_zone": {
+      "other_set": "faceless:proxy_camp",
+      "chunk_count": 4
+    }
+  }
+}

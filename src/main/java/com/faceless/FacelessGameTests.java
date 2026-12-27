@@ -58,6 +58,7 @@ public class FacelessGameTests {
         helper.succeed();
     }
 
+
     /** He's never warmer than wary; his favorite is the one who did a hundred and fifty jobs; old endings load safely. */
     @GameTest(template = "empty")
     public static void regardRules(GameTestHelper helper) {
@@ -786,6 +787,8 @@ public class FacelessGameTests {
         helper.assertTrue(wrong == null, String.valueOf(wrong));
         ServerLevel level = helper.getLevel();
         BlockPos at = helper.absolutePos(new BlockPos(2, 1, 2));
+        // (whoever other tests have left standing about near here would be company)
+        for (ServerPlayer o : java.util.List.copyOf(level.players())) if (o.distanceToSqr(at.getCenter()) < 80 * 80) level.getServer().getPlayerList().remove(o);
         ServerPlayer player = survivalPlayer(level, "Planned", at);
         try {
             wrong = com.faceless.haunt.HisMindTests.plans(player, at);
@@ -795,6 +798,40 @@ public class FacelessGameTests {
         }
         helper.assertTrue(wrong == null, String.valueOf(wrong));
         helper.succeed();
+    }
+
+    /** The houses the named ones live in: written down in full, built into open air only, everywhere in them can be got to; and who's in, what they notice, and being caught. */
+    @GameTest(template = "empty", batch = "homes", timeoutTicks = 400)
+    public static void theyHaveHomes(GameTestHelper helper) {
+        String wrong = com.faceless.haunt.HomesTests.written();
+        helper.assertTrue(wrong == null, String.valueOf(wrong));
+        ServerLevel level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(2, 1, 2)).above(60);
+        wrong = com.faceless.haunt.HomesTests.built(level, at);
+        helper.assertTrue(wrong == null, String.valueOf(wrong));
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", batch = "homelife", timeoutTicks = 400)
+    public static void theyLiveInThem(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(2, 1, 2)).above(60);
+        ServerPlayer player = survivalPlayer(level, "Watcher", at);
+        java.util.function.Consumer<Boolean> hold = on -> {
+            for (int x = -4; x <= 4; x++) for (int z = -4; z <= 4; z++) level.setChunkForced((at.getX() >> 4) + x, (at.getZ() >> 4) + z, on);
+        };
+        hold.accept(true);
+        helper.runAfterDelay(30, () -> { // (once the world round them's going)
+            String wrong;
+            try {
+                wrong = com.faceless.haunt.HomesTests.life(player, at);
+            } finally {
+                hold.accept(false);
+                level.getServer().getPlayerList().remove(player);
+            }
+            helper.assertTrue(wrong == null, String.valueOf(wrong));
+            helper.succeed();
+        });
     }
 
     /** The named ones have minds of their own: everyone's written down in full, and you can talk to them. */

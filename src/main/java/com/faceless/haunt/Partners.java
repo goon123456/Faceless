@@ -156,6 +156,7 @@ public final class Partners {
             if (now >= data.partnerNext && player.isAlive() && !player.isSpectator()) arrive(player, data, who, now);
             return;
         }
+        if (e.named() != null && e.named().home() != null) e.named().goWith(player); // (up from the table, and out)
         if (e.named() == null || !e.named().with(player)) {
             data.partner = 0; // (someone else has them)
             return;

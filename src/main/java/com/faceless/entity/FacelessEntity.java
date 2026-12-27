@@ -45,6 +45,9 @@ public class FacelessEntity extends PathfinderMob {
     /** He's turned his back on you and is walking (away into the trees, or leading you to his). */
     private static final net.minecraft.network.syncher.EntityDataAccessor<Boolean> LEAVING =
             net.minecraft.network.syncher.SynchedEntityData.defineId(FacelessEntity.class, net.minecraft.network.syncher.EntityDataSerializers.BOOLEAN);
+    /** It's somebody else he's looking at, for now. */
+    private static final net.minecraft.network.syncher.EntityDataAccessor<Boolean> ELSEWHERE =
+            net.minecraft.network.syncher.SynchedEntityData.defineId(FacelessEntity.class, net.minecraft.network.syncher.EntityDataSerializers.BOOLEAN);
     /** The child with him, by the hand: how they look (see death/BodyLooks), or nothing. */
     private static final net.minecraft.network.syncher.EntityDataAccessor<net.minecraft.nbt.CompoundTag> CHILD =
             net.minecraft.network.syncher.SynchedEntityData.defineId(FacelessEntity.class, net.minecraft.network.syncher.EntityDataSerializers.COMPOUND_TAG);
@@ -169,6 +172,35 @@ public class FacelessEntity extends PathfinderMob {
         if (meeting) this.maxLife = 20 * 60 * 3;
     }
 
+    /** Stood among the trees with one of his people, who's telling him something (haunt/Homes); how long you've been looking. */
+    @Nullable private net.minecraft.world.entity.LivingEntity hearing;
+    private int overlooked;
+
+    public void hear(net.minecraft.world.entity.LivingEntity who) {
+        hearing = who;
+        maxLife = 20 * 60;
+        entityData.set(ELSEWHERE, true);
+    }
+
+    public boolean elsewhere() {
+        return entityData.get(ELSEWHERE);
+    }
+
+    /** He doesn't look round until you've been watching a while. Then he does, and then he isn't there. */
+    private void hearingTick(ServerPlayer victim) {
+        boolean seenNow = isLookedAtBy(victim, this);
+        if (seenNow) overlooked++;
+        double d = distanceTo(victim);
+        if (++life > maxLife || !hearing.isAlive() || hearing.isRemoved() || overlooked > 210 || overlooked > 165 && !seenNow || d < 9) {
+            if (d < 48) com.faceless.haunt.HauntManager.teleportSound(victim, position());
+            discard();
+            return;
+        }
+        boolean you = overlooked > 165 || d < 11;
+        if (you == elsewhere()) entityData.set(ELSEWHERE, !you);
+        faceTowards(you ? victim : hearing);
+    }
+
     private boolean nightmare;
     private boolean executioner;
 
@@ -260,6 +292,7 @@ public class FacelessEntity extends PathfinderMob {
         builder.define(GRAB_BOTTOM, -1);
         builder.define(GESTURE, 0);
         builder.define(LEAVING, false);
+        builder.define(ELSEWHERE, false);
         builder.define(CHILD, new net.minecraft.nbt.CompoundTag());
     }
 
@@ -645,6 +678,10 @@ public class FacelessEntity extends PathfinderMob {
 
         if (gestureKind != Gesture.NONE) {
             gestureTick(victim);
+            return;
+        }
+        if (hearing != null) {
+            hearingTick(victim);
             return;
         }
         faceTowards(victim);

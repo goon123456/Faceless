@@ -60,12 +60,16 @@ public final class Noise {
     }
 
     public static void onBreak(BlockEvent.BreakEvent event) {
-        if (event.getPlayer() instanceof ServerPlayer p) make(p, 3f);
+        if (!(event.getPlayer() instanceof ServerPlayer p)) return;
+        make(p, 3f);
+        Homes.noise(p, event.getPos().getCenter(), 45f, 14);
     }
 
     public static void onUse(PlayerInteractEvent.RightClickBlock event) {
         if (!(event.getEntity() instanceof ServerPlayer p)) return;
         var block = event.getLevel().getBlockState(event.getPos()).getBlock();
+        if (block instanceof DoorBlock || block instanceof TrapDoorBlock || block instanceof FenceGateBlock) Homes.noise(p, event.getPos().getCenter(), 34f, 11);
+        else if (block instanceof net.minecraft.world.level.block.AbstractChestBlock || block instanceof net.minecraft.world.level.block.BarrelBlock) Homes.noise(p, event.getPos().getCenter(), 26f, 8);
         if (block instanceof DoorBlock || block instanceof TrapDoorBlock || block instanceof FenceGateBlock) make(p, 5f);
     }
 

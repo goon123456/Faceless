@@ -178,7 +178,7 @@ public final class HisMindTests {
             p.teleportTo(level, at.getX() + 22.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
             d.mind.saw = true;
             HisMind.tick(p, d, 3, now + 20);
-            if (d.mind.goal != null || d.mind.learned.times(Do.BLOCK, false, Then.TREES) != 1) return "they went where he wanted, and he didn't notice";
+            if (d.mind.goal != null || d.mind.learned.times(Do.BLOCK, false, Then.TREES) != 1) return "they went where he wanted, and he didn't notice (" + HisMind.look(p) + ", with " + level.players().stream().filter(o -> o != p).map(o -> o.getGameProfile().getName() + " " + (int) o.distanceTo(p) + " away").toList() + ")";
             return null;
         } finally {
             for (BlockPos b : trees) level.setBlock(b, Blocks.AIR.defaultBlockState(), 2);

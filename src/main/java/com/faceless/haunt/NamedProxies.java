@@ -127,6 +127,7 @@ public final class NamedProxies extends SavedData {
     public boolean free(NamedProxy who, long now) {
         Rec r = rec(who);
         if (r.state == DEAD) return false;
+        if (Homes.spare(who)) return true; // (at home, with nobody to see them go)
         if (r.active != null && now - r.seen > STALE) {
             r.active = null;
             setDirty();
@@ -201,6 +202,7 @@ public final class NamedProxies extends SavedData {
         NamedProxies all = get(level.getServer());
         long now = level.getServer().overworld().getGameTime();
         if (!all.free(who, now)) return null;
+        Homes.release(who);
         ProxyEntity e = ModEntities.PROXY.get().create(level);
         if (e == null) return null;
         e.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, level.getRandom().nextFloat() * 360f, 0f);
@@ -238,6 +240,7 @@ public final class NamedProxies extends SavedData {
     @Nullable
     static ProxyEntity recall(ServerLevel level, NamedProxy who, BlockPos at) {
         NamedProxies all = get(level.getServer());
+        if (Homes.spare(who)) Homes.release(who);
         if (find(level.getServer(), who) != null) return null;
         Rec r = all.rec(who);
         boolean same = r.active != null;
@@ -341,6 +344,30 @@ public final class NamedProxies extends SavedData {
         HURRIED.add(p.getUUID());
     }
 
+    /** Who he's told to go after them next, if it's been settled (they were overheard saying so). */
+    private static final Map<UUID, NamedProxy> TOLD = new ConcurrentHashMap<>();
+
+    @Nullable
+    private static NamedProxy promisedTo(ServerPlayer p, long now) {
+        NamedProxy who = TOLD.remove(p.getUUID());
+        return who != null && get(p.getServer()).free(who, now) && !Partners.promised(p.getServer(), who) && !Bonds.left(p.getServer(), who) ? who : null;
+    }
+
+    /** Whether he's sending people after this one at all. */
+    static boolean hunted(ServerPlayer p, long now) {
+        if (p.isCreative() || p.isSpectator() || ProxyEntity.his(p)) return false;
+        HauntData d = p.getData(ModAttachments.HAUNT);
+        return (d.pagesCollected >= 2 || d.stage(now) >= 3 || Him.tier(p) == Him.Tier.HOSTILE || Bonds.defying(p)) && !d.ending.stopsHaunting()
+                && (d.stageOverride >= 0 || now - d.firstTick >= FacelessConfig.quietDays() * HauntData.DAY);
+    }
+
+    /** It's settled: this one comes for them, at about that time. False: somebody has that job already. */
+    static boolean tell(ServerPlayer p, NamedProxy who, long at) {
+        if (TOLD.putIfAbsent(p.getUUID(), who) != null) return false;
+        hurry(p, at);
+        return true;
+    }
+
     private static long gap(ServerPlayer p, int seconds) {
         return (long) (20 * (seconds + p.getRandom().nextInt(seconds))) * FacelessConfig.rarity() / 2;
     }
@@ -350,13 +377,19 @@ public final class NamedProxies extends SavedData {
         NEXT_NIGHT.remove(player);
         NEXT_PLACE.remove(player);
         HURRIED.remove(player);
+        TOLD.remove(player);
     }
 
     /** Not while he's letting them rest, not inside a ward, and not while there's one of the named ones near already. */
     private static boolean clear(ServerPlayer player, HauntData data, long now) {
         ServerLevel level = player.serverLevel();
         if (Dread.resting(data, now) || com.faceless.world.Wards.covers(level, player.blockPosition())) return false;
-        return level.getEntitiesOfClass(ProxyEntity.class, player.getBoundingBox().inflate(96), e -> e.who() != null).isEmpty();
+        return level.getEntitiesOfClass(ProxyEntity.class, player.getBoundingBox().inflate(96), NamedProxies::roams).isEmpty();
+    }
+
+    /** One of the named ones who's come for somebody or something, not one that's only at home near here. */
+    private static boolean roams(ProxyEntity e) {
+        return e.who() != null && (e.named() == null || e.named().home() == null);
     }
 
     /** One of those you meet that {@code way}, that's still to be had. */
@@ -372,7 +405,8 @@ public final class NamedProxies extends SavedData {
     private static boolean come(ServerPlayer player, HauntData data, long now, NamedProxy.Way way) {
         if (!clear(player, data, now)) return false;
         ServerLevel level = player.serverLevel();
-        NamedProxy who = pick(level, way, now, player.getRandom());
+        NamedProxy who = way == NamedProxy.Way.SENT ? promisedTo(player, now) : null;
+        if (who == null) who = pick(level, way, now, player.getRandom());
         if (who == null) return false;
         // told to kill someone they care about: they come, but only to say so
         if (way == NamedProxy.Way.SENT && Bonds.holds(player, who)) return Bonds.of(player, who).trust >= Bonds.TRUCE && Bonds.visit(player, who, com.faceless.entity.Named.Why.SENT) != null;
@@ -447,7 +481,7 @@ public final class NamedProxies extends SavedData {
         if (!all.camps.add(fire.asLong())) return;
         all.setDirty();
         if ((fire.asLong() * 0x9E3779B97F4A7C15L >>> 40 & 1L) != 0L) return;
-        if (!level.getEntitiesOfClass(ProxyEntity.class, player.getBoundingBox().inflate(96), e -> e.who() != null).isEmpty()) return;
+        if (!level.getEntitiesOfClass(ProxyEntity.class, player.getBoundingBox().inflate(96), NamedProxies::roams).isEmpty()) return;
         NamedProxy who = pick(level, NamedProxy.Way.CAMP, now, player.getRandom());
         if (who != null) spawn(level, who, one.blockPosition(), fire, null);
     }
