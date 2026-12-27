@@ -43,9 +43,14 @@ public final class FacelessAI {
 
     /**
      * What he says; how it changes his feelings (-5..5); what he does about it (one of TalkActions, or
-     * "none"); and something about them he wants to remember (or null).
+     * "none"); something about them he wants to remember (or null); what he's decided to want of them next (one of
+     * haunt/Foretelling's goals, or null); and what he expects them to do now.
      */
-    public record Reply(String text, int affectionDelta, String action, @Nullable String remember) {
+    public record Reply(String text, int affectionDelta, String action, @Nullable String remember, @Nullable String want, String expect) {
+        public Reply(String text, int affectionDelta, String action, @Nullable String remember) {
+            this(text, affectionDelta, action, remember, null, "");
+        }
+
         public Reply(String text, int affectionDelta) {
             this(text, affectionDelta, "none", null);
         }
@@ -105,11 +110,15 @@ public final class FacelessAI {
             final Reply result = reply;
             server.execute(() -> {
                 Reply r = result != null ? result : fallback(text, ctx, player, learned);
-                if (result != null && own && !player.isRemoved()) Memories.keepFromAI(player, result.remember());
+                if (result != null && own && !player.isRemoved()) {
+                    Memories.keepFromAI(player, result.remember());
+                    com.faceless.haunt.HisMind.wants(player, result.want());
+                    com.faceless.haunt.HisMind.expects(player, result.expect());
+                }
                 // Whatever the AI thought of it, he never likes being sworn at.
-                if (FallbackReplies.cussesAtHim(text)) r = new Reply(r.text(), Math.min(r.affectionDelta(), -4), r.action(), r.remember());
-                else if (FallbackReplies.cusses(text)) r = new Reply(r.text(), Math.min(r.affectionDelta(), 0), r.action(), r.remember());
-                remember(player.getUUID(), text, r);
+                if (FallbackReplies.cussesAtHim(text)) r = new Reply(r.text(), Math.min(r.affectionDelta(), -4), r.action(), r.remember(), r.want(), r.expect());
+                else if (FallbackReplies.cusses(text)) r = new Reply(r.text(), Math.min(r.affectionDelta(), 0), r.action(), r.remember(), r.want(), r.expect());
+                remember(player, text, r);
                 onReply.accept(r);
             });
         });
@@ -174,34 +183,40 @@ public final class FacelessAI {
                                       boolean conversation) {
         Senses.Snapshot s = Senses.of(player);
         JsonArray messages = new JsonArray();
-        messages.add(msg("system", system(s, author, channel, actions)));
-        Deque<String[]> history = conversation ? MEMORY.get(player.getUUID()) : null;
-        if (history != null) {
-            for (String[] turn : history) {
+        // (what never changes first, and what's always changing last: the services charge less for what they've just read)
+        messages.add(msg("system", system(s)));
+        if (conversation) {
+            for (String[] turn : history(player)) {
                 messages.add(msg("user", turn[0]));
                 // his past answers in full, so the AI keeps answering in the same shape (actions included)
                 JsonObject past = new JsonObject();
-                past.addProperty("heard", "");
+                past.add("thinking", new JsonObject());
                 past.addProperty("reply", turn[1]);
                 past.addProperty("affection", Integer.parseInt(turn[2]));
                 past.addProperty("action", turn[3]);
-                past.addProperty("remember", "");
                 messages.add(msg("assistant", past.toString()));
             }
         }
-        messages.add(msg("user", message));
+        messages.add(msg("user", now(s, author, channel, actions, com.faceless.haunt.HisMind.brief(player),
+                conversation ? com.faceless.haunt.HisMind.expects(player) : "")
+                + (conversation ? "\n\nTHEY SAY TO YOU\n" : "\n\nYOUR NOTES\n") + message + "\n\n(answer as him, with the JSON and nothing else)"));
         JsonObject body = new JsonObject();
         body.add("messages", messages);
         body.addProperty("temperature", 0.6); // (higher, and he drifts into nonsense)
-        body.addProperty("max_tokens", 500);
+        body.addProperty("max_tokens", 900);
         JsonObject format = new JsonObject();
         format.addProperty("type", "json_object");
         body.add("response_format", format);
         return body;
     }
 
-    /** Everything he is and knows, for the AI. */
+    /** All of what it's told (for the tests). */
     static String system(Senses.Snapshot s, String author, Channel channel, List<String> actions) {
+        return system(s) + "\n" + now(s, author, channel, actions, "", "");
+    }
+
+    /** Who he is, how he talks and what's true: the same from one end of a conversation to the other. */
+    static String system(Senses.Snapshot s) {
         String name = s.calledName().isEmpty() ? s.name() : s.calledName();
         String heart = s.beloved()
                 ? "You are obsessed with them. Of everyone, they are the one who resisted you, and you have fixed on them: you "
@@ -236,8 +251,18 @@ public final class FacelessAI {
                 - all lowercase. no emoji, no asterisks, no stage directions, no quotation marks around your own words.
                 - short: usually one or two short sentences, sometimes only a few words.
                 - calm, quiet and eerie. never cartoonish, never a villain speech, never cheesy.
-                - UNDERSTAND FIRST. work out what they actually mean (a question? a greeting? a threat? a joke? talking about \
-                something they're doing?) and answer THAT, directly. if they ask a question, your reply answers it. if what they \
+                - THINK FIRST, step by step, in "thinking". it's never said out loud.
+                  "why": what do they actually mean (a question? a greeting? a threat? a joke? something they're doing?), what led to it, \
+                and is it what you expected of them?
+                  "could": two or three really different things you could say or do about it (tell the truth, keep it back, turn it round on them, \
+                give them something, do something instead), each followed two steps on: "<what you'd say or do> -> <how THEY would take it, going by HOW \
+                THEY ARE and what has happened between you> -> <what that leaves you able to do next>". never only the line you'd say.
+                  "so": which of them gets you closer to what you want of them, and why.
+                  when it fits, the best answer is one that shows them you've been paying attention: what they did the last time, how often, what they \
+                always do. exact and true, out of what's listed below.
+                - then do exactly that, and in "expect", what you think they'll do next, and what you'll do then. you're patient. you're \
+                usually right about people, and when you're wrong about one, you notice, you change your mind, and you try something else.
+                - answer what they said, directly. if they ask a question, your reply answers it. if what they \
                 said is unclear or you only caught part of it, say so in a few words ("say that again.") or answer the part you \
                 understood. never answer with something unrelated.
                 - PLAIN WORDS. every sentence must mean something literal that an ordinary person would understand at once. no \
@@ -253,10 +278,16 @@ public final class FacelessAI {
                 what they hold, the weather, something that happened lately), the way someone who watches would. never list facts, \
                 and don't bring up the same thing twice. only mention what you really know (below); never make up what is \
                 around them.
+                - you remember what has happened between you. bring it up when it fits, and notice when they say something that isn't what \
+                they told you before, or isn't what you saw them do.
+                - what you're up to with them is yours to know. never explain it, never list your steps, never say what comes next. you may \
+                let them feel that you meant something to happen, and if they work it out by themselves, you needn't deny it.
                 - use their name only now and then. never repeat yourself; say things differently each time.
                 - don't keep asking questions back. ask one only when you truly want to know.
 
                 WHAT IS TRUE ABOUT YOU (never invent other powers, places or lore)
+                - what you want is people, never things: to have them out in your woods with you, afraid first, and in the end on one of your \
+                trees or wearing your mask. the pages are only how you call them.
                 - you watch from the edge of the trees. when someone looks straight at you, you are still; when they look away, \
                 you are closer.
                 - you nail pages to trees, eight of them, one every day or so. each page someone takes brings you closer to them. \
@@ -267,14 +298,10 @@ public final class FacelessAI {
                 - %s
                 - some people become your proxies. they wear your blank white mask and do your work in the world.
                 - you have no face to show. never describe one.
-
-                WHAT YOU KNOW RIGHT NOW
                 """.formatted(name, heart, s.beloved()
                         ? "you have only ever wanted one person: this one. you would end the world around them to keep them."
                         : !s.heart().isEmpty() && !s.heart().startsWith("Right now") ? "you have never cared for anyone, in a very long time. this one is different, and you don't know what to do about it."
                         : "you care for no one. the closest anyone comes is being your favorite proxy, after a very long time of doing your work."));
-        b.append(s.forAI()).append("\n\nTHIS MESSAGE\nIt reached you as ").append(describe(channel)).append('.');
-        if (!author.equals(s.name())) b.append(" It was written by their friend ").append(author).append(", about or on behalf of ").append(name).append('.');
         b.append("""
 
 
@@ -285,8 +312,28 @@ public final class FacelessAI {
                 - never step out of character. talk of dying, or of killing themselves, is about the game (they die and come \
                 back, to respawn or get home): answer it as yourself, never with advice, helplines or concern.
                 """);
+        b.append("\nAnswer with JSON only, nothing else: {\"thinking\": {\"why\": \"<short>\", \"could\": [\"<what you'd say or do -> how they'd "
+                + "take it -> what you could do then>\", \"<something really different -> ... -> ...>\"], \"so\": \"<which, and why; short>\"}, \"reply\": \"<what you say>\", \"affection\": <integer -5 to 5: how this "
+                + "message changes your feelings toward them. kind, sincere words (an apology, a compliment, affection) are positive even if "
+                + "you stay cold; insults, threats and swearing are negative; small talk is 0>, \"action\": \"<one from WHAT YOU CAN DO, or none>\", "
+                + "\"want\": \"<one of the things listed under WHAT YOU'RE UP TO WITH THEM (its one word), if what they said makes it the thing to "
+                + "go for next; otherwise empty>\", \"expect\": \"<what they'll most likely do now, and what you'll do then; one short sentence>\", "
+                + "\"remember\": \"<if they just told you something new about themselves (what they like, a pet, a fear, what "
+                + "they are building, what to call them) that you don't already remember, one short line in third person; "
+                + "otherwise empty>\"}");
+        return b.toString();
+    }
+
+    /** What's true at this moment, how this reached him, and what he can do about it. {@code mind}: see haunt/HisMind. */
+    static String now(Senses.Snapshot s, String author, Channel channel, List<String> actions, String mind, String expected) {
+        String name = s.calledName().isEmpty() ? s.name() : s.calledName();
+        StringBuilder b = new StringBuilder(mind);
+        if (!expected.isEmpty()) b.append("WHAT YOU EXPECTED (when you last spoke)\n").append(expected).append("\n");
+        b.append("WHAT YOU KNOW RIGHT NOW\n").append(s.forAI()).append("\n\nTHIS MESSAGE\nIt reached you as ").append(describe(channel)).append('.');
+        if (!author.equals(s.name())) b.append(" It was written by their friend ").append(author).append(", about or on behalf of ").append(name).append('.');
+        b.append(" \"reply\" is at most ").append(channel.maxChars).append(" characters.");
         if (!actions.isEmpty()) {
-            b.append("\nWHAT YOU CAN DO\nBesides answering, you can do one thing from this list (only these), or nothing:\n")
+            b.append("\n\nWHAT YOU CAN DO\nBesides answering, you can do one thing from this list (only these), or nothing:\n")
                     .append(TalkActions.describe(actions)).append("""
 
                     When to act:
@@ -297,15 +344,6 @@ public final class FacelessAI {
                     - anything else: none, unless you want them to know you are near.
                     """);
         }
-        b.append("\nAnswer with JSON only, nothing else: {\"heard\": \"<in plain words, what they meant and what they want from you; a "
-                + "short phrase, for yourself>\", \"reply\": \"<what you say, answering that, at most ").append(channel.maxChars)
-                .append(" characters>\", \"affection\": <integer -5 to 5: how this message changes your feelings toward them. kind, "
-                        + "sincere words (an apology, a compliment, affection) are positive even if you stay cold; insults, threats and "
-                        + "swearing are negative; small talk is 0>");
-        if (!actions.isEmpty()) b.append(", \"action\": \"<one from the list, or none>\"");
-        b.append(", \"remember\": \"<if they just told you something new about themselves (what they like, a pet, a fear, what "
-                + "they are building, what to call them) that you don't already remember, one short line in third person; "
-                + "otherwise empty>\"}");
         return b.toString();
     }
 
@@ -357,7 +395,10 @@ public final class FacelessAI {
         String action = json.has("action") ? str(json, "action") : "none";
         String remember = json.has("remember") ? str(json, "remember") : "";
         action = action.trim().toLowerCase(java.util.Locale.ROOT);
-        return new Reply(text, Math.max(-5, Math.min(5, delta)), action.isEmpty() ? "none" : action, remember.isBlank() ? null : remember);
+        String want = json.has("want") ? str(json, "want").trim() : "";
+        String expect = json.has("expect") ? str(json, "expect").replaceAll("\\s+", " ").trim() : "";
+        return new Reply(text, Math.max(-5, Math.min(5, delta)), action.isEmpty() ? "none" : action, remember.isBlank() ? null : remember,
+                want.isEmpty() ? null : want, expect);
     }
 
     /** Too long: end at the last whole sentence that fits, or else at a word, with "…". */
@@ -375,9 +416,21 @@ public final class FacelessAI {
         return e == null || e.isJsonNull() ? "" : e.isJsonPrimitive() ? e.getAsString() : e.toString();
     }
 
-    private static void remember(UUID player, String said, Reply r) {
-        Deque<String[]> history = MEMORY.computeIfAbsent(player, k -> new ArrayDeque<>());
-        history.addLast(new String[] {said, r.text(), Integer.toString(r.affectionDelta()), r.action() == null ? "none" : r.action()});
+    /** What was last said between them: this time, or if they've only just come back, the last time. */
+    private static Deque<String[]> history(ServerPlayer player) {
+        return MEMORY.computeIfAbsent(player.getUUID(), k -> new ArrayDeque<>(com.faceless.haunt.HisMind.lastSaid(player)));
+    }
+
+    private static void remember(ServerPlayer player, String said, Reply r) {
+        Deque<String[]> history = history(player);
+        String[] turn = {said, r.text(), Integer.toString(r.affectionDelta()), r.action() == null ? "none" : r.action()};
+        history.addLast(turn);
         while (history.size() > 8) history.removeFirst();
+        com.faceless.haunt.HisMind.said(player, turn);
+    }
+
+    /** (They've left: next time he goes by what's saved with them.) */
+    public static void forget(UUID player) {
+        MEMORY.remove(player);
     }
 }

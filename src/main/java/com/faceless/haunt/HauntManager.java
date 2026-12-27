@@ -103,6 +103,11 @@ public final class HauntManager {
         Butcher.tick(player, data, stage, now);
         Notes.tick(player, data, stage, now);
 
+        // In the middle of something with them (see HisMind): then that, and nothing else.
+        if (HisMind.tick(player, data, stage, now)) {
+            PageManager.tick(player, data, now);
+            return;
+        }
         // Sounds, messages and tampering start on day one. He himself waits.
         Torment.tick(player, data, stage, now);
         PageManager.tick(player, data, now);
@@ -133,13 +138,19 @@ public final class HauntManager {
         }
 
         if (spawnSighting(player, stage, false)) {
-            data.sightings++;
-            data.nextSighting = now + (long) (cooldown(stage, rand) * Dread.sightingFactor(data) / Him.pressure(data) / com.faceless.world.Woods.pressure(player) / Company.factor(player));
-            Dread.peak(player, data, now); // that was the moment; now a breather
-            Sanity.shock(data, 10f);
+            shown(player, data, stage, now);
         } else {
             data.nextSighting = now + 200; // nowhere good to stand; try again soon
         }
+    }
+
+    /** They've had their sighting: when the next is, and a breather now. */
+    static void shown(ServerPlayer player, HauntData data, int stage, long now) {
+        data.sightings++;
+        data.nextSighting = now + (long) (cooldown(stage, player.getRandom()) * Dread.sightingFactor(data) / Him.pressure(data)
+                / com.faceless.world.Woods.pressure(player) / Company.factor(player));
+        Dread.peak(player, data, now); // that was the moment
+        Sanity.shock(data, 10f);
     }
 
     /** Time until he tries again: stretched by the rarity setting, and early on, twice more. */
@@ -155,7 +166,7 @@ public final class HauntManager {
         };
     }
 
-    private static double[] distanceRange(int stage) {
+    static double[] distanceRange(int stage) {
         return switch (stage) {
             case 1 -> new double[] {40, 60};
             case 2 -> new double[] {28, 48};
@@ -191,7 +202,11 @@ public final class HauntManager {
         if (pos == null) pos = SightingFinder.find(player, range[0], range[1], needTrees, false, true,
                 Tactics.preferred(player, data, range[1]), Tactics.looksBack(data));
         if (pos == null && forced) pos = SightingFinder.find(player, 12, 40, false, true);
-        if (pos == null) return false;
+        return pos != null && place(player, stage, pos);
+    }
+
+    /** He's there, at {@code pos}, watching them. */
+    static boolean place(ServerPlayer player, int stage, Vec3 pos) {
         Tactics.watchFlight(player, pos);
 
         ServerLevel level = player.serverLevel();
@@ -593,6 +608,8 @@ public final class HauntManager {
                             return n;
                         })))
                 // The settings screen (the same one as Mods > this mod > Config).
+                // What he's up to with someone: /faceless plan; /faceless plan <what he wants> sets him on it now.
+                .then(planCommand())
                 .then(Commands.literal("ai").executes(ctx -> {
                     com.faceless.config.Settings.test(ctx.getSource().getPlayerOrException());
                     return 1;
@@ -888,6 +905,27 @@ public final class HauntManager {
     }
 
     /** {@code name}, then optionally a player: /faceless proxy offer [player]. */
+    private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> planCommand() {
+        var node = forPlayer("plan", (ctx, p) -> {
+            ctx.getSource().sendSuccess(() -> Component.literal(HisMind.describe(p)), false);
+            return 1;
+        });
+        for (Foretelling.Goal g : Foretelling.Goal.values()) {
+            node.then(forPlayer(g.name().toLowerCase(java.util.Locale.ROOT), (ctx, p) -> {
+                HauntData d = p.getData(ModAttachments.HAUNT);
+                long now = p.getServer().overworld().getGameTime();
+                d.breatherUntil = 0; // (he was asked to)
+                if (!HisMind.start(p, d, g, Math.max(2, d.stage(now)), now)) {
+                    ctx.getSource().sendFailure(Component.literal("There's nothing he can do toward that from here (or they're there already)."));
+                    return 0;
+                }
+                ctx.getSource().sendSuccess(() -> Component.literal(HisMind.describe(p)), false);
+                return 1;
+            }));
+        }
+        return node;
+    }
+
     private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> forPlayer(String name, ProxyAction action) {
         return Commands.literal(name)
                 .executes(ctx -> action.run(ctx, ctx.getSource().getPlayerOrException()))
@@ -1262,6 +1300,7 @@ public final class HauntManager {
 
     public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
         NamedTalk.forget(event.getEntity().getUUID());
+        com.faceless.ai.FacelessAI.forget(event.getEntity().getUUID());
         Bonds.forget(event.getEntity().getUUID());
         Scenes.forget(event.getEntity().getUUID());
         if (event.getEntity() instanceof ServerPlayer player) DeadForest.clearLight(player);

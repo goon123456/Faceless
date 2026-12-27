@@ -30,6 +30,7 @@ public final class Events {
             list.addLast(new Event(now, key, text));
             while (list.size() > 10) list.removeFirst();
         }
+        com.faceless.haunt.HisMind.happened(player, key, text);
     }
 
     /** The recent ones, newest last. */

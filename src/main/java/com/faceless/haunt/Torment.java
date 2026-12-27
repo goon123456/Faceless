@@ -50,6 +50,8 @@ public final class Torment {
         }
         data.nextScare = now + (long) (interval(stage, rand) / Him.pressure(data) / com.faceless.world.Woods.pressure(player) / Company.factor(player)); // (hated: more often; of use to him: less)
 
+        if (HisMind.begin(player, data, stage, now)) return; // (he has something in mind)
+
         // Try a few kinds; world tampering can fail if there is nothing nearby to tamper with.
         // Withdrawn: no gifts or sweet nothings for now.
         Him.Tier tier = Him.tier(player);
@@ -59,13 +61,14 @@ public final class Torment {
             if (trigger(player, kind, stage)) {
                 Dread.remember(data, kind);
                 Dread.cue(data, kind.clientSide ? 3f : 6f);
+                HisMind.noticed(player, data, kind, now);
                 return;
             }
         }
     }
 
     /** Time until the next small torment: stretched by the rarity setting. */
-    private static long interval(int stage, RandomSource rand) {
+    static long interval(int stage, RandomSource rand) {
         return baseInterval(stage, rand) * com.faceless.config.FacelessConfig.rarity();
     }
 

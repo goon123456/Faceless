@@ -83,6 +83,11 @@ public final class Memories {
         return f.length() < 3 || f.length() > 90 || !safe(f) || f.equals("none") || f.equals("nothing") ? null : f;
     }
 
+    /** The same, for anything he keeps (see haunt/HisMind). */
+    public static boolean fitToKeep(String s) {
+        return harmless(s);
+    }
+
     /** Nothing in it that could be somebody's address, number, age or a link. */
     static boolean harmless(String s) {
         return safe(s.toLowerCase(Locale.ROOT));

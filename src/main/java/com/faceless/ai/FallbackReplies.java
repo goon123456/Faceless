@@ -503,7 +503,8 @@ public final class FallbackReplies {
             String aside = null;
             if (player != null && ask == Ask.NONE && channel != FacelessAI.Channel.SIGN && noted == null
                     && ASIDE.contains(reading.intent())) {
-                aside = happened(player, group, r, mem);
+                aside = r.nextInt(3) == 0 ? com.faceless.haunt.HisMind.aside(player, r) : null;
+                if (aside == null) aside = happened(player, group, r, mem);
                 if (aside == null && r.nextInt(6) == 0) {
                     String recalled = Memories.recall(player, group, r);
                     if (recalled != null && (mem == null || !mem.recent.contains(recalled))) aside = recalled;

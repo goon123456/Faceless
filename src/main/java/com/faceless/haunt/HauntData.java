@@ -171,6 +171,9 @@ public class HauntData implements INBTSerializable<CompoundTag> {
     public float lastYaw;
     public int hiddenSeconds, hidingDelays;
 
+    /** What he's up to with them, what he's learned of them, and what he remembers (see HisMind). */
+    public final HisMind.Mind mind = new HisMind.Mind();
+
     /** Habits: seconds spent in each 8x8x8 cell (see Habits). */
     public final Map<Long, Integer> habits = new HashMap<>();
     public long nextHabitFade, nextHabitWhisper;
@@ -363,6 +366,7 @@ public class HauntData implements INBTSerializable<CompoundTag> {
         tr.putLong("nextTape", nextTape);
         tr.putLong("nextTear", nextTear);
         tag.put("trust", tr); // (the name from before: only his timers in it now)
+        tag.put("mind", mind.save());
         return tag;
     }
 
@@ -514,6 +518,7 @@ public class HauntData implements INBTSerializable<CompoundTag> {
         tapes = tr.getInt("tapes");
         nextTape = tr.getLong("nextTape");
         nextTear = tr.getLong("nextTear");
+        mind.load(tag.getCompound("mind"));
     }
 
 }

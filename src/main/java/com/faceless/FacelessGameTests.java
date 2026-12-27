@@ -779,6 +779,24 @@ public class FacelessGameTests {
         });
     }
 
+    /** He plans a few moves ahead, watches what you really do, learns from it, and tries something else. */
+    @GameTest(template = "empty", batch = "hismind", timeoutTicks = 200)
+    public static void heThinksAhead(GameTestHelper helper) {
+        String wrong = com.faceless.haunt.HisMindTests.thinking();
+        helper.assertTrue(wrong == null, String.valueOf(wrong));
+        ServerLevel level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(2, 1, 2));
+        ServerPlayer player = survivalPlayer(level, "Planned", at);
+        try {
+            wrong = com.faceless.haunt.HisMindTests.plans(player, at);
+            if (wrong == null) wrong = com.faceless.haunt.HisMindTests.blocks(player, at);
+        } finally {
+            player.connection.onDisconnect(new net.minecraft.network.DisconnectionDetails(net.minecraft.network.chat.Component.literal("done")));
+        }
+        helper.assertTrue(wrong == null, String.valueOf(wrong));
+        helper.succeed();
+    }
+
     /** The named ones have minds of their own: everyone's written down in full, and you can talk to them. */
     @GameTest(template = "empty", batch = "namedtalk", timeoutTicks = 500)
     public static void namedOnesTalk(GameTestHelper helper) {
