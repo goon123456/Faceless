@@ -562,6 +562,13 @@ public final class Named {
         met = false;
     }
 
+    /** The same, with nothing to say about it: they're just here. */
+    public void hangAbout(ServerPlayer p, int ticks) {
+        visit(p, ticks, Why.VISIT);
+        met = true;
+        nextRemark = age + ticks;
+    }
+
     /** Why they're here, if nobody sent them; or null. */
     @Nullable
     public Why company() {

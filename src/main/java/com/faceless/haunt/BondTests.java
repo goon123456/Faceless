@@ -14,6 +14,30 @@ public final class BondTests {
         return e.named().listening();
     }
 
+    /** Who's likeliest to give way, and who to lose their head. What's wrong, or null. */
+    @Nullable
+    public static String rows() {
+        if (Scenes.yields(NamedProxy.DEADHEAD, 0) > 0.2 || Scenes.yields(NamedProxy.OBSERVER, 0) > 0.2) return "the ones who are his to the bone don't stand aside";
+        if (Scenes.yields(NamedProxy.PERSOLUS, 0) < 0.6) return "one who only wants to be left alone does";
+        if (Scenes.zeal(NamedProxy.SCARS, NamedProxy.TOBY, true) < 0.5 || Scenes.zeal(NamedProxy.CAT_HUNTER, NamedProxy.TOBY, true) > 0) return "it's the devoted ones who mind a traitor";
+        if (Scenes.zeal(NamedProxy.SCARS, NamedProxy.TOBY, false) > 0) return "and only a traitor";
+        if (Scenes.temper(NamedProxy.JEFF, 0) < 0.15 || Scenes.temper(NamedProxy.HOODIE, 0) > 0) return "it's the mad ones who snap";
+        if (Scenes.temper(NamedProxy.JEFF, 1) >= Scenes.temper(NamedProxy.JEFF, 0)) return "less at a friend";
+        if (Scenes.heeds(NamedProxy.JEFF, 60) >= Scenes.heeds(NamedProxy.HOODIE, 60) || Scenes.heeds(NamedProxy.HOODIE, 90) < 0.8) return "who'll stop when they're told";
+        for (NamedProxy who : NamedProxy.values()) {
+            com.faceless.ai.Personas.Persona p = com.faceless.ai.Personas.of(who);
+            if (p.devotion() < 0 || p.devotion() > 3 || p.madness() < 0 || p.madness() > 3) return who.name + ": how devoted, how mad";
+            if (p.about("devotion").isEmpty() || p.about("madness").isEmpty()) return who.name + ": nobody's said how devoted or how mad";
+            if (p.devotion() >= 2 != p.lines().containsKey("zeal") || p.madness() >= 2 != p.lines().containsKey("snap")) return who.name + ": something to say about it";
+        }
+        return null;
+    }
+
+    /** Two at each other's throats, and somebody telling them to stop. */
+    public static boolean stop(ServerPlayer p, String message) {
+        return Scenes.stop(p, message);
+    }
+
     /** What's wrong, or null. Leaves nothing behind but {@code p}'s own feelings about it. */
     @Nullable
     public static String check(ServerPlayer p) {

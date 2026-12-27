@@ -915,6 +915,20 @@ public final class HauntManager {
                     return 1;
                 }));
         node.then(bondArgs());
+        // two of them, in front of you, and the first one turns on the second
+        var fight = Commands.literal("quarrel");
+        for (com.faceless.entity.NamedProxy a : com.faceless.entity.NamedProxy.values()) {
+            var first = Commands.literal(a.key);
+            for (com.faceless.entity.NamedProxy b : com.faceless.entity.NamedProxy.values()) {
+                if (a != b) first.then(Commands.literal(b.key).executes(ctx -> {
+                    ServerPlayer p = ctx.getSource().getPlayerOrException();
+                    ctx.getSource().sendSuccess(() -> Component.literal(NamedProxies.quarrel(p, a, b, ahead(p, 8)) ? a.name + " and " + b.name + " are about to have words." : "There's no room for them here."), false);
+                    return 1;
+                }));
+            }
+            fight.then(first);
+        }
+        node.then(fight);
         for (com.faceless.entity.NamedProxy n : com.faceless.entity.NamedProxy.values()) {
             node.then(forPlayer(n.key, (ctx, p) -> {
                 Component said = NamedProxies.summon(p, n, ahead(p, 6));

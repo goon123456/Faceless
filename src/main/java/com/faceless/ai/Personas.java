@@ -46,6 +46,16 @@ public final class Personas {
             return about("bond").equals("love");
         }
 
+        /** How much they're his: 0 (they'd leave him tomorrow) to 3 (they'd kill anybody who walked out on him). */
+        public int devotion() {
+            return Integer.parseInt(about.getOrDefault("devotion", "1"));
+        }
+
+        /** 0 (steady) to 3 (they'll go for you over nothing at all). */
+        public int madness() {
+            return Integer.parseInt(about.getOrDefault("madness", "1"));
+        }
+
         /** One of their lines about this, and not {@code last} again if there's another. */
         public String line(String topic, RandomSource r, @Nullable String last) {
             return pick(lines.getOrDefault(topic, lines.get("hm")), r, last);

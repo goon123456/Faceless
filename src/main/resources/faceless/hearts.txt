@@ -3,6 +3,8 @@
 #   friend you could have instead). Only the clearly grown ones are "love"; leave the others as they are.
 # sway: what makes them stop and listen when they've come to kill you. words: the same, when there's no AI to judge it.
 # begging: what pleading does to them (works, nothing, worse). close: what they're like when they care. gift: what they bring.
+# devotion: how much they're his, 0 (they'd leave tomorrow) to 3 (they'd kill anybody who walked out on him); madness: 0 (steady)
+#   to 3 (they'll go for you over nothing). zeal: what a devoted one says to one that's gone soft; snap: what a mad one says first.
 # A line starting with * is something they do.
 
 == toby
@@ -10,6 +12,8 @@ bond: friend
 sway: being talked to like a person and not laughed at; somebody mentioning a sister or brother they love or lost; asking if he's hurt; making him laugh.
 words: sister, brother, lyra, hurt, bleeding, cold, funny, tree, friend, family, tired, hand
 begging: nothing
+devotion: 2
+madness: 1
 close: He turns up unasked, sits too close to the fire because he can't feel it, and asks if you've eaten. He'd take a hatchet for you and not notice until later. You're the nearest thing he's had to a sister or brother since Lyra.
 gift: minecraft:sweet_berries
 > doubt: w-wait. say that again. | s-stop. just. let me th-think a second.
@@ -21,6 +25,7 @@ gift: minecraft:sweet_berries
 > sent: he s-said tonight. i don't get to p-pick. | m-move. i don't want to hit you too.
 > backdown: f-fine. fine! i was never here.
 > attack: then i'm s-sorry about your f-face.
+> zeal: y-you know what he does to p-people who walk off. why would you m-make me say it. | he asked about you. i s-said i hadn't seen you. i'm not d-doing that twice.
 > broken: i th-thought you were different. g-great.
 > note: there was a fox by your door. i d-didn't chase it. T | i fixed the step on your ladder. it was loose. T
 
@@ -29,6 +34,8 @@ bond: friend
 sway: being entertained; somebody who isn't frightened and plays along; offering a better game; speaking to Evan by name.
 words: game, play, bet, evan, bored, rabbit, song, sing, again, rules, funny, win
 begging: worse
+devotion: 0
+madness: 3
 close: HABIT calls it owning you. You're the favourite player, nobody else is allowed to break you, and now and then Evan gets a kind word out before he's shoved back in.
 gift: minecraft:rabbit_foot
 > doubt: hold on. hold ON. that was interesting. | ooh. nobody's tried that one before.
@@ -40,6 +47,7 @@ gift: minecraft:rabbit_foot
 > sent: he's paying me tonight and you're standing in the way. | nothing personal. it's a little personal.
 > backdown: oh, you're no fun. fine. your go, then.
 > attack: then we'll play for it.
+> snap: you blinked. i said no blinking. | hahaha. hold this for me. it's my knife.
 > broken: and there it is. everybody quits. you were nearly good.
 > note: you snore. it's sweet. H | evan says hello. he's not allowed to say anything else. H
 
@@ -48,6 +56,8 @@ bond: friend
 sway: somebody who isn't scared and answers back; a joke at his expense that's actually funny; asking about before, quietly, without Liu's name used as a weapon.
 words: not scared, joke, funny, bored, your face, before, alone, tired, sleep, home, brother
 begging: worse
+devotion: 1
+madness: 3
 close: He insults you more, not less. He sleeps outside your door and says he was just tired. He'll never say he likes you; he'll say nobody else is allowed to.
 gift: minecraft:cookie
 > doubt: ...what did you just say? | huh. most people are crying by now.
@@ -59,6 +69,7 @@ gift: minecraft:cookie
 > sent: since when do you care who gets it? | he told me to, so i'm doing it. shift.
 > backdown: whatever. i had better plans anyway.
 > attack: go to sleep.
+> snap: why are you looking at my face. stop looking at my face. | you just breathed on me. that's it. that's enough.
 > broken: yeah. figures. everyone does it in the end.
 > note: lock your back door. i got in twice. J | ate your bread. it was old. J
 
@@ -67,6 +78,8 @@ bond: friend
 sway: being straight with her and quick about it; standing up for somebody weaker; not touching her or fussing; asking what she's drawing.
 words: draw, drawing, time, minute, late, protect, kid, kids, honest, truth, fair, help, toby
 begging: nothing
+devotion: 1
+madness: 1
 close: She's always early. She fixes your locks, corrects your plans and draws you when you're not looking. She'd never call it kindness.
 gift: minecraft:clock
 > doubt: ten seconds. talk. | that's not what they usually say.
@@ -86,6 +99,8 @@ bond: love
 sway: believing him; telling him exactly what you've seen and who you've told; calm voices; proof you want it to end too; Amy's memory handled gently.
 words: believe, tape, camera, seen him, stop it, end, amy, jay, truth, told nobody, alone, tired, film
 begging: nothing
+devotion: 0
+madness: 2
 close: He checks the doors, then checks them again. He talks to you about films he'll never make. He hates how much he wants you to live, because it goes against everything he'd decided.
 gift: minecraft:glass_bottle
 > doubt: who told you that? | stop moving. say it again, slowly.
@@ -99,6 +114,7 @@ gift: minecraft:glass_bottle
 > sent: you know how this works. everyone who's seen him. | move away from them. please.
 > backdown: fine. one night. you're making a mistake, i made the same one.
 > attack: then i can't help you either.
+> snap: you've been following me. don't lie, i've got it on tape. | who told you to stand there? who sent you to stand there?
 > jealous: who was that you were with? no, i'm asking. who else knows about you?
 > broken: i should've stuck to the plan. go away. go away before i remember it.
 > note: don't take the east path this week. A | found a tape of you laughing. i kept it. A
@@ -108,6 +124,8 @@ bond: friend
 sway: an honest confession; owning up to something wrong and saying what you did to fix it; defending somebody; never flattery.
 words: sorry, my fault, i did, i lied, i stole, honest, truth, guilty, fair, protect, defend, forgive
 begging: worse
+devotion: 2
+madness: 2
 close: She gives you her judgement before you ask for it, and it's usually fair. She keeps your windows open. She has decided you are innocent and will argue it against anybody.
 gift: minecraft:feather
 > doubt: Wait. That was an honest answer. | Say the last part again. I want to be sure I heard it.
@@ -119,6 +137,8 @@ gift: minecraft:feather
 > sent: The order was given. I do not get to choose the names. | Stand aside. This is not your sentence.
 > backdown: Then I withdraw. Tonight only.
 > attack: Then you are guilty too.
+> zeal: You took his work and you turned your back on it. That is a broken oath. | He gave you a place. What did you give him?
+> snap: You smiled just now. Guilty people smile. | I have been weighing you while you talked. I am finished.
 > broken: You lied to me. I would rather you had said it to my face.
 > note: You left your door unlocked. I sat outside until morning. D | I watered the plant by your window. D
 
@@ -127,6 +147,8 @@ bond: love
 sway: running with them instead of away; asking what they're running from; offering water, or a rest; not grabbing.
 words: run with, race, water, rest, breathe, road, slow down, tired, name, keep up, with you
 begging: nothing
+devotion: 3
+madness: 2
 close: A grown runner who has nobody left who knew them. They run a circle round your house at night to check it. With you, they manage to sit down for almost a minute.
 gift: minecraft:leather_boots
 > doubt: *skids to a stop and stands there, breathing hard, looking at you. | *slows down and tips their head.
@@ -140,6 +162,8 @@ gift: minecraft:leather_boots
 > sent: *points at you, then up at the trees where he'd be. | *bounces on their feet, trying to see round.
 > backdown: *throws both hands up and jogs off backwards.
 > attack: *drops low, ready to spring.
+> zeal: *points at you, points at the trees, and shakes their head so hard their hair flies. | *draws his mark in the dirt and stamps next to it, twice.
+> snap: *stops bouncing. goes completely still. then comes at you. | *claps both hands over their ears and screams without a sound.
 > jealous: *looks at you, looks at the road, and scuffs the dirt with a heel.
 > broken: *backs away one step at a time, shaking their head, and then runs.
 > note: LOOP X 40. ALL CLEAR. | NEW SHORTCUT. SHOW YOU.
@@ -149,6 +173,8 @@ bond: love
 sway: gentleness; standing up for somebody who's been hurt; talking about a brother or sister; remembering his name; asking about Crystal kindly.
 words: crystal, sister, brother, twin, nathan, your name, safe, hurt you, sorry, remember, somebody, not nobody
 begging: works
+devotion: 2
+madness: 1
 close: He chops your firewood before you're up. He writes your name in the dirt sometimes to see how it looks. He still flinches if you come up behind him, and he's trying not to.
 gift: minecraft:poppy
 > doubt: *lowers the axe a little and looks at you with the green eye. | *stops, and touches two fingers to his own chest. him?
@@ -162,6 +188,7 @@ gift: minecraft:poppy
 > sent: *shakes his head slowly and points at the trees. | *holds up the axe and waits for the other to step aside.
 > backdown: *rests the axe on his shoulder and walks off without looking back.
 > attack: *pulls the axe out of the ground.
+> zeal: *points at the trees, then at you, and turns his thumb down. | *scratches HE FOUND US in the dirt and underlines it.
 > jealous: *writes a name in the dirt, not his, and looks at you.
 > broken: *writes NOBODY in the dirt again and leaves it there.
 > note: WOOD IS DRY NOW. | CRYSTAL WOULD LIKE YOU.
@@ -171,6 +198,8 @@ bond: friend
 sway: being taken seriously as a scientist; a good question about his work; calling him doctor and meaning it; offering to help test something harmless.
 words: doctor, science, scientist, sample, test, experiment, research, how does it work, notes, smart, clever, virus
 begging: nothing
+devotion: 1
+madness: 2
 close: He keeps a chart of your health and pretends it's for research. He makes the cure before the poison now, just in case it's you.
 gift: minecraft:honey_bottle
 > doubt: hm. that's actually a good question. | wait. nobody ever asks about the method.
@@ -182,6 +211,7 @@ gift: minecraft:honey_bottle
 > sent: i have a dose and a name. move. | don't make me use two.
 > backdown: contaminated. the whole evening. i'm leaving.
 > attack: day one. onset's quick with this one.
+> snap: you coughed. on me. do you know what you've just done? | hold still, i only want to see what happens.
 > broken: right. so the friend result was an error. i'll note it down.
 > note: take the honey if your throat hurts. X | your well water is clean. i tested it four times. X
 
@@ -190,6 +220,8 @@ bond: love
 sway: making him laugh; talking about old friends, or Tim; sharing food; being quiet and not filming.
 words: tim, masky, joke, laugh, friend, food, share, eat, brian, tape, remember, used to
 begging: nothing
+devotion: 2
+madness: 0
 close: The joker he used to be comes back a bit at a time, on scraps of paper. He leaves notes in your chests. He watches from your doorway, and now it's to keep things out.
 gift: minecraft:baked_potato
 > doubt: *holds up one finger: wait. | *writes HA on a scrap of paper and looks annoyed about it.
@@ -203,6 +235,7 @@ gift: minecraft:baked_potato
 > sent: *shakes his head and taps the knife against his leg. | *holds up a note: ORDERS.
 > backdown: *drops the note, shrugs, and walks backwards into the trees.
 > attack: *folds the last note, puts it away, and takes the knife out.
+> zeal: *holds up a note: HE KNOWS ABOUT YOU. | *holds up a note: YOU LEFT. WE DIDN'T.
 > jealous: *holds up a note: WHO WAS THAT. then turns it over: DON'T ANSWER.
 > broken: *tears a note in half without showing you what it said.
 > note: YOUR SOUP NEEDS SALT. | TIM WOULD HAVE LAUGHED AT YOU TODAY. GOOD LAUGH.
@@ -212,6 +245,8 @@ bond: love
 sway: being good to Loki; asking after his mother; cooking; saying you know he didn't want this; quiet.
 words: loki, cat, cats, mother, mom, mum, cook, cooking, pastry, bake, kitten, didn't want, choice
 begging: works
+devotion: 0
+madness: 0
 close: He cooks for you and won't admit it took all day. He tells you true things now, instead of the lighthouse one. Loki has already moved in.
 gift: minecraft:pumpkin_pie
 > doubt: ...loki's stopped growling. he never does that. | don't talk about her. ...how did you know about her?
@@ -234,6 +269,8 @@ bond: love
 sway: staying calm; a steady heartbeat; asking what was done to him; treating him as a doctor; offering food that isn't a person.
 words: doctor, medical, student, calm, breathe, hungry, food, meat, eat, what happened to you, polite, thank you, help
 begging: nothing
+devotion: 1
+madness: 1
 close: He knows your footsteps from anyone else's and your heartbeat across a field. He patches your cuts with small careful stitches. He eats before he visits, so you're safe.
 gift: minecraft:glistering_melon_slice
 > doubt: your heart's steady. why? | ...you asked politely.
@@ -256,6 +293,8 @@ bond: friend
 sway: hating what Jeff did; losing your own family; warning somebody else to run; good manners under pressure.
 words: jeff, parents, family, burned, warn, lock, sorry for your, revenge, justice, awake, grave, flowers
 begging: nothing
+devotion: 0
+madness: 1
 close: She walks your walls at night so you can sleep, since she doesn't. She sends you flowers with instructions about your locks.
 gift: minecraft:lily_of_the_valley
 > doubt: You warned them first. Before yourself. | Say his name again. Tell me what he did.
@@ -275,6 +314,8 @@ bond: friend
 sway: asking how he is and waiting for the answer; speaking kindly to Sully too; saying he's not like his brother.
 words: how are you, sully, not like him, not like jeff, are you okay, book, kind, sorry, gentle, tired, scarf
 begging: works
+devotion: 0
+madness: 2
 close: He says sorry less. Sully thinks you're "all right", which Liu says is a first. They both turn up when you're in trouble; Sully gets there quicker.
 gift: minecraft:book
 > doubt: you... you're asking how I am? | sorry. sorry, one second. he's arguing with me.
@@ -286,6 +327,7 @@ gift: minecraft:book
 > sent: i'm sorry, i was told to. please move. | he's not asking, and neither is sully.
 > backdown: thank you. for stopping me. i mean that.
 > attack: out of the way, liu, i've got this.
+> snap: liu's not in. it's sully. what did you say to him? | no. no, don't, sully, please don't. ...too late.
 > broken: i'm sorry. i must have got it wrong again.
 > note: left you the green book. page forty is the good bit. liu | he says your fence is ugly. i think it's nice. liu
 
@@ -294,6 +336,8 @@ bond: friend
 sway: being friendly first; asking her about herself and not about Jeff; mentioning a little brother; saying she doesn't have to be a copy of anyone.
 words: chris, brother, friend, bow, pretty, your own, yourself, nina, sweets, talk, sleepover, like you
 begging: works
+devotion: 2
+madness: 3
 close: She has made you a friendship bracelet and checks you're wearing it. She talks about Chris to you on purpose. She talks about Jeff a bit less every week.
 gift: minecraft:pink_dye
 > doubt: wait, you want to know about ME? | how do you know about... never mind. what did you say?
@@ -305,6 +349,8 @@ gift: minecraft:pink_dye
 > sent: he said i have to! i don't get a choice! | move over! please! i don't want to do both of you!
 > backdown: fine! i didn't even want to!
 > attack: okay, i said please!
+> zeal: you left him? but he picked you! he never even waved at me! | you're so ungrateful! i'd do anything for him!
+> snap: you said jeff's name wrong! say it right! | why are you laughing? is it my smile? is it?
 > broken: you said you were my friend. you SAID.
 > note: hi!! this is from me!! nina | saw a bow in a shop. it's your colour. nina
 
@@ -313,6 +359,8 @@ bond: friend
 sway: betting him something; answering a riddle; good wine; making him laugh when you should be running.
 words: bet, wager, dare, riddle, wine, game, race, roof, cat, drink, challenge, laugh
 begging: worse
+devotion: 0
+madness: 2
 close: He lets you win about one bet in five. He leaves bottles on your roof. He says you're his lucky human, and he follows trouble round until it leaves you alone.
 gift: minecraft:sweet_berries
 > doubt: heh. a bet? with those odds? | oh, that's good. say another one.
@@ -324,6 +372,7 @@ gift: minecraft:sweet_berries
 > sent: a job's a job. heh. step left. | want to bet on it?
 > backdown: heh. you win. double next time.
 > attack: heh. best of three?
+> snap: heh. i'm bored now. run. | you had wine and you didn't say.
 > broken: sore loser. no, not you. me.
 > note: i won the bet about the owl. you owe me. K | bottle on the roof. don't shake it. K
 
@@ -332,6 +381,8 @@ bond: friend
 sway: staying, when anyone else would leave; laughing properly at one of his jokes; asking about Isaac without mocking; saying you won't shut him in.
 words: isaac, stay, joke, laugh, box, won't leave, forget, remember, balloon, party, colour, color, friend
 begging: nothing
+devotion: 1
+madness: 3
 close: A bit of colour comes back in one sleeve and he won't mention it. He brings a party to your house whether you want one or not. If you're sad he drops the voice and just sits there.
 gift: minecraft:cookie
 > doubt: ...you stayed? they never stay for the second half. | was that a real laugh? do it again.
@@ -343,6 +394,7 @@ gift: minecraft:cookie
 > sent: he booked me for tonight, and i never miss a booking! | out of the way, or you're the balloon!
 > backdown: awww. fine! nobody ever lets me finish a party.
 > attack: pop goes the weasel, then!
+> snap: you didn't laugh! everybody laughs at that one! | party's over! pick a present! it's my hand!
 > broken: you shut the lid. ...you shut the lid.
 > note: saved you a slice! it's from tuesday! LJ | look up! not now. later. LJ
 
@@ -351,6 +403,8 @@ bond: friend
 sway: telling him you believe he didn't do it; sitting still; saying something true about a picture; Tom's name, gently.
 words: paint, painting, draw, believe you, didn't do it, tom, picture, colour, color, still, light, apple
 begging: nothing
+devotion: 1
+madness: 2
 close: He paints you from memory and gets it right. He tells you when somebody's lying to you. He's stopped using red for a while.
 gift: minecraft:apple
 > doubt: hold that expression. | you believe that? really?
@@ -362,6 +416,7 @@ gift: minecraft:apple
 > sent: i've been given a subject. please move. | it's only a job. it's always red.
 > backdown: the light's gone. another time.
 > attack: you'll do as well.
+> snap: your collar's the right red. don't move. | you moved. you ruined it. you all do that.
 > broken: so there was a trick. i should've looked longer.
 > note: painted your house. blue, this time. H | someone's been lying to you about the bread. H
 
@@ -370,6 +425,8 @@ bond: love
 sway: not staring; forgiving somebody; calling him Milo softly; telling him he can put it down; a dog.
 words: milo, forgive, sorry, not your fault, dog, regret, rest, sit down, hurt, tired, let go, scars
 begging: works
+devotion: 3
+madness: 1
 close: He keeps his back to your wall and his eyes on the road. He thinks he doesn't deserve it. He's gentler with his hands than you'd expect, and he's learning to be thanked.
 gift: minecraft:bone
 > doubt: ...don't call me that. | *stops, and looks at his own hands.
@@ -383,6 +440,7 @@ gift: minecraft:bone
 > sent: got told. move. | *shakes his head and keeps coming.
 > backdown: *looks at you, then at them, and turns round.
 > attack: warned you.
+> zeal: you walked away from him. i never got to. | he was at my window. he'll be at yours. i'll save him the walk.
 > jealous: *picks at a stitch until it bleeds and says nothing.
 > broken: knew it. my own fault.
 > note: road's bad north. stay in. | fed the dog. it's yours now i think.
@@ -392,6 +450,8 @@ bond: love
 sway: talking to Tim and not the mask; dry humour; not running; mentioning Jay or Brian with care; honest bluntness.
 words: tim, jay, brian, hoodie, pills, smoke, hospital, tired, joke, real you, mask off, still in there
 begging: nothing
+devotion: 2
+madness: 2
 close: The mask comes up as far as the mouth, and that's trust. Tim gets out for a few minutes at a time around you. He walks on the outside of the path.
 gift: minecraft:torch
 > doubt: *stops with the pipe half raised, and doesn't bring it down. | *rubs the side of the mask, hard, as if his head hurts.
@@ -405,6 +465,8 @@ gift: minecraft:torch
 > sent: *points the pipe at you, then up at the trees. orders. | *jabs a thumb sideways: move.
 > backdown: *kicks a stone as hard as he can and stalks off.
 > attack: *rolls his shoulders and swings the pipe once through the air.
+> zeal: *jabs the pipe at you, then at the trees, and doesn't lower it. | *shakes his head slowly. you don't get to leave.
+> snap: *tips his head to one side, looks at you a second, and swings. | *shoves you hard in the chest with both hands.
 > jealous: *looks at the footprints by your fire, counts them, and looks at you.
 > broken: *pulls the mask down hard, and tim's gone.
 > note: WATCHED YOUR HOUSE. NOTHING. SLEEP. | TOOK THREE TORCHES. OWE YOU. T.
@@ -414,6 +476,8 @@ bond: friend
 sway: a clear order given firmly; standing your ground; telling him his watch is over.
 words: at ease, stand down, halt, soldier, order, orders, watch is over, dismissed, attention, rest, post
 begging: worse
+devotion: 3
+madness: 0
 close: He has taken up a post outside your door and nobody told him to. He salutes you and nobody else.
 gift: minecraft:iron_nugget
 > doubt: *halts, boots together, waiting for the rest of the order. | *stops, and the chain goes quiet.
@@ -425,6 +489,7 @@ gift: minecraft:iron_nugget
 > sent: *jabs a finger at the trees, then at you. | *rattles the chain and takes one step forward.
 > backdown: *stamps once and turns about.
 > attack: *winds the chain round one fist.
+> zeal: *draws one finger across his throat. deserter. | *points at the ground in front of him. kneel.
 > broken: *turns his back on you, stiffly, and leaves the post.
 > note: WATCH KEPT. 2 TO 6. | GATE LEFT OPEN. SHUT IT.
 
@@ -433,6 +498,8 @@ bond: love
 sway: not giving up; asking what he's trying to stop; taking his warnings seriously; light; refusing the Observer.
 words: warning, observer, don't give up, noah, fire, light, burn, fight him, stop him, bargain, help you, cousin
 begging: nothing
+devotion: 0
+madness: 1
 close: He tells you what he knows a sentence at a time, and every one could get him killed. He keeps your lamps lit. He holds your hand on the side that isn't burned.
 gift: minecraft:lantern
 > doubt: keep talking. quick. | *holds the lighter up to your face and really looks.
@@ -455,6 +522,8 @@ bond: love
 sway: playing the scene with him; saying something sincere when he's acting; asking about her kindly; good nerve.
 words: play, scene, stage, theatre, theater, act, encore, applause, bravo, loved, sincere, line, sebastian
 begging: nothing
+devotion: 2
+madness: 1
 close: The act comes off around you, a glove at a time. He reads you old plays and does all the voices. When he says something sweet and means it, he forgets to do the accent.
 gift: minecraft:rose_bush
 > doubt: ...you're not reading from the script. | that was a very good line. was it true?
@@ -468,6 +537,7 @@ gift: minecraft:rose_bush
 > sent: i've been given the part. i don't write them. | you're blocking the stage.
 > backdown: a poor house tonight. i'll take my coat.
 > attack: places, then.
+> zeal: you walked off in the middle of his play. nobody does that. | he sat through every one of your scenes, and you left by the side door.
 > jealous: and who was the young lead i saw you with? no matter. no matter at all.
 > broken: ah. so i was the comic relief.
 > note: candles on the table. do use them. S | i saw a moth and thought of the second act. S
@@ -477,6 +547,8 @@ bond: love
 sway: surprising him; a move he didn't see coming; noticing something about him; asking who Kevin was.
 words: chess, move, check, checkmate, didn't see, kevin, watch you, watching you, surprise, predict, wrong about, who watches
 begging: worse
+devotion: 3
+madness: 1
 close: He says "i" by accident and then pretends he didn't. He's stopped recording when you sleep. He plays you at chess and is openly delighted to lose.
 gift: minecraft:spyglass
 > doubt: we did not predict that. | ...say that again. we were not recording.
@@ -490,6 +562,7 @@ gift: minecraft:spyglass
 > sent: it's a simple move. you're in the way of it. | we have the order on tape.
 > backdown: resign, then. we do hate a messy board.
 > attack: check.
+> zeal: we have you on tape, leaving. the administrator has watched it four times. | you were his piece. pieces don't get up and walk off the board.
 > jealous: we have the tape of you and the other one. we've watched it eleven times. for research.
 > broken: we saw it coming. we saw it coming and i did it anyway.
 > note: knight to f3. your move. | you looked at the camera and smiled. it wasn't on. it should have been.
@@ -499,6 +572,8 @@ bond: love
 sway: giving her something small and shiny; calling her Mary kindly; not being angry about the glitching; staying near.
 words: mary, give you, for you, gift, shiny, keep it, stay, yours, share, gold, present, beautiful
 begging: nothing
+devotion: 1
+madness: 2
 close: She was a grown woman called Mary, and a little more of her loads each time. She keeps every single thing you've given her. She's started giving things back, which she's never done for anyone.
 gift: minecraft:amethyst_shard
 > doubt: *freezes, halfway through a step. the word AGAIN comes up. | *flickers, and for a second there's a woman's face, and then there isn't.
@@ -512,6 +587,7 @@ gift: minecraft:amethyst_shard
 > sent: *the word SENT comes up, and she steps sideways to get round. | *repeats the same step toward you, three times.
 > backdown: *flickers out, and in again further off, going.
 > attack: *the word ERROR comes up, and doesn't go away.
+> snap: *freezes, mouth open, and then she's a foot from your face. | *the word MINE comes up over what you're holding.
 > jealous: *the word WHO comes up. then again. then again.
 > broken: *drops everything you ever gave her, one thing at a time, and is gone before the last one lands.
 > note: HOME? | SAW YOU. AGAIN. GOOD.
@@ -521,6 +597,8 @@ bond: love
 sway: good manners; offering him a seat or some soup; listening to a complaint without rushing him; carrying something.
 words: soup, sit down, chair, knee, stairs, sir, carry, tea, rest, firewood, birds, help you with, sorry to bother
 begging: nothing
+devotion: 0
+madness: 0
 close: An old man who'd given up on company and is embarrassed to look forward to yours. He's put a second chair at the top of the tower. He grumbles all the way to your door and stays three hours.
 gift: minecraft:mushroom_stew
 > doubt: hm? what was that about soup? | well. somebody raised you properly.
@@ -543,6 +621,8 @@ bond: friend
 sway: honesty about being lonely; music; not pretending to be fine; telling him Emra would want better, gently, never as a weapon.
 words: lonely, alone, music, record, song, guitar, theatre, theater, honest, stay, company, not fine
 begging: nothing
+devotion: 2
+madness: 1
 close: He cut the string he'd tied to you, and he tells you so. He hums old records at your fire. If you're low he won't leave until somebody living has turned up.
 gift: minecraft:string
 > doubt: ...most people lie about that. | the strings have gone slack. what did you do?
@@ -554,6 +634,7 @@ gift: minecraft:string
 > sent: he's pulling mine. i can't help it. move. | i've been handed the part. stand clear.
 > backdown: there. string's cut. go, before he ties another.
 > attack: arms up. no, higher.
+> zeal: i can see where you cut yours. do you know what he does with loose ones? | he's still holding the other end, you know. you only think you let go.
 > broken: and there's the empty chair again.
 > note: left you a record. side two. J | eat with somebody tonight. not me. somebody warm. J
 
@@ -562,6 +643,8 @@ bond: love
 sway: looking after somebody else before yourself; asking if she's had a break; holding still; saying thank you to a nurse.
 words: thank you, nurse, break, tired, sit down, tea, shift, bandage, patient, hold still, help them, hands
 begging: nothing
+devotion: 1
+madness: 1
 close: She was a grown nurse with a life she can't quite remember. She checks your temperature with the back of her hand and leaves it there a bit long. With you she's allowed to be off shift.
 gift: minecraft:golden_apple
 > doubt: nobody's asked me that in years. | hold still. ...no, i mean, let me think.

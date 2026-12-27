@@ -273,6 +273,21 @@ public final class NamedProxies extends SavedData {
         return Component.literal(e == null ? "No room for " + who.name + " there." : who.name + " is here.");
     }
 
+    /** For whoever runs the place: these two, in front of {@code p}, and the first about to turn on the second. */
+    public static boolean quarrel(ServerPlayer p, NamedProxy a, NamedProxy b, BlockPos at) {
+        ProxyEntity[] two = new ProxyEntity[2];
+        for (int i = 0; i < 2; i++) {
+            summon(p, i == 0 ? a : b, i == 0 ? at.offset(-2, 0, 0) : at.offset(2, 0, 0));
+            two[i] = find(p.getServer(), i == 0 ? a : b);
+            if (two[i] == null || two[i].named() == null) return false;
+            two[i].named().hangAbout(p, 20 * 180);
+        }
+        Correspondence.later(p, 30, q -> {
+            if (two[0].isAlive() && two[1].isAlive() && two[0].named() != null && two[1].named() != null) Scenes.quarrelling(q, two[0], two[1]);
+        });
+        return true;
+    }
+
     /** Not about any more, wherever it was (it keeps its wounds). */
     public static void clear(MinecraftServer server, NamedProxy who) {
         for (ServerLevel l : server.getAllLevels()) {

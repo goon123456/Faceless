@@ -849,7 +849,7 @@ public class FacelessGameTests {
     }
 
     /** Talked out of it, come round to you, hurt by you, and arguing over you: what the named ones come to feel. */
-    @GameTest(template = "empty", batch = "bonds", timeoutTicks = 900)
+    @GameTest(template = "empty", batch = "bonds", timeoutTicks = 1500)
     public static void namedOnesCare(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         var server = level.getServer();
@@ -876,6 +876,8 @@ public class FacelessGameTests {
             helper.assertTrue(ok, what);
         };
         must.accept(wrong == null, String.valueOf(wrong));
+        String rows = com.faceless.haunt.BondTests.rows();
+        must.accept(rows == null, String.valueOf(rows));
         helper.runAfterDelay(50, () -> {
             nathan.setTarget(player);
             must.accept(nathan.getTarget() == player, "he's come to kill them");
@@ -918,6 +920,20 @@ public class FacelessGameTests {
             must.accept(fought, "neither gives way: they fight over them");
             must.accept(com.faceless.haunt.NamedProxies.get(server).state(com.faceless.entity.NamedProxy.ANN) != com.faceless.haunt.NamedProxies.DEAD
                     && com.faceless.haunt.NamedProxies.get(server).state(com.faceless.entity.NamedProxy.JEFF) != com.faceless.haunt.NamedProxies.DEAD, "and don't kill each other");
+            // two with no quarrel over anybody, and one of them's lost its mind
+            com.faceless.haunt.NamedProxies.reset(server);
+            must.accept(!com.faceless.haunt.BondTests.stop(player, "stop!"), "nobody's fighting: that's said to nobody");
+            must.accept(com.faceless.haunt.NamedProxies.quarrel(player, com.faceless.entity.NamedProxy.JEFF, com.faceless.entity.NamedProxy.LAUGHING_JACK, at.east(4)), "two of them");
+        });
+        var fought = new boolean[1];
+        helper.onEachTick(() -> {
+            if (helper.getTick() < 705 || fought[0]) return;
+            var jeff = com.faceless.haunt.NamedProxies.find(server, com.faceless.entity.NamedProxy.JEFF);
+            var jack = com.faceless.haunt.NamedProxies.find(server, com.faceless.entity.NamedProxy.LAUGHING_JACK);
+            fought[0] = jeff != null && jack != null && jeff.getTarget() == jack && jack.getTarget() == jeff && com.faceless.haunt.BondTests.stop(player, "stop it, both of you!");
+        });
+        helper.runAfterDelay(1300, () -> {
+            must.accept(fought[0], "and they came to blows, with nobody's life at stake");
             done.run();
             helper.succeed();
         });

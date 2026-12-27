@@ -195,6 +195,7 @@ public final class NamedTalk extends SavedData {
     static boolean onChat(ServerPlayer player, String message) {
         MinecraftServer server = player.getServer();
         if (!server.isSameThread() || message.isBlank()) return false;
+        if (FacelessConfig.namedTalk() && Scenes.stop(player, message)) return true;
         ProxyEntity e = listener(player, message);
         if (e == null) return false;
         server.execute(() -> hear(player, e, message)); // (after what you said has come up)
@@ -212,6 +213,7 @@ public final class NamedTalk extends SavedData {
 
     /** From voice chat. */
     public static boolean heard(ServerPlayer player, String text) {
+        if (FacelessConfig.namedTalk() && Scenes.stop(player, text)) return true;
         ProxyEntity e = listener(player, text);
         if (e == null) return false;
         hear(player, e, text);
