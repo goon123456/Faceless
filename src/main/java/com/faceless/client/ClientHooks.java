@@ -21,6 +21,10 @@ public final class ClientHooks {
         FootageReplay.startSleep(net.minecraft.core.BlockPos.of(bed), seed, which);
     }
 
+    public static void bubble(int entity, String text, int ticks) {
+        Bubbles.say(entity, text, ticks);
+    }
+
     public static void seesInDark(boolean really) {
         Darkness.seesInDark(really);
     }

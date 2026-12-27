@@ -24,6 +24,7 @@ public final class FacelessConfig {
     public static final ModConfigSpec.BooleanValue CORPSES;
     public static final ModConfigSpec.IntValue PARTNER_CHANCE;
     public static final ModConfigSpec.BooleanValue NAMED_TALK;
+    public static final ModConfigSpec.BooleanValue BONDS;
     public static final ModConfigSpec.IntValue BODY_MINUTES;
     public static final ModConfigSpec.IntValue PLAYER_BODY_MINUTES;
     public static final ModConfigSpec.BooleanValue BLOOD;
@@ -114,6 +115,9 @@ public final class FacelessConfig {
                 .defineInRange("partnerChance", 35, 0, 100);
         NAMED_TALK = b.comment("The named proxies answer when you talk near them, each in their own way (with an AI key, in their own words).")
                 .define("namedTalk", true);
+        BONDS = b.comment("The named proxies (and he himself) can be talked out of killing you, come to care about you, and turn on you if you hurt them.",
+                        "Whether that can become a romance is up to the romance setting.")
+                .define("bonds", true);
         ROMANCE = b.comment("His dark obsession: he fixes on the one who resists him most, never harms them, and takes away everything",
                         "and everyone they keep close (pets, their village, their friends), until they go to him or break it.")
                 .define("romance", true);
@@ -179,6 +183,16 @@ public final class FacelessConfig {
 
     public static int partnerChance() {
         return SPEC.isLoaded() ? PARTNER_CHANCE.get() : 35;
+    }
+
+    /** They can be talked round, and come to care about you (haunt/Bonds, haunt/HisHeart). */
+    public static boolean bonds() {
+        return !SPEC.isLoaded() || BONDS.get();
+    }
+
+    /** It can turn into love, for the ones who are grown up. */
+    public static boolean love() {
+        return bonds() && romance();
     }
 
     public static boolean namedTalk() {

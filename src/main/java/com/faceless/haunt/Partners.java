@@ -90,7 +90,7 @@ public final class Partners {
         NamedProxies all = NamedProxies.get(server);
         if (who == null) {
             List<NamedProxy> free = new ArrayList<>();
-            for (NamedProxy n : NamedProxy.values()) if (all.free(n, now) && !promised(server, n)) free.add(n);
+            for (NamedProxy n : NamedProxy.values()) if (all.free(n, now) && !promised(server, n) && !Bonds.left(server, n)) free.add(n);
             if (free.isEmpty()) return null;
             who = free.get(player.getRandom().nextInt(free.size()));
         } else if (all.state(who) == NamedProxies.DEAD) {
@@ -135,6 +135,7 @@ public final class Partners {
         ProxyEntity e = NamedProxies.find(player.getServer(), who);
         if (e == null || e.named() == null || !e.named().with(player)) return;
         if (done) NamedTalk.regard(player, who, 1);
+        if (done) Bonds.closer(player, who, 5, false);
         if (done && e.level() == player.level() && e.distanceToSqr(player) < 40 * 40) say(player, who, WORDS.get(who).bye());
         e.named().goHome();
     }
@@ -516,6 +517,8 @@ public final class Partners {
     }
 
     private static void say(ServerPlayer player, NamedProxy who, String line) {
+        ProxyEntity e = NamedProxies.find(player.getServer(), who);
+        if (e != null) Scenes.bubble(e, line);
         player.sendSystemMessage(line.startsWith("*") ? Component.literal(who.name + " " + line.substring(1)).withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC)
                 : Component.literal("<" + who.name + "> " + line).withStyle(ChatFormatting.GRAY));
     }

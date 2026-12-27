@@ -80,6 +80,12 @@ public class HauntData implements INBTSerializable<CompoundTag> {
     public boolean missionHasPos;
     /** He's obsessed with them (see Obsession; worked out every second, not saved). */
     public boolean beloved;
+    /** They've said they're a child: no romance for them, from anyone (haunt/Bonds). */
+    public boolean young;
+    /** What he's come to feel for them (haunt/HisHeart): 0..100; how often he's let them go; until when he's hearing them out. */
+    public int heart, heartToday, spared;
+    public boolean heartLove, heartAsked, heartRefused;
+    public long heartDay = -1, nextHeart, hearing;
     public int missionGoal, missionProgress, missionsDone;
     public long missionDeadline, nextMission, huntedUntil, nextLostTime;
     /** His sickness (see Sickness): how bad (0 well, up to 3), when it next eases a stage, and how long a drink of blood keeps it quiet. */
@@ -312,6 +318,14 @@ public class HauntData implements INBTSerializable<CompoundTag> {
         tag.putInt("dealBlood", dealBlood);
         tag.putBoolean("dealBody", dealBody);
         tag.putLong("peaceUntil", peaceUntil);
+        tag.putBoolean("young", young);
+        CompoundTag h = new CompoundTag();
+        h.putIntArray("N", new int[]{heart, heartToday, spared});
+        h.putLongArray("T", new long[]{heartDay, nextHeart});
+        h.putBoolean("love", heartLove);
+        h.putBoolean("asked", heartAsked);
+        h.putBoolean("refused", heartRefused);
+        tag.put("heart", h);
         if (!framed.isEmpty()) tag.putString("framed", framed);
         if (strangerBodyAt != 0) {
             tag.putString("strangerName", strangerName);
@@ -452,6 +466,20 @@ public class HauntData implements INBTSerializable<CompoundTag> {
         dealBlood = tag.getInt("dealBlood");
         dealBody = tag.getBoolean("dealBody");
         peaceUntil = tag.getLong("peaceUntil");
+        young = tag.getBoolean("young");
+        CompoundTag h = tag.getCompound("heart");
+        int[] hn = h.getIntArray("N");
+        long[] ht = h.getLongArray("T");
+        if (hn.length == 3 && ht.length == 2) {
+            heart = hn[0];
+            heartToday = hn[1];
+            spared = hn[2];
+            heartDay = ht[0];
+            nextHeart = ht[1];
+        }
+        heartLove = h.getBoolean("love");
+        heartAsked = h.getBoolean("asked");
+        heartRefused = h.getBoolean("refused");
         framed = tag.getString("framed");
         strangerName = tag.getString("strangerName");
         strangerSkin = tag.getInt("strangerSkin");

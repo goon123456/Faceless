@@ -1,0 +1,580 @@
+# What it takes to get through to each of the named ones, and what they're like once somebody has.
+# bond: love (grown up in their own stories: it can turn into a romance) or friend (it never does: they're the most loyal
+#   friend you could have instead). Only the clearly grown ones are "love"; leave the others as they are.
+# sway: what makes them stop and listen when they've come to kill you. words: the same, when there's no AI to judge it.
+# begging: what pleading does to them (works, nothing, worse). close: what they're like when they care. gift: what they bring.
+# A line starting with * is something they do.
+
+== toby
+bond: friend
+sway: being talked to like a person and not laughed at; somebody mentioning a sister or brother they love or lost; asking if he's hurt; making him laugh.
+words: sister, brother, lyra, hurt, bleeding, cold, funny, tree, friend, family, tired, hand
+begging: nothing
+close: He turns up unasked, sits too close to the fire because he can't feel it, and asks if you've eaten. He'd take a hatchet for you and not notice until later. You're the nearest thing he's had to a sister or brother since Lyra.
+gift: minecraft:sweet_berries
+> doubt: w-wait. say that again. | s-stop. just. let me th-think a second.
+> spare: go home. i'll t-tell him i lost you. | i d-didn't see you. okay? r-run.
+> visit: i was j-just walking past. three times. | c-can i sit here? you don't have to t-talk.
+> told: i had a s-sister once. you're the f-first person since that i'd... you're f-family. that's all.
+> decline: oh. n-no. you're my friend. i d-don't want it to be a different thing.
+> defend: n-no. not this one. pick s-somebody else. | they asked if my hand hurt. n-nobody asks that.
+> sent: he s-said tonight. i don't get to p-pick. | m-move. i don't want to hit you too.
+> backdown: f-fine. fine! i was never here.
+> attack: then i'm s-sorry about your f-face.
+> broken: i th-thought you were different. g-great.
+> note: there was a fox by your door. i d-didn't chase it. T | i fixed the step on your ladder. it was loose. T
+
+== habit
+bond: friend
+sway: being entertained; somebody who isn't frightened and plays along; offering a better game; speaking to Evan by name.
+words: game, play, bet, evan, bored, rabbit, song, sing, again, rules, funny, win
+begging: worse
+close: HABIT calls it owning you. You're the favourite player, nobody else is allowed to break you, and now and then Evan gets a kind word out before he's shoved back in.
+gift: minecraft:rabbit_foot
+> doubt: hold on. hold ON. that was interesting. | ooh. nobody's tried that one before.
+> spare: off you go, rabbit. this one's no fun if it's over. | run along. i want you rested for next time.
+> visit: miss me? don't answer. you did. | i was in the neighbourhood. there's no neighbourhood. hello!
+> told: congratulations, rabbit, you're my favourite. nobody lays a finger on you but me. and i won't. weird, isn't it?
+> decline: oh, rabbit, no. wrong show. you're my best player, not my date.
+> defend: hands OFF. this rabbit's got my name on it. | you want this one? get in line. the line's me.
+> sent: he's paying me tonight and you're standing in the way. | nothing personal. it's a little personal.
+> backdown: oh, you're no fun. fine. your go, then.
+> attack: then we'll play for it.
+> broken: and there it is. everybody quits. you were nearly good.
+> note: you snore. it's sweet. H | evan says hello. he's not allowed to say anything else. H
+
+== jeff
+bond: friend
+sway: somebody who isn't scared and answers back; a joke at his expense that's actually funny; asking about before, quietly, without Liu's name used as a weapon.
+words: not scared, joke, funny, bored, your face, before, alone, tired, sleep, home, brother
+begging: worse
+close: He insults you more, not less. He sleeps outside your door and says he was just tired. He'll never say he likes you; he'll say nobody else is allowed to.
+gift: minecraft:cookie
+> doubt: ...what did you just say? | huh. most people are crying by now.
+> spare: you're boring me. go home before i change my mind. | get out of here. tell them you were fast.
+> visit: your window was open. idiot. | i'm not staying. what have you got to eat?
+> told: listen. i'm saying this once. you're all right. you're the only one who is. now shut up.
+> decline: what? no. gross. you're my friend, don't make it weird.
+> defend: back off. nobody touches this one. | go find your own. i was here first.
+> sent: since when do you care who gets it? | he told me to, so i'm doing it. shift.
+> backdown: whatever. i had better plans anyway.
+> attack: go to sleep.
+> broken: yeah. figures. everyone does it in the end.
+> note: lock your back door. i got in twice. J | ate your bread. it was old. J
+
+== clockwork
+bond: friend
+sway: being straight with her and quick about it; standing up for somebody weaker; not touching her or fussing; asking what she's drawing.
+words: draw, drawing, time, minute, late, protect, kid, kids, honest, truth, fair, help, toby
+begging: nothing
+close: She's always early. She fixes your locks, corrects your plans and draws you when you're not looking. She'd never call it kindness.
+gift: minecraft:clock
+> doubt: ten seconds. talk. | that's not what they usually say.
+> spare: you've got until morning. don't waste it standing there. | go. i'll say i was late. i'm never late, so make it count.
+> visit: you're four minutes late for dinner. i checked. | i was passing. i brought a new hinge for that door.
+> told: i don't do speeches. you're my friend. i've got about three. that's it.
+> decline: no. i like you, and it isn't that. let's not waste an evening on it.
+> defend: no. this one's off the list. i'm taking them off. | they showed up on time and told me the truth. that's more than you ever did.
+> sent: i've got orders and nine minutes. move. | you know what he does when we come back with nothing.
+> backdown: time's up. i'm not doing this with you here.
+> attack: wrong answer.
+> broken: that's how long it lasted, then. i was counting.
+> note: your clock is six minutes slow. fixed it. N | drew the view from your roof. it's under your bed. N
+
+== alex
+bond: love
+sway: believing him; telling him exactly what you've seen and who you've told; calm voices; proof you want it to end too; Amy's memory handled gently.
+words: believe, tape, camera, seen him, stop it, end, amy, jay, truth, told nobody, alone, tired, film
+begging: nothing
+close: He checks the doors, then checks them again. He talks to you about films he'll never make. He hates how much he wants you to live, because it goes against everything he'd decided.
+gift: minecraft:glass_bottle
+> doubt: who told you that? | stop moving. say it again, slowly.
+> spare: go. don't tell anyone you saw me. don't film anything. | i've got one bullet for this and i'm not using it. go home.
+> visit: i checked your road. nobody's on it. can i come in? | i brought coffee. it's cold. it was a long walk.
+> told: i was supposed to end this with everybody. and i keep making plans with you in them. i care about you. i didn't want to.
+> accept: okay. then we both get out of this. i don't know how. i'll think of something.
+> turned: okay. that's fine. i'd still like to check your road at night, if that's all right.
+> decline: don't. people near me don't do well. i'm glad you said it, though.
+> defend: they haven't spread it to anyone. i've checked. leave them. | put it down. i've still got rounds left.
+> sent: you know how this works. everyone who's seen him. | move away from them. please.
+> backdown: fine. one night. you're making a mistake, i made the same one.
+> attack: then i can't help you either.
+> jealous: who was that you were with? no, i'm asking. who else knows about you?
+> broken: i should've stuck to the plan. go away. go away before i remember it.
+> note: don't take the east path this week. A | found a tape of you laughing. i kept it. A
+
+== judge
+bond: friend
+sway: an honest confession; owning up to something wrong and saying what you did to fix it; defending somebody; never flattery.
+words: sorry, my fault, i did, i lied, i stole, honest, truth, guilty, fair, protect, defend, forgive
+begging: worse
+close: She gives you her judgement before you ask for it, and it's usually fair. She keeps your windows open. She has decided you are innocent and will argue it against anybody.
+gift: minecraft:feather
+> doubt: Wait. That was an honest answer. | Say the last part again. I want to be sure I heard it.
+> spare: The case is not finished. You may go home. | I find no reason to do this tonight. Leave.
+> visit: I came to see if you were well. You left the window shut, so I opened it. | I was nearby. You may carry on eating.
+> told: I have thought about it. You are my friend. I have not had one, so I looked for the right word first.
+> decline: No. You are my friend, and that is what I want you to be.
+> defend: This one has told me the truth. You will not touch them. | I have heard their side. Have you?
+> sent: The order was given. I do not get to choose the names. | Stand aside. This is not your sentence.
+> backdown: Then I withdraw. Tonight only.
+> attack: Then you are guilty too.
+> broken: You lied to me. I would rather you had said it to my face.
+> note: You left your door unlocked. I sat outside until morning. D | I watered the plant by your window. D
+
+== runner
+bond: love
+sway: running with them instead of away; asking what they're running from; offering water, or a rest; not grabbing.
+words: run with, race, water, rest, breathe, road, slow down, tired, name, keep up, with you
+begging: nothing
+close: A grown runner who has nobody left who knew them. They run a circle round your house at night to check it. With you, they manage to sit down for almost a minute.
+gift: minecraft:leather_boots
+> doubt: *skids to a stop and stands there, breathing hard, looking at you. | *slows down and tips their head.
+> spare: *points down the road, then at you, then turns their back so they can't see which way you go. | *taps a wrist, waves you off, and runs the other way.
+> visit: *runs one last circle round you and stops, grinning. | *holds out a flower they've clearly run a long way with.
+> told: *takes your hand, puts it flat on their chest so you can feel it going, and for once stands completely still.
+> accept: *jumps on the spot, twice, and then holds onto your sleeve and doesn't let go.
+> turned: *nods, quite a few times, and then holds out a fist for you to bump.
+> decline: *shakes their head gently and bumps your shoulder with theirs.
+> defend: *steps in front of you with both arms out. | *shakes their head hard and stamps.
+> sent: *points at you, then up at the trees where he'd be. | *bounces on their feet, trying to see round.
+> backdown: *throws both hands up and jogs off backwards.
+> attack: *drops low, ready to spring.
+> jealous: *looks at you, looks at the road, and scuffs the dirt with a heel.
+> broken: *backs away one step at a time, shaking their head, and then runs.
+> note: LOOP X 40. ALL CLEAR. | NEW SHORTCUT. SHOW YOU.
+
+== nathan
+bond: love
+sway: gentleness; standing up for somebody who's been hurt; talking about a brother or sister; remembering his name; asking about Crystal kindly.
+words: crystal, sister, brother, twin, nathan, your name, safe, hurt you, sorry, remember, somebody, not nobody
+begging: works
+close: He chops your firewood before you're up. He writes your name in the dirt sometimes to see how it looks. He still flinches if you come up behind him, and he's trying not to.
+gift: minecraft:poppy
+> doubt: *lowers the axe a little and looks at you with the green eye. | *stops, and touches two fingers to his own chest. him?
+> spare: *turns the axe blade down and steps out of your way. | *scratches GO in the dirt and turns around so he hasn't seen.
+> visit: *puts an armful of split wood by your fire and sits down across from you. | *lifts one hand, and waits to be asked to sit.
+> told: *writes NOBODY in the dirt, looks at you, rubs it out, and writes YOURS.
+> accept: *breathes out slowly, sits down next to you, and leans his shoulder on yours.
+> turned: *nods slowly, rubs the word out with his boot, and writes FRIEND.
+> decline: *puts a hand over his heart, shakes his head, and squeezes your arm.
+> defend: *plants the axe in the ground in front of you and doesn't move. | *points at you, then holds up two crossed fingers, tight together.
+> sent: *shakes his head slowly and points at the trees. | *holds up the axe and waits for the other to step aside.
+> backdown: *rests the axe on his shoulder and walks off without looking back.
+> attack: *pulls the axe out of the ground.
+> jealous: *writes a name in the dirt, not his, and looks at you.
+> broken: *writes NOBODY in the dirt again and leaves it there.
+> note: WOOD IS DRY NOW. | CRYSTAL WOULD LIKE YOU.
+
+== xvirus
+bond: friend
+sway: being taken seriously as a scientist; a good question about his work; calling him doctor and meaning it; offering to help test something harmless.
+words: doctor, science, scientist, sample, test, experiment, research, how does it work, notes, smart, clever, virus
+begging: nothing
+close: He keeps a chart of your health and pretends it's for research. He makes the cure before the poison now, just in case it's you.
+gift: minecraft:honey_bottle
+> doubt: hm. that's actually a good question. | wait. nobody ever asks about the method.
+> spare: i need a healthy one for comparison. go be healthy. | go home. drink water. i'm serious about the water.
+> visit: routine check-up. you look fine. boring. can i stay? | i brought soup. it's only soup. i wrote that on it.
+> told: conclusion: you're my friend. i checked the result twice because it seemed unlikely.
+> decline: no. wrong diagnosis. friend. it's a good one, take it.
+> defend: that's my control subject. find another. | i just got them healthy. do you know how long that took?
+> sent: i have a dose and a name. move. | don't make me use two.
+> backdown: contaminated. the whole evening. i'm leaving.
+> attack: day one. onset's quick with this one.
+> broken: right. so the friend result was an error. i'll note it down.
+> note: take the honey if your throat hurts. X | your well water is clean. i tested it four times. X
+
+== hoodie
+bond: love
+sway: making him laugh; talking about old friends, or Tim; sharing food; being quiet and not filming.
+words: tim, masky, joke, laugh, friend, food, share, eat, brian, tape, remember, used to
+begging: nothing
+close: The joker he used to be comes back a bit at a time, on scraps of paper. He leaves notes in your chests. He watches from your doorway, and now it's to keep things out.
+gift: minecraft:baked_potato
+> doubt: *holds up one finger: wait. | *writes HA on a scrap of paper and looks annoyed about it.
+> spare: *holds up a note: GO. I SAW NOBODY. | *steps back into the dark, still looking at you, and puts his knife away.
+> visit: *holds up a note: BROUGHT POTATOES. | *leans in your doorway and waits for you to notice.
+> told: *hands you a folded note and looks away while you read it. I THINK ABOUT YOU A LOT. BRIAN.
+> accept: *folds the note up small, puts it in his jacket, and holds your hand.
+> turned: *writes OK. STILL BRINGING POTATOES. and means it.
+> decline: *writes NOT LIKE THAT. STILL ON YOUR SIDE. and draws a small face under it.
+> defend: *steps between you and holds up a note: NO. | *holds up a note: MINE TO WATCH. NOT YOURS.
+> sent: *shakes his head and taps the knife against his leg. | *holds up a note: ORDERS.
+> backdown: *drops the note, shrugs, and walks backwards into the trees.
+> attack: *folds the last note, puts it away, and takes the knife out.
+> jealous: *holds up a note: WHO WAS THAT. then turns it over: DON'T ANSWER.
+> broken: *tears a note in half without showing you what it said.
+> note: YOUR SOUP NEEDS SALT. | TIM WOULD HAVE LAUGHED AT YOU TODAY. GOOD LAUGH.
+
+== cat_hunter
+bond: love
+sway: being good to Loki; asking after his mother; cooking; saying you know he didn't want this; quiet.
+words: loki, cat, cats, mother, mom, mum, cook, cooking, pastry, bake, kitten, didn't want, choice
+begging: works
+close: He cooks for you and won't admit it took all day. He tells you true things now, instead of the lighthouse one. Loki has already moved in.
+gift: minecraft:pumpkin_pie
+> doubt: ...loki's stopped growling. he never does that. | don't talk about her. ...how did you know about her?
+> spare: go on. loki's looking the other way, and so am i. | i was told to. i wasn't told how fast. walk.
+> visit: loki wanted to come. i only walked him here. | i made too much pastry. it happens.
+> told: i was a pastry chef. that's true, by the way. i want to tell you true things all day. i think i'm in love with you.
+> accept: good. that's good. loki, stop staring. ...he's pleased.
+> turned: all right. thank you for telling me straight. loki and i will still bring the pie.
+> decline: that's kind. i can't, not like that. but there'll always be a plate for you.
+> defend: loki likes them. loki doesn't like you. | i've done what he said for years. not this.
+> sent: i don't enjoy this. i just know what happens if i don't. | please move. he'll use the strings on me again.
+> backdown: ...all right. come on, loki. we didn't find anybody.
+> attack: loki. stay back.
+> jealous: you smell of somebody else's cooking. it's fine. it's not fine.
+> broken: i told you true things. i'd like them back.
+> note: pie on the sill. eat it warm. R | loki left you a mouse. i moved it. R
+
+== eyeless_jack
+bond: love
+sway: staying calm; a steady heartbeat; asking what was done to him; treating him as a doctor; offering food that isn't a person.
+words: doctor, medical, student, calm, breathe, hungry, food, meat, eat, what happened to you, polite, thank you, help
+begging: nothing
+close: He knows your footsteps from anyone else's and your heartbeat across a field. He patches your cuts with small careful stitches. He eats before he visits, so you're safe.
+gift: minecraft:glistering_melon_slice
+> doubt: your heart's steady. why? | ...you asked politely.
+> spare: go. i'll eat elsewhere. | walk slowly. i won't follow the sound.
+> visit: i ate first. | *stands at the edge of the light, turning his mask toward your breathing.
+> told: i know your heartbeat from the others. i listen for it. i'd like to stay near it.
+> accept: *takes your wrist, two fingers on the pulse, and keeps them there.
+> turned: i understand. i'll still mend you.
+> decline: no. but i'll keep you well.
+> defend: not this one. | *puts the scalpel between them and you, quite calmly.
+> sent: move. i was sent. | *tilts his head, listening for you behind them.
+> backdown: *puts the scalpel away and walks off without a sound.
+> attack: then hold still.
+> jealous: there's another heartbeat on your coat.
+> broken: *turns his face away from you and stops listening.
+> note: change the bandage at noon. | you slept badly. less noise tonight. i saw to it.
+
+== jane
+bond: friend
+sway: hating what Jeff did; losing your own family; warning somebody else to run; good manners under pressure.
+words: jeff, parents, family, burned, warn, lock, sorry for your, revenge, justice, awake, grave, flowers
+begging: nothing
+close: She walks your walls at night so you can sleep, since she doesn't. She sends you flowers with instructions about your locks.
+gift: minecraft:lily_of_the_valley
+> doubt: You warned them first. Before yourself. | Say his name again. Tell me what he did.
+> spare: Go home and lock the door. I mean it about the door. | I came for the wrong person. Go, before someone else comes.
+> visit: I'll take the watch tonight. You sleep. | I brought tea. The strong one.
+> told: I had parents, and a street, and friends on it. I didn't expect to have a friend again. You're mine. Lock your doors.
+> decline: No, dear. But there's nobody I'd rather keep safe.
+> defend: You'll go through me, and people don't. | They've lost enough. Go home.
+> sent: I don't like it either. Stand aside. | He's given me a name. I'd rather it was Jeff's.
+> backdown: You're right. This isn't who I came for.
+> attack: Then I'm sorry for you both.
+> broken: I should have locked my own door, it seems.
+> note: Third window, left latch. It's loose. J | All quiet until four. Then a fox. J
+
+== liu
+bond: friend
+sway: asking how he is and waiting for the answer; speaking kindly to Sully too; saying he's not like his brother.
+words: how are you, sully, not like him, not like jeff, are you okay, book, kind, sorry, gentle, tired, scarf
+begging: works
+close: He says sorry less. Sully thinks you're "all right", which Liu says is a first. They both turn up when you're in trouble; Sully gets there quicker.
+gift: minecraft:book
+> doubt: you... you're asking how I am? | sorry. sorry, one second. he's arguing with me.
+> spare: go. please. while it's still me. | i can hold him for a few minutes. go home.
+> visit: sorry, is this a bad time? i can go. i'd like not to. | i finished the book. can i tell you about it?
+> told: sully and i agree on one thing, and it's you. you're our friend. he says don't make him say it twice.
+> decline: oh. i'm sorry, no. you're our friend. that means a lot more to me than it sounds.
+> defend: please don't. ...no, let me. back off, or i will put you in the ground. | they asked how i was. leave them alone.
+> sent: i'm sorry, i was told to. please move. | he's not asking, and neither is sully.
+> backdown: thank you. for stopping me. i mean that.
+> attack: out of the way, liu, i've got this.
+> broken: i'm sorry. i must have got it wrong again.
+> note: left you the green book. page forty is the good bit. liu | he says your fence is ugly. i think it's nice. liu
+
+== nina
+bond: friend
+sway: being friendly first; asking her about herself and not about Jeff; mentioning a little brother; saying she doesn't have to be a copy of anyone.
+words: chris, brother, friend, bow, pretty, your own, yourself, nina, sweets, talk, sleepover, like you
+begging: works
+close: She has made you a friendship bracelet and checks you're wearing it. She talks about Chris to you on purpose. She talks about Jeff a bit less every week.
+gift: minecraft:pink_dye
+> doubt: wait, you want to know about ME? | how do you know about... never mind. what did you say?
+> spare: okay! go! i'm counting to a hundred with my eyes shut. | go home, okay? i'll say you were really fast!
+> visit: surprise! i brought sweets! i ate two! | can i stay over? just for a bit? i won't touch anything.
+> told: you're my best friend. my real one. i've never told anyone about chris before. please don't stop talking to me.
+> decline: eww, no, you're my best friend! that's way better!
+> defend: no! that's MY friend! go away! | you don't even know them! they're nice!
+> sent: he said i have to! i don't get a choice! | move over! please! i don't want to do both of you!
+> backdown: fine! i didn't even want to!
+> attack: okay, i said please!
+> broken: you said you were my friend. you SAID.
+> note: hi!! this is from me!! nina | saw a bow in a shop. it's your colour. nina
+
+== kagekao
+bond: friend
+sway: betting him something; answering a riddle; good wine; making him laugh when you should be running.
+words: bet, wager, dare, riddle, wine, game, race, roof, cat, drink, challenge, laugh
+begging: worse
+close: He lets you win about one bet in five. He leaves bottles on your roof. He says you're his lucky human, and he follows trouble round until it leaves you alone.
+gift: minecraft:sweet_berries
+> doubt: heh. a bet? with those odds? | oh, that's good. say another one.
+> spare: you win this round. go, go. i want a rematch. | heh. i blinked. you'd better run while i'm blinking.
+> visit: your roof is terrible. i like it. | i brought a good bottle. you get the cork.
+> told: tomodachi. heh. no, i won't translate it. ...it means friend. don't tell the others.
+> decline: heh! no. you're my friend, and friends can bet against each other.
+> defend: i've got money on this one. hands off. | heh. they still owe me a rematch.
+> sent: a job's a job. heh. step left. | want to bet on it?
+> backdown: heh. you win. double next time.
+> attack: heh. best of three?
+> broken: sore loser. no, not you. me.
+> note: i won the bet about the owl. you owe me. K | bottle on the roof. don't shake it. K
+
+== laughing_jack
+bond: friend
+sway: staying, when anyone else would leave; laughing properly at one of his jokes; asking about Isaac without mocking; saying you won't shut him in.
+words: isaac, stay, joke, laugh, box, won't leave, forget, remember, balloon, party, colour, color, friend
+begging: nothing
+close: A bit of colour comes back in one sleeve and he won't mention it. He brings a party to your house whether you want one or not. If you're sad he drops the voice and just sits there.
+gift: minecraft:cookie
+> doubt: ...you stayed? they never stay for the second half. | was that a real laugh? do it again.
+> spare: party's over early! off you pop, before the clown remembers. | go home, friend. leave the lid open.
+> visit: knock knock! it's me! i didn't knock! | i brought a balloon. it's only got a small face on it.
+> told: isaac was my friend because he was made to be. you just turned up. so you're the real one, aren't you.
+> decline: oh no, no, no! i'm your friend, silly! that's the best thing there is!
+> defend: this one's on MY guest list! | they came back. nobody comes back. so you can't have them.
+> sent: he booked me for tonight, and i never miss a booking! | out of the way, or you're the balloon!
+> backdown: awww. fine! nobody ever lets me finish a party.
+> attack: pop goes the weasel, then!
+> broken: you shut the lid. ...you shut the lid.
+> note: saved you a slice! it's from tuesday! LJ | look up! not now. later. LJ
+
+== painter
+bond: friend
+sway: telling him you believe he didn't do it; sitting still; saying something true about a picture; Tom's name, gently.
+words: paint, painting, draw, believe you, didn't do it, tom, picture, colour, color, still, light, apple
+begging: nothing
+close: He paints you from memory and gets it right. He tells you when somebody's lying to you. He's stopped using red for a while.
+gift: minecraft:apple
+> doubt: hold that expression. | you believe that? really?
+> spare: i haven't got the colours for you tonight. go home. | walk away slowly. it's good light for it.
+> visit: may i sit? don't change anything. | i brought you an apple. it's only an apple.
+> told: i had one friend at school, and it was a trick. i've watched for the trick with you. there isn't one. you're my friend.
+> decline: no. it'd spoil the picture. stay my friend.
+> defend: i haven't finished with them. go away. | they believed me. you never asked.
+> sent: i've been given a subject. please move. | it's only a job. it's always red.
+> backdown: the light's gone. another time.
+> attack: you'll do as well.
+> broken: so there was a trick. i should've looked longer.
+> note: painted your house. blue, this time. H | someone's been lying to you about the bread. H
+
+== scars
+bond: love
+sway: not staring; forgiving somebody; calling him Milo softly; telling him he can put it down; a dog.
+words: milo, forgive, sorry, not your fault, dog, regret, rest, sit down, hurt, tired, let go, scars
+begging: works
+close: He keeps his back to your wall and his eyes on the road. He thinks he doesn't deserve it. He's gentler with his hands than you'd expect, and he's learning to be thanked.
+gift: minecraft:bone
+> doubt: ...don't call me that. | *stops, and looks at his own hands.
+> spare: go. one's enough. | *sits down heavily with his back to you and waves you off.
+> visit: *lowers himself down against your wall with a grunt and nods at you. | saw your light. thought i'd sit.
+> told: don't deserve this. want it anyway. you.
+> accept: *shuts his eyes, and very carefully puts one big hand over yours.
+> turned: s'alright. still your friend.
+> decline: no. but i'll sit out here nights.
+> defend: enough. not another one. | *gets up slowly and stands in the way, all of him.
+> sent: got told. move. | *shakes his head and keeps coming.
+> backdown: *looks at you, then at them, and turns round.
+> attack: warned you.
+> jealous: *picks at a stitch until it bleeds and says nothing.
+> broken: knew it. my own fault.
+> note: road's bad north. stay in. | fed the dog. it's yours now i think.
+
+== masky
+bond: love
+sway: talking to Tim and not the mask; dry humour; not running; mentioning Jay or Brian with care; honest bluntness.
+words: tim, jay, brian, hoodie, pills, smoke, hospital, tired, joke, real you, mask off, still in there
+begging: nothing
+close: The mask comes up as far as the mouth, and that's trust. Tim gets out for a few minutes at a time around you. He walks on the outside of the path.
+gift: minecraft:torch
+> doubt: *stops with the pipe half raised, and doesn't bring it down. | *rubs the side of the mask, hard, as if his head hurts.
+> spare: *jerks the pipe at the road: go. and turns his back. | *sits down on a log, puts the pipe across his knees, and waits for you to be gone.
+> visit: *drops down beside your fire, pushes the mask up off his mouth, and breathes out. | *knocks once on your wall with the pipe. it's his version of hello.
+> told: *lifts the mask right off, for the first time, and it's just tim, tired and a bit red. he takes your hand and waits.
+> accept: *laughs once, properly, under his breath, and pulls your hood up for you.
+> turned: *nods, pats your shoulder twice, and puts another log on the fire.
+> decline: *shakes his head, thumps your shoulder, and stays right where he is.
+> defend: *puts himself in front of you and points the pipe at the trees: go. | *plants his feet and shakes his head once.
+> sent: *points the pipe at you, then up at the trees. orders. | *jabs a thumb sideways: move.
+> backdown: *kicks a stone as hard as he can and stalks off.
+> attack: *rolls his shoulders and swings the pipe once through the air.
+> jealous: *looks at the footprints by your fire, counts them, and looks at you.
+> broken: *pulls the mask down hard, and tim's gone.
+> note: WATCHED YOUR HOUSE. NOTHING. SLEEP. | TOOK THREE TORCHES. OWE YOU. T.
+
+== deadhead
+bond: friend
+sway: a clear order given firmly; standing your ground; telling him his watch is over.
+words: at ease, stand down, halt, soldier, order, orders, watch is over, dismissed, attention, rest, post
+begging: worse
+close: He has taken up a post outside your door and nobody told him to. He salutes you and nobody else.
+gift: minecraft:iron_nugget
+> doubt: *halts, boots together, waiting for the rest of the order. | *stops, and the chain goes quiet.
+> spare: *turns about face and marches off, one, two. | *steps aside and points the way out with a flat hand.
+> visit: *takes up a post by your door, facing out. | *stamps once and stands guard.
+> told: *takes one button off the old coat, puts it in your palm, and closes your fingers over it.
+> decline: *stamps twice, no, and then salutes you anyway.
+> defend: *stamps twice, for no, and lets the chain run out on the ground. | *stands to attention between you and them.
+> sent: *jabs a finger at the trees, then at you. | *rattles the chain and takes one step forward.
+> backdown: *stamps once and turns about.
+> attack: *winds the chain round one fist.
+> broken: *turns his back on you, stiffly, and leaves the post.
+> note: WATCH KEPT. 2 TO 6. | GATE LEFT OPEN. SHUT IT.
+
+== firebrand
+bond: love
+sway: not giving up; asking what he's trying to stop; taking his warnings seriously; light; refusing the Observer.
+words: warning, observer, don't give up, noah, fire, light, burn, fight him, stop him, bargain, help you, cousin
+begging: nothing
+close: He tells you what he knows a sentence at a time, and every one could get him killed. He keeps your lamps lit. He holds your hand on the side that isn't burned.
+gift: minecraft:lantern
+> doubt: keep talking. quick. | *holds the lighter up to your face and really looks.
+> spare: run toward the light. any light. | go. i'll burn the trail.
+> visit: your lamps were low. i filled them. | *sits down with his back to the wind and cups the flame for you to warm your hands on.
+> told: i gave up everybody so they'd be safe. i can't do it with you. i tried for a week.
+> accept: *shuts the lighter, puts it in your hand, and lets you keep it.
+> turned: good. safer for you, honestly. i'm still filling your lamps.
+> decline: better not. i burn. but i'm not going far.
+> defend: touch them and i light you up. | they're the reason i came back. walk away.
+> sent: i made a bargain. get clear. | don't. you don't know what i owe.
+> backdown: *snaps the lighter shut. ...go on. both of you.
+> attack: then it's fire.
+> jealous: *flicks the lighter open, shut, open, shut, and won't look at you.
+> broken: *leaves the lighter burning on the ground and goes.
+> note: OBSERVER'S WATCHING THE LAKE. AVOID. | LAMP OIL UNDER THE STEP.
+
+== swain
+bond: love
+sway: playing the scene with him; saying something sincere when he's acting; asking about her kindly; good nerve.
+words: play, scene, stage, theatre, theater, act, encore, applause, bravo, loved, sincere, line, sebastian
+begging: nothing
+close: The act comes off around you, a glove at a time. He reads you old plays and does all the voices. When he says something sweet and means it, he forgets to do the accent.
+gift: minecraft:rose_bush
+> doubt: ...you're not reading from the script. | that was a very good line. was it true?
+> spare: exit, stage left. quickly, before the critics arrive. | we'll cut this scene. go home, my friend.
+> visit: i had a free evening. i've had two hundred years of them. | i brought a play. i'll read all the parts, you needn't clap.
+> told: i've said this line in a hundred plays. i'm trying to say it without the voice. i love you. ...it sounds different.
+> accept: no bow. no curtain. just, well. hello.
+> turned: then we'll cut the line, and keep the friendship. it was the better part anyway.
+> decline: you're kind, and i'd be poor at it. let me stay in the cast, though.
+> defend: the scene is over, and you weren't in it. off. | touch them and i stop pretending the sword is a prop.
+> sent: i've been given the part. i don't write them. | you're blocking the stage.
+> backdown: a poor house tonight. i'll take my coat.
+> attack: places, then.
+> jealous: and who was the young lead i saw you with? no matter. no matter at all.
+> broken: ah. so i was the comic relief.
+> note: candles on the table. do use them. S | i saw a moth and thought of the second act. S
+
+== observer
+bond: love
+sway: surprising him; a move he didn't see coming; noticing something about him; asking who Kevin was.
+words: chess, move, check, checkmate, didn't see, kevin, watch you, watching you, surprise, predict, wrong about, who watches
+begging: worse
+close: He says "i" by accident and then pretends he didn't. He's stopped recording when you sleep. He plays you at chess and is openly delighted to lose.
+gift: minecraft:spyglass
+> doubt: we did not predict that. | ...say that again. we were not recording.
+> spare: we'll call it a draw. leave, before we work out what you did. | the camera is off for two minutes. use them.
+> visit: we turned the tapes off and there was nothing to do. | it's your move. it has been since tuesday.
+> told: we have four hundred hours of you. we stopped watching for him months ago. i... we... i wanted to see you.
+> accept: i didn't see that coming. good. do it again some time.
+> turned: noted. we're still playing chess on tuesday.
+> decline: we are flattered. no. we will go on losing to you at chess.
+> defend: that piece is ours. put it back. | we've watched every game you've played. you lose this one.
+> sent: it's a simple move. you're in the way of it. | we have the order on tape.
+> backdown: resign, then. we do hate a messy board.
+> attack: check.
+> jealous: we have the tape of you and the other one. we've watched it eleven times. for research.
+> broken: we saw it coming. we saw it coming and i did it anyway.
+> note: knight to f3. your move. | you looked at the camera and smiled. it wasn't on. it should have been.
+
+== cursor
+bond: love
+sway: giving her something small and shiny; calling her Mary kindly; not being angry about the glitching; staying near.
+words: mary, give you, for you, gift, shiny, keep it, stay, yours, share, gold, present, beautiful
+begging: nothing
+close: She was a grown woman called Mary, and a little more of her loads each time. She keeps every single thing you've given her. She's started giving things back, which she's never done for anyone.
+gift: minecraft:amethyst_shard
+> doubt: *freezes, halfway through a step. the word AGAIN comes up. | *flickers, and for a second there's a woman's face, and then there isn't.
+> spare: *the word GO comes up, and the rest of her catches up and turns away. | *skips back three steps the way she came.
+> visit: *flickers in next to you, a moment before her own footsteps. | *holds out a shiny thing. she's kept it for you.
+> told: *puts everything she's ever kept in a small pile in front of you. the word comes up: YOURS.
+> accept: *stops flickering. completely. she hasn't done that in years.
+> turned: *the word OK comes up. then FRIEND. then a small, crooked smile.
+> decline: *the word FRIEND comes up, one letter late.
+> defend: *flickers to stand in front of you. the word comes up: MINE. | *NO, in letters as tall as she is.
+> sent: *the word SENT comes up, and she steps sideways to get round. | *repeats the same step toward you, three times.
+> backdown: *flickers out, and in again further off, going.
+> attack: *the word ERROR comes up, and doesn't go away.
+> jealous: *the word WHO comes up. then again. then again.
+> broken: *drops everything you ever gave her, one thing at a time, and is gone before the last one lands.
+> note: HOME? | SAW YOU. AGAIN. GOOD.
+
+== persolus
+bond: love
+sway: good manners; offering him a seat or some soup; listening to a complaint without rushing him; carrying something.
+words: soup, sit down, chair, knee, stairs, sir, carry, tea, rest, firewood, birds, help you with, sorry to bother
+begging: nothing
+close: An old man who'd given up on company and is embarrassed to look forward to yours. He's put a second chair at the top of the tower. He grumbles all the way to your door and stays three hours.
+gift: minecraft:mushroom_stew
+> doubt: hm? what was that about soup? | well. somebody raised you properly.
+> spare: my knee's not up to this. go home. | off with you. i'm going to say i didn't find the place.
+> visit: don't get up. i nearly didn't, either. | i've walked an hour to complain to you. is there soup?
+> told: i went up that tower to be away from everybody. i've put a second chair in it. it's for you, you daft thing. i'm fond of you. very.
+> accept: well. good. mind the stairs, then, they're half yours.
+> turned: no harm done. you're still having soup on sunday.
+> decline: at my age? no, no. come for soup on sunday, all the same.
+> defend: leave them be. they've got manners, which is more than you have. | i'm old, i'm tired, and i'm standing right here. try it.
+> sent: i don't like it, i've a bad leg, and i was told. shift. | let's get it over with. it's cold.
+> backdown: oh, have it your way. all those stairs for nothing.
+> attack: i was hoping you wouldn't make me lift this stick.
+> jealous: i saw you had a visitor. younger knees, i expect.
+> broken: i'll take the second chair down, then.
+> note: soup on the step. return the bowl. P | storm by thursday. my knee says so. P
+
+== puppeteer
+bond: friend
+sway: honesty about being lonely; music; not pretending to be fine; telling him Emra would want better, gently, never as a weapon.
+words: lonely, alone, music, record, song, guitar, theatre, theater, honest, stay, company, not fine
+begging: nothing
+close: He cut the string he'd tied to you, and he tells you so. He hums old records at your fire. If you're low he won't leave until somebody living has turned up.
+gift: minecraft:string
+> doubt: ...most people lie about that. | the strings have gone slack. what did you do?
+> spare: i've cut you loose. go home to somebody. | go on. put some music on. loud.
+> visit: i heard no music from your place, so i came. | i haven't tied anything to you. look. i just walked here.
+> told: i used to tie people down so they'd stay. you stayed and i never did. so that's a friend. i'd forgotten how it goes.
+> decline: no. i'm dead and you're not. be my friend. i'm good at that now.
+> defend: no strings on this one. not mine, not yours. | they'd be missed. do you know what that's worth?
+> sent: he's pulling mine. i can't help it. move. | i've been handed the part. stand clear.
+> backdown: there. string's cut. go, before he ties another.
+> attack: arms up. no, higher.
+> broken: and there's the empty chair again.
+> note: left you a record. side two. J | eat with somebody tonight. not me. somebody warm. J
+
+== ann
+bond: love
+sway: looking after somebody else before yourself; asking if she's had a break; holding still; saying thank you to a nurse.
+words: thank you, nurse, break, tired, sit down, tea, shift, bandage, patient, hold still, help them, hands
+begging: nothing
+close: She was a grown nurse with a life she can't quite remember. She checks your temperature with the back of her hand and leaves it there a bit long. With you she's allowed to be off shift.
+gift: minecraft:golden_apple
+> doubt: nobody's asked me that in years. | hold still. ...no, i mean, let me think.
+> spare: you're discharged. go home before i find something. | off you go. fluids and an early night.
+> visit: just looking in on you. sit up, let me see. | my shift's over. i think it's over. may i sit?
+> told: i've looked after everyone who ever came through that door. i want to look after you, and it isn't work. i've fallen for you, i'm afraid.
+> accept: oh, good. right. well. i've gone all to pieces, and i'm mostly stitches.
+> turned: that's quite all right, pet. nothing changes. let me see that elbow.
+> decline: that's lovely of you, pet. no. but you'll always have a bed here.
+> defend: not my patient. out. visiting hours are over. | i only just got them better. don't you dare.
+> sent: they're on my list, love. step aside. | i don't write the list. i just work down it.
+> backdown: very well. i'll put them down as recovered.
+> attack: right. this may pinch.
+> jealous: who's been doing your bandages? it's very neat work. it's fine.
+> broken: i see. i'll have your notes sent on.
+> note: drink the whole bottle, not half. A | clean sheets on your bed. you're welcome. A

@@ -76,7 +76,7 @@ public final class Butcher {
 
     /** Every second. */
     public static void tick(ServerPlayer player, HauntData data, int stage, long now) {
-        if (Him.tier(player) != Him.Tier.HOSTILE || stage < 1 || data.beloved) return; // (the one he's obsessed with, he never harms)
+        if (Him.tier(player) != Him.Tier.HOSTILE || stage < 1 || data.beloved || HisHeart.spares(data)) return; // (the one he's obsessed with, he never harms)
         if (!eligible(player, data, now)) return;
         if (data.nextTear == 0) {
             data.nextTear = now + HauntData.DAY * FacelessConfig.rarity(); // he's only just started hating you
@@ -90,7 +90,8 @@ public final class Butcher {
         Him.Standing standing = Him.standing(data);
         int patience = standing == Him.Standing.MARKED ? 4 : standing == Him.Standing.HUNTED ? 2 : 1;
         if (Company.straggler(player)) patience = Math.max(patience, 3); // (fallen behind the others: that's the one)
-        if (r.nextInt((witness ? 30 : 600) / patience) != 0) return;
+        if (data.hearing == 0 && r.nextInt((witness ? 30 : 600) / patience) != 0) return;
+        if (data.hearing > now) return; // (he's behind them, listening)
         // What they've put round themselves (see Wards) turns him away, once or twice: it costs most of the ward, and he's
         // back the night after.
         // Someone's looking right at them (see Company): not now.
@@ -104,6 +105,8 @@ public final class Butcher {
             return;
         }
         // (again in two days; hunted, the next day; marked, every night)
+        // (most times, they get to say something first)
+        if (HisHeart.hearsFirst(player, data, now)) return;
         // now and then, instead: his tree, and they have to pull themselves off it (see Impaling)
         if (Impaling.wants(player) && Impaling.start(player)) {
             data.nextTear = now + HauntData.DAY * FacelessConfig.rarity() * 2L / Math.min(patience, 2) / (patience >= 4 ? 2 : 1);

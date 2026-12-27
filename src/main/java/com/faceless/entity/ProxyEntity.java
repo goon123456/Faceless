@@ -214,6 +214,7 @@ public class ProxyEntity extends Monster {
         if (doing() == doing) return;
         entityData.set(DOING, doing);
         // (something to whittle, while they whittle)
+        if (who() != null) return; // (the named ones have their own things to hold)
         setItemSlot(EquipmentSlot.OFFHAND, doing == CARVING ? new ItemStack(net.minecraft.world.item.Items.STICK) : ItemStack.EMPTY);
         setDropChance(EquipmentSlot.OFFHAND, 0f);
     }
@@ -254,14 +255,15 @@ public class ProxyEntity extends Monster {
     /** Who they'll come for: anyone they see who isn't one of his own (or is, and has hit one of them). Day or night; hit first or not. */
     public boolean wants(LivingEntity e) {
         if (!(e instanceof ServerPlayer p) || p.isCreative() || p.isSpectator()) return false;
-        if (named != null && named.tame()) return named.quarry(p) && !his(p); // (on a job with one of his: nobody but who they were sent for)
+        if (named != null && named.tame()) return named.company() == null && named.quarry(p) && !his(p); // (on a job with one of his: nobody but who they were sent for)
+        if (com.faceless.haunt.Bonds.holds(p, who())) return false; // (not that one. not any more, or not tonight)
         return !his(p) || grudge(p);
     }
 
     /** One of his: his proxy, or the one he's fixed on (or him, played by someone). */
     public static boolean his(ServerPlayer p) {
         HauntData d = p.getData(ModAttachments.HAUNT);
-        return d.proxy || com.faceless.haunt.Obsession.isBeloved(p) || com.faceless.haunt.HimMode.active(p);
+        return d.proxy && !com.faceless.haunt.Bonds.defying(p) || com.faceless.haunt.Obsession.isBeloved(p) || com.faceless.haunt.HimMode.active(p);
     }
 
     /** One of his they wouldn't dare touch, whatever that one does to them: his favorite, or the one he's fixed on (or him). */
@@ -291,7 +293,7 @@ public class ProxyEntity extends Monster {
 
     @Override
     public boolean canAttack(LivingEntity target) {
-        if (target instanceof ServerPlayer p && (his(p) && !grudge(p) || named != null && named.with(p))) return false;
+        if (target instanceof ServerPlayer p && (his(p) && !grudge(p) || named != null && named.with(p) || com.faceless.haunt.Bonds.holds(p, who()))) return false;
         return super.canAttack(target);
     }
 
@@ -304,9 +306,14 @@ public class ProxyEntity extends Monster {
     @Override
     public boolean hurt(net.minecraft.world.damagesource.DamageSource source, float amount) {
         if (named != null && named.who.has(Named.FIRE) && source.is(net.minecraft.tags.DamageTypeTags.IS_FIRE)) return false;
-        if (named != null && !level().isClientSide && source.getEntity() instanceof ServerPlayer p && named.with(p) && !dear(p) && named.letsItGo(p)) return false;
+        if (named != null && !level().isClientSide && source.getEntity() instanceof ServerPlayer p && (named.with(p) || com.faceless.haunt.Bonds.holds(p, who()) && getTarget() != p)
+                && !dear(p) && named.letsItGo(p)) return false;
+        if (named != null && !level().isClientSide && source.getEntity() instanceof ProxyEntity other && other.who() != null && getHealth() - amount < getMaxHealth() * 0.3f) {
+            named.beaten(other);
+            return false;
+        }
         boolean landed = super.hurt(source, amount);
-        if (landed && named != null) named.onHurt();
+        if (landed && named != null) named.onHurt(source);
         if (landed && level() instanceof ServerLevel level && source.getEntity() instanceof ServerPlayer p && !p.isSpectator() && his(p)) struckByOneOfHis(level, p);
         return landed;
     }
@@ -443,11 +450,14 @@ public class ProxyEntity extends Monster {
 
     @Override
     protected InteractionResult mobInteract(Player player, InteractionHand hand) {
+        if (named != null && hand == InteractionHand.MAIN_HAND && player instanceof ServerPlayer p && !p.isShiftKeyDown() && com.faceless.haunt.Bonds.give(p, this, p.getMainHandItem())) {
+            return InteractionResult.SUCCESS;
+        }
         if (named != null && player instanceof ServerPlayer p && named.with(p)) {
             if (hand == InteractionHand.MAIN_HAND) com.faceless.haunt.Partners.talk(p, this);
             return InteractionResult.SUCCESS;
         }
-        if (player instanceof ServerPlayer p && his(p) && getTarget() == null) {
+        if (player instanceof ServerPlayer p && (his(p) || named != null && com.faceless.haunt.Bonds.holds(p, who())) && getTarget() == null) {
             if (named != null && com.faceless.config.FacelessConfig.namedTalk()) {
                 if (hand == InteractionHand.MAIN_HAND) com.faceless.haunt.NamedTalk.greet(p, this);
                 return InteractionResult.SUCCESS;

@@ -258,8 +258,14 @@ public class Faceless {
                 (payload, context) -> context.enqueueWork(() -> com.faceless.client.ClientHooks.wet(payload.spots(), payload.depths())));
         registrar.playToClient(com.faceless.network.GroundPayload.TYPE, com.faceless.network.GroundPayload.CODEC,
                 (payload, context) -> context.enqueueWork(() -> com.faceless.client.ClientHooks.groundWet(payload.wetness())));
+        registrar.playToClient(com.faceless.network.BubblePayload.TYPE, com.faceless.network.BubblePayload.CODEC,
+                (payload, context) -> context.enqueueWork(() -> com.faceless.client.ClientHooks.bubble(payload.entity(), payload.text(), payload.ticks())));
         registrar.playToClient(com.faceless.network.SightPayload.TYPE, com.faceless.network.SightPayload.CODEC,
                 (payload, context) -> context.enqueueWork(() -> com.faceless.client.ClientHooks.seesInDark(payload.sees())));
+        registrar.playToServer(com.faceless.network.SpeakingPayload.TYPE, com.faceless.network.SpeakingPayload.CODEC,
+                (payload, context) -> context.enqueueWork(() -> {
+                    if (context.player() instanceof net.minecraft.server.level.ServerPlayer p) com.faceless.haunt.NamedTalk.speaking(p, payload.speaking());
+                }));
         registrar.playToServer(com.faceless.network.TamperPayload.TYPE, com.faceless.network.TamperPayload.CODEC,
                 (payload, context) -> context.enqueueWork(() -> {
                     if (context.player() instanceof net.minecraft.server.level.ServerPlayer sp) com.faceless.haunt.AntiFullbright.reported(sp, payload.flags());

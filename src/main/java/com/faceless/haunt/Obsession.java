@@ -241,7 +241,7 @@ public final class Obsession {
 
     /** He won't harm them: they're his. */
     public static boolean spares(ServerPlayer p) {
-        return isBeloved(p);
+        return isBeloved(p) || HisHeart.spares(p.getData(ModAttachments.HAUNT));
     }
 
     // ---------------------------------------------------------------- who he picks
@@ -255,7 +255,7 @@ public final class Obsession {
     }
 
     static boolean candidate(ServerPlayer p, HauntData d, long now) {
-        return !p.isSpectator() && !d.proxy && d.ending == Ending.NONE && !d.forest.active && !HimMode.active(p)
+        return !p.isSpectator() && !d.young && d.heart < HisHeart.SPARES && !d.proxy && d.ending == Ending.NONE && !d.forest.active && !HimMode.active(p)
                 && (d.daysHaunted(now) >= DAYS_FIRST || d.stageOverride >= 3 || FacelessConfig.pace() > 1 && d.storyDays(now) >= DAYS_FIRST) && p.level().dimension() == Level.OVERWORLD;
     }
 

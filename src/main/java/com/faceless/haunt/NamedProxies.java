@@ -294,16 +294,18 @@ public final class NamedProxies extends SavedData {
         if (player.isSpectator() || player.isCreative() || ProxyEntity.his(player)) return;
         ServerLevel level = player.serverLevel();
         UUID id = player.getUUID();
+        boolean defying = Bonds.defying(player);
         long sec = now / 20;
         if (stage >= 1 && now >= NEXT_PLACE.getOrDefault(id, 0L)) {
             if (sec % 5 == 0) camp(level, player, now);
             if (Landmarks.inLookout(level, player.blockPosition())) place(player, data, now, NamedProxy.Way.TOWER);
             else if (sec % 2 == 0 && Landmarks.wellBelow(level, player) != null) place(player, data, now, NamedProxy.Way.WELL);
         }
-        if (data.pagesCollected >= 2 || stage >= 3 || Him.tier(player) == Him.Tier.HOSTILE) {
+        if (data.pagesCollected >= 2 || stage >= 3 || Him.tier(player) == Him.Tier.HOSTILE || defying || HURRIED.contains(id)) {
             long next = NEXT_SENT.computeIfAbsent(id, k -> now + gap(player, 900));
             if (now >= next) {
-                NEXT_SENT.put(id, now + gap(player, 900));
+                NEXT_SENT.put(id, now + gap(player, defying ? 500 : 900));
+                HURRIED.remove(id);
                 come(player, data, now, NamedProxy.Way.SENT);
             }
         }
@@ -316,6 +318,14 @@ public final class NamedProxies extends SavedData {
         }
     }
 
+    private static final Set<UUID> HURRIED = ConcurrentHashMap.newKeySet();
+
+    /** He sends the next one after them then, whatever he'd meant to do. */
+    static void hurry(ServerPlayer p, long at) {
+        NEXT_SENT.put(p.getUUID(), at);
+        HURRIED.add(p.getUUID());
+    }
+
     private static long gap(ServerPlayer p, int seconds) {
         return (long) (20 * (seconds + p.getRandom().nextInt(seconds))) * FacelessConfig.rarity() / 2;
     }
@@ -324,6 +334,7 @@ public final class NamedProxies extends SavedData {
         NEXT_SENT.remove(player);
         NEXT_NIGHT.remove(player);
         NEXT_PLACE.remove(player);
+        HURRIED.remove(player);
     }
 
     /** Not while he's letting them rest, not inside a ward, and not while there's one of the named ones near already. */
@@ -338,7 +349,7 @@ public final class NamedProxies extends SavedData {
     private static NamedProxy pick(ServerLevel level, NamedProxy.Way way, long now, RandomSource r) {
         NamedProxies all = get(level.getServer());
         List<NamedProxy> left = new ArrayList<>();
-        for (NamedProxy n : NamedProxy.values()) if (n.way == way && all.free(n, now) && !Partners.promised(level.getServer(), n)) left.add(n);
+        for (NamedProxy n : NamedProxy.values()) if (n.way == way && all.free(n, now) && !Partners.promised(level.getServer(), n) && !Bonds.left(level.getServer(), n)) left.add(n);
         return left.isEmpty() ? null : left.get(r.nextInt(left.size()));
     }
 
@@ -348,6 +359,8 @@ public final class NamedProxies extends SavedData {
         ServerLevel level = player.serverLevel();
         NamedProxy who = pick(level, way, now, player.getRandom());
         if (who == null) return false;
+        // told to kill someone they care about: they come, but only to say so
+        if (way == NamedProxy.Way.SENT && Bonds.holds(player, who)) return Bonds.of(player, who).trust >= Bonds.TRUCE && Bonds.visit(player, who, com.faceless.entity.Named.Why.SENT) != null;
         Vec3 at = way == NamedProxy.Way.NIGHT ? SightingFinder.find(player, 28, 40, true, false, false) : SightingFinder.find(player, 30, 44, false, false, false);
         if (at == null) return false;
         if (spawn(level, who, BlockPos.containing(at), null, way == NamedProxy.Way.SENT ? player : null) == null) return false;

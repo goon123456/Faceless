@@ -19,7 +19,7 @@ import net.minecraft.world.phys.Vec3;
 /**
  * Him: how he speaks to you (a plain grey line in chat, from nowhere, that only you see), and how he regards you.
  *
- * He doesn't love anyone. His regard runs from -100 (he hates you: you ran, you hurt him, you were cruel to him) up
+ * He doesn't love anyone, to begin with (what he can come to feel, over many days, is haunt/HisHeart). His regard runs from -100 (he hates you: you ran, you hurt him, you were cruel to him) up
  * to a little above nothing (wary: he's watching you, that's all). Nothing you do makes him fond of you. The closest
  * anyone comes is being his favorite: a proxy who has done a hundred and fifty jobs for him (see {@link Favorite}).
  */
@@ -136,6 +136,7 @@ public final class Him {
 
     /** Being of use to him (his work done, an offering): the only thing that takes you past wary. Not scaled. */
     public static void earn(ServerPlayer player, int amount) {
+        if (amount > 0) HisHeart.closer(player, 1, true);
         change(player, player.getData(ModAttachments.HAUNT), amount, null);
     }
 

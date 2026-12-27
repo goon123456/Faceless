@@ -848,6 +848,81 @@ public class FacelessGameTests {
         });
     }
 
+    /** Talked out of it, come round to you, hurt by you, and arguing over you: what the named ones come to feel. */
+    @GameTest(template = "empty", batch = "bonds", timeoutTicks = 900)
+    public static void namedOnesCare(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        var server = level.getServer();
+        com.faceless.haunt.NamedProxies.reset(server);
+        BlockPos at = helper.absolutePos(new BlockPos(2, 1, 2));
+        // (only the ones nobody else is holding on to: the next test stands in the same place)
+        var forced = new java.util.ArrayList<net.minecraft.world.level.ChunkPos>();
+        for (int cx = -1; cx <= 1; cx++) for (int cz = -1; cz <= 1; cz++) {
+            var ch = new net.minecraft.world.level.ChunkPos((at.getX() >> 4) + cx, (at.getZ() >> 4) + cz);
+            if (level.setChunkForced(ch.x, ch.z, true)) forced.add(ch);
+        }
+        ServerPlayer player = survivalPlayer(level, "Sweettalker", at);
+        player.setInvulnerable(true);
+        String wrong = com.faceless.haunt.BondTests.check(player);
+        com.faceless.haunt.Bonds.forgetAll(player);
+        var nathan = com.faceless.haunt.NamedProxies.spawn(level, com.faceless.entity.NamedProxy.NATHAN, at.east(4), null, player);
+        Runnable done = () -> {
+            for (var ch : forced) level.setChunkForced(ch.x, ch.z, false);
+            server.getPlayerList().remove(player);
+            com.faceless.haunt.NamedProxies.reset(server);
+        };
+        java.util.function.BiConsumer<Boolean, String> must = (ok, what) -> {
+            if (!ok) done.run();
+            helper.assertTrue(ok, what);
+        };
+        must.accept(wrong == null, String.valueOf(wrong));
+        helper.runAfterDelay(50, () -> {
+            nathan.setTarget(player);
+            must.accept(nathan.getTarget() == player, "he's come to kill them");
+            com.faceless.haunt.NamedTalk.speaking(player, true);
+            must.accept(com.faceless.haunt.BondTests.holding(nathan), "he waits while they're typing");
+            nathan.named().hesitate(0);
+            com.faceless.haunt.NamedTalk.speaking(player, true);
+            nathan.named().hesitate(0);
+            com.faceless.haunt.NamedTalk.speaking(player, true);
+            must.accept(!com.faceless.haunt.BondTests.holding(nathan), "but not for ever");
+            com.faceless.haunt.NamedTalk.hear(player, nathan, "i'm sorry about your sister crystal, nathan");
+            must.accept(com.faceless.haunt.BondTests.holding(nathan), "spoken to, he stops to hear it");
+        });
+        helper.runAfterDelay(150, () -> {
+            must.accept(!com.faceless.haunt.Bonds.holds(player, com.faceless.entity.NamedProxy.NATHAN), "once isn't enough");
+            if (nathan.getTarget() == null) nathan.setTarget(player);
+            com.faceless.haunt.NamedTalk.hear(player, nathan, "you're somebody. you remember your brother, don't you?");
+        });
+        helper.runAfterDelay(300, () -> {
+            must.accept(com.faceless.haunt.Bonds.holds(player, com.faceless.entity.NamedProxy.NATHAN), "but he lets them go in the end: " + com.faceless.haunt.Bonds.describe(player));
+            must.accept(nathan.isRemoved() || nathan.getTarget() == null && !nathan.canAttack(player) && nathan.named().tame(), "and goes home");
+            // one that loves them, and one that's come to kill them
+            com.faceless.haunt.NamedProxies.reset(server);
+            com.faceless.haunt.Bonds.set(player, com.faceless.entity.NamedProxy.ANN, 80);
+        });
+        var two = new com.faceless.entity.ProxyEntity[2];
+        helper.runAfterDelay(305, () -> {
+            two[0] = com.faceless.haunt.NamedProxies.spawn(level, com.faceless.entity.NamedProxy.ANN, at.east(3), null, null);
+            two[0].named().visit(player, 4000, com.faceless.entity.Named.Why.VISIT);
+            two[1] = com.faceless.haunt.NamedProxies.spawn(level, com.faceless.entity.NamedProxy.JEFF, at.east(6), null, player);
+        });
+        helper.runAfterDelay(340, () -> {
+            must.accept(two[0].named().company() == com.faceless.entity.Named.Why.VISIT && !two[0].canAttack(player), "she's come to see them");
+            two[1].setTarget(player);
+            com.faceless.haunt.Scenes.argue(player, two[0], two[1], false);
+            must.accept(two[0].named().parleying() && two[1].named().parleying(), "they turn to each other");
+        });
+        helper.runAfterDelay(700, () -> {
+            boolean fought = two[1].getLastHurtByMob() == two[0] || two[0].getLastHurtByMob() == two[1];
+            must.accept(fought, "neither gives way: they fight over them");
+            must.accept(com.faceless.haunt.NamedProxies.get(server).state(com.faceless.entity.NamedProxy.ANN) != com.faceless.haunt.NamedProxies.DEAD
+                    && com.faceless.haunt.NamedProxies.get(server).state(com.faceless.entity.NamedProxy.JEFF) != com.faceless.haunt.NamedProxies.DEAD, "and don't kill each other");
+            done.run();
+            helper.succeed();
+        });
+    }
+
     /**
      * A partner's share of the work: his mark on a tree, a page, a sign, a thing out of a chest, the makings of a circle, a
      * villager; half of it and no more, only while you're dressed for it, and never put where there's anything but air.

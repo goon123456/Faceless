@@ -64,6 +64,8 @@ public final class HauntManager {
         // (all eight taken, even someone else's: the woods, whatever else is going on)
         if (data.takenAt >= 0) PageManager.handleTaken(player, data, now);
         if (player.level().dimension() == Level.OVERWORLD) PageManager.show(player, data, now);
+        // (his people have minds of their own, whatever he's doing about you)
+        Bonds.tick(player, data, now);
         if (data.ending.stopsHaunting()) {
             Sanity.quiet(player);
             return;
@@ -72,8 +74,10 @@ public final class HauntManager {
         if (data.stageOverride < 0 && !data.proxy && now - data.firstTick < FacelessConfig.quietDays() * HauntData.DAY) return;
         // His proxies aren't haunted: they work for him (and his favorite, now and then, finds something by their bed).
         if (player.level().dimension() == Level.OVERWORLD) Correspondence.scanSigns(player, data, now);
+        HisHeart.tick(player, data, now);
         if (player.level().dimension() == Level.OVERWORLD && Proxy.tick(player, data, now)) {
             Favorite.tick(player, data, now);
+            if (Bonds.defying(player)) NamedProxies.tick(player, data, now, Math.max(1, data.stage(now)));
             Sanity.quiet(player);
             return;
         }
@@ -910,6 +914,7 @@ public final class HauntManager {
                     ctx.getSource().sendSuccess(() -> Component.literal("All the named ones are back, as if nobody had met any of them."), true);
                     return 1;
                 }));
+        node.then(bondArgs());
         for (com.faceless.entity.NamedProxy n : com.faceless.entity.NamedProxy.values()) {
             node.then(forPlayer(n.key, (ctx, p) -> {
                 Component said = NamedProxies.summon(p, n, ahead(p, 6));
@@ -918,6 +923,56 @@ public final class HauntManager {
             }));
         }
         return node;
+    }
+
+    /** /faceless named bond ...: how they feel about you; and, for trying it out: set it, have one come and see you, have two argue over you, have him make you choose. */
+    private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> bondArgs() {
+        var bond = Commands.literal("bond").executes(ctx -> {
+            ServerPlayer p = ctx.getSource().getPlayerOrException();
+            ctx.getSource().sendSuccess(() -> Component.literal(String.join("\n", Bonds.describe(p))), false);
+            return 1;
+        });
+        bond.then(Commands.literal("reset").executes(ctx -> {
+            ServerPlayer p = ctx.getSource().getPlayerOrException();
+            Bonds.forgetAll(p);
+            HauntData d = p.getData(ModAttachments.HAUNT);
+            d.heart = 0;
+            d.heartLove = d.heartAsked = d.heartRefused = d.young = false;
+            ctx.getSource().sendSuccess(() -> Component.literal("Nobody feels anything for you any more."), false);
+            return 1;
+        }));
+        var amount = com.mojang.brigadier.arguments.IntegerArgumentType.integer(0, 100);
+        bond.then(Commands.literal("him").then(Commands.argument("trust", amount).executes(ctx -> {
+            ServerPlayer p = ctx.getSource().getPlayerOrException();
+            HauntData d = p.getData(ModAttachments.HAUNT);
+            d.heart = com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "trust");
+            d.nextHeart = 1;
+            d.heartRefused = false;
+            ctx.getSource().sendSuccess(() -> Component.literal("Slender Man: " + d.heart), false);
+            return 1;
+        })));
+        for (com.faceless.entity.NamedProxy n : com.faceless.entity.NamedProxy.values()) {
+            var one = Commands.literal(n.key);
+            one.then(Commands.argument("trust", amount).executes(ctx -> {
+                ServerPlayer p = ctx.getSource().getPlayerOrException();
+                Bonds.set(p, n, com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "trust"));
+                ctx.getSource().sendSuccess(() -> Component.literal(String.join("\n", Bonds.describe(p))), false);
+                return 1;
+            }));
+            one.then(Commands.literal("visit").executes(ctx -> {
+                ServerPlayer p = ctx.getSource().getPlayerOrException();
+                NamedProxies.clear(p.getServer(), n);
+                boolean came = Bonds.visit(p, n, com.faceless.entity.Named.Why.VISIT) != null;
+                ctx.getSource().sendSuccess(() -> Component.literal(came ? n.name + " is on the way to you." : n.name + " can't get to you here."), false);
+                return 1;
+            }));
+            one.then(Commands.literal("choose").executes(ctx -> {
+                Bonds.ultimatum(ctx.getSource().getPlayerOrException(), n);
+                return 1;
+            }));
+            bond.then(one);
+        }
+        return bond;
     }
 
     private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> proxyArgs() {
@@ -1188,6 +1243,8 @@ public final class HauntManager {
 
     public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
         NamedTalk.forget(event.getEntity().getUUID());
+        Bonds.forget(event.getEntity().getUUID());
+        Scenes.forget(event.getEntity().getUUID());
         if (event.getEntity() instanceof ServerPlayer player) DeadForest.clearLight(player);
     }
 

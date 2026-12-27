@@ -436,6 +436,8 @@ public final class Correspondence {
             return;
         }
         openConversation(player, data, now); // he's still listening
+        Bonds.age(player, message);
+        if (chosen(player, message)) return;
         String name = player.getGameProfile().getName();
         FacelessAI.respond(player, name, stranger(player) ? Channel.TERSE : Channel.CHAT, message, forPlayer(player, (p, reply) -> {
             if (reply.text().equals(FallbackReplies.GENTLE)) {
@@ -448,6 +450,7 @@ public final class Correspondence {
             later(p, delay, q -> {
                 applyAffection(q, name, reply.affectionDelta(), "said");
                 Him.whisper(q, reply.text());
+                HisHeart.said(q, message, reply.affectionDelta());
                 act(q, reply);
                 HauntData qd = q.getData(ModAttachments.HAUNT);
                 // goodbye: chat goes back to normal (he never walks out on someone he hates: he isn't done with them)
@@ -455,6 +458,14 @@ public final class Correspondence {
                 else openConversation(q, qd, q.getServer().overworld().getGameTime());
             });
         }));
+    }
+
+    /** He's asked them to choose between him and one of his (haunt/Bonds), and this was the answer. */
+    private static boolean chosen(ServerPlayer player, String message) {
+        String line = Bonds.choose(player, message);
+        if (line == null) return false;
+        if (!line.isEmpty()) later(player, 50, p -> Him.whisper(p, line));
+        return true;
     }
 
     private static void handleChat(ServerPlayer player, String message) {
@@ -468,6 +479,8 @@ public final class Correspondence {
             later(player, 40, Correspondence::sendGentle);
             return;
         }
+        Bonds.age(player, message);
+        if (mentionsHim(message) && hasShownHimself(data, now) && chosen(player, message)) return;
         // Talking about him in public chat: he hears that too.
         if (mentionsHim(message)) com.faceless.ai.Events.note(player, "told", "they talked about you to everyone");
         // Swearing at him in public chat: he hears it, whoever you are and however he feels about you.
@@ -512,6 +525,7 @@ public final class Correspondence {
             int delay = 40 + p.getRandom().nextInt(61); // 2-5 seconds: he's thinking
             later(p, delay, q -> {
                 applyAffection(q, name, alreadyPunished ? Math.max(0, reply.affectionDelta()) : reply.affectionDelta(), "said");
+                HisHeart.said(q, message, alreadyPunished ? Math.max(0, reply.affectionDelta()) : reply.affectionDelta());
                 if (page && PageManager.leaveNote(q, reply.text())) {
                     Him.whisper(q, "i wrote you an answer. it's on a tree near you.");
                 } else {

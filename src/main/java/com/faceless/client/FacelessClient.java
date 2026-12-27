@@ -175,6 +175,7 @@ public class FacelessClient {
         NeoForge.EVENT_BUS.addListener(BackstabClient::onClientTick);
         NeoForge.EVENT_BUS.addListener(BackstabClient::onLoggingOut);
         NeoForge.EVENT_BUS.addListener(BackstabClient::onScreenOpening);
+        NeoForge.EVENT_BUS.addListener(Bubbles::onTick);
         NeoForge.EVENT_BUS.addListener(BackstabClient::onCameraAngles);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, BackstabClient::onComputeFov);
         NeoForge.EVENT_BUS.addListener(BackstabClient::onRenderHand);

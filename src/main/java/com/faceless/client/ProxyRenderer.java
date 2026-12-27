@@ -30,6 +30,18 @@ public class ProxyRenderer extends HumanoidMobRenderer<ProxyEntity, PlayerModel<
         addLayer(new Mark(this));
     }
 
+    /** (Not their name as well, while there's a bubble there.) */
+    @Override
+    protected boolean shouldShowName(ProxyEntity e) {
+        return !Bubbles.over(e) && super.shouldShowName(e);
+    }
+
+    @Override
+    public void render(ProxyEntity e, float yaw, float partial, PoseStack ps, MultiBufferSource buffers, int light) {
+        super.render(e, yaw, partial, ps, buffers, light);
+        Bubbles.render(e, partial, ps, buffers);
+    }
+
     @Override
     public ResourceLocation getTextureLocation(ProxyEntity e) {
         var who = e.who();

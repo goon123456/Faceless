@@ -39,7 +39,8 @@ import net.minecraft.world.level.saveddata.SavedData;
  * worked out in ai/NamedMind, from who they are in ai/Personas.)
  *
  * <p>Each keeps its own opinion of each player, a few things that player has told it, and the last of what was said, for
- * as long as the world lasts. One that's come to kill you will answer you too, and it won't change its mind.
+ * as long as the world lasts. One that's come to kill you will answer you too; and if what you say really gets through
+ * to it, it can change its mind (haunt/Bonds).
  */
 public final class NamedTalk extends SavedData {
     /** How near someone has to be to be called by name; and to answer when nobody was named. */
@@ -168,6 +169,7 @@ public final class NamedTalk extends SavedData {
         // called by name. (In the middle of talking to one of them, a name further in is only who you're talking about.)
         String[] words = message.trim().split("\\s+");
         String start = String.join(" ", List.of(words).subList(0, Math.min(3, words.length)));
+        for (ProxyEntity e : near) if (e.getTarget() == player && Personas.of(e.who()).named(message, true)) return e; // (come to kill you: that's who you mean)
         for (ProxyEntity e : near) {
             Personas.Persona p = Personas.of(e.who());
             if (p.named(talking == null || talking == e ? message : start, e.distanceToSqr(player) < NEAR * NEAR)) return e;
@@ -199,6 +201,15 @@ public final class NamedTalk extends SavedData {
         return true;
     }
 
+    /** They've opened the chat box, or shut it: whoever's come to kill them, close by, waits to hear it. */
+    public static void speaking(ServerPlayer player, boolean speaking) {
+        if (!FacelessConfig.namedTalk() || !FacelessConfig.bonds() || player.isSpectator() || !player.isAlive()) return;
+        for (ProxyEntity e : player.serverLevel().getEntitiesOfClass(ProxyEntity.class, player.getBoundingBox().inflate(CALL), e -> e.named() != null && e.getTarget() == player)) {
+            if (speaking) e.named().awaits(Bonds.swayed(player, e.who()));
+            else e.named().heardOut();
+        }
+    }
+
     /** From voice chat. */
     public static boolean heard(ServerPlayer player, String text) {
         ProxyEntity e = listener(player, text);
@@ -218,7 +229,14 @@ public final class NamedTalk extends SavedData {
         }
         open(player, e);
         if (Correspondence.mentionsHim(clean)) com.faceless.ai.Events.note(player, "told", "they talked about you to " + e.who().name);
-        think(player, e, clean);
+        Bonds.age(player, clean);
+        if (e.getTarget() == player && FacelessConfig.bonds()) e.named().listen();
+        said(player, e, clean);
+    }
+
+    /** What they've said, with whatever it settles between them. */
+    private static void said(ServerPlayer player, ProxyEntity e, String message) {
+        think(player, e, message, e.getTarget() == player ? Bonds.Turn.NONE : Bonds.turn(player, e, message));
     }
 
     /** You've used them: they turn to you and say something, and they're listening. */
@@ -233,52 +251,69 @@ public final class NamedTalk extends SavedData {
     }
 
     /** Something nobody asked them for, now and then, while you work together. */
-    static void remark(ServerPlayer player, ProxyEntity e) {
+    public static void remark(ServerPlayer player, ProxyEntity e) {
         Open open = OPEN.get(player.getUUID());
         if (!FacelessConfig.namedTalk() || open != null && now(player) - open.at() < LISTENS || Correspondence.inConversation(player)) return;
+        if (Bonds.cares(player, e.who()) && e.getRandom().nextInt(3) != 0) {
+            think(player, e, e.getRandom().nextBoolean() ? "(it's quiet, and it's only the two of you. tell them something about yourself that you don't usually tell people)"
+                    : "(it's quiet, and it's only the two of you. ask them something about themselves that you really want to know)");
+            return;
+        }
         think(player, e, "(nobody has said anything for a while. you feel like saying something: about this place, the job, them, or whatever is on your mind)");
     }
 
     // ================================================================ the answer
 
-    private static void think(ServerPlayer player, ProxyEntity e, String message) {
+    static void think(ServerPlayer player, ProxyEntity e, String note) {
+        think(player, e, note, Bonds.Turn.NONE);
+    }
+
+    static void think(ServerPlayer player, ProxyEntity e, String message, Bonds.Turn turn) {
         UUID id = player.getUUID();
         if (WAITING.containsKey(id)) {
             // still thinking about the last thing: this next (and if it's a crowd of them, the latest)
             if (!NamedMind.isNote(message)) WAITING.put(id, message);
+            else if (turn.topic() != null) Correspondence.later(player, 40, p -> {
+                if (e.isAlive() && !e.isRemoved()) think(p, e, message, turn); // (this one has to be said)
+            });
             return;
         }
         WAITING.put(id, "");
         NamedProxy who = e.who();
         long asked = player.getServer().getTickCount();
-        NamedMind.answer(player.getServer(), moment(player, e), message, e.getRandom(), a -> {
+        boolean hunting = e.getTarget() == player;
+        NamedMind.answer(player.getServer(), moment(player, e, turn), message, e.getRandom(), a -> {
             String next = WAITING.remove(id);
             ServerPlayer p = player.getServer().getPlayerList().getPlayer(id);
             if (p == null) return;
             // they take a moment, longer for more words (less what the thinking took)
             int took = (int) (player.getServer().getTickCount() - asked);
             int delay = Math.max(4, Math.min(60, 12 + a.line().length() / 3) - took);
-            Correspondence.later(p, delay, q -> answered(q, who, message, a));
+            Correspondence.later(p, delay, q -> answered(q, who, message, a, turn, hunting));
             if (next != null && !next.isEmpty()) {
                 Correspondence.later(p, delay + 10, q -> {
                     ProxyEntity x = NamedProxies.find(q.getServer(), who);
-                    if (x != null && x.named() != null && x.isAlive()) think(q, x, next);
+                    if (x != null && x.named() != null && x.isAlive()) said(q, x, next);
                 });
             }
         });
     }
 
-    private static void answered(ServerPlayer player, NamedProxy who, String message, NamedMind.Answer a) {
+    private static void answered(ServerPlayer player, NamedProxy who, String message, NamedMind.Answer a, Bonds.Turn turn, boolean hunting) {
         ProxyEntity e = NamedProxies.find(player.getServer(), who);
         if (e == null || e.named() == null || !e.isAlive() || e.level() != player.level() || e.distanceToSqr(player) > 48 * 48) return;
         NamedTalk all = get(player.getServer());
         Rec r = all.rec(player.getUUID(), who.id);
         boolean note = NamedMind.isNote(message);
+        // (the same thing over again doesn't get through twice)
+        boolean again = false;
+        for (String[] t : r.turns) again |= !note && t[0].equalsIgnoreCase(message);
         if (!note) {
             r.talks++;
             int feeling = FallbackReplies.cusses(message) ? Math.min(a.feeling(), 0) : a.feeling();
             // (they come round to people slowly, and go off them faster)
             if (feeling < 0 || feeling > 0 && e.getRandom().nextInt(2) == 0) r.regard = Math.max(-10, Math.min(10, r.regard + Integer.signum(feeling) * (feeling < -2 ? 2 : 1)));
+            if (!hunting && !again && feeling != 0) Bonds.closer(player, who, feeling > 0 ? feeling : feeling * 2, feeling > 0);
             learn(r, Memories.fit(Memories.overheard(message)));
             learn(r, Memories.fit(a.remember()));
         }
@@ -288,6 +323,8 @@ public final class NamedTalk extends SavedData {
         open(player, e);
         show(player, e, a);
         act(player, e, a.action());
+        if (turn.after() != null) turn.after().run();
+        if (hunting && !note && e.getTarget() == player) Bonds.heard(player, e, again ? Math.min(a.moved(), 0) : a.moved());
     }
 
     private static void learn(Rec r, @Nullable String fact) {
@@ -299,6 +336,7 @@ public final class NamedTalk extends SavedData {
 
     /** What they do, and what they say, for everyone near enough. */
     private static void show(ServerPlayer player, ProxyEntity e, NamedMind.Answer a) {
+        Scenes.bubble(e, a.says().isEmpty() ? "*" + a.does() : a.says());
         String name = e.who().name;
         for (ServerPlayer p : player.serverLevel().players()) {
             if (p != player && p.distanceToSqr(e) > EARSHOT * EARSHOT) continue;
@@ -331,10 +369,10 @@ public final class NamedTalk extends SavedData {
 
     // ================================================================ what they know as you speak
 
-    static NamedMind.Moment moment(ServerPlayer player, ProxyEntity e) {
+    static NamedMind.Moment moment(ServerPlayer player, ProxyEntity e, Bonds.Turn turn) {
         Rec r = get(player.getServer()).rec(player.getUUID(), e.who().id);
         HauntData data = player.getData(ModAttachments.HAUNT);
-        NamedMind.Terms terms = e.named().with(player) ? NamedMind.Terms.PARTNER : e.getTarget() == player ? NamedMind.Terms.HUNTING
+        NamedMind.Terms terms = e.named().with(player) ? e.named().company() != null ? NamedMind.Terms.COMPANY : NamedMind.Terms.PARTNER : e.getTarget() == player ? NamedMind.Terms.HUNTING
                 : ProxyEntity.his(player) ? NamedMind.Terms.SAME_SIDE : NamedMind.Terms.STRANGER;
         String order = "";
         Proxy.Mission m = Proxy.Mission.byName(data.missionType);
@@ -342,7 +380,7 @@ public final class NamedTalk extends SavedData {
             order = Proxy.orderFor(data) + (m == Proxy.Mission.CUSTOM ? "" : " (" + data.missionProgress + " of " + data.missionGoal + " done)");
         }
         return new NamedMind.Moment(e.who(), player.getGameProfile().getName(), terms, order, e.named().waiting(), e.getHealth() < e.getMaxHealth() * 0.4f,
-                r.regard, r.talks, List.copyOf(r.facts), List.copyOf(r.turns), around(player, e), others(player, e));
+                r.regard, r.talks, List.copyOf(r.facts), List.copyOf(r.turns), around(player, e), others(player, e), Bonds.heart(player, e.who(), turn));
     }
 
     /** Where you both are, and how you look, in plain words. */

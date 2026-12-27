@@ -222,8 +222,9 @@ public final class FacelessAI {
                                 + "contempt, threats, what you will do to them and how slowly, how small and loud and breakable they are. "
                                 + "Still quiet and cold, never shouting, never a rant: a few vicious words, meant. Never use the leave "
                                 + "action with them. They can only earn their way back by a real apology or by doing what you want."
-                        : "You do not love them and you never will; you hunt them, patiently. Toward them you are cold and watchful. "
-                                + "Kindness from them does not move you.";
+                        : "You do not love them; you hunt them, patiently. Toward them you are cold and watchful. "
+                                + "Kindness from them hardly ever moves you.";
+        if (!s.heart().isEmpty()) heart = s.tier() == Him.Tier.HOSTILE && s.heart().startsWith("Right now") ? heart + " " + s.heart() : s.heart();
         StringBuilder b = new StringBuilder();
         b.append("""
                 You are the Faceless, the thing people call Slender Man: impossibly tall and thin, in a black suit, with no face \
@@ -270,6 +271,7 @@ public final class FacelessAI {
                 WHAT YOU KNOW RIGHT NOW
                 """.formatted(name, heart, s.beloved()
                         ? "you have only ever wanted one person: this one. you would end the world around them to keep them."
+                        : !s.heart().isEmpty() && !s.heart().startsWith("Right now") ? "you have never cared for anyone, in a very long time. this one is different, and you don't know what to do about it."
                         : "you care for no one. the closest anyone comes is being your favorite proxy, after a very long time of doing your work."));
         b.append(s.forAI()).append("\n\nTHIS MESSAGE\nIt reached you as ").append(describe(channel)).append('.');
         if (!author.equals(s.name())) b.append(" It was written by their friend ").append(author).append(", about or on behalf of ").append(name).append('.');

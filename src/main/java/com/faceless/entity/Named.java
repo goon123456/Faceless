@@ -88,6 +88,23 @@ public final class Named {
     private UUID facing;
     private int faceUntil, nextRemark = 20 * 100;
 
+    /** Why they're with someone who's not on a job with them: come to see them; to help them; or sent to kill them, and not going to. */
+    public enum Why { VISIT, HELP, SENT }
+
+    /** Here for somebody of their own accord (haunt/Bonds): why, and how long they can stay. */
+    @Nullable
+    private Why company;
+    private int stayUntil;
+    /** What's been said to them has got to them: they stand there, till then. And when they last stopped to hear anyone out. */
+    private int doubtUntil, heardAt = -100000, chances, chanceAt = -100000;
+    /** In the middle of something with another of them (haunt/Scenes). */
+    @Nullable
+    private ProxyEntity parley;
+    private int parleyUntil;
+    /** Where the one they've come to see was, and since when they've been there. */
+    private double stillX, stillZ;
+    private int stillSince;
+
     Named(ProxyEntity me, NamedProxy who) {
         this.me = me;
         this.who = who;
@@ -115,7 +132,66 @@ public final class Named {
     /** Stood watching, or backing off: not the moment to go straight at them (see ProxyEntity.press). */
     boolean holding() {
         LivingEntity t = me.getTarget();
-        return t != null && (fleeing() || watching(t));
+        return parleying() || t != null && (fleeing() || watching(t) || doubting());
+    }
+
+    /** They've stopped, to hear someone out or because of what they've heard. */
+    public boolean listening() {
+        return doubting();
+    }
+
+    boolean doubting() {
+        return doubtUntil > age;
+    }
+
+    /** They stop, for this long, with what's been said going round in their head (0: that's over). */
+    public void hesitate(int ticks) {
+        doubtUntil = ticks == 0 ? 0 : Math.max(doubtUntil, age + ticks);
+        if (ticks > 0) {
+            lunging = 0;
+            secondAt = 0;
+        }
+    }
+
+    /** Someone they've come to kill has started talking to them: they'll hear the first of it, the once. */
+    public void listen() {
+        if (age - heardAt > 20 * 90) hesitate(110);
+        heardAt = age;
+    }
+
+    /**
+     * Someone they've come to kill is about to say something: they wait to hear it, twice (or as often as it likes, once
+     * it's started getting through: {@code swayed}). Nobody could get a word out otherwise.
+     */
+    public void awaits(boolean swayed) {
+        if (age - chanceAt > 20 * 90) chances = 2;
+        if (!swayed && chances-- <= 0) return;
+        chanceAt = age;
+        hesitate(20 * 16);
+    }
+
+    /** It's been said (or it hasn't): they'll wait no longer than it takes to think about it. */
+    public void heardOut() {
+        doubtUntil = Math.min(doubtUntil, age + 80);
+    }
+
+    /** They and this other one of them turn to each other. */
+    public void parley(ProxyEntity other, int ticks) {
+        parley = other;
+        parleyUntil = age + ticks;
+        lunging = 0;
+        secondAt = 0;
+        me.setDoing(ProxyEntity.NOTHING); // (up on their feet)
+        me.getNavigation().stop();
+    }
+
+    public void parleyOver() {
+        parley = null;
+        parleyUntil = 0;
+    }
+
+    public boolean parleying() {
+        return parley != null && parleyUntil > age && parley.isAlive() && !parley.isRemoved();
     }
 
     /** A shield's no use against the heavy ones, a lunge, or one that's lost its temper. */
@@ -123,8 +199,12 @@ public final class Named {
         return who.has(HEAVY) || lunging > 0 || raging;
     }
 
-    void onHurt() {
+    void onHurt(DamageSource source) {
         watchUntil = 0; // (that's the watching done with)
+        if (doubting() && source.getEntity() instanceof ServerPlayer p) {
+            doubtUntil = 0; // (and the listening)
+            com.faceless.haunt.Bonds.struckListening(p, who);
+        }
     }
 
     // ---- every tick
@@ -407,6 +487,7 @@ public final class Named {
         }
         for (ServerPlayer p : List.copyOf(bar.getPlayers())) if (p.level() != level || p.distanceToSqr(me) > 48 * 48) bar.removePlayer(p);
         // (on a job with someone: that one, and whoever they're fighting)
+        if (company != null && t instanceof ProxyEntity == false) return;
         for (ServerPlayer p : level.players()) if (p.distanceToSqr(me) < 40 * 40 && (!tame() || with(p) || p == t)) bar.addPlayer(p);
     }
 
@@ -416,16 +497,18 @@ public final class Named {
 
     void died(DamageSource source) {
         bar.removeAllPlayers();
-        ServerPlayer p = partner();
+        ServerPlayer p = company != null ? null : partner();
         partner = null;
+        company = null;
         NamedProxies.died(me, who, source);
         if (p != null) Partners.died(p, who, source.getEntity() == p);
+        if (me.getServer() != null) for (ServerPlayer o : me.getServer().getPlayerList().getPlayers()) com.faceless.haunt.Bonds.died(o, who, source.getEntity() == o);
     }
 
     // ---- on a job with one of his players (haunt/Partners has the rest of it)
 
     /** On a job, or on the way home from one: they leave everybody be who leaves them be. */
-    boolean tame() {
+    public boolean tame() {
         return partner != null || homeBy > 0;
     }
 
@@ -461,12 +544,28 @@ public final class Named {
 
     public void goWith(ServerPlayer p) {
         partner = p.getUUID();
+        company = null;
         hunted = null;
         homeBy = 0;
         waiting = false;
+        me.setDoing(ProxyEntity.NOTHING);
         bar.setColor(BossEvent.BossBarColor.WHITE);
         me.setTarget(null);
         me.getNavigation().moveTo(p, 1.1);
+    }
+
+    /** Here for this one of their own accord, for {@code ticks} at the most. */
+    public void visit(ServerPlayer p, int ticks, Why why) {
+        goWith(p);
+        company = why;
+        stayUntil = age + ticks;
+        met = false;
+    }
+
+    /** Why they're here, if nobody sent them; or null. */
+    @Nullable
+    public Why company() {
+        return company;
     }
 
     public boolean waiting() {
@@ -483,6 +582,11 @@ public final class Named {
     /** That's the job over: back into the trees. */
     public void goHome() {
         partner = null;
+        company = null;
+        hunted = null;
+        doubtUntil = 0;
+        parleyOver();
+        me.setDoing(ProxyEntity.NOTHING);
         homeBy = age + 600;
         me.setTarget(null);
         me.getNavigation().stop();
@@ -494,9 +598,13 @@ public final class Named {
         if (age - struckAt > 1800) struck = 0;
         struckAt = age;
         struck++;
-        Partners.struck(p, who, struck);
+        if (partner != null && with(p) && company == null) Partners.struck(p, who, struck);
+        else com.faceless.haunt.Bonds.struck(p, me, struck);
         if (struck < 3) return true;
         partner = null;
+        company = null;
+        struck = 0;
+        me.setDoing(ProxyEntity.NOTHING);
         bar.setColor(BossEvent.BossBarColor.RED);
         return false;
     }
@@ -526,6 +634,7 @@ public final class Named {
             return false;
         }
         partnerGone = 0;
+        if (company != null) return companyTick(level, p, t);
         if (age % 10 == 0 && Partners.with(p.getData(com.faceless.registry.ModAttachments.HAUNT)) != who) {
             goHome();
             return false;
@@ -554,6 +663,52 @@ public final class Named {
         return false;
     }
 
+    /** Come to see someone, or to help them: they say why, they keep them company, and after a while they go. */
+    private boolean companyTick(ServerLevel level, ServerPlayer p, @Nullable LivingEntity t) {
+        if (!met && me.distanceToSqr(p) < (company == Why.HELP ? 12 * 12 : 6 * 6)) {
+            met = true;
+            nextRemark = age + 20 * (50 + me.getRandom().nextInt(40));
+            com.faceless.haunt.Bonds.arrived(p, me, company);
+        }
+        if (parleying()) return false;
+        if (me.getHealth() < me.getMaxHealth() * 0.2f) {
+            com.faceless.haunt.Scenes.say(me, "*holds their side and backs off into the trees.", p);
+            goHome();
+            return false;
+        }
+        if (age >= stayUntil && t == null && !(facing != null && faceUntil > age)) {
+            com.faceless.haunt.Bonds.leaving(p, me);
+            goHome();
+            return false;
+        }
+        if (t == null && age % 40 == 0) me.heal(1f);
+        if (t != null && me.distanceToSqr(p) > 34 * 34) me.setTarget(null);
+        else if (t == null && age % 5 == 0) {
+            LivingEntity foe = Partners.fight(p, me);
+            if (foe != null) me.setTarget(foe);
+        }
+        // sat down by them, once they've been in one place a few seconds
+        if (age % 10 == 0) {
+            if (Mth.square(p.getX() - stillX) + Mth.square(p.getZ() - stillZ) > 1.2 * 1.2) {
+                stillX = p.getX();
+                stillZ = p.getZ();
+                stillSince = age;
+            }
+            boolean sit = company == Why.VISIT && met && me.getTarget() == null && age - stillSince > 80 && me.onGround() && me.distanceToSqr(p) < 5.5 * 5.5;
+            if (sit) me.getNavigation().stop();
+            me.setDoing(sit ? ProxyEntity.SITTING : ProxyEntity.NOTHING);
+        }
+        if (company == Why.VISIT && met && t == null && remarks()) com.faceless.haunt.NamedTalk.remark(p, me);
+        return false;
+    }
+
+    /** Beaten by another of them: they've had enough, and go. (They don't kill each other.) */
+    void beaten(ProxyEntity by) {
+        com.faceless.haunt.Scenes.beaten(me, by);
+        me.setTarget(null);
+        goHome();
+    }
+
     /** Keeping near the one they're on a job with; or, when it's done, going. */
     static final class Follow extends Goal {
         private final ProxyEntity me;
@@ -568,16 +723,16 @@ public final class Named {
         public boolean canUse() {
             Named n = me.named();
             if (n == null || !n.tame() || me.getTarget() != null) return false;
-            if (n.homeBy > 0 || n.waiting) return true;
+            if (n.homeBy > 0 || n.waiting || me.doing() == ProxyEntity.SITTING) return true;
             ServerPlayer p = n.partner();
-            return p != null && p.level() == me.level() && p.isAlive() && me.distanceToSqr(p) > 6 * 6;
+            return p != null && p.level() == me.level() && p.isAlive() && me.distanceToSqr(p) > (n.company == null ? 6 * 6 : 4.5 * 4.5);
         }
 
         @Override
         public boolean canContinueToUse() {
             Named n = me.named();
             if (n == null || !n.tame() || me.getTarget() != null) return false;
-            if (n.homeBy > 0 || n.waiting) return true;
+            if (n.homeBy > 0 || n.waiting || me.doing() == ProxyEntity.SITTING) return true;
             ServerPlayer p = n.partner();
             return p != null && p.level() == me.level() && p.isAlive() && me.distanceToSqr(p) > 3.5 * 3.5;
         }
@@ -607,7 +762,7 @@ public final class Named {
             ServerPlayer p = n.partner();
             if (p == null) return;
             me.getLookControl().setLookAt(p, 20f, 30f);
-            if (n.waiting) {
+            if (n.waiting || me.doing() == ProxyEntity.SITTING) {
                 me.getNavigation().stop();
                 return;
             }
@@ -668,6 +823,10 @@ public final class Named {
         if (partner != null) tag.putUUID("NamedPartner", partner);
         if (homeBy > 0) tag.putBoolean("NamedGoing", true);
         if (partner != null) tag.putBoolean("NamedMet", met);
+        if (company != null) {
+            tag.putInt("NamedCompany", company.ordinal());
+            tag.putInt("NamedStays", Math.max(1, stayUntil - age));
+        }
     }
 
     void load(CompoundTag tag) {
@@ -678,6 +837,10 @@ public final class Named {
         if (raging) fast();
         partner = tag.hasUUID("NamedPartner") ? tag.getUUID("NamedPartner") : null;
         met = tag.getBoolean("NamedMet");
+        if (partner != null && tag.contains("NamedCompany")) {
+            company = Why.values()[Mth.clamp(tag.getInt("NamedCompany"), 0, Why.values().length - 1)];
+            stayUntil = tag.getInt("NamedStays");
+        }
         if (tag.getBoolean("NamedGoing")) homeBy = 1; // (they'd gone, by now)
         if (partner != null) bar.setColor(BossEvent.BossBarColor.WHITE);
     }
@@ -694,7 +857,7 @@ public final class Named {
         @Override
         public boolean canUse() {
             Named n = me.named();
-            return n != null && n.holding() && me.getTarget() != null && me.getTarget().isAlive();
+            return n != null && (n.parleying() || n.holding() && me.getTarget() != null && me.getTarget().isAlive());
         }
 
         @Override
@@ -711,9 +874,29 @@ public final class Named {
         public void tick() {
             Named n = me.named();
             LivingEntity t = me.getTarget();
+            if (n != null && n.parleying()) {
+                me.getLookControl().setLookAt(n.parley, 30f, 30f);
+                // (come for somebody, and stood right on top of them: it gives ground, so there's room for the other in between)
+                if (t != null && me.distanceToSqr(t) < 4 * 4) {
+                    if (me.getNavigation().isDone()) {
+                        Vec3 off = me.position().subtract(t.position()).multiply(1, 0, 1);
+                        if (off.lengthSqr() < 0.01) off = t.getViewVector(1f).multiply(1, 0, 1);
+                        Vec3 to = t.position().add(off.normalize().scale(5.5));
+                        me.getNavigation().moveTo(to.x, to.y, to.z, 1.0);
+                    }
+                    return;
+                }
+                if (me.distanceToSqr(n.parley) < 7 * 7) me.getNavigation().stop();
+                else if (me.getNavigation().isDone()) me.getNavigation().moveTo(n.parley, 1.0);
+                return;
+            }
             if (n == null || t == null) return;
             me.getLookControl().setLookAt(t, 30f, 30f);
-            if (n.watching(t)) {
+            if (n.doubting() && me.distanceToSqr(t) < 2.8 * 2.8) {
+                me.getMoveControl().strafe(-0.6f, 0f); // (a step or two back from you)
+                return;
+            }
+            if (n.watching(t) || n.doubting()) {
                 me.getNavigation().stop();
                 return;
             }

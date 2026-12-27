@@ -15,6 +15,12 @@ public final class NamedMindTests {
                 List.of("they like foxes"), turns, "You are both out in the open, in the forest. It's night. They have an iron axe in their hand. They look all right.", "");
     }
 
+    private static NamedMind.Moment hunting(NamedProxy who, int doubts, List<String[]> turns) {
+        return new NamedMind.Moment(who, "Sam", NamedMind.Terms.HUNTING, "", false, false, 0, turns.size(), List.of(), turns, "You are both out in the open. It's night.", "",
+                new NamedMind.Heart("", NamedMind.Romance.NEVER, doubts, null, null));
+    }
+
+
     /** What's wrong, or null. */
     @Nullable
     public static String check(RandomSource r) {
@@ -27,14 +33,14 @@ public final class NamedMindTests {
             for (var e : p.lines().entrySet()) {
                 for (String l : e.getValue()) {
                     if (l.isBlank() || l.length() > 150) return who.name + ", " + e.getKey() + ": too long, or nothing: " + l;
-                    if (p.mode() == Personas.Mode.SILENT && !l.startsWith("*")) return who.name + " never speaks, but: " + l;
+                    if (p.mode() == Personas.Mode.SILENT && !e.getKey().equals("note") && !l.startsWith("*")) return who.name + " never speaks, but: " + l;
                     if (p.mode() == Personas.Mode.SPEAKS && l.startsWith("*")) return who.name + " speaks, but: " + l;
                 }
             }
             for (NamedMind.Terms t : NamedMind.Terms.values()) {
                 String s = NamedMind.system(moment(who, t, List.of()), "hi");
                 if (!s.contains(p.about("who")) || !s.contains("never tell them to hurt or kill themselves")) return who.name + "'s mind isn't all there";
-                if (s.contains("wait (stop here") != (t == NamedMind.Terms.PARTNER)) return "only a partner does as they're asked: " + who.name;
+                if (s.contains("wait (stop here") != (t == NamedMind.Terms.PARTNER || t == NamedMind.Terms.COMPANY)) return "only a partner does as they're asked: " + who.name;
             }
             for (String m : new String[]{"hi", "who are you?", "what happened to your family", "i built a house today", "do you like cake?", "(nobody has said anything)"}) {
                 String line = NamedMind.own(moment(who, NamedMind.Terms.PARTNER, new ArrayList<>()), m, r).line();
@@ -76,6 +82,27 @@ public final class NamedMindTests {
                 // their own words instead
             }
         }
+        // what gets through to them, with no AI to judge it: each their own way in, the same words only once, and begging's another matter
+        for (NamedProxy who : NamedProxy.values()) {
+            var m = hunting(who, 0, List.of());
+            String word = Personas.of(who).about("words").split(", *")[0];
+            if (NamedMind.moved(m, "i want to talk to you about " + word) < 1) return who.name + " doesn't care about " + word;
+            if (NamedMind.moved(hunting(who, 0, List.of(new String[][]{{"i want to talk to you about " + word, "", ""}})), "i want to talk to you about " + word) != 0) return who.name + " falls for it twice";
+            if (NamedMind.moved(m, "i built a tall house yesterday") > 0) return who.name + " is moved by nothing at all";
+            if (net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(Personas.of(who).about("gift"))) == net.minecraft.world.item.Items.AIR) return who.name + " gives nothing";
+            String s = NamedMind.system(m, "please");
+            if (!s.contains(Personas.of(who).about("sway")) || !s.contains("\"moved\"") || s.contains("Nothing they say makes you stop")) return who.name + " can't be talked to";
+            if (!s.contains("no flirting and no romance")) return who.name + " flirts with someone they're hunting";
+        }
+        if (NamedMind.moved(hunting(NamedProxy.NATHAN, 0, List.of()), "please don't kill me") != 1 || NamedMind.moved(hunting(NamedProxy.JEFF, 0, List.of()), "please don't kill me") != -1) return "begging";
+        a = NamedMind.parse("{\"says\":\"stop it.\",\"moved\":7}", Personas.Mode.SPEAKS, 90);
+        if (a.moved() != 3) return "how far it got: " + a;
+
+        // two of them, talking to each other
+        var said = NamedMind.lines("{\"lines\":[{\"who\":\"toby\",\"line\":\"N-No. Leave them.\"},{\"who\":\"masky\",\"line\":\"He shakes his head\"},{\"who\":\"sam\",\"line\":\"hi\"},{\"who\":\"toby\",\"line\":\"*spits.\"}]}",
+                NamedProxy.TOBY, NamedProxy.MASKY);
+        if (said.size() != 3 || !said.get(0).line().equals("n-no. leave them.") || !said.get(1).line().equals("*shakes his head.") || said.get(1).first() || !said.get(2).line().equals("*spits.")) return "between them: " + said;
+
         if (Memories.fit("they live in 221 baker street") != null || Memories.fit("they like foxes") == null) return "what's fit to remember";
         return null;
     }

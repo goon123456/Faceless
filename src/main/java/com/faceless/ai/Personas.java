@@ -29,12 +29,21 @@ public final class Personas {
     public static final List<String> TOPICS = List.of("hello", "bye", "yes", "no", "how", "who", "past", "want", "him", "like", "scared", "thanks",
             "rude", "sorry", "kind", "job", "hm", "unsure", "ask", "hunting", "idle");
 
+    /** What they have a line for once there's something between you (faceless/hearts.txt); and the ones who could fall in love, besides. */
+    public static final List<String> HEART = List.of("doubt", "spare", "visit", "told", "decline", "defend", "sent", "backdown", "attack", "broken", "note"),
+            LOVE = List.of("accept", "turned", "jealous");
+
     /** {@code names} mean them wherever they are; {@code also} only means them when they're standing right there. */
     public record Persona(NamedProxy who, List<String> names, List<String> also, Mode mode, Map<String, String> about,
                           Map<String, String[]> lines, Map<String, String[]> others) {
 
         public String about(String what) {
             return about.getOrDefault(what, "");
+        }
+
+        /** Grown up in their own story, and so somebody it could turn into love with. The others are never anything but a friend. */
+        public boolean grown() {
+            return about("bond").equals("love");
         }
 
         /** One of their lines about this, and not {@code last} again if there's another. */
@@ -114,7 +123,32 @@ public final class Personas {
         } catch (IOException e) {
             throw new IllegalStateException("personas.txt can't be read", e);
         }
+        hearts(all);
         return all;
+    }
+
+    /** What gets through to them, and what they're like when somebody has: into the same persona. */
+    private static void hearts(Map<NamedProxy, Persona> all) {
+        try (InputStream in = Personas.class.getResourceAsStream("/faceless/hearts.txt")) {
+            if (in == null) throw new IllegalStateException("hearts.txt is missing");
+            BufferedReader r = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8));
+            Persona p = null;
+            for (String l = r.readLine(); l != null; l = r.readLine()) {
+                if (l.isBlank() || l.startsWith("#")) continue;
+                if (l.startsWith("== ")) {
+                    p = all.get(NamedProxy.byKey(l.substring(3).trim()));
+                    if (p == null) throw new IllegalStateException("hearts.txt: nobody is called " + l);
+                    continue;
+                }
+                int colon = l.indexOf(':');
+                if (colon < 0 || p == null) throw new IllegalStateException("hearts.txt: " + l);
+                String value = l.substring(colon + 1).trim();
+                if (l.startsWith("> ")) p.lines().put(l.substring(2, colon).trim(), value.split(" \\| "));
+                else p.about().put(l.substring(0, colon).trim(), value);
+            }
+        } catch (IOException e) {
+            throw new IllegalStateException("hearts.txt can't be read", e);
+        }
     }
 
     private static List<String> list(@Nullable String names) {
