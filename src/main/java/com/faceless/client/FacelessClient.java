@@ -117,6 +117,7 @@ public class FacelessClient {
         NeoForge.EVENT_BUS.addListener(Hallucinations::onClientTick);
         NeoForge.EVENT_BUS.addListener(Landmarks::onClientTick);
         NeoForge.EVENT_BUS.addListener(NightCalls::onClientTick);
+        NeoForge.EVENT_BUS.addListener(Ticking::onClientTick);
         NeoForge.EVENT_BUS.addListener(ForestVariants::onClientTick);
         NeoForge.EVENT_BUS.addListener(ImpalePose::onRenderLevel);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOW, false,

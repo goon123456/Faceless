@@ -127,7 +127,7 @@ public final class StaticEffect {
                     staring = true;
                     if (SPOTTED.add(f.getId())) {
                         // The moment you first notice him.
-                        mc.getSoundManager().play(SimpleSoundInstance.forUI(ModSounds.SIGHTING_STING.get(), 1.0f, 0.8f));
+                        mc.getSoundManager().play(SimpleSoundInstance.forUI(ModSounds.SIGHTING_STING.get(), 1.0f, 0.7f));
                     }
                 }
             }

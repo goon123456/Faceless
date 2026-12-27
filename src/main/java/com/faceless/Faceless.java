@@ -86,6 +86,7 @@ public class Faceless {
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Noise::onFight);
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Proxy::onDeath);
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Proxy::onDamage);
+        NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Proxy::onCut);
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Proxy::onTarget);
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Proxy::onEaten);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, com.faceless.haunt.Proxy::onProxyDeath);

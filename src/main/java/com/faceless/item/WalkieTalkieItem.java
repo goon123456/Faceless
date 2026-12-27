@@ -47,7 +47,7 @@ public class WalkieTalkieItem extends Item {
                 c = c % CHANNELS + 1;
                 setChannel(stack, c);
             }
-            level.playSound(null, player.blockPosition(), SoundEvents.LEVER_CLICK, SoundSource.PLAYERS, 0.4f, 1.8f);
+            level.playSound(null, player.blockPosition(), com.faceless.registry.ModSounds.RADIO_KEY.get(), SoundSource.PLAYERS, 0.4f, 1f);
             if (player instanceof net.minecraft.server.level.ServerPlayer sp) com.faceless.haunt.PlayerGestures.show(sp, com.faceless.haunt.PlayerGestures.RADIO_LOOK);
             player.displayClientMessage(Component.translatable(player.isShiftKeyDown() ? "item.faceless.walkie_talkie.tuned" : "item.faceless.walkie_talkie.hint", c)
                     .withStyle(ChatFormatting.GRAY), true);

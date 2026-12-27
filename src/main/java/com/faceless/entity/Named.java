@@ -70,6 +70,8 @@ public final class Named {
     /** Counted by their own ticks while they're up and thinking; everything below is against it. */
     private int age;
     private int lunging, nextLunge = 20, secondAt, nextBlink = 40, nextPull = 30, nextShot = 30, nextStatic = 40, nextDisarm, nextBlind;
+    /** When they'll next be heard (0: not decided yet), and how long the lighter's lit. */
+    private int nextTell, litUntil;
     private int fleeUntil, watchUntil, lastWatch = -100000, alone, bleedLeft, petHurtSeen;
     private boolean raging, said, hadTarget;
     /** Who they were sent for (they keep after that one), their cat, and who's bleeding from them. */
@@ -263,6 +265,7 @@ public final class Named {
             quit(level, false); // (the world's already seen the last of this one, or there's another of them about)
             return;
         }
+        tell(level);
         LivingEntity t = me.getTarget();
         if (t != null && (!t.isAlive() || t.level() != level)) t = null;
         if (t == null && faceUntil > age && facing != null && level.getPlayerByUUID(facing) instanceof ServerPlayer p) {
@@ -290,6 +293,40 @@ public final class Named {
             return;
         }
         fight(level, t);
+    }
+
+    /** You hear who it is before you see them: Toby's neck, Firebrand's lighter, Jack somewhere in the trees. (Clockwork's ticking is client/Ticking.) */
+    private void tell(ServerLevel level) {
+        RandomSource r = me.getRandom();
+        if (litUntil > age && age % 3 == 0) {
+            Vec3 hand = me.position().add(Vec3.directionFromRotation(0, me.yBodyRot).scale(0.45)).add(Vec3.directionFromRotation(0, me.yBodyRot + 90).scale(0.3)).add(0, 1.15 * me.getScale(), 0);
+            level.sendParticles(ParticleTypes.SMALL_FLAME, hand.x, hand.y, hand.z, 1, 0.01, 0.01, 0.01, 0);
+        }
+        if (age < nextTell) return;
+        boolean first = nextTell == 0;
+        switch (who) {
+            case TOBY -> nextTell = age + 160 + r.nextInt(360);
+            case FIREBRAND -> nextTell = age + 240 + r.nextInt(400);
+            case LAUGHING_JACK -> nextTell = age + 500 + r.nextInt(900);
+            default -> {
+                nextTell = Integer.MAX_VALUE;
+                return;
+            }
+        }
+        if (first) nextTell = age + 40 + r.nextInt(100);
+        if (first || me.isSleeping() || me.isNoAi() || parleying() || faceUntil > age || doubting()) return; // (not over the top of what's being said)
+        boolean indoors = home != null && home.mode != AtHome.Mode.OUT;
+        switch (who) {
+            case TOBY -> level.playSound(null, me.getX(), me.getEyeY(), me.getZ(), ModSounds.NECK_CRACK.get(), SoundSource.HOSTILE, 0.7f, 0.95f + r.nextFloat() * 0.1f);
+            case FIREBRAND -> {
+                level.playSound(null, me.getX(), me.getEyeY() - 0.4, me.getZ(), ModSounds.LIGHTER.get(), SoundSource.HOSTILE, 0.8f, 1f);
+                litUntil = age + 24;
+            }
+            // (over 1: how far it carries)
+            case LAUGHING_JACK -> level.playSound(null, me.getX(), me.getEyeY(), me.getZ(), ModSounds.JACK_LAUGH.get(), SoundSource.HOSTILE,
+                    indoors || tame() ? 0.7f : 3f, 0.95f + r.nextFloat() * 0.08f);
+            default -> { }
+        }
     }
 
     private void fight(ServerLevel level, LivingEntity t) {
@@ -327,7 +364,7 @@ public final class Named {
             me.hasImpulse = true;
             me.getNavigation().stop();
             me.getLookControl().setLookAt(t, 30f, 30f);
-            level.playSound(null, me.blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.HOSTILE, 0.8f, 0.7f);
+            level.playSound(null, me.blockPosition(), ModSounds.KNIFE_SWING.get(), SoundSource.HOSTILE, 0.9f, 0.7f);
             return;
         }
         if (who.has(BLINK) && age >= nextBlink && d > 5 && d < 28) {

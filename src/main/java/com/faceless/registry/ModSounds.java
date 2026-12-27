@@ -7,8 +7,11 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
 /**
- * Most sounds are synthesized by tools/GenSounds.java. Heartbeat, teleport, music_box, hum, the tendril sounds, footsteps and twigs are
+ * Some sounds are synthesized by tools/GenSounds.java. His static, the drone, the sting, the knock, things in your hands, heartbeat, teleport, music_box, hum, the tendril sounds, footsteps and twigs are
  * public-domain (CC0) recordings from OpenGameArt, trimmed and mixed (credits in the README).
+ *
+ * <p>Only the music is streamed (sounds.json): there are eight places for streamed sounds in all, and a night's crickets and wind took
+ * every one of them, so that anything else (the drone before a scare) was never heard.
  */
 public final class ModSounds {
     public static final DeferredRegister<SoundEvent> SOUNDS =
@@ -63,6 +66,24 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> FLOOR_CREAK = register("floor_creak");
     public static final DeferredHolder<SoundEvent, SoundEvent> TV_STATIC = register("tv_static");
     public static final DeferredHolder<SoundEvent, SoundEvent> COUGH = register("cough");
+    /** The same as the sting without the breath before it: for when it has to land on the moment. */
+    public static final DeferredHolder<SoundEvent, SoundEvent> SIGHTING_HIT = register("sighting_hit");
+    /** Things in your hands (tools/import_better_sounds.py). */
+    public static final DeferredHolder<SoundEvent, SoundEvent> KNIFE_SWING = register("knife_swing");
+    public static final DeferredHolder<SoundEvent, SoundEvent> KNIFE_HIT = register("knife_hit");
+    public static final DeferredHolder<SoundEvent, SoundEvent> FLASHLIGHT_ON = register("flashlight_on");
+    public static final DeferredHolder<SoundEvent, SoundEvent> FLASHLIGHT_OFF = register("flashlight_off");
+    public static final DeferredHolder<SoundEvent, SoundEvent> PAGE_TEAR = register("page_tear");
+    public static final DeferredHolder<SoundEvent, SoundEvent> CAMCORDER = register("camcorder");
+    public static final DeferredHolder<SoundEvent, SoundEvent> RADIO_KEY = register("radio_key");
+    public static final DeferredHolder<SoundEvent, SoundEvent> AXE_CHOP = register("axe_chop");
+    /** Who it is, before you see them: Ticci-Toby, Clockwork (client/Ticking), Firebrand, Laughing Jack (entity/Named). */
+    public static final DeferredHolder<SoundEvent, SoundEvent> NECK_CRACK = register("neck_crack");
+    public static final DeferredHolder<SoundEvent, SoundEvent> TICKING = register("ticking");
+    public static final DeferredHolder<SoundEvent, SoundEvent> LIGHTER = register("lighter");
+    public static final DeferredHolder<SoundEvent, SoundEvent> JACK_LAUGH = register("jack_laugh");
+    /** The named ones at supper, as you hear it from outside the house (haunt/Homes). */
+    public static final DeferredHolder<SoundEvent, SoundEvent> SUPPER = register("supper");
     /** Odd ambient music for night and the woods, and the Dead Forest's own track (CC0, OpenGameArt). */
     public static final DeferredHolder<SoundEvent, SoundEvent> AMBIENT_MUSIC = register("music.ambient");
     public static final DeferredHolder<SoundEvent, SoundEvent> FOREST_MUSIC = register("music.dead_forest");

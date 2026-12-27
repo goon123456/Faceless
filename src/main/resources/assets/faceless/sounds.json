@@ -6,10 +6,7 @@
   },
   "drone": {
     "sounds": [
-      {
-        "name": "faceless:drone",
-        "stream": true
-      }
+      "faceless:drone"
     ]
   },
   "sighting_sting": {
@@ -63,10 +60,7 @@
   "music_box": {
     "subtitle": "subtitles.faceless.music_box",
     "sounds": [
-      {
-        "name": "faceless:music_box",
-        "stream": true
-      }
+      "faceless:music_box"
     ]
   },
   "hum": {
@@ -175,10 +169,7 @@
   },
   "woods_ambience": {
     "sounds": [
-      {
-        "name": "faceless:woods_ambience",
-        "stream": true
-      }
+      "faceless:woods_ambience"
     ]
   },
   "step.grass": {
@@ -218,61 +209,31 @@
   },
   "wind": {
     "sounds": [
-      {
-        "name": "faceless:wind",
-        "stream": true
-      }
+      "faceless:wind"
     ]
   },
   "thunder.close": {
     "subtitle": "subtitles.faceless.thunder",
     "sounds": [
-      {
-        "name": "faceless:thunder_close1",
-        "stream": true
-      },
-      {
-        "name": "faceless:thunder_close2",
-        "stream": true
-      }
+      "faceless:thunder_close1",
+      "faceless:thunder_close2"
     ]
   },
   "thunder.mid": {
     "subtitle": "subtitles.faceless.thunder",
     "sounds": [
-      {
-        "name": "faceless:thunder_mid1",
-        "stream": true
-      },
-      {
-        "name": "faceless:thunder_mid2",
-        "stream": true
-      },
-      {
-        "name": "faceless:thunder_mid3",
-        "stream": true
-      }
+      "faceless:thunder_mid1",
+      "faceless:thunder_mid2",
+      "faceless:thunder_mid3"
     ]
   },
   "thunder.far": {
     "subtitle": "subtitles.faceless.thunder",
     "sounds": [
-      {
-        "name": "faceless:thunder_far1",
-        "stream": true
-      },
-      {
-        "name": "faceless:thunder_far2",
-        "stream": true
-      },
-      {
-        "name": "faceless:thunder_far3",
-        "stream": true
-      },
-      {
-        "name": "faceless:thunder_far4",
-        "stream": true
-      }
+      "faceless:thunder_far1",
+      "faceless:thunder_far2",
+      "faceless:thunder_far3",
+      "faceless:thunder_far4"
     ]
   },
   "breath.calm": {
@@ -335,14 +296,8 @@
   },
   "night_crickets": {
     "sounds": [
-      {
-        "name": "faceless:crickets1",
-        "stream": true
-      },
-      {
-        "name": "faceless:crickets2",
-        "stream": true
-      }
+      "faceless:crickets1",
+      "faceless:crickets2"
     ]
   },
   "cricket": {
@@ -392,12 +347,10 @@
     "sounds": [
       {
         "name": "faceless:crickets1",
-        "stream": true,
         "attenuation_distance": 22
       },
       {
         "name": "faceless:crickets2",
-        "stream": true,
         "attenuation_distance": 22
       }
     ]
@@ -414,6 +367,100 @@
     "sounds": [
       "faceless:impale_stab1",
       "faceless:impale_stab2"
+    ]
+  },
+  "sighting_hit": {
+    "sounds": [
+      "faceless:sighting_hit"
+    ]
+  },
+  "knife_swing": {
+    "subtitle": "subtitles.faceless.knife_swing",
+    "sounds": [
+      "faceless:knife_swing1",
+      "faceless:knife_swing2",
+      "faceless:knife_swing3"
+    ]
+  },
+  "knife_hit": {
+    "subtitle": "subtitles.faceless.knife_hit",
+    "sounds": [
+      "faceless:knife_hit1",
+      "faceless:knife_hit2",
+      "faceless:knife_hit3"
+    ]
+  },
+  "flashlight_on": {
+    "subtitle": "subtitles.faceless.flashlight_on",
+    "sounds": [
+      "faceless:flashlight_on"
+    ]
+  },
+  "flashlight_off": {
+    "subtitle": "subtitles.faceless.flashlight_off",
+    "sounds": [
+      "faceless:flashlight_off"
+    ]
+  },
+  "page_tear": {
+    "subtitle": "subtitles.faceless.page_tear",
+    "sounds": [
+      "faceless:page_tear1",
+      "faceless:page_tear2"
+    ]
+  },
+  "camcorder": {
+    "subtitle": "subtitles.faceless.camcorder",
+    "sounds": [
+      "faceless:camcorder"
+    ]
+  },
+  "radio_key": {
+    "subtitle": "subtitles.faceless.radio_key",
+    "sounds": [
+      "faceless:radio_key"
+    ]
+  },
+  "axe_chop": {
+    "subtitle": "subtitles.faceless.axe_chop",
+    "sounds": [
+      "faceless:axe_chop1",
+      "faceless:axe_chop2",
+      "faceless:axe_chop3"
+    ]
+  },
+  "neck_crack": {
+    "subtitle": "subtitles.faceless.neck_crack",
+    "sounds": [
+      "faceless:neck_crack1",
+      "faceless:neck_crack2",
+      "faceless:neck_crack3"
+    ]
+  },
+  "ticking": {
+    "subtitle": "subtitles.faceless.ticking",
+    "sounds": [
+      "faceless:ticking"
+    ]
+  },
+  "lighter": {
+    "subtitle": "subtitles.faceless.lighter",
+    "sounds": [
+      "faceless:lighter"
+    ]
+  },
+  "jack_laugh": {
+    "subtitle": "subtitles.faceless.jack_laugh",
+    "sounds": [
+      "faceless:jack_laugh1",
+      "faceless:jack_laugh2"
+    ]
+  },
+  "supper": {
+    "subtitle": "subtitles.faceless.supper",
+    "sounds": [
+      "faceless:supper1",
+      "faceless:supper2"
     ]
   }
 }

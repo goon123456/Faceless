@@ -18,15 +18,12 @@ public class GenSounds {
 
     public static void main(String[] args) throws Exception {
         OUT.mkdirs();
-        write("static_loop", staticLoop(), 0.5);
-        write("drone", drone(), 0.7);
-        write("sighting_sting", sightingSting(), 0.9);
+        // (static_loop, drone, sighting_sting and knock are real recordings now: tools/import_better_sounds.py)
         write("jumpscare", jumpscare(), 0.97);
         // Whispers and breath are real recordings now (tools/import_oga_sounds.py). These synthesized
         // versions are still generated (so the random sequence for the rest stays the same) but not used.
         for (int i = 1; i <= 3; i++) write("unused_whisper" + i, whisper(i), 0.8);
         write("unused_breath", breath(), 0.8);
-        write("knock", knock(), 0.9);
         System.out.println("Sounds written to " + OUT.getPath());
     }
 

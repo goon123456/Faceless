@@ -111,7 +111,7 @@ def static():
     scatter = scatter / scatter.std() * 0.05
     hum = 0.05 * np.sin(2 * np.pi * 50 * t) + 0.035 * np.sin(2 * np.pi * 100 * t) + 0.02 * np.sin(2 * np.pi * 150 * t)
     m = min(len(body), len(scatter))
-    save('static_loop', loop(soft(body[:m] + scatter[:m] + crackle[:m] * 0.8 + hum[:m], 1.5), 1.0), -6.0)
+    save('static_loop', loop(soft(body[:m] + scatter[:m] + crackle[:m] * 0.8 + hum[:m], 1.5), 1.0), -2.5)
 
 
 # ---- the drone when something's near: a real one, dragged down, rising
@@ -131,7 +131,9 @@ def sting():
     back = fade(norm(load('High 5.wav'))[:int(0.55 * SR)][::-1], 0.3, 0.01)
     thud = norm(low(rate(load('bfh1_hit_05.ogg'), 0.4), 220))
     a = mix(4.2, (0, 0.35, back), (0.5, 0.9, hit), (0.5, 0.8, deep), (0.5, 0.75, top), (0.5, 1.3, thud), (0.5, 0.8, norm(load('bfh1_hit_05.ogg'))))
-    save('sighting_sting', fade(soft(room(a, 1.8, 0.3, 2500)[:int(4.2 * SR)], 1.6), 0.02, 1.2), -0.7)
+    a = fade(soft(room(a, 1.8, 0.3, 2500)[:int(4.2 * SR)], 1.6), 0.02, 1.2)
+    save('sighting_sting', a, -0.7)
+    save('sighting_hit', fade(a[int(0.497 * SR):], 0.002, 0), -0.7)  # (without the breath: for when it has to land on the moment)
 
 
 # ---- three knocks on a wooden door, by somebody in no hurry

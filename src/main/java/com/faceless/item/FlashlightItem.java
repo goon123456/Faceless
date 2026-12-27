@@ -46,15 +46,15 @@ public class FlashlightItem extends Item {
             boolean on = !isLit(stack);
             // (out in the world, a flat battery won't light; in his forest the light has its own battery)
             if (on && flat(stack) && !com.faceless.haunt.DeadForest.isForest(level)) {
-                level.playSound(null, player.blockPosition(), SoundEvents.STONE_BUTTON_CLICK_ON, SoundSource.PLAYERS, 0.7f, 0.8f);
+                level.playSound(null, player.blockPosition(), com.faceless.registry.ModSounds.FLASHLIGHT_OFF.get(), SoundSource.PLAYERS, 0.6f, 0.85f);
                 player.displayClientMessage(net.minecraft.network.chat.Component.translatable("item.faceless.flashlight.dead")
                         .withStyle(net.minecraft.ChatFormatting.GRAY), true);
                 return InteractionResultHolder.fail(stack);
             }
             setOn(stack, on);
             level.playSound(null, player.blockPosition(),
-                    on ? SoundEvents.STONE_BUTTON_CLICK_ON : SoundEvents.STONE_BUTTON_CLICK_OFF,
-                    SoundSource.PLAYERS, 0.7f, on ? 1.4f : 1.1f);
+                    on ? com.faceless.registry.ModSounds.FLASHLIGHT_ON.get() : com.faceless.registry.ModSounds.FLASHLIGHT_OFF.get(),
+                    SoundSource.PLAYERS, 0.6f, 1f);
         }
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
     }

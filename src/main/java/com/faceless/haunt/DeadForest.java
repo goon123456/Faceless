@@ -276,7 +276,7 @@ public final class DeadForest {
         f.takenMask |= 1 << i;
         f.pages++;
         f.battery = Math.min(MAX_BATTERY, f.battery + BATTERY_PER_PAGE);
-        player.level().playSound(null, player.blockPosition(), SoundEvents.BOOK_PAGE_TURN, SoundSource.PLAYERS, 1f, 0.8f);
+        player.level().playSound(null, player.blockPosition(), com.faceless.registry.ModSounds.PAGE_TEAR.get(), SoundSource.PLAYERS, 1f, 0.95f + player.getRandom().nextFloat() * 0.1f);
         com.faceless.config.FacelessConfig.hint(player, Component.literal("Pages " + f.pages + "/" + ForestState.PAGES)
                 .withStyle(ChatFormatting.GRAY));
 

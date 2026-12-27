@@ -79,7 +79,7 @@ public final class Radio {
         if (radio == null) return;
         int channel = WalkieTalkieItem.channel(radio);
         String text = event.getRawText();
-        sound(from, SoundEvents.LEVER_CLICK, 0.35f, 1.8f);
+        sound(from, ModSounds.RADIO_KEY.get(), 0.4f, 1f);
         PlayerGestures.show(from, PlayerGestures.RADIO_TALK, PlayerGestures.talkTicks(text));
         for (ServerPlayer to : from.getServer().getPlayerList().getPlayers()) {
             if (to == from || to.level() != from.level() || !listening(to, channel)) continue;
@@ -117,7 +117,7 @@ public final class Radio {
 
     private static void crackle(ServerPlayer p, float volume) {
         sound(p, ModSounds.TV_STATIC.get(), volume * 0.5f, 1.4f + p.getRandom().nextFloat() * 0.3f);
-        sound(p, SoundEvents.LEVER_CLICK, volume, 1.9f);
+        sound(p, ModSounds.RADIO_KEY.get(), volume, 0.94f + p.getRandom().nextFloat() * 0.1f);
     }
 
     private static void sound(ServerPlayer p, SoundEvent s, float volume, float pitch) {

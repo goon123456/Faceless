@@ -157,7 +157,7 @@ public final class Jumpscares {
         hole = dread >= 50 ? 14 + R.nextInt(19) : 0;
         mark[7] = dread > 70 && kind != BEHIND ? 24 + R.nextInt(Math.max(1, dread - hole - 40)) : -1; // (when something moves at the edge of your eye)
         summon(mc, p);
-        if (dread >= 50) sound(ModSounds.DRONE.get(), 0.5f, 0.7f);
+        if (dread >= 50) sound(ModSounds.DRONE.get(), 0.75f, 0.9f);
         if (dread == 0) begin(mc, p);
     }
 
@@ -275,7 +275,7 @@ public final class Jumpscares {
                 // gone: the picture and the noise together, between one moment and the next
                 outAt = t;
                 mc.getSoundManager().stop(ModSounds.JUMPSCARE.get().getLocation(), null);
-                mc.getSoundManager().stop(ModSounds.SIGHTING_STING.get().getLocation(), null);
+                mc.getSoundManager().stop(ModSounds.SIGHTING_HIT.get().getLocation(), null);
                 mc.getSoundManager().stop(ModSounds.TENDRIL_LASH.get().getLocation(), null);
             }
             if (outAt >= 0) {
@@ -351,7 +351,7 @@ public final class Jumpscares {
                 mark[stops] = at; // he draws himself up
                 mark[stops + 1] = at + (fast ? 0 : 5); // he comes
                 mark[stops + 2] = mark[stops + 1] + (fast ? 3 : 4); // he's there
-                if (!fast) sound(ModSounds.SIGHTING_STING.get(), 0.45f, 0.6f);
+                if (!fast) sound(ModSounds.SIGHTING_HIT.get(), 0.35f, 0.7f);
             }
             case BEHIND -> {
                 breathe(p, 0.7);
@@ -382,7 +382,7 @@ public final class Jumpscares {
                 }
                 mark[stops] = at;         // the last of the way: up, and at you
                 mark[stops + 1] = at + 5; // he's there
-                sound(ModSounds.SIGHTING_STING.get(), 0.4f, 0.55f);
+                sound(ModSounds.SIGHTING_HIT.get(), 0.3f, 0.65f);
             }
             case ABOVE -> {
                 double room = clear(p, eye, new Vec3(0, 1, 0), 3);
@@ -510,7 +510,7 @@ public final class Jumpscares {
         mc.getSoundManager().stop(ModSounds.DRONE.get().getLocation(), null);
         // (one of four recordings, a little higher or lower each time, with the low sting under it)
         sound(ModSounds.JUMPSCARE.get(), strength <= 2 ? 0.8f : 1f, 0.94f + R.nextFloat() * 0.12f);
-        sound(ModSounds.SIGHTING_STING.get(), 0.6f * force, 0.6f);
+        sound(ModSounds.SIGHTING_HIT.get(), 0.5f * force, 0.7f);
     }
 
     // ================================================================ each frame: where he is, how he's held, what the picture does

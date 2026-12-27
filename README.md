@@ -352,7 +352,13 @@ These sounds are public domain (CC0) recordings from [OpenGameArt](https://openg
 
 - Music: "Ancient Caverns" by congusbongus (pitched down), "Dark Ambient Drone" by Tsorthan Grove (slowed), "Cold Silence" by Eponasoft, "Haunting Piano" by Emma_MA (slowed and warped), "Cathedral in the Forest" by congusbongus (pitched down), and in the Dead Forest "Horror Atmosphere" by SubspaceAudio. At night, and in forests, these replace the game's own music.
 
-All other sounds are synthesized by `tools/GenSounds.java`.
+- His static: "Radio Noise 1" and "Static" by pixelkitty; the drone: "Ambient horror" by Pixels67 and "Droning Sound Effects"; when you see him: "Horror Hit Soundpack 1" by MedicineStorm
+- Knocking: "75 CC0 breaking / falling / hit sfx" by frances; the axe: "tree chop fall thud"
+- The knife: "Swishes Sound Pack" by qubodup, "Fantasy Weapons and Apparel SFX Library" by WolfTech, "Ripping Into Meat" and "3 Melee sounds" by Dream2Reality
+- Flashlight, radios and the camcorder: "10 Clicks and Switches" by PFNienow, "Tape Recorder Opening and Closing Sound Effects" and "202 More Sound Effects" by maocleal; pages: "Various Paper Sound Effects"
+- The named proxies: "Deep Bone Crack/Break SFX", "Ticking clock." by XilliX, "Zippo click sound" by LitmusDragon, "Catching fire" by frances and "Maniacal Laughter Pack 1"; their supper: "cutlery sounds" and "202 More Sound Effects" (all of these mixed by `tools/import_better_sounds.py`)
+
+The tearing sound is made by `tools/gen_gore_sounds.py`.
 
 The jumpscare screams are licensed samples from Splice (not public domain): "jumpscare vocal ghoul yell 02" and "jumpscare metal distorted friction 02" and "Asylum Jump Scare Hit 3" by Epic Stock Media, and "creature scream front" by Field & Foley. They are used under the mod owner's Splice licence as part of the mod and may not be taken out and reused on their own.
 

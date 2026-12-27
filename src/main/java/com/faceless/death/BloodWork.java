@@ -120,7 +120,7 @@ public final class BloodWork {
         body.setCut(true);
         player.swing(InteractionHand.MAIN_HAND, true);
         Vec3 at = body.bleedPoint();
-        level.playSound(null, at.x, at.y, at.z, SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 0.6f, 1.4f);
+        level.playSound(null, at.x, at.y, at.z, com.faceless.registry.ModSounds.KNIFE_HIT.get(), SoundSource.PLAYERS, 0.5f, 1.2f);
         level.playSound(null, at.x, at.y, at.z, SoundEvents.HONEY_BLOCK_BREAK, SoundSource.PLAYERS, 0.9f, 0.6f);
         level.sendParticles(com.faceless.registry.ModParticles.BLOOD_DROP.get(), at.x, at.y, at.z, 12, 0.08, 0.05, 0.08, 0.08);
         Bleeding.drip(level, at, body.getRandom());

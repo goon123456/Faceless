@@ -147,7 +147,7 @@ public final class Homes extends SavedData {
         List<HomePlans.Line> talk;
         List<NamedProxy> talkers = List.of();
         int said;
-        long next, nextTalk, nextAI, nextOut, gathered;
+        long next, nextTalk, nextAI, nextOut, gathered, nextSupper;
         final List<HomePlans.Talk> told = new ArrayList<>();
         /** When they last caught somebody. */
         long caught = Long.MIN_VALUE / 2;
@@ -207,7 +207,29 @@ public final class Homes extends SavedData {
             h.in.values().removeIf(e -> e.isRemoved() || !e.isAlive() || e.named() == null || e.named().home() == null);
             if (near && level.isPositionEntityTicking(mid)) come(level, h, now);
             for (ProxyEntity e : List.copyOf(h.in.values())) live(level, h, e, now);
+            supper(level, h, now);
             if (h.in.isEmpty() && !near) LIVE.remove(k.site.origin().asLong());
+        }
+    }
+
+    /** Two or more of them at the table: plates and forks, through the wall, for whoever's outside listening. */
+    private static void supper(ServerLevel level, Household h, long now) {
+        if (now < h.nextSupper || h.alert(now)) return;
+        Vec3 table = null;
+        int sat = 0;
+        for (ProxyEntity e : h.in.values()) {
+            AtHome a = e.named() == null ? null : e.named().home();
+            if (a == null || a.mode != AtHome.Mode.SPOT || !a.there || part(level, e.who()) != 's') continue;
+            sat++;
+            table = e.position().add(0, 0.8, 0);
+        }
+        if (sat < 2) return;
+        h.nextSupper = now + 20 * (10 + level.random.nextInt(5));
+        var sound = net.minecraft.core.registries.BuiltInRegistries.SOUND_EVENT.wrapAsHolder(com.faceless.registry.ModSounds.SUPPER.get());
+        long seed = level.random.nextLong();
+        for (ServerPlayer p : level.players()) {
+            if (h.site.holds(p.position()) || p.distanceToSqr(table) > 24 * 24) continue;
+            p.connection.send(new net.minecraft.network.protocol.game.ClientboundSoundPacket(sound, SoundSource.NEUTRAL, table.x, table.y, table.z, 1.5f, 1f, seed));
         }
     }
 
@@ -931,7 +953,7 @@ public final class Homes extends SavedData {
             case "wood" -> {
                 if (n > 14) return true;
                 e.swing(InteractionHand.MAIN_HAND);
-                level.playSound(null, a.look.x, a.look.y, a.look.z, SoundEvents.WOOD_HIT, SoundSource.NEUTRAL, 0.9f, 0.75f);
+                level.playSound(null, a.look.x, a.look.y, a.look.z, com.faceless.registry.ModSounds.AXE_CHOP.get(), SoundSource.NEUTRAL, 2.2f, 0.94f + level.random.nextFloat() * 0.1f);
                 a.errandNext = now + 18 + level.random.nextInt(22);
                 return false;
             }

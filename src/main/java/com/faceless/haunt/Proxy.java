@@ -1311,8 +1311,17 @@ public final class Proxy {
         LivingEntity target = event.getEntity();
         if (fromBehind(target, attacker)) {
             event.setAmount(event.getAmount() * 2f);
-            target.level().playSound(null, target.blockPosition(), SoundEvents.PLAYER_ATTACK_CRIT, SoundSource.PLAYERS, 0.8f, 0.7f);
         }
+    }
+
+    /** It went in: you hear it (from behind, deeper). */
+    public static void onCut(net.neoforged.neoforge.event.entity.living.LivingDamageEvent.Post event) {
+        if (event.getNewDamage() <= 0 || event.getSource().is(Backstab.BACKSTAB)) return; // (that scene has its own)
+        if (!(event.getSource().getEntity() instanceof LivingEntity attacker) || event.getSource().getDirectEntity() != attacker) return;
+        LivingEntity target = event.getEntity();
+        if (!attacker.getMainHandItem().is(ModItems.KNIFE.get()) || target.level().isClientSide) return;
+        target.level().playSound(null, target.getX(), target.getY() + target.getBbHeight() * 0.6, target.getZ(), ModSounds.KNIFE_HIT.get(), attacker.getSoundSource(),
+                0.8f, (fromBehind(target, attacker) ? 0.82f : 0.97f) + target.getRandom().nextFloat() * 0.1f);
     }
 
     /** True if {@code attacker} is behind {@code target} (the target is facing away). */

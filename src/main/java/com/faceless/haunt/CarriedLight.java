@@ -274,7 +274,7 @@ public final class CarriedLight {
             s.setDamageValue(Math.min(s.getMaxDamage() - 1, s.getDamageValue() + 1));
             if (FlashlightItem.flat(s)) {
                 FlashlightItem.setOn(s, false);
-                player.level().playSound(null, player.blockPosition(), net.minecraft.sounds.SoundEvents.STONE_BUTTON_CLICK_OFF,
+                player.level().playSound(null, player.blockPosition(), com.faceless.registry.ModSounds.FLASHLIGHT_OFF.get(),
                         net.minecraft.sounds.SoundSource.PLAYERS, 0.7f, 0.8f);
                 player.displayClientMessage(net.minecraft.network.chat.Component.translatable("item.faceless.flashlight.dead")
                         .withStyle(net.minecraft.ChatFormatting.GRAY), true);

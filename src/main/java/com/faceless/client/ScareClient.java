@@ -68,9 +68,9 @@ public final class ScareClient {
                     SoundEvents.AMBIENT_CAVE.value(), SoundSource.AMBIENT, 0.8f, 0.8f + RAND.nextFloat() * 0.4f);
             case MUSIC_CUT -> {
                 mc.getMusicManager().stopPlaying();
-                mc.getSoundManager().play(SimpleSoundInstance.forUI(ModSounds.DRONE.get(), 1f, 0.35f));
+                mc.getSoundManager().play(SimpleSoundInstance.forUI(ModSounds.DRONE.get(), 1f, 0.55f));
             }
-            case DRONE -> mc.getSoundManager().play(SimpleSoundInstance.forUI(ModSounds.DRONE.get(), 0.9f, 0.5f));
+            case DRONE -> mc.getSoundManager().play(SimpleSoundInstance.forUI(ModSounds.DRONE.get(), 0.95f, 0.8f));
             case INVERT -> {
                 MindClient.invert(20 * (6 + RAND.nextInt(6)));
                 mc.getSoundManager().play(SimpleSoundInstance.forUI(ModSounds.HUM.get(), 0.6f, 0.7f));

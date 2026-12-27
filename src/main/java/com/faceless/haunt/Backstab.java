@@ -235,8 +235,8 @@ public final class Backstab {
         boolean last = i == STABS.length - 1, wild = i == 2;
         Vec3 back = back(s, HEIGHTS[i % HEIGHTS.length]);
         // the first clean, the third hard and careless, the last low and heavy
-        float pitch = last ? 0.85f : (wild ? 1.3f : 1.12f) + v.getRandom().nextFloat() * 0.14f;
-        level.playSound(null, back.x, back.y, back.z, SoundEvents.TRIDENT_HIT, SoundSource.PLAYERS, wild ? 1.15f : 1.0f, pitch);
+        float pitch = last ? 0.86f : (wild ? 1.12f : 0.98f) + v.getRandom().nextFloat() * 0.08f;
+        level.playSound(null, back.x, back.y, back.z, com.faceless.registry.ModSounds.KNIFE_HIT.get(), SoundSource.PLAYERS, wild ? 1.15f : 1.0f, pitch);
         level.sendParticles(new DustParticleOptions(new Vector3f(0.42f, 0.02f, 0.03f), 0.9f),
                 back.x, back.y, back.z, last ? 10 : wild ? 8 : 6, 0.08, 0.1, 0.08, 0);
         level.broadcastDamageEvent(v, source(s)); // they cry out (no damage yet: the last one's twist does it all)
@@ -247,8 +247,7 @@ public final class Backstab {
         ServerLevel level = s.level();
         LivingEntity v = s.victim;
         Vec3 back = back(s, HEIGHTS[HEIGHTS.length - 1]);
-        level.playSound(null, back.x, back.y, back.z, SoundEvents.TRIDENT_HIT, SoundSource.PLAYERS, 0.8f, 0.6f);
-        level.playSound(null, back.x, back.y, back.z, SoundEvents.PLAYER_ATTACK_CRIT, SoundSource.PLAYERS, 0.9f, 0.7f);
+        level.playSound(null, back.x, back.y, back.z, com.faceless.registry.ModSounds.KNIFE_HIT.get(), SoundSource.PLAYERS, 1.0f, 0.66f);
         level.sendParticles(new DustParticleOptions(new Vector3f(0.42f, 0.02f, 0.03f), 0.9f),
                 back.x, back.y, back.z, 14, 0.08, 0.1, 0.08, 0);
         s.killed = true;

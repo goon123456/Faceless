@@ -34,7 +34,7 @@ public class CamcorderItem extends Item {
                     sp.getRandom().nextLong()));
         }
         player.startUsingItem(hand);
-        level.playSound(null, player.blockPosition(), SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.PLAYERS, 0.4f, 1.6f);
+        level.playSound(null, player.blockPosition(), com.faceless.registry.ModSounds.CAMCORDER.get(), SoundSource.PLAYERS, 0.5f, 1f);
         return InteractionResultHolder.consume(player.getItemInHand(hand));
     }
 

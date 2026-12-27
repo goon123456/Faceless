@@ -33,7 +33,7 @@ public final class ModItems {
     // ---------------------------------------------------------------- a proxy's things
 
     /** Fast and quiet. Stabs from behind do double damage (see Proxy). */
-    public static final DeferredItem<SwordItem> KNIFE = ITEMS.register("knife", () -> new SwordItem(Tiers.IRON,
+    public static final DeferredItem<SwordItem> KNIFE = ITEMS.register("knife", () -> new com.faceless.item.KnifeItem(Tiers.IRON,
             new Item.Properties().attributes(SwordItem.createAttributes(Tiers.IRON, 1, -1.6f))));
 
     public static final DeferredItem<MaskItem> MASK = ITEMS.register("mask", () -> new MaskItem(new Item.Properties().stacksTo(1)));

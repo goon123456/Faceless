@@ -659,7 +659,7 @@ public final class FootageReplay {
             var sounds = mc.getSoundManager();
             switch (cue) {
                 case TWIG -> sounds.play(SimpleSoundInstance.forUI(ModSounds.TWIG.get(), 0.9f, 1.0f));
-                case STING -> sounds.play(SimpleSoundInstance.forUI(ModSounds.SIGHTING_STING.get(), 1.0f, 0.9f));
+                case STING -> sounds.play(SimpleSoundInstance.forUI(ModSounds.SIGHTING_HIT.get(), 1.0f, 0.75f));
                 case ARRIVES -> {
                     sounds.play(SimpleSoundInstance.forUI(ModSounds.TELEPORT.get(), 0.8f, 1.0f));
                     sounds.play(SimpleSoundInstance.forUI(ModSounds.TV_STATIC.get(), 1.0f, 0.7f));

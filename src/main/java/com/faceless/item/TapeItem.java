@@ -46,7 +46,7 @@ public class TapeItem extends Item {
         ItemStack st = player.getItemInHand(hand);
         CompoundTag t = data(st);
         if (!level.isClientSide && player instanceof ServerPlayer sp && t.contains("bed")) {
-            level.playSound(null, player.blockPosition(), SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.PLAYERS, 0.5f, 0.7f);
+            level.playSound(null, player.blockPosition(), com.faceless.registry.ModSounds.CAMCORDER.get(), SoundSource.PLAYERS, 0.5f, 0.9f);
             com.faceless.network.Net.send(sp, new com.faceless.network.SleepTapePayload(t.getLong("bed"), t.getLong("seed"), t.getInt("which")));
         }
         return InteractionResultHolder.sidedSuccess(st, level.isClientSide);
