@@ -295,7 +295,7 @@ public final class Named {
         fight(level, t);
     }
 
-    /** You hear who it is before you see them: Toby's neck, Firebrand's lighter, Jack somewhere in the trees. (Clockwork's ticking is client/Ticking.) */
+    /** You hear who it is before you see them: Toby's neck, Firebrand's lighter, Masky's pipe along the ground. (Clockwork's ticking is client/Following.) */
     private void tell(ServerLevel level) {
         RandomSource r = me.getRandom();
         if (litUntil > age && age % 3 == 0) {
@@ -303,30 +303,62 @@ public final class Named {
             level.sendParticles(ParticleTypes.SMALL_FLAME, hand.x, hand.y, hand.z, 1, 0.01, 0.01, 0.01, 0);
         }
         if (age < nextTell) return;
-        boolean first = nextTell == 0;
-        switch (who) {
-            case TOBY -> nextTell = age + 160 + r.nextInt(360);
-            case FIREBRAND -> nextTell = age + 240 + r.nextInt(400);
-            case LAUGHING_JACK -> nextTell = age + 500 + r.nextInt(900);
-            default -> {
-                nextTell = Integer.MAX_VALUE;
-                return;
-            }
+        boolean first = nextTell == 0, indoors = home != null && home.mode != AtHome.Mode.OUT;
+        int least = switch (who) {
+            case PERSOLUS -> 100;
+            case DEADHEAD, MASKY -> 140;
+            case TOBY, EYELESS_JACK -> 160;
+            case FIREBRAND, ANN, XVIRUS -> 240;
+            case CURSOR, PUPPETEER -> 320;
+            case LAUGHING_JACK, NINA, JEFF, JUDGE, OBSERVER -> 500;
+            default -> 0;
+        };
+        if (least == 0) {
+            nextTell = Integer.MAX_VALUE;
+            return;
         }
-        if (first) nextTell = age + 40 + r.nextInt(100);
+        nextTell = age + (first ? 40 + r.nextInt(100) : least + r.nextInt(least * 2));
         if (first || me.isSleeping() || me.isNoAi() || parleying() || faceUntil > age || doubting()) return; // (not over the top of what's being said)
-        boolean indoors = home != null && home.mode != AtHome.Mode.OUT;
         switch (who) {
-            case TOBY -> level.playSound(null, me.getX(), me.getEyeY(), me.getZ(), ModSounds.NECK_CRACK.get(), SoundSource.HOSTILE, 0.7f, 0.95f + r.nextFloat() * 0.1f);
+            case TOBY -> heard(level, ModSounds.NECK_CRACK, 0, 0.7f);
             case FIREBRAND -> {
-                level.playSound(null, me.getX(), me.getEyeY() - 0.4, me.getZ(), ModSounds.LIGHTER.get(), SoundSource.HOSTILE, 0.8f, 1f);
+                heard(level, ModSounds.LIGHTER, -0.4, 0.8f);
                 litUntil = age + 24;
             }
             // (over 1: how far it carries)
-            case LAUGHING_JACK -> level.playSound(null, me.getX(), me.getEyeY(), me.getZ(), ModSounds.JACK_LAUGH.get(), SoundSource.HOSTILE,
-                    indoors || tame() ? 0.7f : 3f, 0.95f + r.nextFloat() * 0.08f);
+            case LAUGHING_JACK -> heard(level, ModSounds.JACK_LAUGH, 0, indoors || tame() ? 0.7f : 3f);
+            case NINA -> heard(level, ModSounds.NINA_GIGGLE, 0, indoors || tame() ? 0.6f : 2f);
+            case JEFF -> heard(level, ModSounds.JEFF_LAUGH, 0, indoors || tame() ? 0.6f : 1.3f);
+            case EYELESS_JACK -> heard(level, ModSounds.JACK_BREATH, 0, 0.7f);
+            case XVIRUS -> heard(level, ModSounds.XVIRUS_COUGH, 0, 0.8f);
+            case CURSOR -> heard(level, ModSounds.CURSOR_GLITCH, 0, 0.8f);
+            case PUPPETEER -> heard(level, ModSounds.PUPPETEER_STRINGS, 0, 0.8f);
+            case ANN -> heard(level, ModSounds.ANN_SHEARS, -0.5, 0.7f);
+            // what they drag, or lean on: only on the move, and not across the floor at home
+            case MASKY, DEADHEAD, PERSOLUS, JUDGE -> {
+                if (indoors || !me.getNavigation().isInProgress()) {
+                    nextTell = age + 20;
+                    return;
+                }
+                heard(level, who == NamedProxy.MASKY ? ModSounds.MASKY_PIPE : who == NamedProxy.DEADHEAD ? ModSounds.DEADHEAD_CHAIN
+                        : who == NamedProxy.JUDGE ? ModSounds.JUDGE_SWORD : ModSounds.PERSOLUS_STICK, -me.getEyeHeight() + 0.1, 0.9f);
+            }
+            // (it's you they take a picture of)
+            case OBSERVER -> {
+                Player p = level.getNearestPlayer(me, 24);
+                if (p == null || p.isSpectator() || !me.hasLineOfSight(p)) {
+                    nextTell = age + 40;
+                    return;
+                }
+                me.getLookControl().setLookAt(p, 60f, 60f);
+                heard(level, ModSounds.OBSERVER_CAMERA, -0.2, 1.4f);
+            }
             default -> { }
         }
+    }
+
+    private void heard(ServerLevel level, net.neoforged.neoforge.registries.DeferredHolder<net.minecraft.sounds.SoundEvent, net.minecraft.sounds.SoundEvent> sound, double up, float loud) {
+        level.playSound(null, me.getX(), me.getEyeY() + up, me.getZ(), sound.get(), SoundSource.HOSTILE, loud, 0.95f + me.getRandom().nextFloat() * 0.08f);
     }
 
     private void fight(ServerLevel level, LivingEntity t) {

@@ -4,6 +4,7 @@ import com.faceless.Faceless;
 import com.faceless.entity.CorpseEntity;
 import com.faceless.registry.ModAttachments;
 import com.faceless.registry.ModBlocks;
+import com.faceless.registry.ModSounds;
 import javax.annotation.Nullable;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -69,9 +70,10 @@ public final class Carrying {
             tell(player, "Too heavy to lift.");
             return true;
         }
+        boolean hooked = body.lie() == CorpseEntity.Lie.HOOKED;
         body.pickUp(player);
         slow(player, true);
-        player.level().playSound(null, player.blockPosition(), SoundEvents.ARMOR_EQUIP_LEATHER.value(), SoundSource.PLAYERS, 1f, 0.55f);
+        player.level().playSound(null, player.blockPosition(), (hooked ? ModSounds.BODY_UNHOOK : ModSounds.BODY_LIFT).get(), SoundSource.PLAYERS, 0.9f, 1f);
         com.faceless.config.FacelessConfig.hint(player, Component.literal("Carrying " + body.name().getString()
                 + ". Sneak and use the ground to set them down.").withStyle(ChatFormatting.GRAY));
         return true;
@@ -124,7 +126,7 @@ public final class Carrying {
     public static void putDown(ServerPlayer player, CorpseEntity body) {
         body.setDown(player);
         slow(player, false);
-        player.level().playSound(null, body.blockPosition(), SoundEvents.ARMOR_EQUIP_LEATHER.value(), SoundSource.PLAYERS, 0.8f, 0.45f);
+        player.level().playSound(null, body.blockPosition(), ModSounds.BODY_DROP.get(), SoundSource.PLAYERS, 1f, 0.95f + player.getRandom().nextFloat() * 0.1f);
         com.faceless.haunt.Proxy.onBodyPlaced(player, body);
     }
 
@@ -142,8 +144,7 @@ public final class Carrying {
         // facing the way the hook's point curves: away from the wall it's on (or south, under a ceiling)
         body.hangFrom(CorpseEntity.Lie.HOOKED, hook, (facing == Direction.UP ? Direction.SOUTH : facing.getOpposite()).toYRot());
         slow(player, false);
-        level.playSound(null, hook, SoundEvents.CHAIN_PLACE, SoundSource.BLOCKS, 1f, 0.7f);
-        level.playSound(null, hook, SoundEvents.HONEY_BLOCK_PLACE, SoundSource.BLOCKS, 0.8f, 0.6f);
+        level.playSound(null, hook, ModSounds.BODY_HOOK.get(), SoundSource.BLOCKS, 1f, 1f);
         if (!body.cut() && body.blood() > 0) {
             com.faceless.config.FacelessConfig.hint(player, Component.literal("Cut it with a blade (right-click) to bleed it into a cauldron below.")
                     .withStyle(ChatFormatting.GRAY));
@@ -161,7 +162,7 @@ public final class Carrying {
         }
         body.hangFrom(CorpseEntity.Lie.HANGING, branch, player.getYRot() + 180f);
         slow(player, false);
-        level.playSound(null, branch, SoundEvents.LEASH_KNOT_PLACE, SoundSource.BLOCKS, 1f, 0.7f);
+        level.playSound(null, branch, ModSounds.BODY_HANG.get(), SoundSource.BLOCKS, 1f, 1f);
         com.faceless.haunt.Proxy.onBodyPlaced(player, body);
     }
 

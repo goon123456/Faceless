@@ -447,9 +447,7 @@ public final class Homes extends SavedData {
             s = SoundEvents.GENERIC_EAT;
             bits = new ItemStack(Items.BREAD);
         } else if (d.contains("knife") || d.contains("knives")) {
-            s = SoundEvents.GRINDSTONE_USE;
-            loud = 0.2f;
-            pitch += 0.4f;
+            s = com.faceless.registry.ModSounds.SHARPEN.get();
         } else if (d.contains("washing") || d.contains("scrubbing")) {
             s = SoundEvents.GENERIC_SWIM;
             loud = 0.2f;

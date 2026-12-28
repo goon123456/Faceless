@@ -88,7 +88,6 @@ public class FlareEntity extends ThrowableItemProjectile {
             out();
             return;
         }
-        if (burning % 30 == 1) level.playSound(null, getX(), getY(), getZ(), SoundEvents.FIRE_AMBIENT, SoundSource.BLOCKS, 0.9f, 1.6f);
         // light round it (an invisible light, only ever in open air, moved as it goes)
         BlockPos here = blockPosition();
         if (!here.equals(lit)) {

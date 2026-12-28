@@ -10,9 +10,9 @@ The folder holds the downloads (raw/) and the unpacked zips (x/<zip name>/). Sou
   "10 Clicks and Switches" (PFNienow), "Various Paper Sound Effects", "202 More Sound Effects" (maocleal),
   "Tape Recorder Opening and Closing Sound Effects", "Deep Bone Crack/Break SFX", "tree chop fall thud", "cutlery sounds",
   "Ticking clock." (XilliX), "Zippo click sound" (LitmusDragon), "Catching fire" (frances), "Maniacal Laughter Pack 1"
-And for the second lot: "80 CC0 RPG SFX" (NoirPhantom89), "100 CC0 metal and wood SFX" (Barina), "40 wet towel club/pound/hit/attack
-  sounds", "Fabric Rustling", "Tree Creaking" (AntumDeluge), "Flare ignition", "Scrapes", "Scissors", "various scissors", "Camera",
-  "Do you remember laughter?" (archpablo), "Group giggling", "Breathing Tired" (mikeask), "Sick Noises"
+And for the second lot: "80 CC0 RPG SFX", "100 CC0 metal and wood SFX" (Barina), "50 RPG sound effects" (Kenney), "Punch" and "Impact"
+  (qubodup), "Thwack Sounds", "Jump Landing Sound", "Evil Laugh 2" (Willard Peng), "Fabric Rustling", "Tree Creaking" (AntumDeluge), "Flare ignition", "Scrapes", "Scissors", "various scissors", "Camera",
+  "Group giggling", "Breathing Tired" (mikeask), "Sick Noises"
 """
 import glob, os, subprocess, sys
 import numpy as np
@@ -221,26 +221,47 @@ def supper():
 # ---- the second lot ----
 
 def bodies():
-    """Somebody over your shoulder, put down again; onto the hook; hanged from a branch."""
-    cloth = fade(norm(low(high(load('raw/rustling.ogg', 5.3, 6.25), 120), 5000)), 0.05, 0.2)
-    cloth2 = fade(norm(low(high(load('raw/rustling.ogg', 10.3, 11.1), 120), 5000)), 0.05, 0.15)
-    slap = [norm(load('wet_towel_on_body-%02d.flac' % i)) for i in (5, 20, 12)]
-    thud = norm(low(rate(load('bfh1_hit_05.ogg'), 0.35), 160))
-    save('body_lift', fade(mix(1.3, (0, 0.9, cloth), (0.18, 0.35, low(rate(slap[1], 0.7), 900)), (0.55, 0.45, rate(cloth2, 0.9))), 0.02, 0.3), -4.0)
-    for k in range(2):
-        a = mix(1.4, (0, 0.35, cloth2 if k else cloth), (0.22, 1.0, low(rate(slap[k], 0.62), 1400)), (0.22, 1.0, thud), (0.42, 0.45, low(rate(slap[2], 0.7), 1200)), (0.42, 0.4, rate(thud, 1.25)))
-        save('body_drop%d' % (k + 1), fade(soft(a, 1.5), 0.01, 0.35), -1.5)
-    ch = [norm(low(load('chain_0%d.ogg' % i), 7000)) for i in (1, 2, 3)]
-    meat = load('raw/rippingintomeat_0.mp3')
-    s = onset(meat, 19.4)
-    rip = norm(meat[int(s * SR):int((s + 0.5) * SR)])
-    creak = norm(load('wood_squeak_01.ogg'))
-    a = mix(3.0, (0, 0.5, rate(ch[0], 0.8)), (0.35, 1.0, rate(rip, 0.8)), (0.35, 0.8, low(rate(slap[0], 0.7), 1500)), (0.62, 0.55, rate(ch[1], 0.7)),
-            (1.15, 0.28, rate(ch[2], 0.65)), (1.2, 0.22, rate(creak, 0.5)), (2.0, 0.12, rate(ch[2], 0.6)))
-    save('body_hook', fade(room(a, 0.5, 0.12, 3000)[:int(3 * SR)], 0.004, 0.6), -2.0)
-    tree = norm(high(load('raw/tree_creak.flac', 0.2, 3.4), 150))
-    a = mix(3.6, (0, 0.6, rate(cloth, 1.1)), (0.45, 0.9, low(rate(slap[0], 0.75), 1000)), (0.45, 0.5, rate(creak, 0.8)), (0.45, 0.6, thud), (0.75, 0.6, rate(tree, 1.2)), (1.6, 0.3, rate(creak, 0.55)))
-    save('body_hang', fade(a, 0.01, 0.8), -2.5)
+    """Somebody over your shoulder, put down again; onto the hook and off it; hanged from a branch. (Two of most, picked between at random.)"""
+    def one(f, lo=70, hi=9000):
+        return fade(norm(low(high(load(f), lo), hi)), 0.004, 0.03)
+
+    def out(name, length, *parts, pk=-3.0):
+        save(name, fade(room(mix(length, *parts), 0.25, 0.06, 3500)[:int(length * SR)], 0.004, 0.15), pk)
+    cl = {i: one('cloth%d.ogg' % i) for i in (1, 2, 3)}
+    sq = {i: one('quiver-leather-squeeze-0%d.wav' % i, 120, 6000) for i in (2, 6)}
+    punch = {i: one('qubodupPunch0%d.flac' % i, 40, 700) for i in (1, 3, 5)}
+    ch = {i: one('chain_0%d.ogg' % i, 200, 9000) for i in (1, 2, 3)}
+    meat = {i: one('qubodupImpactMeat0%d.flac' % i, 60, 6000) for i in (1, 2)}
+    drop, land, latch = one('dropLeather.ogg'), one('raw/jumpland.wav', 35, 1200), one('metalLatch.ogg', 300, 8000)
+    dry, arm = one('thwack-06.wav', 50, 3500), one('thwack-05.wav', 40, 1500)
+    # cloth taking the weight, then a soft bump on the shoulder
+    out('body_lift1', 1.3, (0, 0.8, cl[1]), (0.42, 0.7, drop), (0.7, 0.6, cl[3]), pk=-5)
+    out('body_lift2', 1.3, (0, 0.45, sq[2]), (0.55, 0.7, punch[5]), (0.58, 0.5, drop), (0.8, 0.4, cl[2]), pk=-5)
+    # one dull thump, the clothes (or an arm) after it
+    out('body_drop1', 1.1, (0, 0.3, cl[2]), (0.2, 1.0, punch[1]), (0.2, 0.35, drop), (0.42, 0.4, cl[3]), pk=-2)
+    out('body_drop2', 1.3, (0, 1.0, land), (0.13, 0.4, drop), (0.36, 0.4, arm), (0.5, 0.35, cl[1]), pk=-2)
+    out('body_hook1', 1.5, (0, 0.35, cl[2]), (0.22, 0.9, meat[2]), (0.22, 0.45, punch[3]), (0.45, 0.35, ch[2]), pk=-2.5)
+    out('body_hook2', 1.6, (0, 0.35, latch), (0.16, 0.45, ch[1]), (0.5, 0.9, dry), (0.5, 0.4, punch[5]), (0.75, 0.22, ch[3]), pk=-2.5)
+    out('body_unhook1', 1.5, (0, 0.5, ch[1]), (0.35, 0.5, cl[1]), (0.85, 0.7, drop), (0.85, 0.5, punch[5]), pk=-4)
+    out('body_unhook2', 1.5, (0, 0.7, meat[1]), (0.25, 0.4, ch[3]), (0.6, 0.6, cl[3]), (0.95, 0.5, punch[5]), pk=-3.5)
+    # rope pulled tight, then the branch
+    sk = [norm(high(load('wood_squeak_0%d.ogg' % i), 200)) for i in (1, 2)]
+    out('body_hang', 2.6, (0, 0.4, cl[2]), (0.3, 0.7, sq[6]), (1.35, 0.45, punch[3]), (1.6, 0.3, sk[0]), (2.05, 0.2, sk[1]), pk=-4)
+
+
+def jeff():
+    """Laughing to himself: whispered (the voice taken out of a laugh and the breath left), and out loud."""
+    a = load('raw/evil_laugh_02.flac')
+    v = rate(a, 1.1)
+    n, hop = 512, 128
+    w, o = np.hanning(n), np.zeros(len(v) + n)
+    for i in range(0, len(v) - n, hop):
+        m = np.abs(np.fft.rfft(v[i:i + n] * w))
+        m = np.convolve(np.pad(m, 4, 'edge'), np.ones(9) / 9, 'valid')
+        o[i:i + n] += np.fft.irfft(m * np.exp(2j * np.pi * rng.random(len(m))), n) * w
+    whisper = norm(high(o[:len(v)], 350)) + 0.12 * norm(v)
+    for k, x in enumerate((whisper, rate(a, 1.06))):
+        save('jeff_laugh%d' % (k + 1), fade(room(norm(low(high(x, 130), 6500)), 0.35, 0.1, 3000), 0.02, 0.25), -4)
 
 
 def mask():
@@ -319,9 +340,6 @@ def named2():
     save('cursor_glitch', fade(out, 0.001, 0.02), -7.0)
     ph = norm(high(load('raw/photo.ogg', 0.08), 150))
     save('observer_camera', fade(room(mix(1.2, (0, 1.0, ph[:int(0.2 * SR)]), (0.42, 0.5, ph[int(0.4 * SR):])), 0.5, 0.15, 5000), 0.002, 0.3), -5.0)
-    la = load('raw/ogalaughter_2.ogg')
-    for k, (s, e, r) in enumerate(((2.75, 4.25, 0.84), (15.4, 16.95, 0.86))):
-        save('jeff_laugh%d' % (k + 1), fade(room(norm(low(high(rate(la[int(s * SR):int(e * SR)], r), 110), 4200)), 0.35, 0.12, 2500), 0.03, 0.3), -4.0)
     ml = load('raw/maniacal_laughter_pack_1.ogg')
     for k, (s, e, r) in enumerate(((10.9, 12.2, 1.1), (7.55, 9.7, 1.12))):
         save('nina_giggle%d' % (k + 1), fade(room(norm(high(rate(ml[int(s * SR):int(e * SR)], r), 250)), 0.9, 0.25, 4000), 0.02, 0.4), -4.5)
@@ -336,7 +354,7 @@ def named2():
 
 
 # (the first lot share one run of random numbers, so they only come out exactly the same all together; the second lot start their own)
-FIRST, SECOND = (static, drone, sting, knock, knife, hands, axe, named, supper), (bodies, mask, flare, work, named2)
+FIRST, SECOND = (static, drone, sting, knock, knife, hands, axe, named, supper), (bodies, jeff, mask, flare, work, named2)
 for f in FIRST + SECOND:
     if f in SECOND: rng = np.random.default_rng(7)
     if len(sys.argv) <= 3 or f.__name__ in sys.argv[3:]: f()

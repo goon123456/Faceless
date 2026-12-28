@@ -92,7 +92,9 @@ public final class ModBlocks {
     public static final DeferredBlock<WallDecalBlock> MASK_HANGING = block("mask_hanging", () -> new WallDecalBlock(
             BlockBehaviour.Properties.of().mapColor(MapColor.SNOW).noCollission().instabreak().sound(SoundType.BONE_BLOCK)));
     public static final DeferredBlock<WallDecalBlock> NAILED_PAGES = block("nailed_pages", () -> new WallDecalBlock(
-            BlockBehaviour.Properties.of().mapColor(MapColor.SAND).noCollission().instabreak().sound(SoundType.GRASS)));
+            BlockBehaviour.Properties.of().mapColor(MapColor.SAND).noCollission().instabreak().sound(new net.neoforged.neoforge.common.util.DeferredSoundType(1f, 1f,
+                    () -> net.minecraft.sounds.SoundEvents.GRASS_BREAK, () -> net.minecraft.sounds.SoundEvents.GRASS_STEP, () -> ModSounds.HAMMER.get(),
+                    () -> net.minecraft.sounds.SoundEvents.GRASS_HIT, () -> net.minecraft.sounds.SoundEvents.GRASS_FALL))));
     /** An old radio set, in the radio shacks (see haunt/Radio). */
     public static final DeferredBlock<com.faceless.block.RadioBlock> RADIO = block("radio", () -> new com.faceless.block.RadioBlock(
             BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_BROWN).strength(1.5f).sound(SoundType.WOOD).noOcclusion()));

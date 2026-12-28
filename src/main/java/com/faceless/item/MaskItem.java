@@ -1,9 +1,9 @@
 package com.faceless.item;
 
+import com.faceless.registry.ModSounds;
 import net.minecraft.core.Holder;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
@@ -24,6 +24,7 @@ import net.minecraft.world.level.Level;
 public class MaskItem extends Item implements Equipable {
     /** Ticks it takes to put on. */
     public static final int PUT_ON_TICKS = 30;
+    private static final int SOUND_BEFORE = 6;
 
     public MaskItem(Properties properties) {
         super(properties);
@@ -36,7 +37,7 @@ public class MaskItem extends Item implements Equipable {
 
     @Override
     public Holder<SoundEvent> getEquipSound() {
-        return SoundEvents.ARMOR_EQUIP_LEATHER;
+        return ModSounds.MASK_ON;
     }
 
     @Override
@@ -52,6 +53,12 @@ public class MaskItem extends Item implements Equipable {
         return PUT_ON_TICKS;
     }
 
+    /** Heard just before it's on: it touches your face as it goes on, and then there's your own breath in it. */
+    @Override
+    public void onUseTick(Level level, LivingEntity entity, ItemStack stack, int left) {
+        if (left == SOUND_BEFORE && !level.isClientSide) level.playSound(null, entity.blockPosition(), ModSounds.MASK_ON.get(), SoundSource.PLAYERS, 1f, 1f);
+    }
+
     /** Its own animation: both hands bring it up to the face (see client MaskView and MaskPose). */
     @Override
     public UseAnim getUseAnimation(ItemStack stack) {
@@ -62,8 +69,8 @@ public class MaskItem extends Item implements Equipable {
     public ItemStack finishUsingItem(ItemStack stack, Level level, LivingEntity entity) {
         if (!(entity instanceof Player player) || wearing(player)) return stack;
         ItemStack old = player.getItemBySlot(EquipmentSlot.HEAD).copy();
-        player.setItemSlot(EquipmentSlot.HEAD, stack.copyWithCount(1));
-        level.playSound(null, player.blockPosition(), SoundEvents.ARMOR_EQUIP_LEATHER.value(), SoundSource.PLAYERS, 0.8f, 0.7f);
+        // (straight into the slot: setItemSlot would play its sound a second time)
+        player.getInventory().armor.set(EquipmentSlot.HEAD.getIndex(), stack.copyWithCount(1));
         stack.shrink(1);
         if (old.isEmpty()) return stack;
         // What you wore before goes into your bag, not your hand: in your hand, the button you're still
@@ -98,6 +105,6 @@ public class MaskItem extends Item implements Equipable {
         player.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
         if (player.getMainHandItem().isEmpty()) player.setItemInHand(InteractionHand.MAIN_HAND, mask);
         else if (!player.getInventory().add(mask)) player.drop(mask, false);
-        player.level().playSound(null, player.blockPosition(), SoundEvents.ARMOR_EQUIP_LEATHER.value(), SoundSource.PLAYERS, 0.8f, 1.1f);
+        player.level().playSound(null, player.blockPosition(), ModSounds.MASK_OFF.get(), SoundSource.PLAYERS, 1f, 1f);
     }
 }

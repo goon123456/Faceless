@@ -77,13 +77,39 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> CAMCORDER = register("camcorder");
     public static final DeferredHolder<SoundEvent, SoundEvent> RADIO_KEY = register("radio_key");
     public static final DeferredHolder<SoundEvent, SoundEvent> AXE_CHOP = register("axe_chop");
-    /** Who it is, before you see them: Ticci-Toby, Clockwork (client/Ticking), Firebrand, Laughing Jack (entity/Named). */
+    /** Who it is, before you see them: Ticci-Toby, Clockwork (client/Following), Firebrand, Laughing Jack (entity/Named). */
     public static final DeferredHolder<SoundEvent, SoundEvent> NECK_CRACK = register("neck_crack");
     public static final DeferredHolder<SoundEvent, SoundEvent> TICKING = register("ticking");
     public static final DeferredHolder<SoundEvent, SoundEvent> LIGHTER = register("lighter");
     public static final DeferredHolder<SoundEvent, SoundEvent> JACK_LAUGH = register("jack_laugh");
     /** The named ones at supper, as you hear it from outside the house (haunt/Homes). */
     public static final DeferredHolder<SoundEvent, SoundEvent> SUPPER = register("supper");
+    /** Somebody over your shoulder, put down, on and off the hook, hanged from a branch (death/Carrying). */
+    public static final DeferredHolder<SoundEvent, SoundEvent> BODY_LIFT = register("body_lift");
+    public static final DeferredHolder<SoundEvent, SoundEvent> BODY_DROP = register("body_drop");
+    public static final DeferredHolder<SoundEvent, SoundEvent> BODY_HOOK = register("body_hook");
+    public static final DeferredHolder<SoundEvent, SoundEvent> BODY_UNHOOK = register("body_unhook");
+    public static final DeferredHolder<SoundEvent, SoundEvent> BODY_HANG = register("body_hang");
+    /** More things in your hands, and theirs. (FLARE_BURN is a loop: client/Following.) */
+    public static final DeferredHolder<SoundEvent, SoundEvent> MASK_ON = register("mask_on");
+    public static final DeferredHolder<SoundEvent, SoundEvent> MASK_OFF = register("mask_off");
+    public static final DeferredHolder<SoundEvent, SoundEvent> FLARE_LIGHT = register("flare_light");
+    public static final DeferredHolder<SoundEvent, SoundEvent> FLARE_BURN = register("flare_burn");
+    public static final DeferredHolder<SoundEvent, SoundEvent> HAMMER = register("hammer");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SHARPEN = register("sharpen");
+    /** More of who it is before you see them (entity/Named). */
+    public static final DeferredHolder<SoundEvent, SoundEvent> MASKY_PIPE = register("masky_pipe");
+    public static final DeferredHolder<SoundEvent, SoundEvent> DEADHEAD_CHAIN = register("deadhead_chain");
+    public static final DeferredHolder<SoundEvent, SoundEvent> ANN_SHEARS = register("ann_shears");
+    public static final DeferredHolder<SoundEvent, SoundEvent> JUDGE_SWORD = register("judge_sword");
+    public static final DeferredHolder<SoundEvent, SoundEvent> PERSOLUS_STICK = register("persolus_stick");
+    public static final DeferredHolder<SoundEvent, SoundEvent> PUPPETEER_STRINGS = register("puppeteer_strings");
+    public static final DeferredHolder<SoundEvent, SoundEvent> CURSOR_GLITCH = register("cursor_glitch");
+    public static final DeferredHolder<SoundEvent, SoundEvent> OBSERVER_CAMERA = register("observer_camera");
+    public static final DeferredHolder<SoundEvent, SoundEvent> JEFF_LAUGH = register("jeff_laugh");
+    public static final DeferredHolder<SoundEvent, SoundEvent> NINA_GIGGLE = register("nina_giggle");
+    public static final DeferredHolder<SoundEvent, SoundEvent> JACK_BREATH = register("jack_breath");
+    public static final DeferredHolder<SoundEvent, SoundEvent> XVIRUS_COUGH = register("xvirus_cough");
     /** Odd ambient music for night and the woods, and the Dead Forest's own track (CC0, OpenGameArt). */
     public static final DeferredHolder<SoundEvent, SoundEvent> AMBIENT_MUSIC = register("music.ambient");
     public static final DeferredHolder<SoundEvent, SoundEvent> FOREST_MUSIC = register("music.dead_forest");

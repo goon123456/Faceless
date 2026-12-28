@@ -317,7 +317,7 @@ public final class Partners {
             BlockPos at = free(level, p, e);
             if (at == null) continue;
             level.setBlock(at, ModBlocks.NAILED_PAGES.get().defaultBlockState().setValue(WallDecalBlock.FACING, face(p, at)), 3);
-            level.playSound(null, at, SoundEvents.WOOD_HIT, SoundSource.HOSTILE, 0.8f, 1.2f);
+            hammer(player, level, e, at);
             busy(e, at);
             return true;
         }
@@ -345,7 +345,7 @@ public final class Partners {
                 sign.setText(text, false);
                 player.getData(ModAttachments.HAUNT).markSignAnswered(Correspondence.signKey(at, Correspondence.signText(sign)));
             }
-            level.playSound(null, at, SoundEvents.WOOD_PLACE, SoundSource.HOSTILE, 0.8f, 0.8f);
+            hammer(player, level, e, at);
             busy(e, at);
             return true;
         }
@@ -366,6 +366,17 @@ public final class Partners {
 
     private static Direction face(BlockPos block, BlockPos at) {
         return Direction.getNearest(at.getX() - block.getX(), 0, at.getZ() - block.getZ());
+    }
+
+    /** Nailed up: three blows, the arm going with each. */
+    private static void hammer(ServerPlayer player, ServerLevel level, ProxyEntity e, BlockPos at) {
+        for (int i = 0; i < 3; i++) {
+            Correspondence.later(player, i * 9, p -> {
+                if (!e.isAlive()) return;
+                e.swing(InteractionHand.MAIN_HAND);
+                level.playSound(null, at, com.faceless.registry.ModSounds.HAMMER.get(), SoundSource.HOSTILE, 1f, 0.95f + level.random.nextFloat() * 0.1f);
+            });
+        }
     }
 
     private static void busy(ProxyEntity e, BlockPos at) {

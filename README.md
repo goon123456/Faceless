@@ -355,8 +355,9 @@ These sounds are public domain (CC0) recordings from [OpenGameArt](https://openg
 - His static: "Radio Noise 1" and "Static" by pixelkitty; the drone: "Ambient horror" by Pixels67 and "Droning Sound Effects"; when you see him: "Horror Hit Soundpack 1" by MedicineStorm
 - Knocking: "75 CC0 breaking / falling / hit sfx" by frances; the axe: "tree chop fall thud"
 - The knife: "Swishes Sound Pack" by qubodup, "Fantasy Weapons and Apparel SFX Library" by WolfTech, "Ripping Into Meat" and "3 Melee sounds" by Dream2Reality
+- Bodies: "50 RPG sound effects" by Kenney, "Punch" and "Impact" by qubodup, "Thwack Sounds", "Jump Landing Sound" and "80 CC0 RPG SFX"; masks: "Fabric Rustling" and "breathing tired"; flares: "Flare ignition"; hammering: "100 CC0 metal and wood SFX" by Barina; sharpening: "Scrapes"
 - Flashlight, radios and the camcorder: "10 Clicks and Switches" by PFNienow, "Tape Recorder Opening and Closing Sound Effects" and "202 More Sound Effects" by maocleal; pages: "Various Paper Sound Effects"
-- The named proxies: "Deep Bone Crack/Break SFX", "Ticking clock." by XilliX, "Zippo click sound" by LitmusDragon, "Catching fire" by frances and "Maniacal Laughter Pack 1"; their supper: "cutlery sounds" and "202 More Sound Effects" (all of these mixed by `tools/import_better_sounds.py`)
+- The named proxies: "Deep Bone Crack/Break SFX", "Ticking clock." by XilliX, "Zippo click sound" by LitmusDragon, "Catching fire" by frances, "Maniacal Laughter Pack 1", "Evil Laugh 2" by Willard Peng, "Group giggling", "Sick Noises", "breathing tired" by mikeask, "various scissors" and "Scissors", "Camera", "Scrapes" and "Tree Creaking" by AntumDeluge; their supper: "cutlery sounds" and "202 More Sound Effects" (all of these mixed by `tools/import_better_sounds.py`)
 
 The tearing sound is made by `tools/gen_gore_sounds.py`.
 

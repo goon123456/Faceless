@@ -309,7 +309,7 @@ public final class Proxy {
             soul.edge = null;
             com.faceless.village.VillageLife.mask(v, true);
             held.shrink(1);
-            v.level().playSound(null, v.blockPosition(), SoundEvents.ARMOR_EQUIP_LEATHER.value(), SoundSource.NEUTRAL, 1f, 0.6f);
+            v.level().playSound(null, v.blockPosition(), com.faceless.registry.ModSounds.MASK_ON.get(), SoundSource.NEUTRAL, 1f, 0.95f);
             HANDED.put(player.getUUID(), now);
             Endings.setFree(player, com.faceless.village.Villagers.title(v, soul));
         } else if (event.getTarget() instanceof ServerPlayer other) {

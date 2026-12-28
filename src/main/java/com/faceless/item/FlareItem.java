@@ -19,13 +19,13 @@ public class FlareItem extends Item {
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
-        level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.FLINTANDSTEEL_USE, SoundSource.PLAYERS, 0.8f, 0.7f);
         level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.SNOWBALL_THROW, SoundSource.PLAYERS, 0.5f, 0.5f);
         if (!level.isClientSide) {
             FlareEntity flare = new FlareEntity(level, player);
             flare.setItem(stack);
             flare.shootFromRotation(player, player.getXRot(), player.getYRot(), 0f, 0.9f, 1f);
             level.addFreshEntity(flare);
+            level.playSound(null, flare, com.faceless.registry.ModSounds.FLARE_LIGHT.get(), SoundSource.PLAYERS, 0.9f, 1f); // (goes with it; then client/Following)
         }
         player.getCooldowns().addCooldown(this, 20);
         if (!player.getAbilities().instabuild) stack.shrink(1);
