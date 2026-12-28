@@ -66,6 +66,7 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> FLOOR_CREAK = register("floor_creak");
     public static final DeferredHolder<SoundEvent, SoundEvent> TV_STATIC = register("tv_static");
     public static final DeferredHolder<SoundEvent, SoundEvent> COUGH = register("cough");
+    public static final DeferredHolder<SoundEvent, SoundEvent> EAR_RINGING = register("ear_ringing");
     /** The same as the sting without the breath before it: for when it has to land on the moment. */
     public static final DeferredHolder<SoundEvent, SoundEvent> SIGHTING_HIT = register("sighting_hit");
     /** Things in your hands (tools/import_better_sounds.py). */

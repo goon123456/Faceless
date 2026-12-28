@@ -13,6 +13,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundSoundEntityPacket;
 import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -121,13 +122,14 @@ public final class Symptoms {
         if (felt >= 2 && r.nextInt(felt >= 3 ? 110 : 200) == 0) see(player);
     }
 
-    /** Something behind them that only they hear: a cough, a whisper at the ear, or a few steps. */
+    /** Something behind them that only they hear: a cough, a whisper at the ear, or a few steps; or it's their own ears, ringing. */
     public static void hear(ServerPlayer player) {
         RandomSource r = player.getRandom();
         Vec3 back = player.getViewVector(1f).multiply(-1, 0, -1).normalize();
-        switch (r.nextInt(5)) {
+        switch (r.nextInt(7)) {
             case 0, 1 -> only(player, ModSounds.COUGH, player.getEyePosition().add(back.yRot((r.nextFloat() - 0.5f) * 1.2f).scale(3 + r.nextInt(4))), 0.8f, 0.82f + r.nextFloat() * 0.1f);
             case 2, 3 -> only(player, ModSounds.WHISPER, player.getEyePosition().add(back.scale(0.9)), 0.6f, 0.95f + r.nextFloat() * 0.1f);
+            case 4, 5 -> ring(player);
             default -> {
                 for (int i = 0; i < 3; i++) {
                     double away = 5.5 - i * 1.3;
@@ -135,6 +137,11 @@ public final class Symptoms {
                 }
             }
         }
+    }
+
+    /** A dull thud, and their ears ring for a few seconds. It's in their head, so it goes where they go. */
+    public static void ring(ServerPlayer player) {
+        player.connection.send(new ClientboundSoundEntityPacket(ModSounds.EAR_RINGING, SoundSource.PLAYERS, player, 0.7f, 1f, player.getRandom().nextLong()));
     }
 
     /** Something tall at the edge of their view, gone when they turn (their side of the game does it: see client/MindClient). */

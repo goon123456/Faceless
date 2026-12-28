@@ -113,6 +113,12 @@
       "faceless:tv_static"
     ]
   },
+  "ear_ringing": {
+    "subtitle": "subtitles.faceless.ear_ringing",
+    "sounds": [
+      "faceless:ear_ringing"
+    ]
+  },
   "cough": {
     "subtitle": "subtitles.faceless.cough",
     "sounds": [

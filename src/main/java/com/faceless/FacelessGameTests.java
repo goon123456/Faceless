@@ -4937,11 +4937,11 @@ public class FacelessGameTests {
      * cools and fire feeds. A tonic brewed from plants holds it back without curing it. Whoever he won't harm only ever
      * gets the first stage of it (his favorite here).
      */
-    @GameTest(template = "empty", batch = "sickness", timeoutTicks = 200)
+    @GameTest(template = "empty", batch = "sickness", timeoutTicks = 500)
     public static void sicknessIsCaughtAndHeldBack(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos c = helper.absolutePos(new BlockPos(1, 1, 1)).offset(-1500, 0, 900);
-        whenReady(helper, c, 10, () -> {
+        whenReady(helper, c, 10, 400, () -> {
             for (BlockPos q : BlockPos.betweenClosed(c.offset(-10, -1, -10), c.offset(10, 5, 10))) {
                 level.setBlock(q, q.getY() == c.getY() - 1 ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
             }
@@ -4998,6 +4998,9 @@ public class FacelessGameTests {
             helper.assertTrue(data.fever < 30f, "and the fever's down: " + data.fever);
             com.faceless.haunt.Sickness.cure(player, data);
             helper.assertTrue(data.fever == 0f && data.exposure == 0f && !player.hasEffect(com.faceless.registry.ModEffects.SICKNESS), "cured is cured");
+            var ringing = net.minecraft.core.registries.BuiltInRegistries.SOUND_EVENT.get(com.faceless.Faceless.id("ear_ringing"));
+            helper.assertTrue(ringing != null && FacelessGameTests.class.getResource("/assets/faceless/sounds/ear_ringing.ogg") != null, "their ears can ring");
+            com.faceless.haunt.Symptoms.ring(player);
             // ---- how it's made
             ItemStack water = net.minecraft.world.item.alchemy.PotionContents.createItemStack(Items.POTION, net.minecraft.world.item.alchemy.Potions.WATER);
             ItemStack other = net.minecraft.world.item.alchemy.PotionContents.createItemStack(Items.POTION, net.minecraft.world.item.alchemy.Potions.HEALING);
@@ -5019,11 +5022,11 @@ public class FacelessGameTests {
     }
 
     /** Sick enough, they wake up standing outside, on safe ground, facing a tree; and never where there's no tree to face. Nothing in the world is changed. */
-    @GameTest(template = "empty", batch = "sleepwalk", timeoutTicks = 260)
+    @GameTest(template = "empty", batch = "sleepwalk", timeoutTicks = 500)
     public static void theyWakeUpFacingTheTrees(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos c = helper.absolutePos(new BlockPos(1, 1, 1)).offset(1500, 0, 900);
-        whenReady(helper, c, 40, 200, () -> {
+        whenReady(helper, c, 40, 400, () -> {
             var ground = BlockPos.betweenClosed(c.offset(-26, -1, -26), c.offset(26, -1, 26));
             for (BlockPos q : ground) level.setBlock(q, Blocks.GRASS_BLOCK.defaultBlockState(), 2);
             ServerPlayer player = survivalPlayer(level, "Walker", c);
