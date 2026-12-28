@@ -219,7 +219,7 @@ public final class Homes extends SavedData {
         int sat = 0;
         for (ProxyEntity e : h.in.values()) {
             AtHome a = e.named() == null ? null : e.named().home();
-            if (a == null || a.mode != AtHome.Mode.SPOT || !a.there || part(level, e.who()) != 's') continue;
+            if (a == null || a.mode != AtHome.Mode.SPOT || !a.there || part(level, h, e.who()) != 's') continue;
             sat++;
             table = e.position().add(0, 0.8, 0);
         }
@@ -243,7 +243,7 @@ public final class Homes extends SavedData {
         for (NamedProxy who : h.plan.live()) {
             if (h.in.containsKey(who) || HOME.containsKey(who) || now < h.away.getOrDefault(who, 0L) || all.state(who) == NamedProxies.DEAD || !all.free(who, now)
                     || Partners.promised(level.getServer(), who) || Bonds.left(level.getServer(), who)) continue;
-            char part = part(level, who);
+            char part = part(level, h, who);
             AtHome at = new AtHome(h.site);
             HomePlans.Spot spot = part == 'n' ? null : pick(level, h, who, part, null);
             Vec3 to = spot != null ? h.site.at(spot.at().x, spot.at().y, spot.at().z) : beside(h, who);
@@ -284,6 +284,48 @@ public final class Homes extends SavedData {
         gone(e);
     }
 
+    /** The house whose corner's there, if there's (still) one known. */
+    @Nullable
+    static Known site(MinecraftServer server, long origin) {
+        return get(server).known.get(origin);
+    }
+
+    /** Whoever's in, there. */
+    static List<ProxyEntity> at(ProxyHouse.Site site) {
+        Household h = LIVE.get(site.origin().asLong());
+        if (h == null) return List.of();
+        List<ProxyEntity> all = new ArrayList<>();
+        for (ProxyEntity e : h.in.values()) if (e.isAlive() && !e.isRemoved() && e.named() != null && e.named().home() != null) all.add(e);
+        return all;
+    }
+
+    /** Up, and with nothing better to do. */
+    static boolean idle(ProxyEntity e) {
+        for (Household h : LIVE.values()) if (h.in.get(e.who()) == e) return settled(h, e.who()) && !h.talking(e.who());
+        return false;
+    }
+
+    /** Whatever they were in the middle of saying to each other: that's the end of that. */
+    static void interrupt(ProxyEntity e) {
+        for (Household h : LIVE.values()) if (h.in.get(e.who()) == e && h.talking(e.who())) hush(h);
+    }
+
+    /** Whoever they were after, they aren't now: back to what they were doing. */
+    static void standDown(ProxyEntity e) {
+        AtHome a = e.named() == null ? null : e.named().home();
+        if (a == null) return;
+        e.setTarget(null);
+        e.setLastHurtByMob(null);
+        e.getNavigation().stop();
+        if (e.isSleeping()) a.rise(e);
+        a.chasing = null;
+        a.noticed.clear();
+        a.startled = null;
+        a.mode = AtHome.Mode.SPOT;
+        a.to = null;
+        a.until = 0;
+    }
+
     /** Off from home, on business. */
     public static void gone(ProxyEntity e) {
         HOME.remove(e.who(), e);
@@ -317,17 +359,28 @@ public final class Homes extends SavedData {
         return t < 3400 || t > 23300 ? 'n' : t < 11000 ? 'd' : t < 13000 ? 's' : 'e';
     }
 
+    /** The same, for whoever lives there: while there's somebody shut in the room they sleep in, they sit up instead. */
+    private static char part(ServerLevel level, Household h, NamedProxy who) {
+        char part = part(level, who);
+        return part == 'n' && Captured.occupied(h.site) && h.plan.beds().containsKey(who) && Captured.inCell(h.site, beside(h, who)) ? 'e' : part;
+    }
+
     /** Somewhere of the kind they'd be at this time of day, that nobody else has. {@code by}: near there, if there is one near there. */
     @Nullable
     private static HomePlans.Spot pick(ServerLevel level, Household h, NamedProxy who, char part, @Nullable Vec3 by) {
         List<HomePlans.Spot> can = new ArrayList<>();
-        for (HomePlans.Spot s : h.plan.spots()) if (s.suits(who, part) && !taken(h, s, who) && (by == null || near(s.at(), by))) can.add(s);
+        for (HomePlans.Spot s : h.plan.spots()) if (s.suits(who, part) && !taken(h, s, who) && !shut(h, s) && (by == null || near(s.at(), by))) can.add(s);
         return can.isEmpty() ? null : can.get(level.random.nextInt(can.size()));
     }
 
     /** Near enough to talk. */
     private static boolean near(Vec3 a, Vec3 b) {
         return flat(a, b) < 7 && Math.abs(a.y - b.y) < 2;
+    }
+
+    /** In the room they've got somebody locked in. */
+    private static boolean shut(Household h, HomePlans.Spot s) {
+        return Captured.occupied(h.site) && Captured.inCell(h.site, h.site.at(s.at().x, s.at().y, s.at().z));
     }
 
     private static boolean taken(Household h, HomePlans.Spot s, NamedProxy but) {
@@ -373,7 +426,7 @@ public final class Homes extends SavedData {
         }
         if (e.getTarget() != null || e.named().parleying() || e.named().busy()) return;
         if (e.tickCount % 60 == 0) e.heal(1f);
-        char part = part(level, who);
+        char part = part(level, h, who);
         if (a.mode == AtHome.Mode.OUT) {
             walk(level, h, e, a, now);
             return;
@@ -557,9 +610,9 @@ public final class Homes extends SavedData {
             if (kind != null && !t.kind().equals(kind)) continue;
             NamedProxy first = t.who().get(0);
             boolean fits = true;
-            for (NamedProxy n : t.who()) fits &= settled(h, n) && part(level, n) != 'n';
+            for (NamedProxy n : t.who()) fits &= settled(h, n) && part(level, h, n) != 'n';
             if (!fits) continue;
-            char part = part(level, first);
+            char part = part(level, h, first);
             boolean suits = switch (t.kind()) {
                 case "supper" -> part == 's';
                 case "you" -> you != null;
@@ -622,7 +675,7 @@ public final class Homes extends SavedData {
             close &= at != null && at.distanceTo(first) < 7.5 && Math.abs(at.y - first.y) < 2;
         }
         if (close) return true;
-        char part = part(level, who.get(0));
+        char part = part(level, h, who.get(0));
         for (int tries = 0; tries < 8; tries++) {
             HomePlans.Spot a = pick(level, h, who.get(0), part, null);
             if (a == null) return false;
@@ -658,7 +711,7 @@ public final class Homes extends SavedData {
                 if (had != null) a.noticed.remove(p.getUUID());
                 continue;
             }
-            float gain = senses(level, e, p) * (h.alert(now) ? 1.5f : 1f) * (h.talking(e.who()) ? 0.7f : 1f);
+            float gain = Captured.shutIn(p) ? 0f : senses(level, e, p) * (h.alert(now) ? 1.5f : 1f) * (h.talking(e.who()) ? 0.7f : 1f);
             float all = Mth.clamp((had == null ? 0f : had) + (gain > 0.3f ? gain : -1.2f), 0f, SURE);
             add(level, h, e, a, p, all - (had == null ? 0f : had), now);
         }
@@ -716,8 +769,14 @@ public final class Homes extends SavedData {
         float all = Mth.clamp(a.noticed.getOrDefault(p.getUUID(), 0f) + more, 0f, SURE);
         a.noticed.put(p.getUUID(), all);
         if (all < WONDER || more <= 0) return;
+        if (Captured.shutIn(p)) { // (they know who that is. what are they up to in there?)
+            a.noticed.remove(p.getUUID());
+            Captured.heard(p, e, h.site);
+            return;
+        }
         NamedProxy who = e.who();
         if (ProxyEntity.his(p) && !ProxyEntity.grudge(p) || Bonds.holds(p, who)) {
+            if (Captured.held(p)) return; // (they never saw a thing)
             // a friend, or one of his
             if (e.isSleeping() || now < a.nextGreet || !clear(level, e.getEyePosition(), p.getEyePosition(), e)) return;
             a.nextGreet = now + 20 * 600;
@@ -779,7 +838,7 @@ public final class Homes extends SavedData {
         after(e, a, p, now);
         Scenes.say(e, HomePlans.say("caught", e.who(), e.getRandom()), p);
         if (!fresh) return;
-        com.faceless.ai.Events.note(p, "named", "they were caught spying on " + e.who().name + " at the house in the woods where some of your people live");
+        if (!Captured.held(p)) com.faceless.ai.Events.note(p, "named", "they were caught spying on " + e.who().name + " at the house in the woods where some of your people live");
         List<ProxyEntity> others = new ArrayList<>(h.in.values());
         others.remove(e);
         others.sort(java.util.Comparator.comparingDouble(o -> o.distanceToSqr(p)));

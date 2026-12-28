@@ -68,6 +68,7 @@ public final class HauntManager {
         // (his people have minds of their own, whatever he's doing about you)
         Bonds.tick(player, data, now);
         NamedTalk.tick(player, now);
+        if (data.captured.held) return; // (his people have them: he knows where they are, and he's coming)
         if (data.ending.stopsHaunting()) {
             Sanity.quiet(player);
             return;
@@ -907,7 +908,7 @@ public final class HauntManager {
         int run(CommandContext<CommandSourceStack> ctx, ServerPlayer p) throws CommandSyntaxException;
     }
 
-    /** /faceless house &lt;which&gt; | list | talk [kind] | out &lt;errand&gt;: put one of their houses up in front of you; who's in; have them say something, or go out. */
+    /** /faceless house &lt;which&gt; | list | talk [kind] | out &lt;errand&gt; | take | free: put one of their houses up in front of you; who's in; have them say something, or go out; have this player knocked out and locked up in the nearest, or let go. */
     private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> houseArgs() {
         var node = Commands.literal("house").then(Commands.literal("list").executes(ctx -> {
             String all = Homes.describe(ctx.getSource().getServer());
@@ -941,6 +942,15 @@ public final class HauntManager {
                 return 1;
             }));
         }
+        node.then(forPlayer("take", (ctx, p) -> {
+            String said = Captured.takeNow(p);
+            ctx.getSource().sendSuccess(() -> Component.literal(said), true);
+            return 1;
+        })).then(forPlayer("free", (ctx, p) -> {
+            String said = Captured.letGo(p);
+            ctx.getSource().sendSuccess(() -> Component.literal(said), true);
+            return 1;
+        }));
         return node.then(talk).then(out);
     }
 

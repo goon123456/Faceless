@@ -264,6 +264,13 @@ public final class Bonds extends SavedData {
 
     /** One that's after them has heard what they had to say. {@code moved}: how far it got through (-1 to 3). True: it lets them go. */
     static boolean heard(ServerPlayer p, ProxyEntity e, int moved) {
+        if (!through(p, e, moved)) return false;
+        spare(p, e);
+        return true;
+    }
+
+    /** One of them has been told something that might change its mind. True: it has. */
+    static boolean through(ServerPlayer p, ProxyEntity e, int moved) {
         if (!FacelessConfig.bonds() || e.named() == null) return false;
         NamedProxy who = e.who();
         int[] s = sway(p, who);
@@ -282,8 +289,29 @@ public final class Bonds extends SavedData {
             e.named().hesitate(60 + 50 * moved);
             return false;
         }
-        spare(p, e);
         return true;
+    }
+
+    /** It's kept them locked up, and it's letting them out: it won't touch them for a couple of nights, and it'll think about it after. */
+    static void lets(ServerPlayer p, ProxyEntity e) {
+        NamedProxy who = e.who();
+        Bond b = of(p, who);
+        sway(p, who)[0] = 0;
+        b.peaceUntil = now(p) + DAY * 2;
+        b.suspicion++;
+        closer(p, who, b.spared++ == 0 ? 12 : 6, false);
+        changed(p);
+    }
+
+    /** Whoever'd come and get them out of somewhere, and can. */
+    @Nullable
+    static NamedProxy rescuer(ServerPlayer p) {
+        NamedProxy best = null;
+        long now = now(p);
+        for (NamedProxy n : all(p).keySet()) {
+            if (cares(p, n) && free(p, n, now) && (best == null || of(p, n).love && !of(p, best).love || of(p, n).love == of(p, best).love && of(p, n).trust > of(p, best).trust)) best = n;
+        }
+        return best;
     }
 
     /** It stops, and it goes: they're let off, for a couple of nights at least. */
@@ -524,6 +552,7 @@ public final class Bonds extends SavedData {
     // ================================================================ every second
 
     public static void tick(ServerPlayer p, HauntData data, long now) {
+        if (data.captured.held) return; // (see Captured.comeFor)
         if (!FacelessConfig.bonds() || p.isSpectator() || !p.isAlive() || data.forest.active || p.level().dimension() != Level.OVERWORLD) return;
         if (now / 20 % 2 == 0) Scenes.look(p);
         Map<NamedProxy, Bond> mine = all(p);

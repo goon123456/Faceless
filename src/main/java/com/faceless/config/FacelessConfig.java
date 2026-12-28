@@ -25,6 +25,7 @@ public final class FacelessConfig {
     public static final ModConfigSpec.BooleanValue VILLAGER_TALK;
     public static final ModConfigSpec.BooleanValue CORPSES;
     public static final ModConfigSpec.IntValue PARTNER_CHANCE;
+    public static final ModConfigSpec.IntValue CAPTURE_CHANCE;
     public static final ModConfigSpec.BooleanValue NAMED_TALK;
     public static final ModConfigSpec.BooleanValue BONDS;
     public static final ModConfigSpec.IntValue BODY_MINUTES;
@@ -122,6 +123,9 @@ public final class FacelessConfig {
                 .defineInRange("partnerChance", 35, 0, 100);
         NAMED_TALK = b.comment("The named proxies answer when you talk near them, each in their own way (with an AI key, in their own words).")
                 .define("namedTalk", true);
+        CAPTURE_CHANCE = b.comment("How often (percent) his proxies take somebody alive instead of killing them: knocked out, and locked in a room in one of their houses,",
+                        "to get out of before he comes. Only when there's a house near enough. 0: never.")
+                .defineInRange("captureChance", 50, 0, 100);
         BONDS = b.comment("The named proxies (and he himself) can be talked out of killing you, come to care about you, and turn on you if you hurt them.",
                         "Whether that can become a romance is up to the romance setting.")
                 .define("bonds", true);
@@ -190,6 +194,10 @@ public final class FacelessConfig {
 
     public static int partnerChance() {
         return SPEC.isLoaded() ? PARTNER_CHANCE.get() : 35;
+    }
+
+    public static int captureChance() {
+        return SPEC.isLoaded() ? CAPTURE_CHANCE.get() : 50;
     }
 
     /** They can be talked round, and come to care about you (haunt/Bonds, haunt/HisHeart). */

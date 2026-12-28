@@ -82,6 +82,13 @@ public class Faceless {
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Noise::onBreak);
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Homes::onServerTick);
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Homes::onServerStopped);
+        NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Captured::onServerTick);
+        NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Captured::onServerStopped);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGH, com.faceless.haunt.Captured::onDeath); // (before anything's said to have died)
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, com.faceless.haunt.Captured::onDied);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, com.faceless.haunt.Captured::onHurt);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, com.faceless.haunt.Captured::onUse);
+        NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Captured::onRespawn);
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Noise::onUse);
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Noise::onFight);
         NeoForge.EVENT_BUS.addListener(com.faceless.haunt.Proxy::onDeath);
@@ -279,6 +286,8 @@ public class Faceless {
                 (payload, context) -> context.enqueueWork(() -> com.faceless.client.ClientHooks.footage(payload.tree(), payload.seed())));
         registrar.playToClient(com.faceless.network.SleepTapePayload.TYPE, com.faceless.network.SleepTapePayload.CODEC,
                 (payload, context) -> context.enqueueWork(() -> com.faceless.client.ClientHooks.sleepTape(payload.bed(), payload.seed(), payload.which())));
+        registrar.playToClient(com.faceless.network.BoltPayload.TYPE, com.faceless.network.BoltPayload.CODEC,
+                (payload, context) -> context.enqueueWork(() -> com.faceless.client.ClientHooks.bolt(payload.door(), payload.bolted())));
         registrar.playToClient(com.faceless.network.SickPayload.TYPE, com.faceless.network.SickPayload.CODEC,
                 (payload, context) -> context.enqueueWork(() -> com.faceless.client.ClientHooks.sick(payload.what(), payload.ticks())));
         registrar.playToClient(BlackoutPayload.TYPE, BlackoutPayload.CODEC,

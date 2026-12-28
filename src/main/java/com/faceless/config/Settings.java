@@ -38,6 +38,7 @@ public final class Settings {
         o.add(new Opt("partnerChance", "He sends a named proxy along on jobs (%)", FacelessConfig.PARTNER_CHANCE, 0, 100));
         o.add(new Opt("namedTalk", "Named proxies talk back", FacelessConfig.NAMED_TALK, 0, 0));
         o.add(new Opt("bonds", "They can come to care about you", FacelessConfig.BONDS, 0, 0));
+        o.add(new Opt("captureChance", "His proxies take you alive (%)", FacelessConfig.CAPTURE_CHANCE, 0, 100));
         o.add(new Opt("puddles", "Puddles in heavy rain", FacelessConfig.PUDDLES, 0, 0));
         o.add(new Opt("rain", "Rain falls as real drops", FacelessConfig.REAL_RAIN, 0, 0));
         o.add(new Opt("thunder", "Thunder rolls in from far off", FacelessConfig.THUNDER, 0, 0));

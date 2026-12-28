@@ -558,6 +558,7 @@ public final class NamedTalk extends SavedData {
         act(player, e, brought ? a.deeds().stream().filter(d -> !d.act().equals(Deed.GIVE) && !d.act().equals(Deed.FETCH)).toList() : a.deeds(), note);
         if (turn.after() != null) turn.after().run();
         if (hunting && !note && e.getTarget() == player) Bonds.heard(player, e, again ? Math.min(a.moved(), 0) : a.moved());
+        else if (!note && Captured.keeping(player, e)) Captured.said(player, e, again ? Math.min(a.moved(), 0) : a.moved());
         chipIn(player, e, message, a);
     }
 
@@ -640,13 +641,14 @@ public final class NamedTalk extends SavedData {
     static NamedMind.Moment moment(ServerPlayer player, ProxyEntity e, Bonds.Turn turn, @Nullable String plain) {
         Rec r = get(player.getServer()).rec(player.getUUID(), e.who().id);
         HauntData data = player.getData(ModAttachments.HAUNT);
-        NamedMind.Terms terms = e.named().with(player) ? e.named().company() != null ? NamedMind.Terms.COMPANY : NamedMind.Terms.PARTNER : e.getTarget() == player ? NamedMind.Terms.HUNTING
+        NamedMind.Terms terms = e.named().with(player) ? e.named().company() != null ? NamedMind.Terms.COMPANY : NamedMind.Terms.PARTNER : e.getTarget() == player ? NamedMind.Terms.HUNTING : Captured.keeping(player, e) ? NamedMind.Terms.KEEPING
                 : ProxyEntity.his(player) ? NamedMind.Terms.SAME_SIDE : NamedMind.Terms.STRANGER;
         String order = "";
         Proxy.Mission m = Proxy.Mission.byName(data.missionType);
         if (terms == NamedMind.Terms.PARTNER && m != null) {
             order = Proxy.orderFor(data) + (m == Proxy.Mission.CUSTOM ? "" : " (" + data.missionProgress + " of " + data.missionGoal + " done)");
         }
+        if (terms == NamedMind.Terms.KEEPING) order = String.valueOf(Captured.minutesLeft(player));
         long now = now(player);
         // (with plenty to go round, all of what was said; without, the last of it)
         List<String[]> turns = new ArrayList<>(r.turns);
@@ -656,7 +658,7 @@ public final class NamedTalk extends SavedData {
         List<Sights.Sight> sees = Sights.of(e, player);
         List<String> can = new ArrayList<>();
         if (terms == NamedMind.Terms.PARTNER || terms == NamedMind.Terms.COMPANY) can.addAll(Deed.ALL);
-        else if (terms != NamedMind.Terms.HUNTING && mayGoAlong(player, e)) can.addAll(Deed.ALL);
+        else if (terms != NamedMind.Terms.HUNTING && terms != NamedMind.Terms.KEEPING && mayGoAlong(player, e)) can.addAll(Deed.ALL);
         if (terms == NamedMind.Terms.PARTNER) can.remove(Deed.LEAVE); // (he sent them: it isn't up to them)
         List<String> lately = new ArrayList<>();
         for (Lately l : r.lately) if (now - l.at() < 20 * 60 * 8 && now >= l.at()) lately.add(com.faceless.ai.Events.ago(now - l.at()) + ": " + l.what());

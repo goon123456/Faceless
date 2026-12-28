@@ -29,7 +29,14 @@ public final class NamedMind {
     public static final String NONE = "none", WAIT = Deed.WAIT, COME = Deed.COME, FIGHT = Deed.FIGHT;
 
     /** How they come to be standing in front of you. */
-    public enum Terms { PARTNER, HUNTING, SAME_SIDE, STRANGER, COMPANY }
+    public enum Terms {
+        PARTNER, HUNTING, SAME_SIDE, STRANGER, COMPANY, KEEPING;
+
+        /** They could be talked out of what they're doing to you. */
+        boolean against() {
+            return this == HUNTING || this == KEEPING;
+        }
+    }
 
     /** What they know at the moment you speak. {@code turns}: {what you said, what they said (a line for each thing), what they did}. */
     public record Moment(NamedProxy who, String player, Terms terms, String order, boolean waiting, boolean hurt, int regard, int talks,
@@ -280,7 +287,7 @@ public final class NamedMind {
                 .append(m.life().can().isEmpty() ? "" : "\"do\": [{\"act\": \"<one of the above>\", \"what\": \"<or empty>\"}], ")
                 .append("\"remember\": \"<if they just told you something new and lasting about themselves, or promised you something, one short line that starts with 'they', "
                         + "like 'they have a cat called pip'; otherwise empty>\", \"expect\": \"<what they'll most likely do or say next, and what you'll do then; one short sentence>\"");
-        if (hunting && m.heart().doubts() >= 0) {
+        if (m.terms().against() && m.heart().doubts() >= 0) {
             b.append(", \"moved\": <integer -1 to 3: how far what they just said got through to you, going by WHAT COULD GET THROUGH TO YOU. -1: it made you angrier. 0: nothing, "
                     + "and that's most things: threats, excuses, small talk, tricks, anything they've already said, anything they'd say to just anyone. 1: it made you pause (anything honest about one of those things does at least that). "
                     + "2: it touched on what matters to you. 3: it went right to it, and it sounded meant>");
@@ -301,6 +308,11 @@ public final class NamedMind {
                     + (m.heart().doubts() < 0 ? "Nothing they say makes you stop, spare them or make a deal. " : "You're very hard to talk out of it, and you don't "
                     + "make deals. You never say that you'll let them go: that isn't decided yet. ")
                     + "You are in the middle of a fight, so it's a few words at most, said while you come at them, but it still answers what they said.";
+            case KEEPING -> "They are your PRISONER. One of you knocked them out, and they're locked in the back room of the house you live in, with everything they had taken off them. You're on the other side of the door. "
+                    + "He wants them kept, and he's coming to collect them himself in about " + m.order() + " minutes: then they're in his woods, and people don't often come back from there. You know that. "
+                    + "Your job is only to see they stay put and stay alive; you have no quarrel with them of your own. Letting them out would be a real risk: he'd find out in the end, and so would the others. "
+                    + (m.heart().doubts() < 0 ? "Nothing they say makes you open the door." : "You're hard to talk round, but you're a person, and it's a long evening. You never say that you'll let them out, and you never open the door: that isn't decided yet. "
+                    + "Nor do you promise them anything about it.");
             case COMPANY -> "You've come here to see them, because you wanted to. Nobody sent you, and he wouldn't like it."
                     + (m.waiting() ? " They have asked you to wait where you are, and you're waiting." : "");
             case SAME_SIDE -> "They are one of his proxies, like you. You aren't working together today; you've run into each other.";
@@ -315,7 +327,7 @@ public final class NamedMind {
         if (!life.past().isEmpty()) b.append("\nWhat you remember of the two of you: ").append(String.join("; ", life.past())).append('.');
         if (!life.wonder().isEmpty() && m.terms() != Terms.HUNTING) b.append("\nSomething you've been meaning to ask them, if it comes up: ").append(life.wonder());
         if (!m.heart().bond().isEmpty()) b.append("\n\nWHAT THERE IS BETWEEN YOU\n").append(m.heart().bond());
-        if (m.terms() == Terms.HUNTING && m.heart().doubts() >= 0) {
+        if (m.terms().against() && m.heart().doubts() >= 0) {
             b.append("\n\nWHAT COULD GET THROUGH TO YOU (don't tell them this)\n").append(p.about("sway")).append(' ').append(switch (p.about("begging")) {
                 case "works" -> "Honest pleading reaches you a little.";
                 case "worse" -> "Begging irritates you and makes it worse.";
@@ -323,7 +335,7 @@ public final class NamedMind {
             }).append(' ').append(switch (m.heart().doubts()) {
                 case 0 -> "So far they haven't got through to you at all.";
                 case 1 -> "They have already made you hesitate, and you don't like it.";
-                default -> "They've got under your skin. You're close to letting them walk away.";
+                default -> "They've got under your skin. You're close to letting them " + (m.terms() == Terms.KEEPING ? "out." : "walk away.");
             });
         }
         NamedProxy about = isNote(message) ? null : Personas.mentioned(message, who);
@@ -576,7 +588,7 @@ public final class NamedMind {
             // (they won't do any favours for somebody they can't stand)
             if (!deeds.isEmpty() && m.regard() <= -4 && !beside(m)) deeds = List.of();
             topic = deeds.isEmpty() ? topic(m.who(), message) : "yes";
-            if (m.terms() == Terms.HUNTING && m.heart().doubts() >= 0) moved = moved(m, message);
+            if (m.terms().against() && m.heart().doubts() >= 0) moved = moved(m, message);
             if (moved > 0) topic = "doubt";
             else if (m.terms() == Terms.HUNTING && !topic.startsWith("@") && !List.of("rude", "him", "who").contains(topic)) topic = "hunting";
             if (topic.equals("yes?")) topic = m.regard() < -1 || r.nextInt(3) == 0 ? "no" : "yes";

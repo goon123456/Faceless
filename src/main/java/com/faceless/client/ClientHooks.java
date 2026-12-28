@@ -47,6 +47,17 @@ public final class ClientHooks {
         MindClient.play(kind, ticks);
     }
 
+    private static net.minecraft.core.BlockPos bolted;
+
+    /** The door that's bolted against you, or none (see haunt/Captured). */
+    public static void bolt(net.minecraft.core.BlockPos door, boolean on) {
+        bolted = on ? door : null;
+    }
+
+    public static boolean bolted(net.minecraft.core.BlockPos door) {
+        return door.equals(bolted);
+    }
+
     public static void sick(int what, int ticks) {
         StaticEffect.sick(what, ticks);
     }

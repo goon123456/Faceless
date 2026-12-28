@@ -835,6 +835,37 @@ public class FacelessGameTests {
         });
     }
 
+    /** The rooms his people would keep somebody in: a door, room to stand, somewhere for their things, and no other way out. */
+    @GameTest(template = "empty", batch = "cells", timeoutTicks = 400)
+    public static void theBackRoomsAreShut(GameTestHelper helper) {
+        String wrong = com.faceless.haunt.CapturedTests.rooms(helper.getLevel(), helper.absolutePos(new BlockPos(2, 1, 2)).above(60));
+        helper.assertTrue(wrong == null, String.valueOf(wrong));
+        helper.succeed();
+    }
+
+    /** Taken alive: knocked out, locked up, and all the ways it can go from there. */
+    @GameTest(template = "empty", batch = "captured", timeoutTicks = 400)
+    public static void theyTakeYouAlive(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(2, 1, 2)).above(60);
+        ServerPlayer player = survivalPlayer(level, "Taken", at);
+        java.util.function.Consumer<Boolean> hold = on -> {
+            for (int x = -5; x <= 5; x++) for (int z = -5; z <= 5; z++) level.setChunkForced((at.getX() >> 4) + x, (at.getZ() >> 4) + z, on);
+        };
+        hold.accept(true);
+        helper.runAfterDelay(60, () -> {
+            String wrong;
+            try {
+                wrong = com.faceless.haunt.CapturedTests.taken(player, at);
+            } finally {
+                hold.accept(false);
+                level.getServer().getPlayerList().remove(player);
+            }
+            helper.assertTrue(wrong == null, String.valueOf(wrong));
+            helper.succeed();
+        });
+    }
+
     /** The named ones have minds of their own: everyone's written down in full, and you can talk to them. */
     @GameTest(template = "empty", batch = "namedtalk", timeoutTicks = 500)
     public static void namedOnesTalk(GameTestHelper helper) {

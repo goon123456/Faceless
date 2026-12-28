@@ -15,6 +15,11 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.goal.Goal;
+import net.minecraft.core.Direction;
+import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -117,10 +122,11 @@ public final class AtHome {
 
     private void path(ProxyEntity me, Vec3 goal, double speed) {
         double dx = goal.x - me.getX(), dz = goal.z - me.getZ();
-        if (me.getNavigation().isDone() && dx * dx + dz * dz < 2.2 * 2.2 && Math.abs(goal.y - me.getY()) < 1.3) {
-            me.getMoveControl().setWantedPosition(goal.x, goal.y, goal.z, speed); // (a path only goes to the next block to it)
+        if (me.getNavigation().isDone() && Math.abs(goal.y - me.getY()) < 1.3 && (dx * dx + dz * dz < 2.2 * 2.2 || dx * dx + dz * dz < 5 * 5 && clear(me, goal))) {
+            me.getMoveControl().setWantedPosition(goal.x, goal.y, goal.z, speed); // (a path only goes to the next block to it; or, from the edge of a step, nowhere)
         }
         if (me.getNavigation().isDone() || me.tickCount % 40 == 0 && me.position().distanceToSqr(stuckAt) < 0.3) me.getNavigation().moveTo(goal.x, goal.y, goal.z, speed);
+        if (me.horizontalCollision) through(me);
         if (me.tickCount % 10 != 0) return;
         if (me.position().distanceToSqr(stuckAt) > 0.6 * 0.6) {
             stuckAt = me.position();
@@ -128,6 +134,34 @@ public final class AtHome {
         } else if (++stuck > 10) {
             stuck = 0;
             failed++;
+        }
+    }
+
+    /** Nothing in between, at knee height or at their chest. */
+    private static boolean clear(ProxyEntity me, Vec3 goal) {
+        for (double up : new double[]{0.6, 1.4}) {
+            if (me.level().clip(new ClipContext(me.position().add(0, up, 0), goal.add(0, up, 0), ClipContext.Block.COLLIDER, ClipContext.Fluid.ANY, me)).getType() != HitResult.Type.MISS) return false;
+        }
+        return true;
+    }
+
+    /** Caught on the edge of a door that's standing open: over a bit, into the gap. */
+    private static void through(ProxyEntity me) {
+        BlockPos at = me.blockPosition();
+        for (BlockPos p : new BlockPos[]{at, at.north(), at.south(), at.east(), at.west()}) {
+            var s = me.level().getBlockState(p);
+            if (!(s.getBlock() instanceof DoorBlock) || !s.getValue(DoorBlock.OPEN)) continue;
+            // (the door's flat against one side of the way through, which goes the way it faces)
+            var gap = s.getCollisionShape(me.level(), p);
+            if (gap.isEmpty()) continue;
+            boolean along = s.getValue(DoorBlock.FACING).getAxis() == Direction.Axis.X;
+            var b = gap.bounds();
+            double low = along ? b.minZ : b.minX, high = along ? b.maxZ : b.maxX;
+            double want = (along ? p.getZ() : p.getX()) + (low > 0.5 ? low / 2 : (1 + high) / 2), off = want - (along ? me.getZ() : me.getX());
+            if (Math.abs(off) < 0.02 || Math.abs(off) > 1.1) continue;
+            double step = Mth.clamp(off, -0.08, 0.08);
+            me.move(MoverType.SELF, along ? new Vec3(0, 0, step) : new Vec3(step, 0, 0));
+            return;
         }
     }
 

@@ -269,6 +269,7 @@ public class ProxyEntity extends Monster {
         if (named != null && named.tame()) return named.company() == null && named.quarry(p) && !his(p); // (on a job with one of his: nobody but who they were sent for)
         if (named != null && named.home() != null && !named.home().after(p)) return false; // (at home, with no idea anybody's there)
         if (com.faceless.haunt.Bonds.holds(p, who())) return false; // (not that one. not any more, or not tonight)
+        if (com.faceless.haunt.Captured.held(p) && (com.faceless.haunt.Captured.shutIn(p) || named == null || named.home() == null)) return false; // (they've got that one already)
         return !his(p) || grudge(p);
     }
 

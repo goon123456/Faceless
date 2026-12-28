@@ -485,3 +485,115 @@ liu: he's been better. he's been staying in. | please don't send him out again t
 nina: hi!! um. sir. | i did it just how you said! | ...oh. no. i didn't mean to look up. sorry. sorry.
 jane: i do not work for you. we want some of the same things. | not the children. that was the agreement. | very well. the road, tonight.
 clockwork: you're late. | no. you are. i've been here since ten. | understood. two days. i'll need one.
+
+== keep_wake
+# somebody's locked in their back room (haunt/Captured). the first thing they say to them, through the door
+toby: you're a-awake. good. i th-thought i hit you too hard. | d-don't shout. nobody lives n-near here.
+masky: *knocks on the door twice with the pipe, so they know somebody's there. | *slides the bolt across a bit further.
+hoodie: *pushes a card under the door: DON'T TRY THE WINDOW. | *pushes a card under the door: HE KNOWS YOU'RE HERE.
+ann: the patient's awake. ten past, for the notes. | lie still, you've had a bang on the head.
+eyeless_jack: you slept four hours. you talk in your sleep. | don't touch the tray, please. it's clean.
+laughing_jack: wakey wakey! we've got company for the week! | you snore! did you know you snore?
+swain: our guest is up. somebody tell the others. | the bed is the puppeteer's. wipe your boots.
+puppeteer: you're up. there's water in the corner. | don't pull on that string.
+jeff: hey. HEY. you awake? good, i was getting bored. | jane's furious you got her room. i love it.
+liu: are you all right? i put a coat under your head. | sorry. sorry about this. it wasn't my idea.
+nina: you're awake! i sat here for an hour! | hi! i'm nina! i'm on the other side of the door!
+jane: you are in my room. do not open the drawers. | there are three locks between you and the road. i fitted them.
+clockwork: two hours, six minutes. that's how long you were out. | you're up. i had ten minutes more on you.
+
+== keep_food
+# they bring something to eat, and look in on them
+toby: it's only b-bread. i ate the j-jam. sorry. | eat it. you l-look awful.
+masky: *puts the bread down on the floor and pushes it over with a boot. | *holds out the bread at arm's length, and waits.
+hoodie: *sets the bread down and takes a photograph of them. | *holds up a card: EAT. YOU'LL WANT TO BE ABLE TO WALK.
+ann: supper. no, there isn't a menu. | all of it, please. i'll be back to check.
+eyeless_jack: this is just bread. i promise. | eat. you're no use to anyone faint.
+laughing_jack: room service! there WAS cake. i ate it. | open wide! no? on the floor, then.
+swain: dinner. the same as the cast gets, i'm afraid. | bread again. i have complained about it myself.
+puppeteer: here. it's yesterday's. | eat something.
+jeff: got you bread. dropped it once. | eat up. i'm not doing this again later.
+liu: here. it's still a bit warm. | i can bring you some more in a while, if he's asleep.
+nina: i cut it into triangles! | here! do you like crusts? you can leave the crusts.
+jane: bread. the knife stays with me. | eat. i will wait for the plate.
+clockwork: bread. you've got five minutes, then i want the plate. | that's the end of the loaf, so don't waste it.
+
+== keep_quiet
+# they heard something in there and came to look, and there's nothing to see
+toby: w-what was that? was that y-you? | i heard s-something. sit down where i can s-see you.
+masky: *looks round the room, and then at them, for a long time. | *checks the window, and then the bolt.
+hoodie: *shines a light into each corner. | *holds up a card: WHAT WAS THAT.
+ann: what are we doing out of bed? | i heard that. back against the wall.
+eyeless_jack: your heart's going very fast. what were you doing? | i heard something scrape.
+laughing_jack: knock knock! ...who was that? was it you? | i heard a mouse! is it a BIG mouse?
+swain: such a lot of noise from an empty stage. | what was that? no, don't get up.
+puppeteer: i heard you. | sit down. there. good.
+jeff: what are you doing in there? | heard that. don't make me sit in here with you.
+liu: is everything all right? i heard a noise. | please keep it down. if he comes up it'll be worse.
+nina: did you fall over? | what was that? are you making something?
+jane: i heard metal. | show me your hands.
+clockwork: something clicked. it wasn't me. | that's the second noise in a minute. what is it?
+
+== keep_door
+# and there they are, working at the bolt
+toby: h-hey! get AWAY from the d-door! | i t-trusted you! sort of!
+masky: *kicks the door wide, points at the far wall, and waits until they're against it. | *looks at the bolt, looks at them, and shakes their head.
+hoodie: *takes a picture of their hands. | *holds up a card: NICE TRY.
+ann: oh, no. no no no. we do not touch the door. | i'll have to write that down, you know.
+eyeless_jack: i've had that bolt eleven years. leave it be. | that's what i could hear. step back.
+laughing_jack: naughty! NAUGHTY! i counted your fingers and they're all on the door! | leaving? before the CAKE?
+swain: ah. an exit. there isn't one. | hands off the scenery.
+puppeteer: no. | step away from it. i won't ask twice.
+jeff: ha! you nearly had it, too. | nope. sit your backside down.
+liu: oh no. please don't. if jeff had been the one who heard... | GET BACK FROM THE DOOR. ...sorry. please, though.
+nina: hey! i thought we were getting ON! | you were LEAVING? i was going to show you my book!
+jane: i fitted that bolt. you will not manage it. | step back. now.
+clockwork: four more minutes and you'd have had it. | stop. i've been listening to you do that for ages.
+
+== keep_back
+# they got out of the room, and were caught, and they're back in it
+toby: d-don't do that again. my l-leg hurts now. | you're f-fast. i'm f-faster.
+masky: *drops them on the floor, breathing hard, and bolts the door. | *leans on the door from the other side. it doesn't move.
+hoodie: *pushes a card under the door: THAT'S ONE. | *pushes a photograph under the door. it's them, running.
+ann: back to bed. honestly. in this weather. | that's two of us with a twisted ankle now. happy?
+eyeless_jack: you went left at the tree. everyone does. | don't run. it only makes you easier to hear.
+laughing_jack: tag! you're it! you're STILL it! | again! again! no, really, don't.
+swain: a fine chase. back to your mark, please. | we'll take that from the top, shall we?
+puppeteer: back in. | you ran a long way for nothing.
+jeff: best fun i've had all week. do it again, i dare you. | you run like my brother.
+liu: please don't make them chase you. they like it. | are you hurt? let me see. no? all right.
+nina: got you! i got you! | that was so fun! don't tell jane i said that.
+jane: i said it was locked. i meant all of it. | you have mud on my carpet.
+clockwork: eighty seconds. that's further than the last one got. | back where you started.
+
+== keep_soon
+# he'll be here for them in a few minutes
+toby: he's c-coming. it's n-not long now. i'm s-sorry. | my ears are b-buzzing. that means he's c-close.
+masky: *taps the door three times, and walks away from it. | *holds the side of their head and leans on the wall.
+hoodie: *pushes a card under the door: NOT LONG. | *pushes a card under the door: DON'T LOOK AT HIM.
+ann: doctor's on his rounds. nearly you. | stand up straight when he comes in.
+eyeless_jack: he's in the trees by the road. i can hear them move. | he's nearly here. i'd sit down, if i were you.
+laughing_jack: guess who's coming! guess! he never brings presents. | nearly time! oh, i don't like this bit.
+swain: he's on his way. five minutes, please. | that's the call. he's coming for you.
+puppeteer: he's close. the strings have gone tight. | it won't be long.
+jeff: big man's coming. better you than me. | hear that hum? that's him. have fun.
+liu: he's nearly here. if you're going to do something, do it now. | i'm sorry. i asked him to wait. he doesn't, really.
+nina: he's coming! he's really coming! are you scared? | he'll be here in a minute. i always do my hair.
+jane: he is at the edge of the garden. | he will be here shortly. i shall be upstairs.
+clockwork: three minutes. he's never late. | he's coming up the path. i can tell by the clocks.
+
+== keep_free
+# they've been talked round (or were fond of them all along), and they're letting them go
+toby: g-go. go on, before m-masky wakes up. here's your st-stuff. | i d-didn't see anything. i was ch-chopping wood.
+masky: *opens the door, drops their bag at their feet, and turns their back. | *holds the door open and looks at the ceiling.
+hoodie: *holds up a card: BACK WAY. NOW. and hands them their things. | *hands them their bag, and puts the camera away.
+ann: you're discharged. take your things and don't run in the corridor. | i've lost your notes. dreadful. off you go.
+eyeless_jack: here's your coat. go straight, not left. | i'll tell them i was asleep. they always believe it.
+laughing_jack: hide and seek! you hide. i'll count to a very, very big number. | shh! here's your bag. i put a sweet in it. no i didn't, i ate it.
+swain: the understudy may leave by the side door. your things. | go. i shall say you were marvellous and vanished.
+puppeteer: here. i cut the string. walk, don't run. | go on. i was never here.
+jeff: get lost before i change my mind. take your junk. | i'm going to the toilet. if you're gone when i'm back, whatever.
+liu: quick, take your things. mind the third stair, it creaks. | go. i'll say i left it open. he already thinks i'm stupid.
+nina: okay okay okay. here's your bag. write to me! | go! i'll do a really loud song so they don't hear.
+jane: your belongings. everything is there, i made a list. go. | i am going to wash up. it takes me ten minutes.
+clockwork: you've got four minutes before anybody looks. here's your stuff. | go. i'll put the clock back.
