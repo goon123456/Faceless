@@ -44,6 +44,8 @@ MATS = {
     'steel_rust': Mat('#7d7a76', 12, 0.25, speck=0.12, speck_col='#7a3f1e'), 'red_plastic': Mat('#b3261e', 8, 0.25),
     'paper_label': Mat('#e9e2cf', 6, 0.1), 'leather': Mat('#5a3a22', 10, 0.35), 'pages': Mat('#e7dcc0', 5, 0.05, grain='h'),
     'cork': Mat('#a27b4f', 14, 0.2, speck=0.15, speck_col='#7a5634'), 'glass': Mat('#c8dccc', 6, 0.25, alpha=110),
+    'herb_water': Mat('#7ea48e', 10, 0.2, alpha=170),
+    'tonic': Mat('#5e4e1c', 9, 0.25, alpha=235),
     'blood': Mat('#5e0a0a', 8, 0.2, alpha=235), 'ink': Mat('#0d0b10', 4, 0.2, alpha=235), 'carton': Mat('#2f5f9e', 8, 0.25),
     'white': Mat('#e8e8e2', 5, 0.12), 'charcoal': Mat('#1b1b1d', 10, 0.1, speck=0.1, speck_col='#3a3a3e'),
     'incense': Mat('#7a4e33', 10, 0.1), 'incense_tip': Mat('#3a2b22', 8, 0.1), 'thread': Mat('#9c1f1f', 8, 0.2),
@@ -74,6 +76,15 @@ def salt_label(d, x, y, w, h):
     d.rectangle([x, y + h // 3, x + w - 1, y + 2 * h // 3], fill=(232, 232, 226, 255)); d.text((x + 1, y + h // 3), 'SALT', fill=(47, 95, 158, 255))
 def blood_label(d, x, y, w, h):
     d.rectangle([x + 1, y + h // 3, x + w - 2, y + 2 * h // 3], fill=(200, 188, 160, 255)); d.line([(x + 2, y + h // 2), (x + w - 3, y + h // 2)], fill=(90, 20, 20, 255))
+def herbs(d, x, y, w, h):
+    # leaves on a stalk, a yellow head, a red petal and a bit of brown cap, floating in it
+    sx = x + w // 3
+    d.line([(sx, y + h - 2), (sx, y + 3)], fill=(58, 104, 34, 255))
+    for i in range(3, h - 2, 3): d.line([(sx - 2, y + i), (sx - 1, y + i + 1)], fill=(86, 144, 48, 255)); d.line([(sx + 1, y + i + 1), (sx + 2, y + i)], fill=(86, 144, 48, 255))
+    fx = x + 2 * w // 3
+    d.rectangle([fx, y + 1, fx + 2, y + 3], fill=(240, 200, 40, 255)); d.point((fx + 1, y + 2), fill=(200, 140, 24, 255))
+    d.rectangle([fx - 1, y + h // 2, fx, y + h // 2 + 1], fill=(190, 40, 34, 255))
+    d.rectangle([fx - 1, y + h - 3, fx + 2, y + h - 2], fill=(134, 98, 70, 255))
 def ptt(d, x, y, w, h):
     d.rectangle([x, y + h // 3, x + w - 1, y + h // 3 + 5], fill=(170, 90, 30, 255))
 def buttons(d, x, y, w, h):
@@ -153,7 +164,7 @@ def item(name, icon_tex=None):
     json.dump({'parent': 'minecraft:item/generated', 'textures': {'layer0': icon_tex or 'faceless:item/%s' % name}},
               open(os.path.join(ROOT, 'models', 'item', '%s_icon.json' % name), 'w'), indent=1)
     path = os.path.join(ROOT, 'models', 'item', '%s.json' % name)
-    old = json.load(open(path))
+    old = json.load(open(path)) if os.path.exists(path) else {}
     m = {'loader': 'neoforge:separate_transforms', 'gui_light': 'front', 'base': {'parent': 'faceless:item/%s_3d' % name},
          'perspectives': {'gui': {'parent': icon}}}
     if 'overrides' in old: m['overrides'] = old['overrides']
@@ -206,7 +217,7 @@ def journal():
 def bottle(name, fill):
     m = Model(name)
     m.box((6, 1, 6), (10, 8, 10), 'glass', decals={'north': blood_label} if fill == 'blood' else {}, name='glass')
-    m.box((6.5, 1.3, 6.5), (9.5, 6.5 if fill == 'blood' else 7, 9.5), fill, name='inside')
+    m.box((6.5, 1.3, 6.5), (9.5, 6.5 if fill == 'blood' else 7, 9.5), fill, decals={'*': herbs} if fill == 'herb_water' else {}, name='inside')
     m.box((7, 8, 7), (9, 10.5, 9), 'glass', name='neck')
     m.box((7.3, 8, 7.3), (8.7, 9.6, 8.7), fill, name='neck inside')
     m.box((6.8, 10.5, 6.8), (9.2, 12, 9.2), 'cork', name='cork')
@@ -506,6 +517,7 @@ def tape():
 
 if __name__ == '__main__':
     walkie(); battery(); flare(); journal(); bottle('blood_bottle', 'blood'); bottle('black_bottle', 'ink')
+    bottle('herb_bottle', 'herb_water'); bottle('bitter_tonic', 'tonic')
     salt(); incense(); charcoal(); meat_hook()
     radio(); stick_totem(); blood_bucket()
     # the totem in the hand is the 3D one too, its flat picture in the inventory

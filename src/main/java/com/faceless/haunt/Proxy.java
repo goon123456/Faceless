@@ -210,6 +210,7 @@ public final class Proxy {
 
     public static void become(ServerPlayer player, HauntData data, long now) {
         data.proxy = true;
+        data.exposure = 0f; // (from now on it's for failing him)
         data.hasPage = false;
         PageManager.forget(player, data);
         Him.whisper(player, "good. you work for me now.");
@@ -769,7 +770,7 @@ public final class Proxy {
                 default -> "You've failed him three times. Once more and he kills you, and you're no longer his.";
             });
         }
-        if (Sickness.sick(data)) sb.append("\n\nYou are sick. You failed him. Finish his work and it eases.");
+        if (Sickness.sick(data)) sb.append("\n\nYou are sick. Finish his work and it eases. A bitter tonic holds it back for a while: dandelion, a wild flower and a brown mushroom in a bottle of water, boiled over a fire.");
         String thirst = Thirst.journal(data, now);
         if (!thirst.isEmpty()) sb.append("\n\n").append(thirst);
         return sb.toString();

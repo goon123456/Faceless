@@ -56,6 +56,7 @@ public final class HauntManager {
             Sickness.tick(player, data, now);
             Thirst.tick(player, data, now);
         }
+        if (!data.proxy && (data.sickStage > 0 || data.fever > 0f)) Sickness.tick(player, data, now); // (anyone can catch it; it follows them anywhere)
         if (data.firstTick < 0) data.firstTick = now;
         Deals.tick(player, data, now);
         Habits.tick(player, data, now); // he's always learning where you go
@@ -99,6 +100,7 @@ public final class HauntManager {
         Company.splitUp(player, data, now, stage);
         Dread.tick(player, data, stage, now);
         Sanity.tick(player, data, now, stage);
+        Sickness.exposed(player, data, now, stage);
         Noise.tick(player, data, stage, now);
         Butcher.tick(player, data, stage, now);
         Notes.tick(player, data, stage, now);

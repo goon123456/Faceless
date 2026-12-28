@@ -91,6 +91,8 @@ public class HauntData implements INBTSerializable<CompoundTag> {
     /** His sickness (see Sickness): how bad (0 well, up to 3), when it next eases a stage, and how long a drink of blood keeps it quiet. */
     public int sickStage;
     public long sickUntil, sickCalmUntil;
+    /** How much of it an ordinary player has taken in (100: a stage worse), and how hot their fever is now (not saved). */
+    public float exposure, fever;
     /** When they last poured blood out for him (not a proxy: it only pleases him so often). */
     public long lastOffering;
     /** Blood as a drug, for his proxies (see Thirst): their last drink, how much is in them, how used to it they are. */
@@ -272,6 +274,7 @@ public class HauntData implements INBTSerializable<CompoundTag> {
         px.putLong("sickUntil", sickUntil);
         px.putInt("sickStage", sickStage);
         px.putLong("sickCalm", sickCalmUntil);
+        px.putFloat("exposure", exposure);
         px.putLong("lastOffering", lastOffering);
         CompoundTag thirst = new CompoundTag();
         thirst.putLong("last", lastBlood);
@@ -424,6 +427,7 @@ public class HauntData implements INBTSerializable<CompoundTag> {
         // (from before the sickness had stages: sick is the first one)
         sickStage = px.contains("sickStage") ? px.getInt("sickStage") : sickUntil > 0 ? 1 : 0;
         sickCalmUntil = px.getLong("sickCalm");
+        exposure = px.getFloat("exposure");
         lastOffering = px.getLong("lastOffering");
         CompoundTag thirst = px.getCompound("thirst");
         lastBlood = thirst.getLong("last");

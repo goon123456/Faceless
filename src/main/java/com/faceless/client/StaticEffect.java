@@ -61,7 +61,7 @@ public final class StaticEffect {
     /** Ticks until the hiss is tried again, if it couldn't be played (its volume's all the way down). */
     private static int hissWait;
 
-    /** From the sickness packet: 0 a cough, 1 static for {@code ticks}, 2 shaking hands for {@code ticks}. */
+    /** From the sickness packet: 0 a cough, 1 static for {@code ticks}, 2 shaking hands for {@code ticks}, 3 a fever this hot (0..100). */
     public static void sick(int what, int ticks) {
         switch (what) {
             case 0 -> coughAge = 0;
@@ -70,6 +70,7 @@ public final class StaticEffect {
                 if (tremorTicks <= 0) tremorAge = 0;
                 tremorTicks = Math.max(tremorTicks, ticks);
             }
+            case 3 -> Fever.set(ticks);
             default -> {}
         }
     }

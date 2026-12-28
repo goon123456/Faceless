@@ -44,6 +44,9 @@ public final class ModItems {
      */
     public static final DeferredItem<com.faceless.item.BlackBottleItem> BLACK_BOTTLE = ITEMS.register("black_bottle",
             () -> new com.faceless.item.BlackBottleItem(new Item.Properties().stacksTo(16)));
+    /** Plants in a bottle of water, not boiled yet; and boiled: a bitter tonic, which holds his sickness back a while (see haunt/Sickness). */
+    public static final DeferredItem<Item> HERB_BOTTLE = ITEMS.register("herb_bottle", () -> new com.faceless.item.HerbBottleItem(new Item.Properties().stacksTo(16)));
+    public static final DeferredItem<Item> BITTER_TONIC = ITEMS.register("bitter_tonic", () -> new com.faceless.item.TonicItem(new Item.Properties().stacksTo(16)));
     /** Incense, for a burner (see block/IncenseBurnerBlock): it keeps him off for a while. */
     public static final DeferredItem<Item> INCENSE = ITEMS.register("incense", () -> new Item(new Item.Properties()));
     public static final DeferredItem<Item> VILLAGER_MASK = ITEMS.register("villager_mask", () -> new Item(new Item.Properties().stacksTo(1)));

@@ -1,5 +1,6 @@
 package com.faceless;
 
+import java.util.List;
 import com.faceless.ai.FallbackReplies;
 import com.faceless.haunt.Correspondence;
 import com.faceless.haunt.Ending;
@@ -4929,5 +4930,121 @@ public class FacelessGameTests {
         for (int k = 0; k < 40; k++) last.tick(level);
         helper.assertTrue(!last.asleep() && last.footprint()[1] < was - 1, "the ground gone, it falls: " + (last.footprint()[1] - was));
         helper.succeed();
+    }
+
+    /**
+     * Anyone can catch his sickness, slowly: near him, looking at him, with his pages on them. It brings a fever that water
+     * cools and fire feeds. A tonic brewed from plants holds it back without curing it. Whoever he won't harm only ever
+     * gets the first stage of it (his favorite here).
+     */
+    @GameTest(template = "empty", batch = "sickness", timeoutTicks = 200)
+    public static void sicknessIsCaughtAndHeldBack(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos c = helper.absolutePos(new BlockPos(1, 1, 1)).offset(-1500, 0, 900);
+        whenReady(helper, c, 10, () -> {
+            for (BlockPos q : BlockPos.betweenClosed(c.offset(-10, -1, -10), c.offset(10, 5, 10))) {
+                level.setBlock(q, q.getY() == c.getY() - 1 ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
+            }
+            ServerPlayer player = survivalPlayer(level, "Feverish", c);
+            var data = player.getData(com.faceless.registry.ModAttachments.HAUNT);
+            long now = level.getServer().overworld().getGameTime();
+            // ---- catching it
+            data.pagesCollected = 0;
+            float away = com.faceless.haunt.Sickness.intake(player, data, 2);
+            data.pagesCollected = 8;
+            float pages = com.faceless.haunt.Sickness.intake(player, data, 2);
+            helper.assertTrue(pages > away && com.faceless.haunt.Sickness.intake(player, data, 0) == 0f, "his pages carry it, and nobody catches it before he's noticed them");
+            data.pagesCollected = 0;
+            var him = com.faceless.registry.ModEntities.FACELESS.get().create(level);
+            him.moveTo(c.getX() + 0.5, c.getY(), c.getZ() + 8.5, 180f, 0f);
+            him.init(player, 2);
+            level.addFreshEntity(him);
+            float near = com.faceless.haunt.Sickness.intake(player, data, 2);
+            him.discard();
+            helper.assertTrue(near >= away + 0.29f, "being near him's worse: " + near);
+            data.exposure = 10f;
+            com.faceless.haunt.Sickness.exposed(player, data, now, 2);
+            helper.assertTrue(data.exposure < 10f && data.sickStage == 0, "away from him it wears off");
+            data.exposure = 99.99f;
+            data.pagesCollected = 8;
+            com.faceless.haunt.Sickness.exposed(player, data, now, 2);
+            helper.assertTrue(data.sickStage == 1 && !data.proxy && data.exposure == 40f && player.hasEffect(com.faceless.registry.ModEffects.SICKNESS), "enough of it, and they're sick: " + data.sickStage);
+            var loaded = new com.faceless.haunt.HauntData();
+            loaded.deserializeNBT(level.registryAccess(), data.serializeNBT(level.registryAccess()));
+            helper.assertTrue(loaded.exposure == 40f && loaded.sickStage == 1, "and it's saved");
+            // ---- the fever
+            float one = com.faceless.haunt.Symptoms.heat(player, 1, false), three = com.faceless.haunt.Symptoms.heat(player, 3, false);
+            helper.assertTrue(one > 0 && three > one && com.faceless.haunt.Symptoms.heat(player, 0, false) == 0f && com.faceless.haunt.Symptoms.heat(player, 3, true) < one,
+                    "hotter the worse it is, and a tonic brings it down: " + one + ", " + three);
+            level.setBlock(c.offset(2, 0, 0), Blocks.CAMPFIRE.defaultBlockState(), 2);
+            helper.assertTrue(com.faceless.haunt.Symptoms.heat(player, 1, false) > one, "a fire makes it worse");
+            level.setBlock(c.offset(2, 0, 0), Blocks.CAMPFIRE.defaultBlockState().setValue(net.minecraft.world.level.block.CampfireBlock.LIT, false), 2);
+            helper.assertTrue(com.faceless.haunt.Symptoms.heat(player, 1, false) == one, "but not one that's out");
+            float hunger = player.getFoodData().getExhaustionLevel();
+            data.sickStage = 3;
+            data.sickUntil = now + 10000;
+            for (int i = 0; i < 30; i++) com.faceless.haunt.Sickness.tick(player, data, now);
+            helper.assertTrue(data.fever > 55f && player.getFoodData().getExhaustionLevel() > hunger, "it climbs, and it makes them hungry: " + data.fever);
+            com.faceless.haunt.Symptoms.badNight(player, data, now);
+            helper.assertTrue(player.hasEffect(net.minecraft.world.effect.MobEffects.DIG_SLOWDOWN), "a night's sleep leaves them tired");
+            // ---- the tonic
+            helper.assertTrue(com.faceless.haunt.Symptoms.sleepsBadly(player, data, now), "that sick, sleep does no good");
+            ItemStack left = new ItemStack(com.faceless.registry.ModItems.BITTER_TONIC.get()).finishUsingItem(level, player);
+            helper.assertTrue(data.sickStage == 3 && data.sickCalmUntil == now + com.faceless.haunt.Sickness.TONIC && left.is(Items.GLASS_BOTTLE), "held back, not cured, and the bottle's left");
+            helper.assertTrue(!com.faceless.haunt.Symptoms.sleepsBadly(player, data, now), "with a tonic in them they sleep through");
+            player.removeEffect(net.minecraft.world.effect.MobEffects.DIG_SLOWDOWN);
+            helper.assertTrue(!com.faceless.haunt.Symptoms.badNight(player, data, now) && !player.hasEffect(net.minecraft.world.effect.MobEffects.DIG_SLOWDOWN), "and wake up rested");
+            for (int i = 0; i < 30; i++) com.faceless.haunt.Sickness.tick(player, data, now);
+            helper.assertTrue(data.fever < 30f, "and the fever's down: " + data.fever);
+            com.faceless.haunt.Sickness.cure(player, data);
+            helper.assertTrue(data.fever == 0f && data.exposure == 0f && !player.hasEffect(com.faceless.registry.ModEffects.SICKNESS), "cured is cured");
+            // ---- how it's made
+            ItemStack water = net.minecraft.world.item.alchemy.PotionContents.createItemStack(Items.POTION, net.minecraft.world.item.alchemy.Potions.WATER);
+            ItemStack other = net.minecraft.world.item.alchemy.PotionContents.createItemStack(Items.POTION, net.minecraft.world.item.alchemy.Potions.HEALING);
+            for (ItemStack bottle : List.of(water, other)) {
+                var grid = net.minecraft.world.item.crafting.CraftingInput.of(2, 2, List.of(new ItemStack(Items.BROWN_MUSHROOM), bottle, new ItemStack(Items.POPPY), new ItemStack(Items.DANDELION)));
+                var made = level.getRecipeManager().getRecipeFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING, grid, level);
+                helper.assertTrue(made.isPresent() == (bottle == water) && (made.isEmpty() || made.get().value().assemble(grid, level.registryAccess()).is(com.faceless.registry.ModItems.HERB_BOTTLE.get())),
+                        "dandelion, a flower and a mushroom in water (and only water)");
+            }
+            var herbs = new net.minecraft.world.item.crafting.SingleRecipeInput(new ItemStack(com.faceless.registry.ModItems.HERB_BOTTLE.get()));
+            for (var type : List.of(net.minecraft.world.item.crafting.RecipeType.CAMPFIRE_COOKING, net.minecraft.world.item.crafting.RecipeType.SMELTING, net.minecraft.world.item.crafting.RecipeType.SMOKING)) {
+                var boiled = level.getRecipeManager().getRecipeFor(type, herbs, level);
+                helper.assertTrue(boiled.isPresent() && boiled.get().value().getResultItem(level.registryAccess()).is(com.faceless.registry.ModItems.BITTER_TONIC.get()), "boiled, it's a tonic: " + type);
+            }
+            level.getServer().getPlayerList().remove(player);
+            for (BlockPos q : BlockPos.betweenClosed(c.offset(-10, -1, -10), c.offset(10, 5, 10))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
+            helper.succeed();
+        });
+    }
+
+    /** Sick enough, they wake up standing outside, on safe ground, facing a tree; and never where there's no tree to face. Nothing in the world is changed. */
+    @GameTest(template = "empty", batch = "sleepwalk", timeoutTicks = 260)
+    public static void theyWakeUpFacingTheTrees(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos c = helper.absolutePos(new BlockPos(1, 1, 1)).offset(1500, 0, 900);
+        whenReady(helper, c, 40, 200, () -> {
+            var ground = BlockPos.betweenClosed(c.offset(-26, -1, -26), c.offset(26, -1, 26));
+            for (BlockPos q : ground) level.setBlock(q, Blocks.GRASS_BLOCK.defaultBlockState(), 2);
+            ServerPlayer player = survivalPlayer(level, "Walker", c);
+            helper.assertTrue(!com.faceless.haunt.Symptoms.sleepwalk(player) && player.blockPosition().equals(c), "no trees: they stay in bed");
+            List<BlockPos> trees = List.of(c.offset(17, 0, 0), c.offset(-17, 0, 0), c.offset(0, 0, 17), c.offset(0, 0, -17));
+            for (BlockPos t : trees) {
+                for (int y = 0; y < 5; y++) level.setBlock(t.above(y), Blocks.OAK_LOG.defaultBlockState(), 2);
+                level.setBlock(t.above(5), Blocks.OAK_LEAVES.defaultBlockState(), 2);
+            }
+            helper.assertTrue(com.faceless.haunt.Symptoms.sleepwalk(player), "with trees, they get up");
+            double far = Math.sqrt(player.blockPosition().distSqr(c));
+            BlockPos nearest = trees.stream().min(java.util.Comparator.comparingDouble(t -> t.distSqr(player.blockPosition()))).get();
+            var to = net.minecraft.world.phys.Vec3.atBottomCenterOf(nearest).subtract(player.position()).multiply(1, 0, 1).normalize();
+            helper.assertTrue(far >= 9 && player.getY() == c.getY() && level.getBlockState(player.blockPosition().below()).is(Blocks.GRASS_BLOCK), "standing outside: " + far);
+            helper.assertTrue(player.getViewVector(1f).dot(to) > 0.98, "facing the tree");
+            for (BlockPos q : BlockPos.betweenClosed(c.offset(-26, -1, -26), c.offset(26, 6, 26))) {
+                if (q.getY() == c.getY() - 1) helper.assertTrue(level.getBlockState(q).is(Blocks.GRASS_BLOCK), "the ground's as it was");
+                level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
+            }
+            level.getServer().getPlayerList().remove(player);
+            helper.succeed();
+        });
     }
 }

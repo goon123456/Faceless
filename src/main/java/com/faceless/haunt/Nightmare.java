@@ -34,6 +34,7 @@ public final class Nightmare {
         if (!(event.getEntity() instanceof ServerPlayer player) || !player.isSleepingLongEnough()) return;
         HauntData data = player.getData(ModAttachments.HAUNT);
         long now = player.getServer().overworld().getGameTime();
+        if (Symptoms.badNight(player, data, now)) return;
         if (!eligible(player, data, now) || now < data.nextNightmare || player.getRandom().nextInt(3) != 0) return;
         Correspondence.later(player, 10, p -> {
             HauntData d = p.getData(ModAttachments.HAUNT);

@@ -92,6 +92,7 @@ public final class Sanity {
     public static void onWake(PlayerWakeUpEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer p) || !p.isSleepingLongEnough()) return;
         HauntData d = p.getData(com.faceless.registry.ModAttachments.HAUNT);
+        if (Symptoms.sleepsBadly(p, d, p.getServer().overworld().getGameTime())) return; // (not in a fever, it doesn't)
         d.sanity = Math.min(100f, d.sanity + 30f);
     }
 

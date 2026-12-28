@@ -145,6 +145,10 @@ public class FacelessClient {
         NeoForge.EVENT_BUS.addListener(NightmareClient::onFogColor);
         NeoForge.EVENT_BUS.addListener(NightmareClient::onClientTick);
 
+        NeoForge.EVENT_BUS.addListener(Fever::onClientTick);
+        NeoForge.EVENT_BUS.addListener(Fever::onCameraAngles);
+        NeoForge.EVENT_BUS.addListener(Fever::onComputeFov);
+        NeoForge.EVENT_BUS.addListener(Fever::onLoggingOut);
         NeoForge.EVENT_BUS.addListener(StaticEffect::onClientTick);
         NeoForge.EVENT_BUS.addListener(ScareClient::onClientTick);
         NeoForge.EVENT_BUS.addListener(StaticEffect::onCameraAngles);
@@ -215,6 +219,7 @@ public class FacelessClient {
         event.registerBelowAll(Faceless.id("frost"), Ambience::render);
         event.registerBelowAll(Faceless.id("rain_on_glass"), Weather::render);
         event.registerAboveAll(Faceless.id("flicker"), MindClient::render);
+        event.registerBelowAll(Faceless.id("fever"), Fever::render);
         event.registerAboveAll(Faceless.id("madness"), Hallucinations::render);
         event.registerAboveAll(Faceless.id("flashlight"), ForestClient::renderBeam);
         event.registerAboveAll(Faceless.id("page_counter"), PageCounter::render);
