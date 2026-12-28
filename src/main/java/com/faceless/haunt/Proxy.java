@@ -157,13 +157,13 @@ public final class Proxy {
         }
         if (MaskItem.wearing(player)) {
             // The dark hides nothing from a masked proxy.
-            player.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 20 * 15, 0, true, false));
+            Sickness.keep(player, MobEffects.NIGHT_VISION, 20 * 20, 20 * 12); // (under ten seconds of it left, it flickers)
             // What he gives those he trusts (see PERKS), at night, in his mask.
             int lvl = level(data);
             if (player.serverLevel().isNight() || player.level().dimension() != net.minecraft.world.level.Level.OVERWORLD) {
-                if (lvl >= 2) player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 20 * 6, 0, true, false));
-                if (lvl >= 4) player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, 20 * 6, 0, true, false));
-                if (lvl >= 5) player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 20 * 6, 0, true, false));
+                if (lvl >= 2) Sickness.keep(player, MobEffects.MOVEMENT_SPEED, 20 * 6, 25);
+                if (lvl >= 4) Sickness.keep(player, MobEffects.DAMAGE_BOOST, 20 * 6, 25);
+                if (lvl >= 5) Sickness.keep(player, MobEffects.DAMAGE_RESISTANCE, 20 * 6, 25);
             }
         }
         Sickness.tick(player, data, now);

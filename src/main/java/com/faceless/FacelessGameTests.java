@@ -4893,4 +4893,41 @@ public class FacelessGameTests {
             }
         });
     }
+
+    /**
+     * Every body comes to rest (none creeps round on the spot for ever, hanging or lying), lies still from then on, and
+     * still falls if what it's lying on goes.
+     */
+    @GameTest(template = "empty")
+    public static void bodiesComeToRest(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos c = helper.absolutePos(new BlockPos(0, 0, 0)).above(60);
+        room(level, c, 8);
+        var person = com.faceless.death.Ragdoll.Shape.PERSON;
+        var r = net.minecraft.util.RandomSource.create(7);
+        com.faceless.death.Ragdoll last = null;
+        for (int i = 0; i < 80; i++) {
+            boolean hang = i % 4 == 0;
+            var rd = com.faceless.death.Ragdoll.standing(person, 0.6, 1.8, i * 37, c.getX() + 0.5, c.getY() + (hang ? 1 : 0), c.getZ() + 0.5, false);
+            if (hang) {
+                rd.rope(com.faceless.death.Ragdoll.HEAD, c.getX() + 0.5, c.getY() + 4, c.getZ() + 0.5);
+                rd.push(0, 0.05, 0, 0.03);
+            } else {
+                rd.collapse(Math.cos(i * 1.3), Math.sin(i * 1.3), r);
+                last = rd;
+            }
+            int t = 0;
+            while (!rd.asleep() && t < 400) {
+                rd.tick(level);
+                t++;
+            }
+            helper.assertTrue(rd.asleep(), "body " + i + (hang ? " (hanging)" : "") + " comes to rest");
+            for (int k = 0; k < 400; k++) helper.assertTrue(!rd.tick(level), "body " + i + " stays at rest");
+        }
+        double was = last.footprint()[1];
+        for (BlockPos p : BlockPos.betweenClosed(c.offset(-4, -1, -4), c.offset(4, -1, 4))) level.setBlock(p, Blocks.AIR.defaultBlockState(), 2);
+        for (int k = 0; k < 40; k++) last.tick(level);
+        helper.assertTrue(!last.asleep() && last.footprint()[1] < was - 1, "the ground gone, it falls: " + (last.footprint()[1] - was));
+        helper.succeed();
+    }
 }

@@ -113,8 +113,8 @@ public final class Thirst {
         }
         if (stage == Stage.CRAVING) return;
         // withdrawal: weak, slow, and the sickness won't ease (its clock stands still)
-        player.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 40, 0, true, false));
-        player.addEffect(new MobEffectInstance(MobEffects.DIG_SLOWDOWN, 40, 0, true, false));
+        Sickness.keep(player, MobEffects.WEAKNESS, 80, 25);
+        Sickness.keep(player, MobEffects.DIG_SLOWDOWN, 80, 25);
         if (data.sickStage > 0) data.sickUntil += 20;
         if (stage != Stage.SEVERE) return;
         // worse: dizzy, and the sickness a stage worse every day of it

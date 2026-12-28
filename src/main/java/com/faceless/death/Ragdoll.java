@@ -14,8 +14,11 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
  * A body that falls the way a body falls. Points (hips, shoulders, head, hands and feet; or the eight corners of a
@@ -113,7 +116,15 @@ public final class Ragdoll {
     private final double[] hx = new double[8], hy = new double[8], hz = new double[8], hlen = new double[8];
 
     private boolean asleep;
-    private int still, age;
+    /** Ticks in a row it's hardly moved at all, and ticks in a row it's only moved slowly. */
+    private int still, slow;
+    private int age;
+    /** Where the points were when this tick began, and when they were last sent (see {@link #worthSending}). */
+    private final double[] sx, sy, sz, tx, ty, tz;
+    /** Asleep: the blocks around it as they were when it was last found to be lying still on them, and how many looks ago. */
+    @javax.annotation.Nullable private long[] restCells;
+    @javax.annotation.Nullable private BlockState[] restStates;
+    private int looks;
     private final Long2ObjectOpenHashMap<List<AABB>> shapes = new Long2ObjectOpenHashMap<>();
 
     private Ragdoll(Shape shape, double scale, double boxW, double boxH, double boxL, double ox, double oy, double oz) {
@@ -133,6 +144,9 @@ public final class Ragdoll {
         pinned = new boolean[n];
         light = new double[n];
         falling = new double[n];
+        sx = new double[n]; sy = new double[n]; sz = new double[n];
+        tx = new double[n]; ty = new double[n]; tz = new double[n];
+        java.util.Arrays.fill(tx, Double.NaN);
         java.util.Arrays.fill(light, 1);
     }
 
@@ -262,8 +276,7 @@ public final class Ragdoll {
         px[i] = x[i] - vx * STEP;
         py[i] = y[i] - vy * STEP;
         pz[i] = z[i] - vz * STEP;
-        asleep = false;
-        still = 0;
+        wake();
     }
 
     /** Sets the whole body moving. */
@@ -338,7 +351,7 @@ public final class Ragdoll {
         hi[nh] = i; hx[nh] = wx; hy[nh] = wy; hz[nh] = wz; hlen[nh] = len;
         nh++;
         if (len == 0) pinned[i] = true;
-        asleep = false;
+        wake();
     }
 
     /** Holds point {@code i} where it is now. */
@@ -355,8 +368,7 @@ public final class Ragdoll {
     public void letGo() {
         nh = 0;
         java.util.Arrays.fill(pinned, false);
-        asleep = false;
-        still = 0;
+        wake();
     }
 
     public boolean held() {
@@ -391,8 +403,7 @@ public final class Ragdoll {
             z[i] = p[2][i] - oz;
         }
         still();
-        asleep = false;
-        still = 0;
+        wake();
     }
 
     /** Moves the whole body (it's been carried, or set down somewhere else). */
@@ -406,34 +417,49 @@ public final class Ragdoll {
     private static final double STEP = 0.5, GRAVITY = 0.08, DRAG = 0.995, FRICTION = 0.3, BOUNCE = 0.28;
     private static final int ITERATIONS = 8;
 
+    /**
+     * The sticks pull against each other a little, enough that some bodies would never quite come to rest (they'd creep
+     * round and round on the spot): one that's only moved slowly for this long is eased to a stop, over this long.
+     */
+    private static final double SLOW = 0.03;
+    private static final int SLOW_FOR = 30, EASE = 24;
+
+    private void wake() {
+        asleep = false;
+        still = slow = 0;
+        restCells = null;
+    }
+
     /** One tick. True if it moved (and everyone should see it): false while it lies still. */
     public boolean tick(Level level) {
         age++;
-        shapes.clear();
         if (asleep) {
             if (age % 20 != 0) return false;
-            // asleep: just a look every second, in case the ground under it has gone
-            double[] sx = x.clone(), sy = y.clone(), sz = z.clone();
+            // asleep: just a look every second, in case the ground under it has gone (nothing to work out if every block
+            // around it is just as it was; and now and then all of it anyway)
+            if (restCells != null && ++looks % 15 != 0 && restsAsBefore(level)) return false;
+            shapes.clear();
+            remember();
             step(level);
             step(level);
-            if (moved(sx, sy, sz) > 0.01) {
-                asleep = false;
-                still = 0;
+            if (moved() > 0.01) {
+                wake();
                 return true;
             }
             System.arraycopy(sx, 0, x, 0, n); System.arraycopy(sy, 0, y, 0, n); System.arraycopy(sz, 0, z, 0, n);
             still();
+            restOn(level);
             return false;
         }
-        double[] sx = x.clone(), sy = y.clone(), sz = z.clone();
+        shapes.clear();
+        remember();
         step(level);
         step(level);
+        double m = moved();
         rebase();
-        if (moved(sx, sy, sz) < 0.002) {
-            if (++still >= 12) asleep = true;
-        } else {
-            still = 0;
-        }
+        still = m < 0.002 ? still + 1 : 0;
+        slow = m < SLOW ? slow + 1 : 0;
+        if (still >= 12 || slow >= SLOW_FOR + EASE) asleep = true;
         if (asleep && shape == Shape.BOX && nh == 0 && shoves < 3 && !onItsBack(shape, boxW, boxH) && upright() > 0.85) {
             // it rocked back onto its feet (or never went over): over it goes, a little further round
             shoves++;
@@ -468,7 +494,38 @@ public final class Ragdoll {
         return asleep;
     }
 
-    private double moved(double[] sx, double[] sy, double[] sz) {
+    private void remember() {
+        System.arraycopy(x, 0, sx, 0, n); System.arraycopy(y, 0, sy, 0, n); System.arraycopy(z, 0, sz, 0, n);
+    }
+
+    /** Remembers every block looked at just now, holding it up (or not in its way). */
+    private void restOn(Level level) {
+        restCells = shapes.keySet().toLongArray();
+        restStates = new BlockState[restCells.length];
+        BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+        for (int i = 0; i < restCells.length; i++) restStates[i] = level.getBlockState(at.set(restCells[i]));
+    }
+
+    private boolean restsAsBefore(Level level) {
+        BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+        for (int i = 0; i < restCells.length; i++) if (level.getBlockState(at.set(restCells[i])) != restStates[i]) return false;
+        return true;
+    }
+
+    /**
+     * Whether it's moved enough since the last time this said so for anyone to see (a hair's breadth isn't worth telling
+     * every player about); always, once, as it comes to rest.
+     */
+    public boolean worthSending() {
+        boolean far = asleep || Double.isNaN(tx[0]);
+        for (int i = 0; i < n && !far; i++) {
+            far = Math.abs(ox + x[i] - tx[i]) + Math.abs(oy + y[i] - ty[i]) + Math.abs(oz + z[i] - tz[i]) > 0.004;
+        }
+        if (far) for (int i = 0; i < n; i++) { tx[i] = ox + x[i]; ty[i] = oy + y[i]; tz[i] = oz + z[i]; }
+        return far;
+    }
+
+    private double moved() {
         double m = 0;
         for (int i = 0; i < n; i++) m = Math.max(m, Math.abs(x[i] - sx[i]) + Math.abs(y[i] - sy[i]) + Math.abs(z[i] - sz[i]));
         return m;
@@ -487,8 +544,9 @@ public final class Ragdoll {
     }
 
     private void step(Level level) {
+        double keep = slow <= SLOW_FOR ? DRAG : DRAG * (1 - (slow - SLOW_FOR) / (double) EASE);
         for (int i = 0; i < n; i++) {
-            double vx = (x[i] - px[i]) * DRAG, vy = (y[i] - py[i]) * DRAG, vz = (z[i] - pz[i]) * DRAG;
+            double vx = (x[i] - px[i]) * keep, vy = (y[i] - py[i]) * keep, vz = (z[i] - pz[i]) * keep;
             px[i] = x[i]; py[i] = y[i]; pz[i] = z[i];
             falling[i] = vy;
             x[i] += vx;
@@ -609,10 +667,19 @@ public final class Ragdoll {
         List<AABB> boxes = shapes.get(key);
         if (boxes == null) {
             BlockPos pos = new BlockPos(bx, by, bz);
-            boxes = level.isLoaded(pos) ? level.getBlockState(pos).getCollisionShape(level, pos, CollisionContext.empty()).toAabbs() : List.of();
+            boxes = level.isLoaded(pos) ? boxes(level, pos, level.getBlockState(pos)) : List.of();
             shapes.put(key, boxes);
         }
         return boxes;
+    }
+
+    private static final List<AABB> WHOLE = Shapes.block().toAabbs();
+
+    /** What of a block is solid (nearly always all of it, or none). */
+    private static List<AABB> boxes(Level level, BlockPos pos, BlockState state) {
+        if (state.isAir()) return List.of();
+        VoxelShape solid = state.getCollisionShape(level, pos, CollisionContext.empty());
+        return solid == Shapes.block() ? WHOLE : solid.isEmpty() ? List.of() : solid.toAabbs();
     }
 
     private static double sq(double v) {

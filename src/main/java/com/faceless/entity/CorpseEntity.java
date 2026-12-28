@@ -170,8 +170,13 @@ public class CorpseEntity extends Entity {
     }
 
     public boolean person() {
-        return "faceless:person".equals(looks().getString("kind"));
+        return kind() == PERSON;
     }
+
+    private static final String PERSON = "faceless:person";
+    /** What it was, read out of its looks once (every frame drawn asks). */
+    @Nullable private CompoundTag kindFrom;
+    private String kind = "";
 
     /** Whose body this is, if it was a player's (else null). */
     @Nullable
@@ -187,7 +192,13 @@ public class CorpseEntity extends Entity {
 
     /** A person's skin, or a mob's kind ("minecraft:villager"). */
     public String kind() {
-        return looks().getString("kind");
+        CompoundTag l = looks();
+        if (l != kindFrom) {
+            kindFrom = l;
+            kind = l.getString("kind");
+            if (kind.equals(PERSON)) kind = PERSON;
+        }
+        return kind;
     }
 
     /** "Steve", "Elsie the Farmer", "Cow". */
@@ -252,13 +263,12 @@ public class CorpseEntity extends Entity {
     @Nullable
     public Vec3 spikeTip() {
         if (lie() != Lie.IMPALED || carried()) return null;
-        CompoundTag pose = entityData.get(POSE);
-        var holds = Ragdoll.holds(pose);
-        if (holds.isEmpty()) return null;
-        double[] at = holds.get(0);
-        Ragdoll.Shape shape = Ragdoll.Shape.values()[Mth.clamp(pose.getByte("shape"), 0, Ragdoll.Shape.values().length - 1)];
+        Built made = built();
+        if (made.holds().isEmpty()) return null;
+        double[] at = made.holds().get(0);
+        Ragdoll.Shape shape = made.shape();
         var way = way();
-        double[][] pts = Ragdoll.points(pose);
+        double[][] pts = level().isClientSide && poseNow != null ? poseNow : Ragdoll.points(poseInfo());
         if (shape.person() && pts != null && way != com.faceless.death.ImpaleWay.CHEST && way != com.faceless.death.ImpaleWay.CROWN) {
             double hx = (pts[0][Ragdoll.HIP_L] + pts[0][Ragdoll.HIP_R]) / 2, hy = (pts[1][Ragdoll.HIP_L] + pts[1][Ragdoll.HIP_R]) / 2,
                     hz = (pts[2][Ragdoll.HIP_L] + pts[2][Ragdoll.HIP_R]) / 2;
@@ -272,7 +282,7 @@ public class CorpseEntity extends Entity {
                 default -> new Vec3(sx - Math.sin(y0) * 0.45, sy + 0.05, sz + Math.cos(y0) * 0.45);
             };
         }
-        double surface = shape.person() ? shape.torsoR * pose.getDouble("scale") : pose.getFloat("w") / 2.0;
+        double surface = shape.person() ? shape.torsoR * made.scale() : made.w() / 2.0;
         double a = Math.toRadians(getYRot()), out = surface + 0.3;
         return new Vec3(at[1] - Math.sin(a) * out, at[2] - 0.03, at[3] + Math.cos(a) * out);
     }
@@ -438,6 +448,26 @@ public class CorpseEntity extends Entity {
     public CompoundTag poseInfo() {
         return entityData.get(POSE);
     }
+
+    /** What its ragdoll's built like, as sent: read out once each time it's sent, not every frame. */
+    public record Built(Ragdoll.Shape shape, double scale, float w, float h, java.util.List<double[]> holds, @Nullable BlockPos anchor) {}
+
+    @Nullable private CompoundTag builtFrom;
+    @Nullable private Built built;
+
+    public Built built() {
+        CompoundTag t = poseInfo();
+        if (t != builtFrom || built == null) {
+            builtFrom = t;
+            built = new Built(Ragdoll.Shape.values()[Mth.clamp(t.getByte("shape"), 0, Ragdoll.Shape.values().length - 1)], t.getDouble("scale"),
+                    t.getFloat("w"), t.getFloat("h"), Ragdoll.holds(t), t.contains("anchor") ? BlockPos.of(t.getLong("anchor")) : null);
+        }
+        return built;
+    }
+
+    /** Client: the skin it's drawn in (see client/CorpseRenderer), what that was read from, and when. */
+    @Nullable public Object worn, wornFrom;
+    public int wornAt;
 
     /** Server: starts this body's ragdoll (at the moment it died, standing; or hanging, or on its branch). */
     public void startRagdoll(Ragdoll rd) {
@@ -725,8 +755,8 @@ public class CorpseEntity extends Entity {
     @Override
     public Vec3 getLightProbePosition(float partial) {
         Vec3 at = getPosition(partial);
-        for (double dy : new double[] {0.35, 1.0, 1.7}) {
-            for (double[] d : new double[][] {{0, 0}, {0.7, 0}, {-0.7, 0}, {0, 0.7}, {0, -0.7}}) {
+        for (double dy : PROBE_UP) {
+            for (double[] d : PROBE_OUT) {
                 Vec3 p = at.add(d[0], dy, d[1]);
                 BlockPos b = BlockPos.containing(p);
                 if (!level().getBlockState(b).isSolidRender(level(), b)) return p;
@@ -734,6 +764,9 @@ public class CorpseEntity extends Entity {
         }
         return at.add(0, 0.35, 0);
     }
+
+    private static final double[] PROBE_UP = {0.35, 1.0, 1.7};
+    private static final double[][] PROBE_OUT = {{0, 0}, {0.7, 0}, {-0.7, 0}, {0, 0.7}, {0, -0.7}};
 
     /** Server: the hitbox goes where the body is. */
     private void follow() {
@@ -847,7 +880,7 @@ public class CorpseEntity extends Entity {
             }
             entityData.set(POSE, sent(ragdoll));
         }
-        if (ragdoll.tick(level())) {
+        if (ragdoll.tick(level()) && ragdoll.worthSending()) {
             entityData.set(POSE, sent(ragdoll));
             follow();
         }

@@ -82,8 +82,8 @@ public class CorpseRenderer extends EntityRenderer<CorpseEntity> {
 
     @Override
     public void render(CorpseEntity body, float entityYaw, float partial, PoseStack ps, MultiBufferSource buffers, int light) {
-        CompoundTag info = body.poseInfo();
-        Ragdoll.Shape shape = Ragdoll.Shape.values()[Mth.clamp(info.getByte("shape"), 0, Ragdoll.Shape.values().length - 1)];
+        CorpseEntity.Built info = body.built();
+        Ragdoll.Shape shape = info.shape();
         double[][] p;
         List<double[]> holds;
         if (body.carried()) {
@@ -96,7 +96,7 @@ public class CorpseRenderer extends EntityRenderer<CorpseEntity> {
         } else {
             p = body.pose(partial);
             if (p == null) return;
-            holds = Ragdoll.holds(info);
+            holds = info.holds();
         }
         if (p[0].length != (shape == Ragdoll.Shape.BOX ? 8 : 9)) return;
         // easing from one pose into the next (lifted onto a shoulder, or off one)
@@ -126,7 +126,7 @@ public class CorpseRenderer extends EntityRenderer<CorpseEntity> {
             if (impaled) skewered(p, shape, top[1] - ex, top[2] - ey, top[3] - ez, new Vec3(top[1], top[2], top[3]), body, partial);
             else sway(p, top[1] - ex, top[2] - ey, top[3] - ez, new Vec3(top[1], top[2], top[3]), body, partial);
         }
-        double scale = info.getDouble("scale");
+        double scale = info.scale();
         Ragdoll.Frame f = Ragdoll.frame(shape, p);
         int tint = tint(body);
         boolean hanged = shape.person() && !holds.isEmpty() && (int) holds.get(0)[0] == Ragdoll.HEAD && body.lie() == CorpseEntity.Lie.HANGING;
@@ -142,7 +142,7 @@ public class CorpseRenderer extends EntityRenderer<CorpseEntity> {
             f = Ragdoll.frame(shape, p);
         }
         // on a branch: which block of it (sent with it; or, from before that was, where it's held)
-        net.minecraft.core.BlockPos branch = !impaled ? null : info.contains("anchor") ? net.minecraft.core.BlockPos.of(info.getLong("anchor"))
+        net.minecraft.core.BlockPos branch = !impaled ? null : info.anchor() != null ? info.anchor()
                 : net.minecraft.core.BlockPos.containing(holds.get(0)[1], holds.get(0)[2], holds.get(0)[3]);
         if (impaled && shape.person() && body.way() == com.faceless.death.ImpaleWay.THROAT) {
             // their neck right on the tree's limb through it, wherever the tree has it (it's a little off the middle of its block)
@@ -286,13 +286,13 @@ public class CorpseRenderer extends EntityRenderer<CorpseEntity> {
     }
 
     /** Over the shoulder of {@code by}: where its points are this frame (in the world), swinging as they walk. */
-    private static double[][] carried(CorpseEntity body, LivingEntity by, Ragdoll.Shape shape, CompoundTag info, float partial) {
+    private static double[][] carried(CorpseEntity body, LivingEntity by, Ragdoll.Shape shape, CorpseEntity.Built info, float partial) {
         double x = Mth.lerp(partial, by.xo, by.getX()), y = Mth.lerp(partial, by.yo, by.getY()), z = Mth.lerp(partial, by.zo, by.getZ());
         float yaw = Mth.rotLerp(partial, by.yBodyRotO, by.yBodyRot);
         double step = by.walkAnimation.position(partial) * 0.6662, stride = Math.min(1.0, by.walkAnimation.speed(partial));
-        double[] size = shape == Ragdoll.Shape.BOX ? new double[] {info.getFloat("w"), info.getFloat("h")} : body.size();
+        double[] size = shape == Ragdoll.Shape.BOX ? new double[] {info.w(), info.h()} : body.size();
         double swingF = Mth.lerp(partial, body.swingFo, body.swingF), swingS = Mth.lerp(partial, body.swingSo, body.swingS);
-        return com.faceless.death.Carrying.drape(shape, info.getDouble("scale"), size[0], size[1], x, y, z, yaw, step, stride, swingF, swingS,
+        return com.faceless.death.Carrying.drape(shape, info.scale(), size[0], size[1], x, y, z, yaw, step, stride, swingF, swingS,
                 by.isCrouching(), false);
     }
 
@@ -386,11 +386,11 @@ public class CorpseRenderer extends EntityRenderer<CorpseEntity> {
      * The branch's point, out through them: out of a person's chest (a creature's side), a hand's breadth and more,
      * tapering sharp, and red with their blood. {@code at}: where it goes through them (relative to the body).
      */
-    private static void spike(CorpseEntity body, Ragdoll.Shape shape, double scale, CompoundTag info, double[] at, PoseStack ps,
+    private static void spike(CorpseEntity body, Ragdoll.Shape shape, double scale, CorpseEntity.Built info, double[] at, PoseStack ps,
                               MultiBufferSource buffers, int light) {
         double a = Math.toRadians(body.getYRot());
         double[] k = {-Math.sin(a), 0, Math.cos(a)};
-        double surface = shape.person() ? shape.torsoR * scale : info.getFloat("w") / 2.0;
+        double surface = shape.person() ? shape.torsoR * scale : info.w() / 2.0;
         double from = Math.max(0.04, surface - 0.03), to = surface + 0.42, half = 0.118;
         double[] up = {0, 1, 0}, across = {k[2], 0, -k[0]};
         double[][] sides = {up, across, {0, -1, 0}, {-across[0], 0, -across[2]}};
@@ -478,10 +478,23 @@ public class CorpseRenderer extends EntityRenderer<CorpseEntity> {
 
     // ================================================================ people
 
+    private record Worn(BodySkins.Skin skin, boolean masked) {}
+
+    /** What it's drawn in: looked up now and then (a player's own skin may still be on its way), not every frame. */
+    private static Worn worn(CorpseEntity body) {
+        CompoundTag looks = body.looks();
+        if (body.worn instanceof Worn w && body.wornFrom == looks && body.tickCount - body.wornAt < 20) return w;
+        Worn now = new Worn(BodySkins.of(looks), looks.getBoolean("masked"));
+        body.worn = now;
+        body.wornFrom = looks;
+        body.wornAt = body.tickCount;
+        return now;
+    }
+
     private void person(CorpseEntity body, Ragdoll.Shape shape, double scale, double[][] p, Ragdoll.Frame f, boolean hanged, PoseStack ps,
                         MultiBufferSource buffers, int light, int tint) {
-        CompoundTag looks = body.looks();
-        BodySkins.Skin skin = BodySkins.of(looks);
+        Worn worn = worn(body);
+        BodySkins.Skin skin = worn.skin();
         PlayerModel<LivingEntity> model = skin.slim() ? slim : wide;
         model.young = false;
         model.crouching = false;
@@ -496,7 +509,7 @@ public class CorpseRenderer extends EntityRenderer<CorpseEntity> {
         ps.translate(0f, (float) (-shape.hipY / 16), 0f); // its hips where the ragdoll's are
         int overlay = OverlayTexture.NO_OVERLAY;
         model.renderToBuffer(ps, buffers.getBuffer(RenderType.entityTranslucent(skin.texture())), light, overlay, tint);
-        if (looks.getBoolean("masked")) {
+        if (worn.masked()) {
             if (mask.isEmpty()) mask = new ItemStack(com.faceless.registry.ModItems.MASK.get());
             ps.pushPose();
             model.head.translateAndRotate(ps);
@@ -694,7 +707,7 @@ public class CorpseRenderer extends EntityRenderer<CorpseEntity> {
 
     // ================================================================ everything else
 
-    private void creature(CorpseEntity body, Ragdoll.Shape shape, double scale, CompoundTag info, double[][] p, Ragdoll.Frame f, boolean hanged,
+    private void creature(CorpseEntity body, Ragdoll.Shape shape, double scale, CorpseEntity.Built info, double[][] p, Ragdoll.Frame f, boolean hanged,
                           float partial, PoseStack ps, MultiBufferSource buffers, int light) {
         LivingEntity puppet = puppets.computeIfAbsent(body, CorpseRenderer::makePuppet).orElse(null);
         if (puppet == null) return;
@@ -717,7 +730,7 @@ public class CorpseRenderer extends EntityRenderer<CorpseEntity> {
         double[] down = null;
         RagdollPose.Lying lying = null;
         boolean held = body.lie() == CorpseEntity.Lie.HOOKED || body.lie() == CorpseEntity.Lie.IMPALED || body.carried();
-        float w = info.getFloat("w"), h = info.getFloat("h");
+        float w = info.w(), h = info.h();
         long seed = body.getUUID().getLeastSignificantBits();
         float age = (float) (body.level().getGameTime() - body.died()) + partial;
         if (!shape.person() && !held && Ragdoll.onItsBack(shape, w, h) && age >= 0f && age < ROLL_TICKS) {

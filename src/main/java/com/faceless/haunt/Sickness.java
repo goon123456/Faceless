@@ -12,6 +12,7 @@ import com.faceless.registry.ModParticles;
 import com.faceless.registry.ModSounds;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -23,6 +24,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageType;
+import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.phys.Vec3;
@@ -103,7 +105,7 @@ public final class Sickness {
         boolean calm = now < data.sickCalmUntil;
         // his mask holds it back
         int felt = data.sickStage - (MaskItem.wearing(player) ? 1 : 0);
-        if (felt >= 2) player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 40, 0, true, false));
+        if (felt >= 2) keep(player, MobEffects.MOVEMENT_SLOWDOWN, 80, 25);
         int every = felt >= 3 ? 9 : felt == 2 ? 14 : felt == 1 ? 24 : 50;
         if (calm) every *= 4;
         if (r.nextInt(every) == 0) cough(player, felt >= 2 && !calm && r.nextInt(3) == 0);
@@ -119,6 +121,16 @@ public final class Sickness {
         }
     }
 
+    /**
+     * Keeps {@code effect} on them, asked every second: given again (for {@code ticks}) only once it's down to its last
+     * {@code low} ticks, not every time (each time, everything about it is worked out and sent to them all over again).
+     */
+    static void keep(ServerPlayer player, Holder<MobEffect> effect, int ticks, int low) {
+        var current = player.getEffect(effect);
+        if (current != null && (current.isInfiniteDuration() || current.getDuration() > low)) return;
+        player.addEffect(new MobEffectInstance(effect, ticks, 0, true, false));
+    }
+
     /** The effect on their screen: its level how bad, its timer how long until it eases. */
     private static void show(ServerPlayer player, HauntData data, long now) {
         var current = player.getEffect(ModEffects.SICKNESS);
@@ -129,7 +141,7 @@ public final class Sickness {
         int amp = data.sickStage - 1;
         int left = (int) Mth.clamp(data.sickUntil - now, 20, Integer.MAX_VALUE);
         if (current != null && current.getAmplifier() == amp && Math.abs(current.getDuration() - left) < 100) return;
-        player.removeEffect(ModEffects.SICKNESS); // (so a milder stage can take a worse one's place)
+        if (current == null || current.getAmplifier() != amp || current.getDuration() > left) player.removeEffect(ModEffects.SICKNESS); // (so a milder stage can take a worse one's place)
         player.addEffect(new MobEffectInstance(ModEffects.SICKNESS, left, amp, false, false, true));
     }
 

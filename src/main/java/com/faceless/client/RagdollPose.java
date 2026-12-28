@@ -164,6 +164,13 @@ public final class RagdollPose {
 
     /** Its legs and its head: by name (most of the game's creatures), or by its fields' names (the older models). */
     private static Parts partsOf(EntityModel<?> model) {
+        return PARTS.computeIfAbsent(model, RagdollPose::findParts);
+    }
+
+    /** (Found once for each model.) */
+    private static final java.util.Map<EntityModel<?>, Parts> PARTS = new java.util.WeakHashMap<>();
+
+    private static Parts findParts(EntityModel<?> model) {
         java.util.List<ModelPart> legs = new java.util.ArrayList<>();
         ModelPart h = null;
         if (model instanceof HierarchicalModel<?> hm) {

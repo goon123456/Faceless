@@ -26,7 +26,7 @@ import net.neoforged.neoforge.client.event.ViewportEvent;
  */
 public final class StaticEffect {
     private static final ResourceLocation NOISE = Faceless.id("dynamic/static_noise");
-    private static final int NOISE_W = 224, NOISE_H = 140, VIEW_W = 192, VIEW_H = 108;
+    private static final int NOISE_SIZE = 512, VIEW_W = 192, VIEW_H = 108;
     private static final RandomSource RAND = RandomSource.create();
 
     /** Seconds of staring until the static is at full strength. */
@@ -55,15 +55,21 @@ public final class StaticEffect {
 
     private static int blackoutTicks;
     /** The sickness: static for a while; a cough's jolt (degrees, dying away); shaking hands for a while. */
-    private static int sickStaticTicks, tremorTicks;
-    private static float coughKick;
+    private static int sickStaticTicks, tremorTicks, tremorAge;
+    /** Ticks since the last cough. */
+    private static int coughAge = 100;
+    /** Ticks until the hiss is tried again, if it couldn't be played (its volume's all the way down). */
+    private static int hissWait;
 
     /** From the sickness packet: 0 a cough, 1 static for {@code ticks}, 2 shaking hands for {@code ticks}. */
     public static void sick(int what, int ticks) {
         switch (what) {
-            case 0 -> coughKick = 3.5f;
+            case 0 -> coughAge = 0;
             case 1 -> sickStaticTicks = Math.max(sickStaticTicks, ticks);
-            case 2 -> tremorTicks = Math.max(tremorTicks, ticks);
+            case 2 -> {
+                if (tremorTicks <= 0) tremorAge = 0;
+                tremorTicks = Math.max(tremorTicks, ticks);
+            }
             default -> {}
         }
     }
@@ -148,9 +154,11 @@ public final class StaticEffect {
             sickStaticTicks--;
             target = Math.max(target, 0.22f + 0.1f * RAND.nextFloat());
         }
-        if (tremorTicks > 0) tremorTicks--;
-        coughKick *= 0.55f;
-        if (coughKick < 0.05f) coughKick = 0f;
+        if (tremorTicks > 0) {
+            tremorTicks--;
+            tremorAge++;
+        }
+        if (coughAge < 100) coughAge++;
         if (mc.screen instanceof PageScreen) target = Math.max(target, 0.12f); // the page hisses
 
         stareProgress = staring
@@ -160,7 +168,9 @@ public final class StaticEffect {
         level += (target - level) * (target > level ? 0.25f : 0.1f);
         if (level < 0.004f) level = 0f;
 
-        if (level > 0.02f && (loopSound == null || !mc.getSoundManager().isActive(loopSound))) {
+        if (hissWait > 0) hissWait--;
+        if (level > 0.02f && hissWait == 0 && (loopSound == null || !mc.getSoundManager().isActive(loopSound))) {
+            hissWait = 20;
             loopSound = new StaticLoopSound();
             mc.getSoundManager().play(loopSound);
         }
@@ -168,18 +178,31 @@ public final class StaticEffect {
     }
 
     public static void onCameraAngles(ViewportEvent.ComputeCameraAngles event) {
-        if (coughKick > 0f) event.setPitch(event.getPitch() + coughKick); // a cough: the head jerks forward
+        float partial = (float) event.getPartialTick();
+        if (coughAge < 14) event.setPitch(event.getPitch() + coughJolt(coughAge + partial)); // a cough: the head jerks forward
         if (tremorTicks > 0) {
-            // hands (and everything) shaking, just a little
-            event.setYaw(event.getYaw() + (RAND.nextFloat() - 0.5f) * 0.5f);
-            event.setPitch(event.getPitch() + (RAND.nextFloat() - 0.5f) * 0.5f);
-            event.setRoll(event.getRoll() + (RAND.nextFloat() - 0.5f) * 0.6f);
+            // hands (and everything) shaking, just a little: a quick, uneven tremble, the same however fast the game's drawn,
+            // coming on and dying away
+            float t = tremorAge + partial, k = Mth.clamp(t / 6f, 0f, 1f) * Mth.clamp((tremorTicks - partial) / 10f, 0f, 1f);
+            event.setYaw(event.getYaw() + tremble(t, 0f) * 0.2f * k);
+            event.setPitch(event.getPitch() + tremble(t, 40f) * 0.2f * k);
+            event.setRoll(event.getRoll() + tremble(t, 90f) * 0.24f * k);
         }
         float s = level * level;
         if (s < 0.01f) return;
         event.setRoll(event.getRoll() + (RAND.nextFloat() - 0.5f) * 4f * s);
         event.setYaw(event.getYaw() + (RAND.nextFloat() - 0.5f) * 0.8f * s);
         event.setPitch(event.getPitch() + (RAND.nextFloat() - 0.5f) * 0.8f * s);
+    }
+
+    /** How far (degrees) a cough throws the head forward, {@code t} ticks after it: at once, then easing back. */
+    private static float coughJolt(float t) {
+        return 3.5f * (t < 1f ? t * t * (3f - 2f * t) : (float) Math.pow(0.55, t - 1f));
+    }
+
+    /** About nine shakes a second, never quite even (-1 .. 1). */
+    private static float tremble(float t, float apart) {
+        return 0.6f * Mth.sin(t * 2.83f + apart) + 0.4f * Mth.sin(t * 1.91f + apart * 1.7f) * Mth.sin(t * 0.37f + apart);
     }
 
     public static void onComputeFov(ViewportEvent.ComputeFov event) {
@@ -227,29 +250,27 @@ public final class StaticEffect {
     /** Full-screen static at the given opacity. Also used by the page screen. */
     public static void drawNoise(GuiGraphics g, float alpha) {
         if (alpha <= 0f) return;
-        updateNoise();
+        makeNoise();
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
         g.setColor(1f, 1f, 1f, alpha);
-        g.blit(NOISE, 0, 0, g.guiWidth(), g.guiHeight(), RAND.nextInt(NOISE_W - VIEW_W), RAND.nextInt(NOISE_H - VIEW_H),
-                VIEW_W, VIEW_H, NOISE_W, NOISE_H);
+        g.blit(NOISE, 0, 0, g.guiWidth(), g.guiHeight(), RAND.nextInt(NOISE_SIZE - VIEW_W), RAND.nextInt(NOISE_SIZE - VIEW_H),
+                VIEW_W, VIEW_H, NOISE_SIZE, NOISE_SIZE);
         g.setColor(1f, 1f, 1f, 1f);
     }
 
-    private static void updateNoise() {
-        if (noiseTexture == null) {
-            noiseTexture = new DynamicTexture(NOISE_W, NOISE_H, false);
-            Minecraft.getInstance().getTextureManager().register(NOISE, noiseTexture);
-        }
-        NativeImage img = noiseTexture.getPixels();
-        if (img == null) return;
-        for (int y = 0; y < NOISE_H; y++) {
+    /** The static: one big sheet of it, made once. Every frame shows some other part of it, so it's never the same twice. */
+    private static void makeNoise() {
+        if (noiseTexture != null) return;
+        NativeImage img = new NativeImage(NOISE_SIZE, NOISE_SIZE, false);
+        for (int y = 0; y < NOISE_SIZE; y++) {
             int rowBias = RAND.nextInt(8) == 0 ? -60 : 0; // dark scanlines
-            for (int x = 0; x < NOISE_W; x++) {
+            for (int x = 0; x < NOISE_SIZE; x++) {
                 int v = Mth.clamp(RAND.nextInt(256) + rowBias, 0, 255);
                 img.setPixelRGBA(x, y, 0xFF000000 | (v << 16) | (v << 8) | v);
             }
         }
-        noiseTexture.upload();
+        noiseTexture = new DynamicTexture(img); // (sends it to the graphics card)
+        Minecraft.getInstance().getTextureManager().register(NOISE, noiseTexture);
     }
 }
