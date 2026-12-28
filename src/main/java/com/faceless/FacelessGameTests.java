@@ -866,6 +866,26 @@ public class FacelessGameTests {
         });
     }
 
+    /** Somebody with his sickness, in a village; and among the named ones. */
+    @GameTest(template = "empty", batch = "unwell", timeoutTicks = 500)
+    public static void peopleNoticeYoureSick(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(2, 1, 2));
+        ServerPlayer player = survivalPlayer(level, "Unwell", at);
+        helper.runAfterDelay(30, () -> {
+            String wrong;
+            try {
+                player.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+                wrong = com.faceless.village.UnwellTests.village(player, at);
+                if (wrong == null) wrong = com.faceless.haunt.CapturedTests.caring(player, at);
+            } finally {
+                level.getServer().getPlayerList().remove(player);
+            }
+            helper.assertTrue(wrong == null, String.valueOf(wrong));
+            helper.succeed();
+        });
+    }
+
     /** The named ones have minds of their own: everyone's written down in full, and you can talk to them. */
     @GameTest(template = "empty", batch = "namedtalk", timeoutTicks = 500)
     public static void namedOnesTalk(GameTestHelper helper) {

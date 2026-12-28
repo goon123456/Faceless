@@ -93,6 +93,9 @@ public class HauntData implements INBTSerializable<CompoundTag> {
     public long sickUntil, sickCalmUntil;
     /** How much of it an ordinary player has taken in (100: a stage worse), and how hot their fever is now (not saved). */
     public float exposure, fever;
+    /** When one of the ones who care about them next brings something for it (0: they don't know yet); and who's on the way with it now (unsaved). */
+    public long nextTonic;
+    @javax.annotation.Nullable public com.faceless.entity.NamedProxy tonicFrom;
     /** Taken alive by his people, and shut in one of their houses; and their things, until they get them back (haunt/Captured). */
     public final Captured.State captured = new Captured.State();
     /** When they last poured blood out for him (not a proxy: it only pleases him so often). */
@@ -328,6 +331,7 @@ public class HauntData implements INBTSerializable<CompoundTag> {
         tag.putLong("peaceUntil", peaceUntil);
         tag.putBoolean("young", young);
         tag.put("captured", captured.save());
+        tag.putLong("nextTonic", nextTonic);
         CompoundTag h = new CompoundTag();
         h.putIntArray("N", new int[]{heart, heartToday, spared});
         h.putLongArray("T", new long[]{heartDay, nextHeart});
@@ -479,6 +483,7 @@ public class HauntData implements INBTSerializable<CompoundTag> {
         peaceUntil = tag.getLong("peaceUntil");
         young = tag.getBoolean("young");
         captured.load(tag.getCompound("captured"));
+        nextTonic = tag.getLong("nextTonic");
         CompoundTag h = tag.getCompound("heart");
         int[] hn = h.getIntArray("N");
         long[] ht = h.getLongArray("T");

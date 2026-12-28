@@ -558,6 +558,7 @@ public final class Bonds extends SavedData {
         Map<NamedProxy, Bond> mine = all(p);
         if (mine.isEmpty()) return;
         danger(p, now);
+        Caring.tick(p, data, now);
         if (now / 20 % 5 != 0) return;
         for (NamedProxy who : List.copyOf(mine.keySet())) {
             Bond b = mine.get(who);
@@ -568,7 +569,7 @@ public final class Bonds extends SavedData {
         visits(p, data, now);
     }
 
-    private static boolean company(ServerPlayer p) {
+    static boolean company(ServerPlayer p) {
         return !p.serverLevel().getEntitiesOfClass(ProxyEntity.class, p.getBoundingBox().inflate(64), e -> e.named() != null && e.named().company() != null && e.named().with(p)).isEmpty();
     }
 
@@ -625,6 +626,7 @@ public final class Bonds extends SavedData {
         long now = now(p);
         NamedTalk.open(p, e);
         if (why == Named.Why.HELP) return; // (no time for that)
+        if (Caring.brings(p, e)) return;
         if (jealousy(p, e)) return;
         if (why == Named.Why.SENT) {
             NamedTalk.think(p, e, "(he sent you to kill them tonight. you've come to tell them that you're not going to, and to be careful)", new Turn(null, "visit", null));

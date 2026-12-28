@@ -117,6 +117,7 @@ final class VillagerChat {
         StringBuilder b = new StringBuilder();
         b.append("You are ").append(s.name).append(", a villager (").append(Villagers.jobWord(v))
                 .append(") in a small Minecraft village. You are talking face to face with ").append(player).append(". ");
+        b.append(Unwell.known(p, v, s));
         b.append(switch (Villagers.voice(v)) {
             case SCHOLAR -> "You are a bookish, careful scholar who reads old accounts and speaks precisely. ";
             case PIOUS -> "You are devout and gentle, you speak of prayers, candles and blessings. ";

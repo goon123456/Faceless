@@ -214,4 +214,60 @@ public final class CapturedTests {
             HomesTests.ground(level, mid, 26, true);
         }
     }
+
+    /** What the named ones say about a cough; and one who cares comes with something for it. */
+    @Nullable
+    public static String caring(ServerPlayer p, BlockPos at) {
+        for (NamedProxy n : NamedProxy.values()) for (String topic : new String[]{"cough", "tonic"}) {
+            String[] all = HomePlans.says(topic, n);
+            if (all.length < 2) return n.key + " has nothing to say about a " + topic;
+            for (String l : all) {
+                if (l.isBlank() || l.length() > 150) return n.key + ": too long, or nothing: " + l;
+                var mode = com.faceless.ai.Personas.of(n).mode();
+                if (mode == com.faceless.ai.Personas.Mode.SILENT && !l.startsWith("*")) return n.key + " never speaks, but: " + l;
+                if (mode == com.faceless.ai.Personas.Mode.SPEAKS && l.startsWith("*")) return n.key + " speaks, but: " + l;
+            }
+        }
+        ServerLevel level = p.serverLevel();
+        HauntData d = p.getData(ModAttachments.HAUNT);
+        long now = level.getServer().overworld().getGameTime();
+        for (NamedProxy n : NamedProxy.values()) NamedProxies.clear(level.getServer(), n);
+        NamedProxies.reset(level.getServer());
+        Bonds.forgetAll(p);
+        try {
+            d.sickStage = 2;
+            d.sickUntil = now + HauntData.DAY;
+            d.nextTonic = 0;
+            Caring.tick(p, d, now);
+            if (d.nextTonic <= now) return "they've heard about it before it's started";
+            // nobody cares yet
+            ProxyEntity toby = NamedProxies.spawn(level, NamedProxy.TOBY, at.offset(3, 0, 0), null, null);
+            if (toby == null || toby.named() == null) return "no Toby";
+            toby.named().visit(p, 2000, com.faceless.entity.Named.Why.VISIT);
+            p.setOnGround(true);
+            Caring.tick(p, d, d.nextTonic);
+            if (p.getInventory().countItem(com.faceless.registry.ModItems.BITTER_TONIC.get()) != 0) return "Toby brings something for somebody he doesn't know";
+            Bonds.of(p, NamedProxy.TOBY).trust = 80;
+            Bonds.of(p, NamedProxy.TOBY).peaceUntil = now + HauntData.DAY * 9;
+            if (!Bonds.cares(p, NamedProxy.TOBY)) return "Toby doesn't care, at 80";
+            p.setOnGround(true);
+            Caring.tick(p, d, d.nextTonic);
+            if (p.getInventory().countItem(com.faceless.registry.ModItems.BITTER_TONIC.get()) != 1) return "Toby's right there, and hasn't got anything for that cough";
+            if (d.nextTonic < now + HauntData.DAY / 2) return "and again, straight away";
+            // come specially
+            d.tonicFrom = NamedProxy.TOBY;
+            Bonds.arrived(p, toby, com.faceless.entity.Named.Why.VISIT);
+            if (p.getInventory().countItem(com.faceless.registry.ModItems.BITTER_TONIC.get()) != 2 || d.tonicFrom != null) return "he's come with it, and doesn't hand it over";
+            Sickness.cure(p, d);
+            Caring.tick(p, d, now);
+            if (d.nextTonic != 0) return "they're well, and it's still on the way";
+            return null;
+        } finally {
+            Sickness.cure(p, d);
+            Bonds.forgetAll(p);
+            Caring.clear();
+            for (NamedProxy n : NamedProxy.values()) NamedProxies.clear(level.getServer(), n);
+            NamedProxies.reset(level.getServer());
+        }
+    }
 }

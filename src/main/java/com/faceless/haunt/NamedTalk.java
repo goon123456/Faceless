@@ -683,6 +683,9 @@ public final class NamedTalk extends SavedData {
         if (!mine.isEmpty()) b.append(" In your hand: ").append(mine).append('.');
         b.append(" They have ").append(s.holding().isEmpty() ? "nothing in their hands" : "this in their hand: " + s.holding())
                 .append(s.masked() ? ", and his white mask on" : "").append(". They look ").append(s.hurt() ? "badly hurt" : s.hungry() ? "hungry" : "all right").append('.');
+        int ill = Sickness.felt(player, player.getData(ModAttachments.HAUNT));
+        if (ill > 0) b.append(" They've caught his sickness, the one people get from being near him: ").append(ill >= 3 ? "they're coughing blood and can hardly stand" : ill == 2 ? "a bad cough, with blood in it" : "a cough that won't go")
+                .append(". (You know that cough. Say something about it if it's natural, not every time.)");
         if (s.monsters() > (e.getTarget() == null ? 0 : 1)) b.append(" There are monsters close by.");
         if (s.himNear()) b.append(" He is close by, in the trees. You can feel it.");
         if (e.getTarget() != null && e.getTarget() != player) b.append(" You are fighting ").append(e.getTarget().getName().getString()).append('.');

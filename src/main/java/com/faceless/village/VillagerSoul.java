@@ -67,6 +67,9 @@ public class VillagerSoul implements INBTSerializable<CompoundTag> {
     public final java.util.Map<String, Integer> insults = new java.util.HashMap<>();
     public final java.util.Map<String, Long> insultDay = new java.util.HashMap<>();
 
+    /** Whose cough they've heard (or heard about), and the day; who they've given something for it, and the day (see Unwell). */
+    public final java.util.Map<String, Long> coughs = new java.util.HashMap<>(), helped = new java.util.HashMap<>();
+
     public void witnessed(String player, String victim, long day) {
         saw.add(new Saw(player, victim, day));
         while (saw.size() > 6) saw.remove(0);
@@ -128,6 +131,12 @@ public class VillagerSoul implements INBTSerializable<CompoundTag> {
         CompoundTag insD = new CompoundTag();
         insultDay.forEach(insD::putLong);
         tag.put("insultDay", insD);
+        CompoundTag ill = new CompoundTag();
+        coughs.forEach(ill::putLong);
+        tag.put("coughs", ill);
+        CompoundTag gave = new CompoundTag();
+        helped.forEach(gave::putLong);
+        tag.put("helped", gave);
         return tag;
     }
 
@@ -162,5 +171,11 @@ public class VillagerSoul implements INBTSerializable<CompoundTag> {
         insultDay.clear();
         CompoundTag insD = tag.getCompound("insultDay");
         for (String k : insD.getAllKeys()) insultDay.put(k, insD.getLong(k));
+        coughs.clear();
+        CompoundTag ill = tag.getCompound("coughs");
+        for (String k : ill.getAllKeys()) coughs.put(k, ill.getLong(k));
+        helped.clear();
+        CompoundTag gave = tag.getCompound("helped");
+        for (String k : gave.getAllKeys()) helped.put(k, gave.getLong(k));
     }
 }

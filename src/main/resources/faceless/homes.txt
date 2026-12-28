@@ -597,3 +597,65 @@ liu: quick, take your things. mind the third stair, it creaks. | go. i'll say i 
 nina: okay okay okay. here's your bag. write to me! | go! i'll do a really loud song so they don't hear.
 jane: your belongings. everything is there, i made a list. go. | i am going to wash up. it takes me ten minutes.
 clockwork: you've got four minutes before anybody looks. here's your stuff. | go. i'll put the clock back.
+
+== cough
+# somebody near them is coughing: they know what that is, and whose it is (any of them, not only the ones with a house)
+toby: that's his, that c-cough. i had it a whole w-winter. | c-cover your mouth. masky will g-go mad.
+habit: ooh, that's a wet one! do it again. | bless you, rabbit. no, really. somebody should.
+jeff: cough on me and i'll cut you. | you sound worse than i look.
+clockwork: that's the fourth time in two minutes. | you've got what he gives people. boil something for it.
+alex: how long have you had that? how long. exactly. | that's how it started with all of them. don't stand so close.
+judge: you are ill. that is no fault of yours, and it earns no leniency either. | how long have you stood near him? it is in your lungs.
+runner: *stops bouncing, and points at your chest, and then at the trees. | *holds their own ribs and shakes their head: don't stop. don't lie down with it.
+nathan: *taps his chest twice, and points at the well: drink something. | *moves round to stand where the wind isn't on you.
+xvirus: productive cough, low fever. day three? i need a sample. small one. | it isn't a virus. i checked. it drives me mad.
+hoodie: *holds up a scrap of paper: HIS. SORRY. | *digs out a crumpled tissue and holds it at arm's length.
+cat_hunter: loki says that's a bad chest. he's right. | sit near the fire with that. and stay off his paths a day or two.
+eyeless_jack: ...left lung. mostly. | i can hear it from here. keep warm.
+jane: that cough is his doing. i have heard it before a funeral or two. | sit upright when you sleep. it helps a little.
+liu: oh, that sounds sore. i'm sorry. do you have anything for it? | have you got a scarf? the cold air makes it worse.
+nina: eww! okay, sorry, are you all right though? | chris used to get a cough like... anyway! drink something hot!
+kagekao: heh. everyone in the wood knows where you are now. | wine is good for that. everything is, says me.
+laughing_jack: a frog in your throat! shall i fetch it out? i've long fingers! | cough, cough, coughin! that's a joke about boxes.
+painter: there's red on your lip. it's a very good red. | you hold your breath before each one. i can see it coming.
+scars: ...had that. | don't look at him. makes it worse.
+masky: *slaps you hard between the shoulders, twice. it helps, a bit. | *shakes a pill bottle at you, thinks better of it, and puts it away.
+deadhead: *points at you, then at the ground: sick. sit. | *steps two paces back, and stands to attention there.
+firebrand: ...it's in you already. boil flowers. dandelion. | *holds the lighter close, for the warmth.
+swain: a cough in the third act. we both know what that means, i'm afraid. | do sit down. one shouldn't stand about in the wings with a chest like that.
+observer: we counted eleven today. the last had blood in it. | we have a tape of someone with that same cough. it's a short tape.
+cursor: *the word SICK comes up in the air, and stays there. | *plays your cough back to you, a second late.
+persolus: hmph. that's no cold. get something bitter down you. | i've soup, and you've a chest like an old gate. sit.
+puppeteer: that's him, pulling at you. i know what a string sounds like. | you've nobody at home to hear that, have you?
+ann: that's a nasty chest. sit up, breathe in. and out. | how long have we had that cough? don't lie, i'll only find out.
+
+== tonic
+# the ones who care about them come round with something for that cough
+toby: i m-made this. it's flowers and a m-mushroom. it's horrible, d-drink it. | persolus sh-showed me how. drink it while it's h-hot.
+habit: medicine time, rabbit! it's not poison. i thought about it and it's not. | drink up. nobody gets to finish you off but me, and that includes a cough.
+jeff: here. it stinks. don't say anything. | i found this. i didn't make it. all right, i made it. drink it.
+clockwork: one mouthful now and one in five minutes. i'll time it. | you've been coughing since tuesday. drink.
+alex: i made this myself, so i know what's in it. drink it. please. | i watched people get that cough and did nothing. not this time.
+judge: this is a tonic. it is bitter, and you will finish it. | i asked an honest woman what helps a cough. this is what she gave me.
+runner: *holds out a bottle, warm, and half of it spilled on the way. | *presses a bottle into your hands and stands there, for once quite still, until you drink.
+nathan: *puts a bottle down in front of you, and sits, and waits. | *gives you a bottle wrapped in a clean strip of cloth. there's a daisy in the knot.
+xvirus: trial number one. just flowers, i promise. tell me if your ears ring. | i can't cure it. i can make you feel better for five minutes. here.
+hoodie: *holds out a bottle with a label tied on: TASTES BAD. WORKS. | *hands you a bottle, and mimes holding your nose.
+cat_hunter: my mother makes this. it should be hotter. drink it anyway. | i walked fast so it'd still be warm. don't let loki smell it.
+eyeless_jack: for your chest. slowly. | i boiled it twice. it's clean.
+jane: i have brought you something for that. i'll sit with you until it's gone. | drink this. i won't have you coughing in the dark by yourself.
+liu: i made too much. well, no, i made it for you. mind, it's hot. | here, it's for your cough. sully says it tastes like a ditch. it does, a bit.
+nina: i brought you medicine! i put a ribbon on it! | drink all of it! i used to do this for chris. he pulled the same face.
+kagekao: a very bad vintage. drink it in one. | heh. i dare you to finish it without making a face.
+laughing_jack: open wide! here comes the steam train! it's only medicine, i'm sorry to say. | i don't have any sweets that help. so i made this. it isn't sweet at all.
+painter: here. it's a nice yellow, at least. drink it. | i stopped a painting to make this. so finish it.
+scars: ...for you. drink. | helped me. once.
+masky: *shoves a warm bottle at you, and folds their arms until you've drunk it. | *puts a bottle in your hand, closes your fingers round it, and doesn't let go straight away.
+deadhead: *holds out a dented flask, and stamps once: that's an order. | *hands you a bottle, salutes, and stands guard while you drink.
+firebrand: warmed it myself. drink. | *holds the bottle over the lighter till it steams, and gives it to you.
+swain: no poison in it. that's a different play. drink, please. | i've brought you a remedy, and a chair, if you'll have both.
+observer: we saw you hold your side on the stairs. drink this. | we don't usually step in. we made this for you, all the same.
+cursor: *a bottle comes up in the air in front of you, a piece at a time, and drops into your hands. | *the word DRINK comes up. then, a little smaller, PLEASE.
+persolus: i carried this down a great many stairs. you'll drink it. | dandelion, daisy and a brown mushroom. older than the village, that is.
+puppeteer: drink. i'm not done having you around. | i can make people swallow things. i'd rather you just did.
+ann: medicine round. all of it, there's a good patient. | i've done you a bottle. sit up, and small sips.

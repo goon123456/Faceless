@@ -113,6 +113,7 @@ public final class VillagerTalk {
         TALKING.clear();
         HEARD.clear();
         REPLIES.clear();
+        Unwell.clear();
     }
 
     // ================================================================ choices
@@ -160,6 +161,7 @@ public final class VillagerTalk {
             case "woods" -> say(p, v, s, woods(p, v, s));
             case "me" -> say(p, v, s, aboutYou(p, v, s));
             case "news" -> say(p, v, s, news(p, v, s));
+            case "cough" -> say(p, v, s, Unwell.ask(p, v, s), false);
             case "know" -> say(p, v, s, VillagerQuests.pick(VillagerLines.HIS_KNOW, r));
             case "who" -> say(p, v, s, VillagerQuests.pick(VillagerLines.NIGHT_WHO, r));
             case "want" -> {
@@ -264,6 +266,8 @@ public final class VillagerTalk {
         if (MaskItem.wearing(p)) return pick(p, VillagerLines.ME_MASKED);
         String felt = Bloodshed.greeting(p, v, s, Bloodshed.view(p, v, s));
         if (felt != null) return felt;
+        String cough = Unwell.greeting(p, v, s);
+        if (cough != null) return cough;
         if (s.his() && r.nextBoolean()) return pick(p, VillagerLines.HIS_GREET);
         int mood = Villagers.mood(p);
         String recalled = VillageGossip.recall(p, s, mood);
@@ -299,6 +303,7 @@ public final class VillagerTalk {
         List<String[]> pools = new ArrayList<>();
         int mood = Villagers.mood(p);
         pools.add(Villagers.neighbour(p, v) ? VillagerLines.ME_NEIGHBOUR[mood] : VillagerLines.ME_VISITOR[mood]);
+        if (d.sickStage > 0) pools.add(Unwell.about());
         if (d.escapes > 0) pools.add(VillagerLines.ME_ESCAPED);
         if (d.pagesCollected >= 2) pools.add(VillagerLines.ME_PAGES);
         return pick(p, pools.get(r.nextInt(pools.size())));
@@ -369,6 +374,7 @@ public final class VillagerTalk {
         o.add("woods|Ask about the woods");
         o.add("me|Ask about me");
         o.add("news|Any news?");
+        if (d.sickStage > 0) o.add("cough|I've got this cough");
         if (s.his() && Correspondence.hasShownHimself(d, now(p))) o.add("know|You know him, don't you?");
         if (!v.getOffers().isEmpty()) o.add("trade|Trade");
         o.add("bye|Goodbye");

@@ -57,6 +57,9 @@ public final class Nerves {
         long stanceAt = Long.MIN_VALUE / 2;
         /** Frightened of this until then (see {@link #frighten}). */
         long afraidUntil;
+        /** Keeping back from this one until then (see {@link #stepBack}). */
+        long wary;
+        int waryOf = -1;
         @Nullable LivingEntity afraidOf;
         /** Development: made to be how they are until then. */
         long forcedUntil;
@@ -91,6 +94,20 @@ public final class Nerves {
         s.afraidUntil = level.getGameTime() + ticks;
         s.afraidOf = from;
         remind(s, ticks);
+    }
+
+    /** A few steps back from {@code p}, without taking their eyes off them: not frightened, exactly. */
+    static void stepBack(Villager v, ServerPlayer p) {
+        if (!(v.level() instanceof ServerLevel level) || v.isSleeping() || v.isTrading() || Captives.is(v)) return;
+        State s = STATES.computeIfAbsent(v.getId(), id -> new State(v));
+        if (s.villager != v) STATES.put(v.getId(), s = new State(v));
+        if (s.mood > NERVOUS) return;
+        s.wary = level.getGameTime() + 50;
+        s.waryOf = p.getId();
+        set(level, s, NERVOUS, p.getId());
+        v.getLookControl().setLookAt(p, 30f, 30f);
+        var to = net.minecraft.world.entity.ai.util.LandRandomPos.getPosAway(v, 7, 3, p.position());
+        if (to != null) v.getBrain().setMemory(MemoryModuleType.WALK_TARGET, new net.minecraft.world.entity.ai.memory.WalkTarget(to, 0.6f, 1));
     }
 
     private static void remind(State s, long left) {
@@ -254,6 +271,10 @@ public final class Nerves {
         // it's over, for now: they keep looking back at where it was
         if (now - s.panicked < 20 * 20) {
             set(level, s, NERVOUS, s.ranFrom);
+            return;
+        }
+        if (now < s.wary) {
+            set(level, s, NERVOUS, s.waryOf);
             return;
         }
         // somebody they've heard things about, or who's laid hands on them before

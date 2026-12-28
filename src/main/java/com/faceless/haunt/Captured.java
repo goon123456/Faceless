@@ -518,6 +518,7 @@ public final class Captured {
 
     public static void onServerStopped(ServerStoppedEvent event) {
         ROOMS.clear();
+        Caring.clear();
     }
 
     static void rooms(MinecraftServer server) {
